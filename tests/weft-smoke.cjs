@@ -5,7 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const root = path.resolve(__dirname, '..');
-const screenshots = path.join(__dirname, 'screenshots');
+const reviewDir = process.env.REVIEW_DIR || __dirname;
+const screenshots = path.join(reviewDir, 'screenshots');
 
 function percentile(values, p) {
   const sorted = [...values].sort((a, b) => a - b);
@@ -14,7 +15,7 @@ function percentile(values, p) {
 
 (async () => {
   fs.mkdirSync(screenshots, {recursive: true});
-  const names = ['index.html', 'space.css', 'space.js', 'terrain.css', 'terrain.js', 'weft.css', 'weft.js'];
+  const names = ['index.html', 'space.css', 'space.js', 'terrain.css', 'terrain.js', 'weft.css', 'weft.js', 'form.css', 'form.js', 'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js'];
   const files = Object.fromEntries(names.map(name => ['/' + name, name]));
   files['/'] = 'index.html';
   const server = http.createServer((request, response) => {
@@ -43,7 +44,7 @@ function percentile(values, p) {
     });
     const url = `http://127.0.0.1:${server.address().port}`;
     await page.goto(url);
-    assert.equal(await page.locator('[data-theme-choice]').count(), 4);
+    assert.equal(await page.locator('[data-theme-choice]').count(), 5);
     assert.equal(await page.locator('#pct').textContent(), '30%');
 
     // Theme activation is persistent and isolates the cinematic theme completely.
@@ -217,7 +218,7 @@ function percentile(values, p) {
       maxMs: Number(Math.max(...samples).toFixed(2)),
       note: 'Cloud Chromium timing; useful for regression comparison, not a hardware-independent 60 FPS guarantee.'
     };
-    fs.writeFileSync(path.join(__dirname, 'weft-performance.json'), JSON.stringify(performanceReport, null, 2) + '\n');
+    fs.writeFileSync(path.join(reviewDir, 'weft-performance.json'), JSON.stringify(performanceReport, null, 2) + '\n');
     assert.ok(performanceReport.p95Ms < 55, `scroll p95 is too high: ${performanceReport.p95Ms}ms`);
 
     assert.deepEqual(pageErrors, []);

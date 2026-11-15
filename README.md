@@ -1,81 +1,65 @@
-# 学习手记 · 四主题整合（integration/final）
+# 学习手记 · 五套主题
 
-原生 HTML / CSS / JavaScript 学习站。当前课程是 AI 工作流学习路线：20 门课程与 2 条跳过记录，共 22 条。站点提供四套完整可切换主题：经典、星空 / SPACE、山海 / TERRAIN、织理 / WEFT。
+已有 AI 工作流学习站的增量更新，使用原生 HTML、CSS、JavaScript。保留经典、星空、DeepSeek「山海」和 Kimi「织理」，新增独立主题「构形 / FIELDWORK」。20 门课程与 2 条跳过记录、课程链接、全部学习和备份功能共用原来的数据模型。
 
-本分支是整合分支，不是重新设计。四套主题分别来自 main、`theme/kimi` 与 `theme/deepseek`，各作者的视觉语言、课程界面、动画与交互均按原样保留；本轮只处理三方合并冲突、主题入口和必要的测试修正。没有为追求统一而重绘任何一套主题的选课界面。
+| 主题 | 键值 | 体验 |
+| --- | --- | --- |
+| 经典 | `classic` | 原站双列课程卡和侧栏 |
+| 星空 | `space` | 五幕 WebGL 星际叙事 |
+| 山海 · DeepSeek | `terrain` | 等高线地图、测绘索引和宋体排印 |
+| 织理 · Kimi | `weft` | 经纬网格、交错织样卡和梭线入场 |
+| 构形 | `form` | 奶油纸与梅紫色的动态作品集；可拆解的立体雕塑、三幕封面、课程舞台和横向翻课 |
 
-## 本地预览
+构形的课程页使用原始课程节点和原有操作，保留滑动、拖动、方向键和按钮翻页。翻课表演包含形体重组、舞台镜头和课程标题。封面支持播放、章节跳转、旋转、解构脉冲及记住收起状态；减少动态效果偏好、绘图降级和短横屏均有对应处理。首次选中构形时才初始化其交互；退出构形即停用绘图与主题样式，原主题的专属 CSS/JS 保持发布基线原样。
 
-在本目录执行：
-
-```sh
-python3 start-preview.py
-```
-
-脚本会启动 http://127.0.0.1:8000 ，可用 `--port 8001` 更换端口。通过页面右下/右上的「经典 / 星空 / 山海 / 织理」切换；手机织理与山海使用「主题」按钮展开菜单。无需构建，也不需要下载第三方运行资源。
-
-## 四套主题
-
-| 主题 | 键值 | 主题色 | 课程界面（作者原设计） |
-| --- | --- | --- | --- |
-| 经典 | `classic` | `#f6f6f0` | 双列课程卡与 192px 侧栏，原站样式 |
-| 星空 | `space` | `#080d17` | 深色单列课程与透明侧栏，五幕 WebGL 星际叙事 |
-| 山海 | `terrain` | `#e4e4da` | 双列图幅索引卡与 206px 侧栏，宋体、等高线与测绘语气 |
-| 织理 | `weft` | `#e7e8e1` | 12 列 7/5 交错织样卡与 205px 侧栏，经线/纬线语义 |
-
-主题值保存在 `ai_learning_visual_theme`，学习进度仍使用 `ai_learning_tracker_v2`（`{version:2,statuses}`，状态为 `done/todo/skip`），兼容旧的 `ai_learning_tracker_v1` 索引数组。
-
-## 文件
-
-- `index.html`：原经典样式、全部课程与学习数据逻辑；四主题预加载、选择器、五幕星空结构、山海地图与织理结构。
-- `space.css` / `space.js`：星空主题、五幕滚动叙事、WebGL 星球与星环、无 WebGL 降级、主题状态与阅读位置。
-- `terrain.css` / `terrain.js`：山海主题、等高线地图、进度山脚/山巅、图幅索引卡与移动端。
-- `weft.css` / `weft.js`：织理主题、织样卡、梭线入场、滚动书签与移动主题菜单。
-- `start-preview.py`：仅用 Python 标准库的本地预览启动器。
-- `tests/space-smoke.cjs`：课程、进度、迁移、备份、主题持久化、阅读位置、WebGL 降级与响应式。
-- `tests/weft-smoke.cjs`：织理隔离、课程分组、备份、四主题阅读锚点、44px 目标、空闲渲染与滚动性能。
-- `tests/interaction-smoke.cjs`：可见目标尺寸、键盘焦点与四主题切换、弹窗、真实触控、存储失败降级与交互耗时。
-- `tests/screenshots/`：三位作者原有的主题实测截图，整合时保持原样，未被覆盖。
-- `tests/weft-performance.json`、`tests/interaction-performance.json`：各作者原始测量样本。
-- `tests/integration-performance.json`：本轮四主题整合在独立副本中的复跑数据。
-
-## 整合范围
-
-- 以 main（`a523c2e`）为基，依次合入 `theme/kimi`（WEFT，`344243e`）与 `theme/deepseek`（山海，`8d65c6a4`），得到 `f42969f` 与 `2fcf500`。
-- 冲突集中在 `index.html`、主题预加载、主题按钮顺序、主题色映射与测试文件映射：保留四主题，顺序为经典 → 星空 → 山海 → 织理；同时加载 `space.css`、`terrain.css`、`weft.css`。
-- 四套主题脚本共存，`space.js` 统一用 `currentTheme` 处理重复点击短路；山海的 favicon 作为整合后的站点图标。
-- 唯一的功能性测试修正是键盘路径：原测试从星空直接 Tab 到织理，四主题下会先落到山海；已改为经典 → 星空 → 山海 → 织理，并分别断言主题切换。
-- 没有改 main，没有合并 PR，没有发布 GitHub Pages；`integration/final` 仅用于评审。
-
-## 验证
-
-三套回归在仓库副本中全部通过，详细记录见 `VALIDATION.md`。本轮复跑的关键数据：
-
-| 指标 | 结果 |
-| --- | ---: |
-| 织理连续滚动（115 帧）中位 | 16.7 ms |
-| 织理连续滚动 P95 | 33.4 ms |
-| 织理连续滚动最大值 | 50.0 ms |
-| 课程完成切换 P95 | 10.8 ms |
-| 经典 ↔ 织理往返 P95 | 27.6 ms |
-
-四主题桌面（1440×900）与手机（390×844）均无横向溢出；0% / 100% 进度渲染正常；浏览器控制台无错误。性能数据来自云 Chromium 软件图形环境，只用于回归对照，不等同于所有真实设备上的 60 FPS 承诺。
-
-## 复跑测试
-
-测试工具需要 Node.js 与 Playwright；网站运行本身不需要它们。
+## 使用与预览
 
 ```sh
-npm install --no-save --package-lock=false playwright
-npx playwright install chromium
-node tests/space-smoke.cjs
-node tests/weft-smoke.cjs
-node tests/interaction-smoke.cjs
+python3 start-preview.py --no-browser
 ```
 
-脚本会自行启动临时本地服务器并在结束后关闭。若使用系统 Chromium，可通过 `CHROMIUM_PATH` 指定可执行文件。建议在仓库副本中运行，因为测试会写入 `tests/screenshots/` 与性能 JSON；这样可以保留各作者原始截图。
+打开 http://127.0.0.1:8000 ，可用 `--port 8001` 更换端口。通过主题选择器自由切换。手机织理使用「主题」按钮展开菜单，山海沿用页边纵向标签。可通过 `?theme=form`、`?theme=weft` 等链接指定初始主题，指定值会保存为本机偏好。没有构建步骤和第三方运行资源。
 
-## 边界
+同一 Wi-Fi 下临时手机预览：
 
-- 本地预览与 GitHub Pages 属于不同来源，浏览器不会共享 localStorage；需要沿用已有记录时，先在原站导出，再在本地导入。
-- 本轮没有为统一视觉重写课程界面。若需要让四套选课界面进一步分化，应作为新的设计任务单独确认，不能在整合中擅自推翻作者设计。
+```sh
+python3 start-mobile-preview.py --host 0.0.0.0
+```
+
+使用脚本打印的地址和随机路径。源站只提供 13 个运行文件。生成完整离线 HTML：
+
+```sh
+python3 build-mobile-preview.py /tmp/learning-preview.html
+```
+
+单文件包含五主题、Worker 和绘图实现。预览与正式站属于不同来源，浏览器不会共享进度；可通过原有导出/导入功能迁移。正式发布沿用现有 GitHub Pages 路径及存储键，不重置已有学习记录。
+
+## 数据和文件
+
+主题偏好使用 `ai_learning_visual_theme`；进度保持 `ai_learning_tracker_v2` 的 `{version:2,statuses}` 结构，并兼容旧版 `ai_learning_tracker_v1`。构形封面偏好单独使用 `ai_learning_form_cover`。主题切换不写入学习进度。
+
+- `index.html`：原经典样式、全部课程与学习/存储/备份代码，以及五套主题的页面结构。
+- `space.css` / `space.js`：星空渲染；共用主题控制器、阅读位置和浏览器主题色。
+- `terrain.css` / `terrain.js`、`weft.css` / `weft.js`：原作者主题，逐字保留。
+- `form.css` / `form.js`：构形界面、路径导航、课程翻页、键盘语义和课程雕塑。
+- `form-performance.css` / `form-performance.js`：三幕封面及其交互。
+- `form-renderer.js` / `form-render-worker.js`：GPU/Canvas 绘图、Worker 和降级路径。
+- `tests/five-theme-integration.cjs`：五主题全方向切换、手机入口、阅读位置、共享进度、备份和绘图隔离。
+- `tests/form-*.cjs`：构形当前版本的课程、封面、短横屏、键盘、长标题、原生缩放和离线预览回归。
+- `tests/space-smoke.cjs`、`tests/weft-smoke.cjs`、`tests/interaction-smoke.cjs`：保留原主题断言，增加第五主题及资源映射。
+
+作者原有 `tests/screenshots/` 和性能样本保留。`VALIDATION.md` 记录此前四主题整合；本次验证和回退信息见 `FIVE_THEME_VALIDATION.md`。
+
+## 运行测试
+
+网站运行无需 Node.js；开发回归需要 Node.js、Playwright 及对应浏览器。已有依赖环境可以直接运行：
+
+```sh
+REVIEW_DIR=/tmp/learning-review CHROMIUM_PATH=/usr/bin/chromium node tests/weft-smoke.cjs
+REVIEW_DIR=/tmp/learning-review CHROMIUM_PATH=/usr/bin/chromium node tests/interaction-smoke.cjs
+CHROMIUM_PATH=/usr/bin/chromium node tests/space-smoke.cjs
+FORM_REVIEW_DIR=/tmp/learning-review CHROMIUM_PATH=/usr/bin/chromium node tests/five-theme-integration.cjs
+BROWSER=webkit FORM_REVIEW_DIR=/tmp/learning-review node tests/five-theme-integration.cjs
+```
+
+使用 `REVIEW_DIR` 把原主题测试的截图和性能结果写到临时目录，避免覆盖作者样本。构形测试支持 `BROWSER=webkit` 的部分可独立验证 WebKit；浏览器测试数据来自云环境，不代表真实手机的帧率承诺。

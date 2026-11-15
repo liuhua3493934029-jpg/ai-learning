@@ -8,7 +8,7 @@ const http = require('node:http');
 const root = path.resolve(__dirname, '..');
 
 (async () => {
-  const files = {'/':'index.html', '/index.html':'index.html', '/space.css':'space.css', '/space.js':'space.js', '/terrain.css':'terrain.css', '/terrain.js':'terrain.js', '/weft.css':'weft.css', '/weft.js':'weft.js'};
+  const files = {'/':'index.html', '/index.html':'index.html', '/space.css':'space.css', '/space.js':'space.js', '/terrain.css':'terrain.css', '/terrain.js':'terrain.js', '/weft.css':'weft.css', '/weft.js':'weft.js','/form.css':'form.css','/form.js':'form.js','/form-performance.css':'form-performance.css','/form-performance.js':'form-performance.js','/form-renderer.js':'form-renderer.js','/form-render-worker.js':'form-render-worker.js'};
   const server = http.createServer((request, response) => {
     const file = files[new URL(request.url, 'http://localhost').pathname];
     if (!file) { response.writeHead(404); response.end(); return; }
@@ -132,7 +132,7 @@ const root = path.resolve(__dirname, '..');
     await page.locator('[data-theme-choice=terrain]').click();
     assert.equal(await page.getAttribute('html', 'data-theme'), 'terrain');
     assert.ok(await page.locator('.terrain-map').isVisible());
-    assert.equal(await page.locator('.theme-switch button').count(), 4);
+    assert.equal(await page.locator('.theme-switch button').count(), 5);
     assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#e4e4da');
     assert.equal(await page.locator('.terrain-map').evaluate(node => node.getBoundingClientRect().height > 150), true);
     const canvasInk = await page.evaluate(() => {

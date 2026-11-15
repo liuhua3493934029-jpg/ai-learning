@@ -1,0 +1,397 @@
+/* FIELDWORK — an interactive learning edition. All shared UI changes are scoped. */
+.form-hero,.form-route,.form-library-opening,.form-quick,.form-cover-note{display:none}
+html[data-theme=form]{--paper:#f3f0e8;--card:#faf8f2;--ink:#30272b;--muted:#665e5b;--line:#d8d2c9;--forest:#633846;--sage:#e6e7d9;--accent:#633846;--signal:#dce7ab;color-scheme:light;background:var(--paper);scroll-behavior:auto;scroll-padding-top:90px;scroll-padding-bottom:86px}
+html[data-theme=form] body{background:var(--paper);color:var(--ink)}
+html[data-theme=form] .wrap{width:min(1320px,calc(100% - 112px))}
+html[data-theme=form] .site-header{min-height:82px;border-color:var(--line);position:relative;z-index:9}
+html[data-theme=form]:not([data-form-cover=compact]) .site-header{position:absolute;top:0;left:0;right:0;margin-inline:auto;transform:none;width:min(1320px,calc(100% - 112px))}
+html[data-theme=form] .brand{gap:10px}
+html[data-theme=form] .brand-mark{width:28px;height:32px;background:transparent;border:1px solid var(--ink);border-radius:0;color:var(--ink);transform:none}
+html[data-theme=form] .brand-mark svg{width:17px;height:17px}
+html[data-theme=form] .brand-name{font-size:13px;font-weight:500;letter-spacing:.12em}
+html[data-theme=form] .brand-caption{font-size:7px;letter-spacing:.16em;margin-top:4px}
+html[data-theme=form] .header-right{gap:26px}
+html[data-theme=form] .local-label{display:none}
+html[data-theme=form] .form-quick{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-size:11px;white-space:nowrap;text-decoration:none}
+html[data-theme=form] .text-link{font-size:11px;font-weight:400;color:var(--muted)}
+html[data-theme=form] .text-link svg{width:14px;height:14px}
+html[data-theme=form] .form-hero{display:block;position:relative}
+.form-edition{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;font:9px/1.6 ui-monospace,monospace;letter-spacing:.12em}
+html[data-theme=form]:not([data-form-cover=compact]) .form-edition{position:absolute;top:86px;inset-inline:0;z-index:8}
+.form-edition-actions{display:flex;align-items:center;gap:24px}
+#form-cover-toggle{border:0;background:transparent;min-height:44px;padding:8px 0;color:var(--muted);font-size:10px;letter-spacing:0}
+#form-cover-toggle:hover{color:var(--ink)}
+.form-kicker{font:9px/1.6 ui-monospace,monospace;letter-spacing:.12em;margin:0 0 20px;color:var(--muted)}
+.form-kicker>span{display:none}
+.form-rotation>span{display:flex;justify-content:space-between;gap:15px;white-space:nowrap}
+.form-rotation output{min-width:3em;text-align:right;font-variant-numeric:tabular-nums}
+.form-rotation .form-rotation-short{display:none}
+.form-rotation{display:flex;flex-direction:column;gap:4px;font:9px/1.7 ui-monospace,monospace;color:var(--muted)}
+.form-rotation input{width:100%;margin:0;min-height:32px;accent-color:var(--accent);cursor:ew-resize}
+.form-fallback{display:none;position:absolute;font:240px/1 Georgia,serif;color:var(--accent);transform:rotate(-25deg)}
+.form-object.no-canvas .form-fallback{display:block}
+.form-object.no-canvas .form-rotation{visibility:hidden}
+.form-colophon{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:28px 0;border-bottom:1px solid var(--line);font-size:11px;color:var(--muted)}
+.form-colophon>span:first-child{font:italic 22px/1.4 Georgia,serif;color:var(--ink)}
+.form-colophon a{min-height:44px;display:flex;align-items:center;text-decoration:none;color:var(--ink)}
+html[data-theme=form][data-form-cover=compact] .form-performance,html[data-theme=form][data-form-cover=compact] .form-colophon{display:none}
+html[data-theme=form][data-form-cover=compact] .form-cover-note{display:block;border-bottom:1px solid var(--line);font-size:11px;line-height:1.8;color:var(--muted);margin:0;padding:0 0 16px}
+/* The reading room: one quiet typographic system, from progress to the final course. */
+html[data-theme=form] .intro{padding:88px 0 34px;gap:30px;align-items:center}
+html[data-theme=form] .intro .eyebrow{font:9px ui-monospace,monospace;letter-spacing:.16em;margin-bottom:18px;color:var(--accent)}
+html[data-theme=form] .intro h1{font:400 clamp(27px,3vw,40px)/1.4 var(--serif);letter-spacing:-.04em}
+html[data-theme=form] .intro-copy{font-size:12px;margin-top:16px}
+html[data-theme=form] .intro-aside{font:italic 16px Georgia,var(--serif);border:0;padding:0;transform:none;color:var(--muted)}
+html[data-theme=form][data-form-cover=compact] .intro{padding-top:30px}
+html[data-theme=form] .dashboard{grid-template-columns:1.35fr 1fr;gap:32px;margin-bottom:72px;border:0}
+html[data-theme=form] .continue-card{border:0;border-radius:3px;background:#49313c;min-height:276px;padding:34px 38px;color:#f4f0e6}
+html[data-theme=form] .continue-card::after{content:'↗';font:130px/1 Georgia,serif;position:absolute;right:20px;bottom:15px;width:auto;height:auto;color:#e1ccca16;background:none;border:0;box-shadow:none;transform:none;pointer-events:none}
+html[data-theme=form] .continue-top{font-size:10px;color:#d4c5c8;margin-bottom:26px;letter-spacing:.06em}
+html[data-theme=form] .continue-top svg{width:15px;height:15px}
+html[data-theme=form] .continue-title{font:400 clamp(24px,2.5vw,34px)/1.4 Georgia,var(--serif);letter-spacing:-.025em;max-width:96%}
+html[data-theme=form] .continue-source{color:#ccbdc2;font-size:10px;margin-top:13px}
+html[data-theme=form] .continue-link{border-radius:2px;background:var(--signal);color:#303426;font-size:11px;font-weight:500;gap:28px;min-height:44px;padding:12px 18px}
+html[data-theme=form] .continue-link:hover{background:#ecf3ce}
+html[data-theme=form] .continue-index{color:#ccbdc2;font-size:9px;letter-spacing:.04em}
+html[data-theme=form] .progress-card{border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:28px 12px 25px 24px}
+html[data-theme=form] .progress-top{font-size:11px}
+html[data-theme=form] .progress-top svg{display:none}
+html[data-theme=form] .count{color:var(--muted);font-size:10px}
+html[data-theme=form] .progress-value{margin-top:22px;gap:20px}
+html[data-theme=form] #pct{font:400 88px/.95 Georgia,serif;letter-spacing:-.07em}
+html[data-theme=form] .progress-value>span:last-child{color:var(--muted);font-size:10px}
+html[data-theme=form] .progress{height:3px;background:#d8d2c9;border-radius:0;margin-top:24px}
+html[data-theme=form] .fill{background:var(--accent);border-radius:0}
+html[data-theme=form] .progress-caption{color:var(--muted);font-size:10px;padding-top:22px}
+html[data-theme=form] .form-route{display:block;margin-bottom:88px}
+.form-route-heading{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:28px}
+.form-route-heading .form-kicker{font-size:9px;margin-bottom:15px}
+.form-route-heading h2{font:400 29px/1.5 var(--serif);letter-spacing:-.04em;margin:0}
+.form-route-heading>p{display:flex;gap:18px;font-size:9px;color:var(--muted);margin:0 0 6px}
+.form-route-done{color:var(--accent)}
+#form-route-steps{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;padding:0 0 12px;scrollbar-width:thin;scrollbar-color:#b8b2a7 transparent}
+#form-route-steps button{position:relative;min-width:0;height:140px;padding:18px 12px 15px;border:0;border-top:1px solid var(--line);background:#ece8e0;color:var(--muted);text-align:left;display:flex;flex-direction:column;gap:12px;transition:background .18s,transform .18s}
+#form-route-steps button[data-state=done]{background:#e4dedb;color:#694b55}
+#form-route-steps button[data-state=next]{background:var(--signal);color:#33372a;border-color:#9da879}
+#form-route-steps button:hover,#form-route-steps button:focus-visible{background:#dfd8d3;transform:translateY(-3px)}
+#form-route-steps button[data-state=next]:hover{background:#d2dfa0}
+.form-fold-number{font:30px/1 Georgia,serif;letter-spacing:-.04em}
+.form-fold-name{font:10px/1.65 -apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans CJK SC',sans-serif;overflow-wrap:anywhere;margin-top:auto;min-width:0}
+.form-fold-status{position:absolute;right:12px;top:19px;font:12px/1.5 ui-monospace,monospace}
+.form-route-caption{display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid var(--line);min-height:55px}
+#form-route-detail{font-size:11px;line-height:1.8;color:var(--muted)}
+#form-find-next{flex-shrink:0;border:0;background:none;color:var(--accent);font-size:11px;min-height:44px;padding:10px 0}
+#form-find-next:disabled{color:var(--muted)}
+html[data-theme=form] .library-layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:30px 60px;align-items:start}
+html[data-theme=form] .form-library-opening{display:flex;grid-column:1/-1;grid-row:1;justify-content:space-between;align-items:end;gap:30px;margin:0 0 25px;border-top:1px solid var(--ink);padding-top:35px}
+.form-library-opening .form-kicker{margin:0 0 16px}
+.form-library-opening h2{font:400 40px/1.4 var(--serif);letter-spacing:-.04em;margin:0}
+.form-library-opening>p{font-size:11px;line-height:1.9;color:var(--muted);margin:0 0 4px}
+html[data-theme=form] .sidebar{grid-column:1;grid-row:2;top:26px;background:var(--paper);padding:0;z-index:5;border:0;margin:0}
+html[data-theme=form] .sidebar-label{font:9px/1.6 ui-monospace,monospace;margin:0 0 20px;letter-spacing:.1em;color:var(--muted)}
+html[data-theme=form] .chips{gap:2px}
+@media(min-width:701px){
+ html[data-theme=form] .chips{flex-direction:column;overflow:visible;padding:0;margin:0}
+ html[data-theme=form] .sidebar-label{display:block}
+}
+html[data-theme=form] .filter{min-height:47px;border:0;border-radius:0;font-size:12px;padding:12px 14px 12px 0;color:var(--muted);gap:8px}
+html[data-theme=form] .filter svg{display:none}
+html[data-theme=form] .filter.active{background:transparent;color:var(--ink);font-weight:600;box-shadow:inset -2px 0 var(--accent)}
+html[data-theme=form] .filter:hover:not(.active){background:#e9e4dc;color:var(--ink)}
+html[data-theme=form] .filter-count{font-size:9px;color:inherit}
+html[data-theme=form] .sidebar-note{display:block;margin:26px 0 0;padding-top:20px;border-color:var(--line)}
+html[data-theme=form] .sidebar-note svg{display:none}
+html[data-theme=form] .sidebar-note p{font-size:10px;color:var(--muted)}
+html[data-theme=form] .sidebar-note strong{color:var(--ink);font-weight:400}
+html[data-theme=form] #courses{grid-column:2;grid-row:2}
+html[data-theme=form] .section-header{margin-bottom:23px;align-items:center}
+html[data-theme=form] .section-title h2{font-size:16px;font-weight:500}
+html[data-theme=form] .section-count{border:0;padding:0;font-size:10px}
+html[data-theme=form] .section-info{font-size:11px;margin-top:10px}
+html[data-theme=form] .section-progress{font-size:9px}
+html[data-theme=form] .course-grid{grid-template-columns:1fr;gap:0;counter-reset:form-course}
+html[data-theme=form] .card{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 36px;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none;padding:29px 20px 24px 68px;scroll-margin-top:30px;transition:background .2s}
+html[data-theme=form] .card::before{counter-increment:form-course;content:counter(form-course,decimal-leading-zero);position:absolute;left:0;top:32px;color:#9b9390;font:27px/1 Georgia,serif}
+html[data-theme=form] .card:hover{background:#eee9e2;box-shadow:none}
+html[data-theme=form] .card.next{background:#ebe8dc;border-top-color:#b5ad91;box-shadow:inset 2px 0 #796451}
+html[data-theme=form] .card.next::before{color:var(--accent);left:12px}
+html[data-theme=form] .card-top{grid-column:1/-1;margin-bottom:14px;min-height:20px}
+html[data-theme=form] .step{display:none}
+html[data-theme=form] .platform{border:0;padding:0;font:8px/1.7 ui-monospace,monospace;letter-spacing:.1em;color:var(--muted)}
+html[data-theme=form] .badge,html[data-theme=form] .badge.success,html[data-theme=form] .badge.current{font-size:9px;color:#69555e;font-weight:400}
+html[data-theme=form] .badge.current::before{background:var(--accent)}
+html[data-theme=form] .card h3{grid-column:1;grid-row:2;font-size:20px;line-height:1.5;font-weight:500;letter-spacing:-.025em}
+html[data-theme=form] .meta{grid-column:1;grid-row:3;font-size:11px;margin:10px 0 0;line-height:1.8}
+html[data-theme=form] .description{grid-column:2;grid-row:2;margin:0;font-size:13px;line-height:1.9;color:#69615e}
+html[data-theme=form] .note{grid-column:2;grid-row:3;margin:10px 0 0;font-size:11px;color:var(--muted)}
+html[data-theme=form] .note svg{color:var(--muted)}
+html[data-theme=form] .card-actions{grid-column:1/-1;border:0;min-height:44px;margin-top:20px}
+html[data-theme=form] .link{font-size:10px;font-weight:500;color:var(--accent);gap:16px}
+html[data-theme=form] .toggle{border-radius:2px;min-height:44px;font-size:11px;border-color:#cfc6bf;color:#69555e;background:transparent;padding:9px 13px}
+html[data-theme=form] .toggle.donebtn{background:transparent;color:#69555e;border-color:#d4ccc8}
+html[data-theme=form] .toggle:hover{background:#e5dcdb;border-color:#c7b5bb}
+html[data-theme=form] .card.form-located{outline:2px solid #92707b;outline-offset:-2px}
+html[data-theme=form] .card.form-changed::after{content:attr(data-form-feedback);position:absolute;right:140px;bottom:38px;font-size:10px;color:var(--accent);pointer-events:none}
+html[data-theme=form] .backup{border:0;border-top:1px solid var(--ink);border-radius:0;background:transparent;padding:35px 0;margin-top:85px}
+html[data-theme=form] .backup-icon{border:1px solid var(--line);border-radius:50%;background:none;color:var(--accent);width:40px;height:40px}
+html[data-theme=form] .backup h2{font-family:var(--serif);font-size:21px;font-weight:400;margin-bottom:12px}
+html[data-theme=form] .backup p{font-size:11px;color:var(--muted)}
+html[data-theme=form] .utility{border-radius:2px;border-color:#cfc6bf;background:transparent;color:var(--ink);font-size:11px;min-height:44px;padding:12px 18px;font-weight:400}
+html[data-theme=form] .utility.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+html[data-theme=form] .utility:hover{background:#e4dcda;color:var(--ink)}
+html[data-theme=form] .backup-details,html[data-theme=form] .reset-row{border-color:var(--line)}
+html[data-theme=form] .backup-details summary{color:var(--accent);min-height:44px;display:flex;align-items:center;gap:7px;font-size:11px}
+html[data-theme=form] .backup-details summary::before{content:'＋';font:13px/1 ui-monospace,monospace}
+html[data-theme=form] .backup-details[open] summary::before{content:'−'}
+html[data-theme=form] .backup-details summary::marker{content:''}
+html[data-theme=form] .backup-details summary::-webkit-details-marker{display:none}
+html[data-theme=form] .reset{color:var(--accent);min-height:44px}
+html[data-theme=form] .page-footer{border-top:1px solid var(--line);padding:24px 0 100px;color:var(--muted)}
+html[data-theme=form] .theme-switch{border:1px solid #d1c9c2;border-radius:30px;background:#faf8f2ee;backdrop-filter:blur(12px);box-shadow:0 5px 25px #30272b08;padding:4px;gap:2px;bottom:22px;right:24px}
+html[data-theme=form] .theme-switch button{border-radius:22px;min-height:36px;padding:8px 15px;font-size:11px}
+html[data-theme=form] .theme-switch button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+html[data-theme=form] dialog{border-radius:4px;background:var(--paper);border-color:var(--line)}
+html[data-theme=form] dialog::backdrop{background:#241c2970}
+html[data-theme=form] .dialog-icon{color:var(--accent)}
+html[data-theme=form] .toast{border:0;border-radius:3px;background:var(--ink);bottom:85px;font-size:11px}
+html[data-theme=form] :focus-visible{outline:2px solid #906d7a;outline-offset:4px}
+@media(prefers-reduced-motion:no-preference){
+ html[data-theme=form] .card[data-form-feedback-kind=done] .toggle svg,html[data-theme=form] [data-form-feedback-kind=done] .form-fold-status{animation:form-confirm-mark 850ms cubic-bezier(.22,1,.36,1)}
+ html[data-theme=form] .card[data-form-feedback-kind=undo] .toggle svg,html[data-theme=form] [data-form-feedback-kind=undo] .form-fold-status{animation:form-unfold-mark 850ms cubic-bezier(.22,1,.36,1)}
+ @keyframes form-confirm-mark{0%{opacity:.3;transform:scale(.65) rotate(-24deg)}45%{opacity:1;transform:scale(1.25) rotate(8deg)}100%{opacity:1;transform:scale(1) rotate(0deg)}}
+ @keyframes form-unfold-mark{0%{opacity:.4;transform:scale(1.2) rotate(24deg)}100%{opacity:1;transform:scale(1) rotate(0deg)}}
+}
+@media(max-width:1050px){
+ html[data-theme=form] .wrap{width:calc(100% - 64px)}
+ html[data-theme=form]:not([data-form-cover=compact]) .site-header{width:calc(100% - 64px)}
+ html[data-theme=form] .library-layout{grid-template-columns:150px minmax(0,1fr);column-gap:34px}
+ html[data-theme=form] .card{grid-template-columns:1fr;gap:0;padding-left:52px}
+ html[data-theme=form] .card-top,html[data-theme=form] .card h3,html[data-theme=form] .meta,html[data-theme=form] .description,html[data-theme=form] .note,html[data-theme=form] .card-actions{grid-column:1;grid-row:auto}
+ html[data-theme=form] .description{margin-top:16px}
+ html[data-theme=form] .dashboard{gap:24px;grid-template-columns:1.2fr 1fr}
+ html[data-theme=form] .continue-card{padding:28px}
+ #form-route-steps{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 4px}
+ #form-route-steps button{height:120px}
+}
+@media(max-width:700px){
+ html[data-theme=form] .wrap{width:calc(100% - 40px)}
+ html[data-theme=form]:not([data-form-cover=compact]) .site-header{width:calc(100% - 40px)}
+ html[data-theme=form] .site-header{min-height:70px;gap:10px}
+ html[data-theme=form] .brand-mark{width:24px;height:28px}
+ html[data-theme=form] .brand-name{font-size:12px}
+ html[data-theme=form] .brand-caption{font-size:6px;letter-spacing:.08em}
+ html[data-theme=form] .header-right{gap:16px}
+ html[data-theme=form] .form-quick,html[data-theme=form] .text-link{font-size:11px}
+ html[data-theme=form] .text-link svg{display:none}
+ html[data-theme=form]:not([data-form-cover=compact]) .form-edition{top:73px}
+ .form-edition{font-size:8px;letter-spacing:.06em}
+ .form-edition-actions>span{display:none}
+ #form-cover-toggle{font-size:9px}
+ .form-colophon{padding:20px 0;gap:15px}
+ .form-colophon>span:first-child{font-size:17px}
+ .form-colophon>span:nth-child(2){display:none}
+ .form-colophon a{font-size:10px}
+ html[data-theme=form] .intro{padding-top:48px;display:block}
+ html[data-theme=form] .intro .eyebrow{font-size:8px;margin-bottom:14px}
+ html[data-theme=form] .intro h1{font-size:26px}
+ html[data-theme=form] .intro-copy{font-size:11px;line-height:1.9}
+ html[data-theme=form] .intro-aside{display:none}
+ html[data-theme=form] .dashboard{grid-template-columns:1fr;gap:25px;margin-bottom:48px}
+ html[data-theme=form] .continue-card{padding:26px;min-height:250px}
+ html[data-theme=form] .continue-title{font-size:28px}
+ html[data-theme=form] .progress-card{padding:23px 0;display:grid;grid-template-columns:1fr auto;gap:14px}
+ html[data-theme=form] .progress-top{align-self:center;font-size:10px}
+ html[data-theme=form] .progress-value{grid-column:2;grid-row:1/3;margin:0}
+ html[data-theme=form] #pct{font-size:65px}
+ html[data-theme=form] .progress-value>span:last-child{display:none}
+ html[data-theme=form] .progress{grid-row:2;margin:0;align-self:center}
+ html[data-theme=form] .progress-caption{grid-column:1/-1;padding-top:0;font-size:10px}
+ html[data-theme=form] .form-route{margin-bottom:52px}
+ .form-route-heading{display:block;margin-bottom:22px}
+ .form-route-heading h2{font-size:25px}
+ .form-route-heading>p{margin:15px 0 0;font-size:9px;gap:16px}
+ #form-route-steps{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:126px;gap:5px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:12px}
+ #form-route-steps button{height:132px;padding:17px 13px;scroll-snap-align:start}
+ .form-fold-name{font-size:11px}
+ .form-route-caption{gap:12px;padding:8px 0}
+ #form-route-detail{flex:1;min-width:0}
+ html[data-theme=form] .library-layout{display:flex;flex-direction:column;gap:0}
+ html[data-theme=form] .form-library-opening{order:-2;display:block;width:100%;padding-top:29px;margin-bottom:25px}
+ .form-library-opening h2{font-size:33px}
+ .form-library-opening>p{font-size:10px;margin:14px 0 0}
+ html[data-theme=form] .sidebar{order:-1;position:sticky;top:0;width:100%;padding:8px 0;border-block:1px solid var(--line);margin-bottom:28px}
+ html[data-theme=form] .sidebar-label,html[data-theme=form] .sidebar-note{display:none}
+ html[data-theme=form] .chips{flex-direction:row;overflow-x:auto;width:100%;gap:2px}
+ html[data-theme=form] .filter{padding:10px 13px;font-size:11px;flex-shrink:0;min-height:44px}
+ html[data-theme=form] .filter.active{background:#e6dfdb;box-shadow:none}
+ html[data-theme=form] .filter-count{font-size:9px}
+ html[data-theme=form] #courses{width:100%}
+ html[data-theme=form] .section-header{gap:12px}
+ html[data-theme=form] .section-title h2{font-size:15px}
+ html[data-theme=form] .section-info{font-size:11px}
+ html[data-theme=form] .card{padding:25px 10px 23px 40px;width:100%;scroll-margin-top:82px}
+ html[data-theme=form] .card::before{font-size:23px;top:29px}
+ html[data-theme=form] .card.next::before{left:6px}
+ html[data-theme=form] .card h3{font-size:20px}
+ html[data-theme=form] .description{font-size:12px}
+ html[data-theme=form] .card-actions{margin-top:16px;gap:8px}
+ html[data-theme=form] .toggle{padding:8px 10px;font-size:11px}
+ html[data-theme=form] .card.form-changed::after{right:12px;bottom:72px;font-size:9px;background:var(--paper);padding:5px}
+ html[data-theme=form] .backup{margin-top:54px;padding-top:28px}
+ html[data-theme=form] .backup>.actions{padding-left:0}
+ html[data-theme=form] .backup h2{font-size:20px}
+ html[data-theme=form] .theme-switch{left:0;right:0;bottom:0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;justify-content:flex-end;padding:8px 20px calc(8px + env(safe-area-inset-bottom));gap:4px}
+ html[data-theme=form] .theme-switch::before{content:'视觉主题';margin-right:auto;color:var(--muted);font:9px sans-serif}
+ html[data-theme=form] .theme-switch button{min-height:38px;padding:8px 14px}
+}
+@media(max-width:360px){html[data-theme=form] .brand-caption{display:none}html[data-theme=form] .header-right{gap:10px}html[data-theme=form] .brand{gap:7px}.form-colophon>span:first-child{font-size:15px}}
+html[data-theme=form]:not([data-form-cover=compact]) .site-header,html[data-theme=form]:not([data-form-cover=compact]) .form-edition{color:var(--cover-ink,var(--ink))}
+html[data-theme=form]:not([data-form-cover=compact]) .site-header .brand-mark{color:inherit;border-color:currentColor}
+html[data-theme=form]:not([data-form-cover=compact]) .site-header .brand-caption,html[data-theme=form]:not([data-form-cover=compact]) .site-header .text-link,html[data-theme=form]:not([data-form-cover=compact]) .site-header .form-quick,html[data-theme=form]:not([data-form-cover=compact]) #form-cover-toggle{color:inherit}
+
+html[data-theme=form] .card.done .badge{display:none}
+@media(max-height:500px) and (min-aspect-ratio:4/3){
+ html[data-theme=form] .site-header{min-height:54px}
+ html[data-theme=form] .brand-caption{display:none}
+ html[data-theme=form] .brand-mark{width:24px;height:26px}
+ html[data-theme=form] .brand-name{font-size:12px}
+ html[data-theme=form]:not([data-form-cover=compact]) .form-edition{top:56px;font-size:8px;min-height:40px}
+}
+
+@media(pointer:coarse){html[data-theme=form] .theme-switch button{min-width:44px;min-height:44px}}
+
+/* COURSE ATLAS — original course articles, now a continuously scrubbed book. */
+.course-art,.course-page-fold,.course-pager,.course-stage{display:none}
+.course-book{display:contents}
+html[data-theme=form] .course-book{display:block;position:relative;min-width:0;isolation:isolate;overflow:clip;background:var(--course-paper,#ebe4d8)}
+html[data-theme=form] [data-course-gallery]{cursor:grab}
+html[data-theme=form] [data-course-gallery][data-dragging=true]{cursor:grabbing;user-select:none}
+html[data-theme=form] [data-course-gallery] :is(h3,p){cursor:text}
+html[data-theme=form] [data-course-gallery]{position:relative;z-index:1;display:flex;gap:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;isolation:isolate;background:transparent;border-block:1px solid #c9c0b8}
+html[data-theme=form] [data-course-gallery]::-webkit-scrollbar{display:none}
+html[data-theme=form] [data-course-gallery] .card{flex:0 0 100%;min-width:0;width:100%;min-height:580px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:36px 42px;scroll-snap-align:start;scroll-margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:hidden;isolation:isolate;transition:none}
+html[data-theme=form] [data-course-gallery] .card:hover,html[data-theme=form] [data-course-gallery] .card.next{background:transparent;box-shadow:none}
+html[data-theme=form] [data-course-gallery] .card::before{content:var(--course-ordinal);counter-increment:none;left:auto;right:30px;top:auto;bottom:74px;font:190px/.85 Georgia,serif;letter-spacing:-.08em;color:#633846;opacity:calc(.1 * var(--course-number-opacity,1));z-index:-1;transform:translateY(var(--course-rise,0px))}
+html[data-theme=form] [data-course-gallery] .card-top{width:100%;margin:0 0 56px;gap:12px;align-items:center;position:relative;z-index:2}
+html[data-theme=form] [data-course-gallery] .step{display:block;font:12px/1.5 ui-monospace,monospace;color:var(--accent)}
+html[data-theme=form] [data-course-gallery] .platform{margin-right:auto;font-size:10px}
+html[data-theme=form] [data-course-gallery] .badge{display:inline-flex;font-size:10px}
+html[data-theme=form] [data-course-gallery] .card h3{width:58%;font:400 clamp(30px,3.4vw,48px)/1.18 var(--serif);letter-spacing:-.035em;margin:0;overflow-wrap:anywhere;transform:perspective(900px) translateX(var(--course-pan,0px)) translateY(var(--course-rise,0px)) rotateY(var(--course-turn,0deg));transform-origin:left center}
+html[data-theme=form] [data-course-gallery] .meta{max-width:55%;margin:18px 0 0;font-size:11px;line-height:1.7;opacity:var(--course-fade,1)}
+html[data-theme=form] [data-course-gallery] .description{max-width:55%;font-size:13px;line-height:1.9;margin:26px 0 0;color:#625651;opacity:var(--course-fade,1)}
+html[data-theme=form] [data-course-gallery] .note{max-width:55%;font-size:11px;line-height:1.8;margin:12px 0 0;opacity:var(--course-fade,1)}
+html[data-theme=form] [data-course-gallery] .card-actions{width:100%;margin:38px 0 0;padding-top:18px;border-top:1px solid #b9aca380;min-height:62px;position:relative;z-index:2}
+html[data-theme=form] [data-course-gallery] .link{min-height:44px;display:inline-flex;align-items:center;font-size:12px}
+html[data-theme=form] [data-course-gallery] .toggle{background:#f8f5ec80;border-color:#a99796;color:#48363e}
+html[data-theme=form] .course-art{display:block;position:absolute;right:3%;top:30px;width:40%;aspect-ratio:1;z-index:3;pointer-events:none;transform:translate3d(var(--stage-x,0px),var(--stage-y,0px),0) scale(var(--stage-scale,1));transform-origin:center}
+html[data-theme=form] .course-stage{display:flex;position:absolute;inset:0;z-index:2;pointer-events:none;align-items:flex-end;justify-content:center;padding:30px;overflow:hidden;background:radial-gradient(ellipse at 48% 40%,#533b48 0%,#241c29 60%,#14121b 100%);opacity:var(--course-show,0)}
+html[data-theme=form] .course-stage::before{content:'';position:absolute;inset:8%;border:1px solid #dcc8b01c;border-radius:50%;transform:rotate(-28deg) scaleX(1.35)}
+html[data-theme=form] .course-stage-number{font:clamp(70px,13vw,170px)/.85 Georgia,serif;letter-spacing:-.07em;color:transparent;-webkit-text-stroke:1px #edd7be38;white-space:nowrap}
+html[data-theme=form] .course-stage-caption{position:absolute;left:32px;bottom:32px;max-width:calc(100% - 64px);opacity:var(--stage-label,0);transform:translateY(calc((1 - var(--stage-label,0)) * 18px));color:#f1dfc6}
+html[data-theme=form] .course-stage-label{display:block;font:9px/1.6 ui-monospace,monospace;letter-spacing:.12em;color:#d4bfa8}
+html[data-theme=form] .course-stage-title{font:400 clamp(20px,2.6vw,32px)/1.18 var(--serif);letter-spacing:-.025em;margin:10px 0 0;max-width:700px;overflow-wrap:anywhere}
+html[data-theme=form] .course-stage-number{position:absolute;right:24px;bottom:24px;opacity:.36}
+html[data-theme=form] [data-course-gallery] .card h3{opacity:var(--course-title,1)}
+html[data-theme=form] [data-course-gallery] .card :is(.card-top,.meta,.description,.note){opacity:var(--course-detail,1)}
+html[data-theme=form] [data-course-gallery] .card .card-actions{opacity:var(--course-actions,1)}
+html[data-theme=form] .course-book[data-stage-active=true] .card>:not(.course-page-fold){pointer-events:none}
+
+html[data-theme=form] .course-art svg{width:100%;height:100%;display:block;overflow:visible}
+html[data-theme=form] .course-art-shadow{filter:blur(9px)}
+html[data-theme=form] .course-art-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+html[data-theme=form] .course-art-canvas[hidden]{display:none}
+html[data-theme=form] .course-page-fold{display:block;position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(108deg,transparent 38%,#f9f6edb0 65%,#77616e35 100%);opacity:var(--course-fold,0)}
+html[data-theme=form] .course-pager{display:flex;align-items:center;gap:14px;min-height:74px;border-bottom:1px solid var(--line);padding:12px 0;margin-bottom:34px;color:var(--ink)}
+.course-swipe-hint{font:10px/1.6 ui-monospace,monospace;color:var(--muted);white-space:nowrap}
+.course-page-count{font:11px/1.5 ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:54px;text-align:center}
+.course-pager button{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:50%;background:none;color:inherit;font-size:19px;padding:0}
+.course-pager button:disabled{opacity:.3;cursor:default}
+.course-pager button:hover:not(:disabled){background:var(--ink);color:var(--paper)}
+.course-page-progress{flex:1;height:1px;background:var(--line);margin-inline:14px}
+.course-page-progress span{display:block;width:100%;height:1px;background:var(--accent);transform:scaleX(.1);transform-origin:left}
+html[data-theme=form] [data-course-gallery] .card.form-located{outline:2px solid #92707b;outline-offset:-2px}
+html[data-theme=form] [data-course-gallery] .card.form-changed::after{display:none}
+html[data-theme=form] [data-course-gallery] .card.form-changed .card-actions::after{content:attr(data-form-feedback) '  ' attr(data-form-feedback-count);position:absolute;right:0;bottom:calc(100% + 6px);max-width:100%;background:linear-gradient(135deg,#f7f1e3,#e8dcc7);border:1px solid #bbaa9470;clip-path:polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,0 100%);padding:3px 8px;font:10px/1.5 var(--sans,sans-serif);color:#62482f;z-index:4;pointer-events:none}
+html[data-theme=form] [data-course-gallery] .card[data-form-feedback-kind=undo] .card-actions::after{background:linear-gradient(135deg,#f3eae8,#e8ddde);color:#74515e}
+@media(max-width:1050px){
+ html[data-theme=form] [data-course-gallery] .card{padding:28px;min-height:570px}
+ html[data-theme=form] [data-course-gallery] .card h3{font-size:32px}
+ html[data-theme=form] [data-course-gallery] .card-top{margin-bottom:42px}
+}
+@media(max-width:700px){
+ html[data-theme=form] [data-course-gallery] .card{min-height:560px;padding:24px;justify-content:flex-start}
+ html[data-theme=form] [data-course-gallery] .card-top{margin-bottom:150px}
+ html[data-theme=form] .course-art{top:42px;right:8px;width:180px;height:180px;transform:translate3d(var(--stage-x,0px),var(--stage-y,0px),0) scale(var(--stage-scale,1))}
+ html[data-theme=form] [data-course-gallery] .card::before{top:81px;left:19px;right:auto;bottom:auto;font-size:112px;opacity:calc(.16 * var(--course-number-opacity,1))}
+ html[data-theme=form] [data-course-gallery] .card h3{width:100%;font-size:31px;line-height:1.2}
+ html[data-theme=form] [data-course-gallery] .meta,html[data-theme=form] [data-course-gallery] .description,html[data-theme=form] [data-course-gallery] .note{max-width:100%}
+ html[data-theme=form] [data-course-gallery] .meta{margin-top:15px;font-size:11px}
+ html[data-theme=form] [data-course-gallery] .description{font-size:13px;margin-top:18px}
+ html[data-theme=form] [data-course-gallery] .note{font-size:11px;margin-bottom:28px}
+ html[data-theme=form] [data-course-gallery] .card-actions{margin-top:auto;padding-top:20px;min-height:76px}
+ html[data-theme=form] .course-pager{gap:8px;margin-bottom:28px}
+ html[data-theme=form] .course-stage-caption{left:24px;bottom:30px;max-width:calc(100% - 48px)}
+ html[data-theme=form] .course-stage-number{right:18px;bottom:110px;font-size:76px;opacity:.24}
+ .course-page-progress{margin-inline:0}
+ .course-swipe-hint{font-size:10px;white-space:normal;max-width:65px}
+ html[data-theme=form] [data-course-gallery] .card.form-changed .card-actions::after{bottom:calc(100% + 4px);padding:2px 7px;font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){
+ html[data-theme=form] [data-course-gallery] .card h3,html[data-theme=form] .course-art,html[data-theme=form] [data-course-gallery] .card::before{transform:none}
+ html[data-theme=form] .course-page-fold,html[data-theme=form] .course-stage{display:none}
+}
+.course-page-announcement{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+
+
+/* The live cover image opens into the actual next course's aperture. */
+.form-entry-overlay{display:none}
+html[data-theme=form] .form-entry-overlay{display:block;position:fixed;inset:0;z-index:70;pointer-events:auto;overflow:clip;isolation:isolate;transform:translateZ(0);will-change:transform}
+html[data-theme=form] .form-entry-backdrop{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 38%,#533b48,#241c29 60%,#14121b);opacity:0}
+html[data-theme=form] .form-entry-sculpture{position:absolute;pointer-events:none}
+html[data-theme=form] .form-entry-sculpture>.course-art{inset:0;width:100%;height:100%;transform:none;opacity:0}
+html[data-theme=form] .form-entry-copy{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+html[data-theme=form] .form-entry-caption{position:absolute;left:max(56px,calc((100vw - 1320px)/2));right:56px;bottom:130px;opacity:0;color:#f1dfc6}
+html[data-theme=form] .form-entry-caption span{font:10px/1.6 ui-monospace,monospace;letter-spacing:.12em;color:#d4bfa8}
+html[data-theme=form] .form-entry-caption p{font:400 clamp(25px,3.5vw,46px)/1.2 var(--serif);letter-spacing:-.035em;max-width:780px;margin:16px 0 0;overflow-wrap:anywhere}
+html[data-theme=form][data-form-entry] .form-poster :is(.form-type,.performance-act,.performance-controls,.performance-rail,.form-object-label,figcaption){opacity:0!important;transition:opacity 160ms}
+@media(max-width:700px){html[data-theme=form] .form-entry-caption{left:26px;right:26px;bottom:140px}html[data-theme=form] .form-entry-caption p{font-size:26px;line-height:1.25}}
+@media(max-height:500px){html[data-theme=form] .form-entry-caption{left:24px;bottom:76px}html[data-theme=form] .form-entry-caption p{font-size:22px;margin-top:8px}}
+@media(max-height:500px) and (min-aspect-ratio:4/3){html[data-theme=form] .form-entry-caption{right:auto;width:42%}}
+/* Short reading windows keep the real pager beside the reading position. */
+@media(max-height:500px) and (min-aspect-ratio:4/3){
+ html[data-theme=form]{scroll-padding-top:70px;scroll-padding-bottom:150px}
+ html[data-theme=form] .course-pager{position:sticky;bottom:62px;z-index:7;background:var(--paper);margin-bottom:28px}
+ html[data-theme=form] .course-book[data-course-camera=true]{z-index:6}
+ html[data-theme=form] .course-book[data-course-camera=true] .course-stage{position:fixed;top:0;bottom:0;left:var(--course-screen-left);right:auto;width:var(--course-screen-width);background:radial-gradient(ellipse at 72% 34%,#533b48,#241c29 60%,#14121b)}
+ html[data-theme=form] .course-book[data-course-camera=true] .course-stage-caption{left:24px;bottom:148px;width:42%;max-width:none}
+ html[data-theme=form] .course-book[data-course-camera=true] .course-stage-title{font-size:20px;line-height:1.2;margin-top:8px}
+ html[data-theme=form] .course-book[data-course-camera=true] .course-stage-number{display:none}
+ html[data-theme=form] .course-book[data-stage-active=true][data-course-camera=true]+.course-pager{background:#241c29;color:#f1dfc6;border-color:#d4bfa850}
+ html[data-theme=form] .course-book[data-stage-active=true][data-course-camera=true]+.course-pager .course-swipe-hint{color:#d4bfa8}
+ html[data-theme=form] .course-book[data-stage-active=true][data-course-camera=true]+.course-pager button{border-color:#d4bfa850}
+ html[data-theme=form] .course-book[data-stage-active=true][data-course-camera=true]+.course-pager .course-page-progress{background:#d4bfa850}
+ html[data-theme=form] .course-book[data-stage-active=true][data-course-camera=true]+.course-pager .course-page-progress span{background:#f1dfc6}
+}
+@media(max-height:500px) and (max-width:700px) and (min-aspect-ratio:4/3){
+ html[data-theme=form] [data-course-gallery] .card{min-height:420px;padding:22px 24px;justify-content:flex-start}
+ html[data-theme=form] [data-course-gallery] .card-top{margin-bottom:18px}
+ html[data-theme=form] [data-course-gallery] .card h3{width:55%;font-size:clamp(20px,4.2vw,22px);line-height:1.25}
+ html[data-theme=form] [data-course-gallery] :is(.meta,.description,.note){max-width:55%}
+ html[data-theme=form] [data-course-gallery] .meta{margin-top:12px}
+ html[data-theme=form] [data-course-gallery] .description{margin-top:16px}
+ html[data-theme=form] [data-course-gallery] .note{margin-bottom:28px}
+ html[data-theme=form] .course-art{top:44px;right:12px;width:32%;height:auto}
+ html[data-theme=form] [data-course-gallery] .card::before{top:auto;bottom:75px;left:auto;right:24px;font-size:100px;opacity:calc(.1 * var(--course-number-opacity,1))}
+}
+@media(max-height:500px) and (min-width:701px) and (min-aspect-ratio:4/3){
+ html[data-theme=form] .course-pager{bottom:84px}
+ html[data-theme=form] .course-book[data-course-camera=true] .course-stage-caption{bottom:170px}
+}
+@media(prefers-reduced-motion:reduce){html[data-theme=form] .form-entry-overlay{display:none}}
+
+/* Five coexisting editions: keep every theme reachable on narrow phones. */
+@media(max-width:700px){
+ html[data-theme=form] .theme-switch{padding-inline:12px;justify-content:center}
+ html[data-theme=form] .theme-switch button{min-width:44px;min-height:44px;padding-inline:12px}
+}
+@media(max-width:420px){html[data-theme=form] .theme-switch::before{display:none}}

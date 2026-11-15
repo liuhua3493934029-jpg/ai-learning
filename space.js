@@ -17,6 +17,7 @@
   let frame = 0, last = 0, elapsed = 0, current = 0, target = 0;
   let active = false, initialized = false, contextLost = false, renderDirty = true, currentTheme = null;
   let retainedCourseId = null;
+  let restoreFrame = 0, pendingAnchor = null, anchoringState = null;
   let ambientMotion = true;
   let quality = 1, slowTime = 0, warmFrames = 0, lastChapter = -1, lastTypeProgress = -1;
   let pointer = [0, 0], look = [0, 0], anchors = [], uniforms = {};
@@ -352,6 +353,11 @@
     if (preferred) candidates.unshift(preferred);
     const element = candidates.find(element => {
       const rect = element.getBoundingClientRect();
+      const gallery = root.dataset.theme === 'form' && element.closest('[data-course-gallery]');
+      if (gallery) {
+        const view = gallery.getBoundingClientRect(), center = (view.left + view.right) / 2;
+        if (rect.left > center || rect.right <= center) return false;
+      }
       return rect.top < innerHeight * .6 && rect.bottom > innerHeight * .2;
     });
     retainedCourseId = element?.dataset.courseId || null;
@@ -362,26 +368,50 @@
     const nextActive = theme === 'space';
     if (initialized && currentTheme === theme) return;
     currentTheme = theme;
-    const anchor = persist ? readingAnchor() : null;
-    const previousAnchoring = root.style.overflowAnchor;
-    const previousBodyAnchoring = document.body.style.overflowAnchor;
-    if (anchor) { root.style.overflowAnchor = 'none'; document.body.style.overflowAnchor = 'none'; }
+    const anchor = persist ? restoreFrame ? pendingAnchor : readingAnchor() : null;
+    if (anchor && !anchoringState) {
+      anchoringState = [root.style.overflowAnchor, document.body.style.overflowAnchor];
+      root.style.overflowAnchor = 'none'; document.body.style.overflowAnchor = 'none';
+    }
     active = nextActive;
     initialized = true;
     root.dataset.theme = theme;
+    // The theatre's extensive rules should cost nothing in another edition.
+    document.querySelectorAll('[data-form-styles]').forEach(sheet => {
+      const disabled = theme !== 'form';
+      // Disable the loaded CSSOM, retaining synchronous reactivation and cache.
+      if (sheet.sheet && sheet.sheet.disabled !== disabled) sheet.sheet.disabled = disabled;
+    });
+    if (persist) {
+      // Batch theme writes and restore the reading position before the next
+      // paint. Rapid choices share one anchor instead of forcing each layout.
+      pendingAnchor = anchor;
+      cancelAnimationFrame(restoreFrame);
+      restoreFrame = requestAnimationFrame(() => {
+        restoreFrame = 0;
+        const saved = pendingAnchor;
+        pendingAnchor = null;
+        const element = saved && (saved.element.isConnected ? saved.element : document.getElementById(saved.element.id));
+        window.scrollTo({top: element ? window.scrollY + element.getBoundingClientRect().top - saved.offset : 0, behavior: 'instant'});
+        if (anchoringState) {
+          [root.style.overflowAnchor, document.body.style.overflowAnchor] = anchoringState;
+          anchoringState = null;
+        }
+      });
+    }
+    if (theme === 'form') document.dispatchEvent(new CustomEvent('formthemeinit'));
+    if (theme === 'form' && anchor?.element.dataset.courseId) document.dispatchEvent(new CustomEvent('formcoursereadinganchor', {detail: {id: anchor.element.dataset.courseId}}));
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === 'space' ? '#080d17' : theme === 'terrain' ? '#e4e4da' : theme === 'weft' ? '#e7e8e1' : '#f6f6f0';
-    choices.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme)));
+    if (meta) meta.content = theme === 'space' ? '#080d17' : theme === 'terrain' ? '#e4e4da' : theme === 'weft' ? '#e7e8e1' : theme === 'form' ? '#f3f0e8' : '#f6f6f0';
+    document.dispatchEvent(new CustomEvent('visualthemechange', {detail: theme}));
+    choices.forEach(button => {
+      const pressed = String(button.dataset.themeChoice === theme);
+      if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+    });
     story.inert = meter.inert = !active;
     if (persist) {
       try { localStorage.setItem(preference, theme); } catch { /* The current session still switches. */ }
-      if (anchor) window.scrollTo({top: window.scrollY + anchor.element.getBoundingClientRect().top - anchor.offset, behavior: 'instant'});
-      else window.scrollTo({top: 0, behavior: 'instant'});
     }
-    if (anchor) requestAnimationFrame(() => {
-      root.style.overflowAnchor = previousAnchoring;
-      document.body.style.overflowAnchor = previousBodyAnchoring;
-    });
     if (active) {
       init();
       last = 0;
@@ -429,5 +459,5 @@
   });
   addEventListener('pagehide', () => { cancelAnimationFrame(frame); frame = 0; });
   addEventListener('pageshow', () => { last = 0; resize(); schedule(); });
-  select(['classic', 'space', 'terrain', 'weft'].includes(root.dataset.theme) ? root.dataset.theme : 'classic', false);
+  select(['classic', 'space', 'terrain', 'weft', 'form'].includes(root.dataset.theme) ? root.dataset.theme : 'classic', false);
 })();

@@ -5,7 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const root = path.resolve(__dirname, '..');
-const screenshots = path.join(__dirname, 'screenshots');
+const reviewDir = process.env.REVIEW_DIR || __dirname;
+const screenshots = path.join(reviewDir, 'screenshots');
 
 function percentile(values, p) {
   const sorted = [...values].sort((a, b) => a - b);
@@ -14,7 +15,7 @@ function percentile(values, p) {
 
 (async () => {
   fs.mkdirSync(screenshots, {recursive: true});
-  const names = ['index.html', 'space.css', 'space.js', 'terrain.css', 'terrain.js', 'weft.css', 'weft.js'];
+  const names = ['index.html', 'space.css', 'space.js', 'terrain.css', 'terrain.js', 'weft.css', 'weft.js', 'form.css', 'form.js', 'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js'];
   const files = Object.fromEntries(names.map(name => ['/' + name, name]));
   files['/'] = 'index.html';
   const server = http.createServer((request, response) => {
@@ -43,7 +44,7 @@ function percentile(values, p) {
     observe(page);
     await page.goto(url);
 
-    // A real keyboard path: skip link, all four themes and the backup link.
+    // A real keyboard path: skip link, all five themes and the backup link.
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => document.activeElement.classList.contains('skip-link')), true);
     const focusOutline = await page.evaluate(() => {
@@ -148,9 +149,10 @@ function percentile(values, p) {
       samples:timings,
       note:'In-page synchronous handler timings; excludes protocol overhead and is not a substitute for device-level input latency measurement.'
     };
+    fs.writeFileSync(path.join(reviewDir, 'interaction-performance.json'), JSON.stringify(report, null, 2) + '\n');
     assert.ok(report.courseToggleP95Ms < 32, `course update exceeds two frames: ${report.courseToggleP95Ms}ms`);
     assert.ok(report.classicWeftRoundTripP95Ms < 50, `theme round trip exceeds three frames: ${report.classicWeftRoundTripP95Ms}ms`);
-    fs.writeFileSync(path.join(__dirname, 'interaction-performance.json'), JSON.stringify(report, null, 2) + '\n');
+
     await page.setViewportSize({width:390, height:844});
 
     if (await page.locator('#pct').textContent() !== '40%') {
@@ -219,6 +221,21 @@ function percentile(values, p) {
     assert.equal(await denied.locator('#pct').textContent(), '40%');
     assert.match(await denied.locator('#toast').textContent(), /本地保存失败/);
     await denied.close();
+
+    // WEFT closes its mobile menu after selection. Reopen it before reaching
+    // the fifth option, preserving the author's focus-return behavior.
+    await page.locator('.weft-theme-menu').focus();
+    await page.keyboard.press('Enter');
+    await page.locator('[data-theme-choice=weft]').focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.themeChoice), 'form');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.getAttribute('html', 'data-theme'), 'form');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'form-quick');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('text-link')), true);
+    await page.locator('[data-theme-choice=weft]').click();
 
     // Final human-review set: both original themes and every WEFT course group.
     const visual = await context.newPage();
