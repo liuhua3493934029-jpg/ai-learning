@@ -248,7 +248,7 @@
       *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
-  <link rel="stylesheet" href="space.css">
+  <link rel="stylesheet" href="space.css?v=course-orbit-1">
   <link rel="stylesheet" href="weft.css">
   <link rel="stylesheet" href="terrain.css">
   <style id="form-isolation">.form-hero,.form-route,.form-library-opening,.form-quick,.form-cover-note,.course-art,.course-page-fold,.course-pager,.course-stage,.form-entry-overlay{display:none}.course-book{display:contents}</style>
@@ -256,9 +256,8 @@
   <link rel="stylesheet" href="form-performance.css?v=five-theme-q19-1" data-form-styles>
 </head>
 <body>
-<canvas class="space-canvas" id="space-canvas" aria-hidden="true"></canvas>
+<div class="space-sky" aria-hidden="true"><canvas class="space-canvas" id="space-canvas"></canvas></div>
 <div class="terrain-frame" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-<nav class="space-meter" aria-label="星际旅程章节"><a href="#space-1" aria-label="第一幕：深空苏醒">01</a><a href="#space-2" aria-label="第二幕：轨道穿行">02</a><a href="#space-3" aria-label="第三幕：行星近景">03</a><a href="#space-4" aria-label="第四幕：星云跃迁">04</a><a href="#space-end" aria-label="第五幕：探索终点">05</a></nav>
 <div class="weft-position" aria-hidden="true"><span>WEFT / 织理</span><i></i><b></b></div>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5h6a3 3 0 0 1 3 3v13a4 4 0 0 0-4-2H4zM13 8a3.5 3.5 0 0 1 3.5-3.5H21v14h-4a4 4 0 0 0-4 2"/></symbol>
@@ -304,13 +303,7 @@
       <div class="form-colophon" id="form-colophon"><span>Learning, in the making.</span><span>观察 / 理解 / 实践</span><a href="#learning-library">浏览学习目录 ↓</a></div>
     </section>
 
-    <div class="space-story">
-      <section class="space-act" id="space-1"><div class="space-copy"><div class="space-overline">01 / THE AWAKENING</div><h2 class="space-title">在未知之中，<br><em>找到引力。</em></h2><p class="space-text">知识像遥远的星光。每一次靠近，<br>都让未曾抵达的世界，渐渐清晰。</p><a class="space-link" href="#space-end">回到我的学习轨道 <span>↗</span></a><div class="space-index">SCROLL TO EXPLORE &nbsp; ↓</div></div></section>
-      <section class="space-act" id="space-2"><div class="space-copy"><div class="space-overline">02 / ORBITAL PASSAGE</div><h2 class="space-title">离开熟悉的<br><em>运行轨道。</em></h2><p class="space-text">从一次工具调用，到一套完整工作流。<br>每一个小小的实践，都在拓宽探索的边界。</p><div class="space-index">SKILLS → SPEC → COLLABORATION</div></div></section>
-      <section class="space-act" id="space-3"><div class="space-copy"><div class="space-overline">03 / THE CLOSE ENCOUNTER</div><h2 class="space-title">靠近，<br>才看见<em>细节。</em></h2><p class="space-text">真正的理解，发生在亲手构建之后。<br>观察，验证，修正。让想法拥有真实的形状。</p><div class="space-index">BUILD · REVIEW · UNDERSTAND</div></div></section>
-      <section class="space-act" id="space-4"><div class="space-copy"><div class="space-overline">04 / THROUGH THE NEBULA</div><h2 class="space-title">穿过迷雾，<br><em>连接新的可能。</em></h2><p class="space-text">让工具彼此连接，让经验逐渐积累。<br>那些零散的光点，终将成为自己的星图。</p><div class="space-index">MCP → AGENTS → EVALUATION</div></div></section>
-    </div>
-    <div class="intro" id="space-end"><div class="intro-body"><p class="eyebrow">A LITTLE LEARNING, EVERY DAY</p><h1>AI 工作流学习手记</h1><p class="intro-copy">一条精简、有序的学习路线。少一点重复观看，多一点动手实践。</p></div><span class="intro-aside">慢慢学，认真做。</span><figure class="terrain-map" aria-hidden="true"><canvas id="terrain-canvas"></canvas><div class="terrain-scale"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div><div class="terrain-pin" id="terrain-pin"><span></span><b id="terrain-pin-label">当前海拔</b></div><figcaption class="terrain-caption"><span>学习地形 · CONTOUR SURVEY</span><span id="terrain-legend">已学 30 / 100</span></figcaption></figure></div>
+    <div class="intro" id="space-end"><div class="intro-body"><p class="eyebrow">A LITTLE LEARNING, EVERY DAY</p><h1>AI 工作流<span class="space-title-break">学习手记</span></h1><p class="intro-copy">一条精简、有序的学习路线。少一点重复观看，多一点动手实践。</p><div class="space-story" id="space-1"><a class="space-link" href="#learning-library">浏览课程 <span aria-hidden="true">↓</span></a><span class="space-gesture">纵向滑动切换课程</span></div></div><span class="intro-aside">慢慢学，认真做。</span><figure class="terrain-map" aria-hidden="true"><canvas id="terrain-canvas"></canvas><div class="terrain-scale"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div><div class="terrain-pin" id="terrain-pin"><span></span><b id="terrain-pin-label">当前海拔</b></div><figcaption class="terrain-caption"><span>学习地形 · CONTOUR SURVEY</span><span id="terrain-legend">已学 30 / 100</span></figcaption></figure></div>
     <div class="dashboard" aria-label="学习概览">
       <section class="continue-card" aria-labelledby="next">
         <p class="continue-top"><svg aria-hidden="true"><use href="#i-path"/></svg><span id="continue-label">接着上次，继续向前</span></p>
@@ -337,7 +330,11 @@
         <button class="filter" data-tab="archive" aria-pressed="false"><svg aria-hidden="true"><use href="#i-archive"/></svg><span>去重归档</span><span class="filter-count">4</span></button>
         <button class="filter" data-tab="skipped" aria-pressed="false"><svg aria-hidden="true"><use href="#i-skip"/></svg><span>已跳过</span><span class="filter-count">2</span></button>
         <button class="filter" data-tab="all" aria-pressed="false"><svg aria-hidden="true"><use href="#i-grid"/></svg><span>全部课程</span><span class="filter-count">22</span></button>
-      </nav><div class="sidebar-note"><svg aria-hidden="true"><use href="#i-leaf"/></svg><p><strong>把时间留给真正想学的。</strong><br>仅主线课程计入完成率。<br>选修与归档，按需探索。</p></div></aside>
+      </nav><div class="space-course-nav" role="group" aria-label="切换课程">
+        <span class="space-course-position">课程 <b id="space-course-position"></b></span>
+        <button id="space-prev" type="button" aria-label="上一课" title="上一课" aria-disabled="true"><span aria-hidden="true">↑</span></button>
+        <button id="space-next" type="button" aria-label="下一课" title="下一课"><span aria-hidden="true">↓</span></button>
+      </div><div class="sidebar-note"><svg aria-hidden="true"><use href="#i-leaf"/></svg><p><strong>把时间留给真正想学的。</strong><br>仅主线课程计入完成率。<br>选修与归档，按需探索。</p></div></aside>
       <div class="form-library-opening" aria-labelledby="form-library-title"><div><p class="form-kicker">01 / THE PRACTICE</p><h2 id="form-library-title">把看过的，变成做过的。</h2></div><p>从一项工具，到一套自己的工作流。<br>认真学，然后亲手做。</p></div>
       <div id="courses"></div>
     </div>
@@ -564,7 +561,7 @@ document.getElementById('file').onchange = async event => {
 render();
 
 </script>
-<script src="space.js?v=five-theme-q19-1"></script>
+<script src="space.js?v=course-orbit-1"></script>
   <script src="terrain.js"></script>
   <script src="weft.js"></script>
 <script src="form.js?v=five-theme-q19-1"></script>

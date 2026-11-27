@@ -24,12 +24,29 @@ const root = path.resolve(__dirname, '..');
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
-      window.testGraphics = {draws: 0, textures: 0, framebuffer: null};
+      window.testGraphics = {draws: 0, textures: 0, framebuffer: null, journey: -1, drawnAt: 0};
       const prototype = WebGLRenderingContext.prototype;
       const draw = prototype.drawArrays, texture = prototype.createTexture, bind = prototype.bindFramebuffer;
-      prototype.drawArrays = function(...args) { if (!testGraphics.framebuffer) testGraphics.draws++; return draw.apply(this, args); };
+      const locate = prototype.getUniformLocation, uniform = prototype.uniform1f;
+      const journeys = new WeakSet();
+      prototype.drawArrays = function(...args) {
+        if (!testGraphics.framebuffer) {
+          testGraphics.draws++;
+          testGraphics.drawnAt = performance.now();
+        }
+        return draw.apply(this, args);
+      };
       prototype.createTexture = function(...args) { testGraphics.textures++; return texture.apply(this, args); };
       prototype.bindFramebuffer = function(target, value) { testGraphics.framebuffer = value; return bind.call(this, target, value); };
+      prototype.getUniformLocation = function(program, name) {
+        const location = locate.call(this, program, name);
+        if (name === 'journey' && location) journeys.add(location);
+        return location;
+      };
+      prototype.uniform1f = function(location, value) {
+        if (journeys.has(location)) testGraphics.journey = value;
+        return uniform.call(this, location, value);
+      };
     });
     const url = `http://127.0.0.1:${server.address().port}`;
     await page.goto(url);
@@ -72,7 +89,7 @@ const root = path.resolve(__dirname, '..');
     assert.equal(await page.locator('#pct').textContent(), '40%');
     await importProgress('{invalid');
     assert.equal(await page.locator('#pct').textContent(), '40%');
-    // Entering from the top opens the cinematic prologue, not the end of the story.
+    // The cover and library are usable immediately, with or without the renderer.
     await page.evaluate(() => scrollTo({top:0, behavior:'instant'}));
     await page.locator('[data-theme-choice=space]').click();
     assert.equal(await page.evaluate(() => scrollY), 0);
@@ -83,6 +100,40 @@ const root = path.resolve(__dirname, '..');
     await page.waitForFunction(() => document.documentElement.dataset.spaceReady === 'true');
     const resources = await page.evaluate(() => testGraphics.textures);
     assert.ok(resources > 0);
+    await page.locator('.space-link').click();
+    assert.equal(new URL(page.url()).hash, '#learning-library');
+    const courseAnchors = await page.locator('#courses .card').evaluateAll(cards => cards.map(card => {
+      const rect = card.getBoundingClientRect();
+      return scrollY + rect.top + rect.height / 2 - innerHeight * .5;
+    }));
+    await page.evaluate(top => scrollTo({top, behavior:'instant'}), courseAnchors[0]);
+    await page.waitForFunction(() => Math.abs(testGraphics.journey - 1) < .01);
+    await page.mouse.move(1024, 520);
+    await page.mouse.wheel(0, Math.round((courseAnchors[1] - courseAnchors[0]) * .39));
+    await page.waitForFunction(() => testGraphics.journey > 1.35 && testGraphics.journey < 1.45);
+    assert.equal(await page.locator('#space-course-position').textContent(), '01 / 10');
+    const halfway = await page.locator('#courses .card').evaluateAll(cards => cards.slice(0, 2).map(card => ({
+      lift: parseFloat(card.style.getPropertyValue('--space-course-lift')),
+      opacity: parseFloat(card.style.getPropertyValue('--space-course-visibility'))
+    })));
+    assert.ok(halfway[0].lift < 0 && halfway[1].lift > 0 && halfway.every(card => card.opacity < 1),
+      'both course titles transition at the same partial scroll position as the sky');
+
+    await page.locator('#space-next').evaluate(button => {
+      button.click();
+      button.click();
+      button.click();
+    });
+    await page.waitForFunction(() => Math.abs(testGraphics.journey - 4) < .01);
+    assert.equal(await page.locator('#space-course-position').textContent(), '04 / 10');
+    assert.equal(await page.locator('#courses [aria-current=true]').getAttribute('data-course-id'), 'old-5');
+    await page.locator('#space-prev').click();
+    await page.waitForFunction(() => Math.abs(testGraphics.journey - 3) < .01);
+    await page.waitForFunction(() => performance.now() - testGraphics.drawnAt > 175, null, {timeout:4000});
+    const idleDraws = await page.evaluate(() => testGraphics.draws);
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => testGraphics.draws), idleDraws, 'reading at rest does not redraw the sky');
+
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.waitForTimeout(250);
     const staticDraws = await page.evaluate(() => testGraphics.draws);
@@ -123,8 +174,31 @@ const root = path.resolve(__dirname, '..');
       localStorage.setItem('ai_learning_visual_theme', 'space');
     });
     await unavailable.goto(url);
-    assert.equal(await unavailable.getAttribute('html','data-renderer'), 'fallback');
-    assert.equal(await unavailable.locator('#pct').textContent(), '30%');
+    await unavailable.waitForFunction(() => document.documentElement.dataset.renderer === 'fallback');
+    await unavailable.locator('.space-link').click();
+    await unavailable.locator('#space-next').click();
+    await unavailable.waitForFunction(() => document.getElementById('space-course-position').textContent === '02 / 10');
+    await unavailable.locator('[data-course-id=old-5] [data-action=toggle]').click();
+    assert.equal(await unavailable.locator('#pct').textContent(), '40%');
+    await unavailable.close();
+
+    const touchContext = await browser.newContext({viewport:{width:390, height:844}, isMobile:true, hasTouch:true});
+    const touch = await touchContext.newPage();
+    touch.on('pageerror', error => errors.push(error.message));
+    await touch.goto(url + '?theme=space');
+    await touch.locator('.space-link').tap();
+    const start = await touch.evaluate(() => scrollY);
+    const touchSession = await touchContext.newCDPSession(touch);
+    const finger = (type, y) => touchSession.send('Input.dispatchTouchEvent', {
+      type, touchPoints: y === undefined ? [] : [{x:185, y}]
+    });
+    await finger('touchStart', 690);
+    for (const y of [650, 600, 520, 440, 350, 270, 185]) await finger('touchMove', y);
+    await finger('touchEnd');
+    await touch.waitForFunction(top => scrollY > top + 280, start);
+    await touch.waitForFunction(() => document.getElementById('space-course-position').textContent !== '01 / 10');
+    assert.equal(await touch.locator('#courses .card').count(), 10);
+    await touchContext.close();
 
     // Third theme: the contour survey must switch, persist, redraw and fit every width.
     await page.setViewportSize({width: 1280, height: 844});
@@ -180,7 +254,7 @@ const root = path.resolve(__dirname, '..');
     assert.equal(await page.locator('#terrain-pin').isVisible(), true);
     assert.match(await page.locator('#terrain-pin-label').textContent(), /山脚/);
     assert.deepEqual(errors, []);
-    console.log('PASS: courses, progress, v1 migration, backup round trip, invalid imports, persistent themes, reading position, graphics resource reuse, reduced motion, responsive layout, three-theme switching, contour redraw and WebGL fallback/recovery.');
+    console.log('PASS: course swipe and wheel input, shared scroll transitions, rapid navigation, idle drawing, progress, migration, backups, theme persistence, reading anchors, responsive layout and WebGL fallback/recovery.');
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));
