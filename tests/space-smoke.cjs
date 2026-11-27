@@ -24,18 +24,26 @@ const root = path.resolve(__dirname, '..');
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
-      window.testGraphics = {draws: 0, textures: 0, framebuffer: null, journey: -1, drawnAt: 0, eye: []};
+      window.testGraphics = {draws: 0, textures: 0, framebuffer: null, journey: -1, eye: [], ambience: 0, scenery: 0,
+        wake: 0, peakWake: 0, cruiseFrames: 0};
       const prototype = WebGLRenderingContext.prototype;
       const draw = prototype.drawArrays, texture = prototype.createTexture, bind = prototype.bindFramebuffer;
       const locate = prototype.getUniformLocation, uniform = prototype.uniform1f, vector = prototype.uniform3fv;
-      const journeys = new WeakSet();
-      const cameras = new WeakSet();
+      const elements = prototype.drawElements, use = prototype.useProgram;
+      const journeys = new WeakSet(), cameras = new WeakSet(), timers = new WeakSet(), scenery = new WeakSet();
+      const trails = new WeakSet();
+      let currentProgram;
       prototype.drawArrays = function(...args) {
-        if (!testGraphics.framebuffer) {
-          testGraphics.draws++;
-          testGraphics.drawnAt = performance.now();
-        }
+        if (!testGraphics.framebuffer) testGraphics.draws++;
         return draw.apply(this, args);
+      };
+      prototype.drawElements = function(...args) {
+        if (scenery.has(currentProgram)) testGraphics.scenery = args[1];
+        return elements.apply(this, args);
+      };
+      prototype.useProgram = function(program) {
+        currentProgram = program;
+        return use.call(this, program);
       };
       prototype.createTexture = function(...args) { testGraphics.textures++; return texture.apply(this, args); };
       prototype.bindFramebuffer = function(target, value) { testGraphics.framebuffer = value; return bind.call(this, target, value); };
@@ -43,14 +51,25 @@ const root = path.resolve(__dirname, '..');
         const location = locate.call(this, program, name);
         if (name === 'journey' && location) journeys.add(location);
         if (name === 'cameraPosition' && location) cameras.add(location);
+        if (name === 'ambience' && location) timers.add(location);
+        if (name === 'presence' && location) scenery.add(program);
+        if (name === 'trailTravel' && location) trails.add(location);
         return location;
       };
       prototype.uniform1f = function(location, value) {
-        if (journeys.has(location)) testGraphics.journey = value;
+        if (journeys.has(location)) {
+          testGraphics.journey = value;
+          if (value > .15 && value < .86) testGraphics.cruiseFrames++;
+        }
+        if (timers.has(location)) testGraphics.ambience = value;
         return uniform.call(this, location, value);
       };
       prototype.uniform3fv = function(location, value) {
         if (cameras.has(location)) testGraphics.eye = Array.from(value);
+        if (trails.has(location)) {
+          testGraphics.wake = Math.hypot(...value);
+          testGraphics.peakWake = Math.max(testGraphics.peakWake, testGraphics.wake);
+        }
         return vector.call(this, location, value);
       };
     });
@@ -119,8 +138,10 @@ const root = path.resolve(__dirname, '..');
     const leg = courseAnchors[1] - courseAnchors[0];
     assert.ok(leg > 900 * 1.26, 'a vertical gesture traverses a longer interplanetary leg');
     const wheelDistance = Math.round(leg * .39);
+    const wheelStop = wheelDistance / leg;
+    const waitAt = target => page.waitForFunction(value => Math.abs(testGraphics.journey - value) < .00002, target);
     await page.mouse.wheel(0, wheelDistance);
-    await page.waitForFunction(() => testGraphics.journey > .35 && testGraphics.journey < .45);
+    await waitAt(wheelStop);
     assert.equal(await page.locator('#space-course-position').textContent(), '01 / 10');
     const eyeInFlight = await page.evaluate(() => testGraphics.eye);
     assert.ok(eyeInFlight[2] - eyeAtDeparture[2] > 26 && Math.abs(eyeInFlight[0] - eyeAtDeparture[0]) > 3,
@@ -128,27 +149,60 @@ const root = path.resolve(__dirname, '..');
     assert.equal(await page.locator('#space-flight-stage').textContent(), '深空巡航');
     assert.equal(await page.locator('#space-flight-leg').textContent(), '01 → 02');
     assert.equal(await page.locator('#courses [aria-current=true]').count(), 0);
+    const belt = await page.evaluate(() => testGraphics.scenery);
+    assert.ok(belt > 1500, 'the asteroid belt is drawn in real 3D during the flight');
     for (const id of ['old-1', 'old-2']) {
       assert.equal(await page.locator(`[data-course-id=${id}] h3`).evaluate(title => getComputedStyle(title).opacity), '0',
         'course text waits while the camera is cruising');
     }
     await page.mouse.wheel(0, -wheelDistance);
-    await page.waitForFunction(() => testGraphics.journey < .015);
+    await waitAt(0);
     assert.deepEqual(await page.evaluate(() => testGraphics.eye), eyeAtDeparture, 'reversing the wheel retraces world position');
+    await page.evaluate(() => { testGraphics.cruiseFrames = 0; });
+    await page.mouse.wheel(0, Math.round(leg));
+    await waitAt(Math.round(leg) / leg);
+    assert.ok((await page.evaluate(() => testGraphics.cruiseFrames)) >= 3,
+      'a sharp full-leg wheel impulse still travels through several camera poses');
+    await page.mouse.wheel(0, -Math.round(leg));
+    await waitAt(0);
 
     await page.locator('#space-next').click();
     await page.waitForFunction(() => testGraphics.journey > .12 && testGraphics.journey < .8);
     await page.mouse.move(1024, 520);
     await page.mouse.wheel(0, -Math.ceil(leg));
-    await page.waitForFunction(() => testGraphics.journey < .015);
+    await waitAt(0);
     await page.waitForTimeout(250);
     assert.equal(await page.evaluate(() => scrollY), 0, 'wheel input cancels an in-progress button flight');
 
     await page.mouse.wheel(0, wheelDistance);
-    await page.waitForFunction(() => testGraphics.journey > .35 && testGraphics.journey < .45);
+    await waitAt(wheelStop);
     assert.deepEqual(await page.evaluate(() => testGraphics.eye), eyeInFlight);
 
-    const seek = phase => page.evaluate(top => scrollTo({top, behavior: 'instant'}), courseAnchors[0] + leg * phase);
+    const seek = progress => {
+      const from = Math.floor(progress);
+      const start = courseAnchors[from], end = courseAnchors[from + 1];
+      return page.evaluate(top => scrollTo({top, behavior: 'instant'}), start + (end - start) * (progress % 1));
+    };
+    const travel = Math.round(leg * .024);
+    const cruiseEnd = (wheelDistance + travel * 6) / leg;
+    async function resetWake() {
+      await seek(wheelStop);
+      await waitAt(wheelStop);
+      await page.waitForFunction(() => testGraphics.wake === 0);
+      await page.evaluate(() => { testGraphics.peakWake = 0; });
+    }
+    await resetWake();
+    for (let i = 0; i < 6; i++) {
+      await page.mouse.wheel(0, travel);
+      await page.waitForTimeout(100);
+    }
+    await waitAt(cruiseEnd);
+    const slowWake = await page.evaluate(() => testGraphics.peakWake);
+    await resetWake();
+    await page.mouse.wheel(0, travel * 6);
+    await waitAt(cruiseEnd);
+    assert.ok(await page.evaluate(slow => testGraphics.peakWake > slow + .35, slowWake),
+      'one fast wheel gesture produces a stronger flight wake than the same travel at a measured pace');
     await seek(.80);
     await page.waitForFunction(() => testGraphics.journey > .79 && testGraphics.journey < .81);
     assert.equal(await page.locator('#space-flight-stage').textContent(), '进近');
@@ -159,8 +213,12 @@ const root = path.resolve(__dirname, '..');
     assert.ok(await page.locator('[data-course-id=old-2] h3').evaluate(title => {
       return Number(getComputedStyle(title).opacity) > .96 && title.getBoundingClientRect().top > 135;
     }), 'the destination title resolves inside the reading area near docking');
-    await seek(.39);
-    await page.waitForFunction(() => testGraphics.journey > .35 && testGraphics.journey < .45);
+    await seek(1.53);
+    await page.waitForFunction(() => testGraphics.journey > 1.51 && testGraphics.journey < 1.55);
+    const station = await page.evaluate(() => testGraphics.scenery);
+    assert.ok(station > 1000 && station !== belt, 'the next leg has a different 3D scene');
+    await seek(wheelStop);
+    await waitAt(wheelStop);
     assert.equal(await page.locator('#space-flight-leg').textContent(), '02 → 01');
 
     await page.locator('#space-next').evaluate(button => {
@@ -177,10 +235,10 @@ const root = path.resolve(__dirname, '..');
     await page.waitForFunction(() => document.getElementById('space-route').max === '5');
     await page.locator('#space-resume').click();
     await page.waitForFunction(() => document.querySelector('#courses [aria-current=true]')?.dataset.courseId === 'old-5');
-    await page.waitForFunction(() => performance.now() - testGraphics.drawnAt > 175, null, {timeout:4000});
-    const idleDraws = await page.evaluate(() => testGraphics.draws);
-    await page.waitForTimeout(150);
-    assert.equal(await page.evaluate(() => testGraphics.draws), idleDraws, 'reading at rest does not redraw the sky');
+    await waitAt(3);
+    const docked = await page.evaluate(() => ({eye: testGraphics.eye, time: testGraphics.ambience}));
+    await page.waitForFunction(time => testGraphics.ambience > time + .16, docked.time);
+    assert.deepEqual(await page.evaluate(() => testGraphics.eye), docked.eye, 'ambient motion keeps the docked camera and course steady');
 
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.waitForTimeout(250);
