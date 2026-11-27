@@ -26,7 +26,7 @@ const root = path.resolve(__dirname, '..');
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
       window.testGraphics = {draws: 0, textures: 0, framebuffer: null, journey: -1, eye: [], ambience: 0, scenery: 0,
-        wake: 0, peakWake: 0, cruiseFrames: 0, localEye: [], vistaTriangles: 0, arrivalTexture: '', air: []};
+        wake: 0, peakWake: 0, cruiseFrames: 0, localEye: [], vistaTriangles: 0, arrivalTexture: '', air: [], walkers: []};
       const prototype = WebGLRenderingContext.prototype;
       const draw = prototype.drawArrays, texture = prototype.createTexture, bind = prototype.bindFramebuffer;
       const locate = prototype.getUniformLocation, uniform = prototype.uniform1f, vector = prototype.uniform3fv;
@@ -34,7 +34,7 @@ const root = path.resolve(__dirname, '..');
       const elements = prototype.drawElements, use = prototype.useProgram;
       const journeys = new WeakSet(), cameras = new WeakSet(), timers = new WeakSet(), scenery = new WeakSet();
       const trails = new WeakSet(), viewpoints = new WeakSet(), vistas = new WeakSet(), entries = new WeakSet();
-      const viewBasis = new WeakSet();
+      const viewBasis = new WeakSet(), walkerOrigins = new WeakSet();
       let currentProgram;
       prototype.drawArrays = function(...args) {
         if (!testGraphics.framebuffer) testGraphics.draws++;
@@ -64,6 +64,7 @@ const root = path.resolve(__dirname, '..');
         if (name === 'trailTravel' && location) trails.add(location);
         if (name === 'siteEye' && location) viewpoints.add(location);
         if (name === 'entry' && location) entries.add(location);
+        if (name === 'walkerOrigin' && location) walkerOrigins.add(location);
         if (name === 'viewBasis' && location) viewBasis.add(location);
         if (name === 'roomMap' && location) vistas.add(program);
         return location;
@@ -72,6 +73,7 @@ const root = path.resolve(__dirname, '..');
         if (journeys.has(location)) {
           testGraphics.journey = value;
           testGraphics.vistaTriangles = 0;
+          testGraphics.walkers = [];
           if (value > .15 && value < .86) testGraphics.cruiseFrames++;
         }
         if (timers.has(location)) testGraphics.ambience = value;
@@ -80,6 +82,7 @@ const root = path.resolve(__dirname, '..');
       prototype.uniform3fv = function(location, value) {
         if (cameras.has(location)) testGraphics.eye = Array.from(value);
         if (viewpoints.has(location)) testGraphics.localEye = Array.from(value);
+        if (walkerOrigins.has(location)) testGraphics.walkers.push(Array.from(value));
         if (trails.has(location)) {
           testGraphics.wake = Math.hypot(...value);
           testGraphics.peakWake = Math.max(testGraphics.peakWake, testGraphics.wake);
@@ -256,13 +259,26 @@ const root = path.resolve(__dirname, '..');
       await seek(phase);
       await page.waitForFunction(value => Math.abs(testGraphics.air[0] - value) < .002,phase);
     };
+    const readScene = () => page.locator('#space-canvas').evaluate(canvas=>{
+      const gl=canvas.getContext('webgl'), pixel=new Uint8Array(4), samples=[];
+      for (const u of [.045,.19,.34,.50,.66,.81,.955]) for (const v of [.045,.19,.34,.50,.66,.81,.955]) {
+        gl.readPixels(Math.floor(u*gl.drawingBufferWidth),Math.floor(v*gl.drawingBufferHeight),
+          1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+        samples.push(Array.from(pixel.slice(0,3)));
+      }
+      return samples;
+    });
     await airAt(1.521);
     assert.equal(await page.locator('#space-flight-stage').textContent(), '进入大气层');
-    assert.ok(await page.evaluate(() => testGraphics.air[2] > 17), 'the approach starts above both cloud decks');
+    assert.ok(await page.evaluate(() => testGraphics.air[2] > 17 && testGraphics.air[1] === 0),
+      'the planet is visible before any nearby cloud is drawn');
     await airAt(1.638);
     const betweenDecks = await page.evaluate(() => testGraphics.air[2]);
-    assert.ok(betweenDecks < 12.4 && betweenDecks > 9.0, 'the camera crosses the lower cloud deck in three-dimensional space');
+    assert.ok(betweenDecks < 12.4 && betweenDecks > 9.0, 'the camera descends through the cloud bank in three-dimensional space');
     assert.equal(await page.locator('#space-flight-stage').textContent(), '穿过云层');
+    await airAt(1.644);
+    assert.ok((await readScene()).every(rgb=>Math.min(...rgb)>=215),
+      'cloud covers the whole view while the camera is inside the bank');
     await airAt(1.718);
     const firstSurvey = await page.evaluate(() => ({eye:testGraphics.eye,height:testGraphics.air[2]}));
     assert.ok(firstSurvey.height < 9 && firstSurvey.height > 7, 'the camera clears the clouds at survey altitude');
@@ -273,6 +289,8 @@ const root = path.resolve(__dirname, '..');
       Math.hypot(...firstSurvey.eye.map((axis,i)=>axis-lastSurvey.eye[i]))>1.2,
       'the camera surveys the town laterally before descending');
     assert.equal(await page.locator('#space-flight-stage').textContent(), '高空俯瞰山谷');
+    assert.ok((await readScene()).filter(([r,g,b])=>g>r+6 && g>b+6).length>=4,
+      'the terrain is visible beneath the separately indexed clouds');
     await page.mouse.wheel(0,-Math.round((courseAnchors[2]-courseAnchors[1])*.13));
     await page.waitForFunction(() => Math.abs(testGraphics.journey-1.65)<.004);
     assert.equal(await page.locator('#space-flight-stage').textContent(), '从云海升起');
@@ -280,7 +298,7 @@ const root = path.resolve(__dirname, '..');
     assert.ok(Math.abs((await page.evaluate(() => testGraphics.air[2])) - betweenDecks) < .16,
       'the same atmosphere can be retraced in reverse');
     const note = page.locator('[data-course-id=old-3] .space-transmission');
-    for (const [position,stage] of [[1.812,'锁定观测屋'],[1.874,'降向观测屋'],[1.934,'穿过侧窗'],[1.963,'进入书房']]) {
+    for (const [position,stage] of [[1.812,'锁定观测屋'],[1.854,'降向观测屋'],[1.934,'穿过侧窗'],[1.963,'进入书房']]) {
       await seek(position);
       await page.waitForFunction(value => Math.abs(testGraphics.journey-value) < .003,position);
       assert.equal(await page.locator('#space-flight-stage').textContent(),stage);
@@ -288,6 +306,13 @@ const root = path.resolve(__dirname, '..');
       const triangles = stage === '进入书房' ? 1500 : 15000;
       assert.ok(await page.evaluate(count => testGraphics.scenery > count && !testGraphics.vistaTriangles,triangles),
         'the town, window and room are parts of the same modeled site');
+      if (stage === '降向观测屋') {
+        await page.waitForFunction(() => testGraphics.walkers.length>=2);
+        const pedestrians=await page.evaluate(()=>testGraphics.walkers);
+        await page.waitForFunction(before=>Math.abs(testGraphics.journey-1.854)<.002 &&
+          testGraphics.walkers.some((position,i)=>before[i] &&
+            Math.hypot(...position.map((value,j)=>value-before[i][j]))>.025),pedestrians);
+      }
     }
     const roomGaze = await page.evaluate(() => testGraphics.gaze);
     await seek(2);

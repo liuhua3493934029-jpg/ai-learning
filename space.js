@@ -165,7 +165,7 @@
     varying vec3 direction;
     uniform sampler2D nebulaMap;
     uniform vec3 cameraPosition, veilCenter, veilTint, skyMist;
-    uniform float journey, cruise, ambience, daylight;
+    uniform float journey, cruise, ambience, daylight, storySky;
     void main() {
       vec2 drift=vec2(sin(ambience*.16),cos(ambience*.13)-1.)*.0045;
       vec3 ray=direction+vec3(drift-cameraPosition.xy*.00021,0.);
@@ -188,7 +188,9 @@
         float afterglow=exp(-abs(horizon+.045)*4.6);
         float sun=max(0.,dot(line,normalize(vec3(-.62,.31,.71))));
         vec3 zenith=mix(vec3(.28,.43,.70),skyMist,.32);
-        vec3 afternoon=mix(zenith,vec3(.81,.70,.78),afterglow*.92);
+        zenith=mix(zenith,vec3(.32,.56,.85),storySky);
+        vec3 horizonColor=mix(vec3(.81,.70,.78),vec3(.89,.89,.98),storySky);
+        vec3 afternoon=mix(zenith,horizonColor,afterglow*.92);
         afternoon+=vec3(.32,.12,.08)*pow(sun,13.);
         color=mix(color,afternoon,daylight);
       }
@@ -230,87 +232,60 @@
       gl_FragColor=vec4(texture2D(roomMap,artUv).rgb,frame*vistaOpacity);
     }`;
 
-  // Each cloud deck has a depth. Short ray segments sample the bank before,
-  // during and after entry, in planet coordinates shared by both flight directions.
+  // Trace through a compact bank of rounded, overlapping puffs. The brief
+  // whiteout comes from cloud depth in every direction around the camera.
   const entryFragment = `
     precision highp float;
     varying vec3 direction;
-    uniform sampler2D noiseMap;
-    uniform vec3 cameraPosition, siteMist, groundNormal;
-    uniform vec4 earth, entry;
-    vec2 crossing(vec3 eye, vec3 ray, float radius) {
-      float b=dot(eye,ray);
-      float square=b*b+radius*radius-dot(eye,eye);
-      if (square<0.) return vec2(-1.);
-      float delta=sqrt(square);
-      return vec2(-b-delta,-b+delta);
-    }
-    float cloudNoise(vec2 p) {
-      vec2 f=fract(p);
-      f=f*f*(3.-2.*f);
-      return texture2D(noiseMap,(floor(p)+f+.5)/256.).r;
-    }
-    float clouds(vec3 eye, vec3 ray, vec2 heights, float ground, vec2 drift) {
-      vec2 top=crossing(eye,ray,earth.w+heights.y);
-      float start=max(0.,top.x), end=min(ground,top.y);
-      if (end <= start) return 0.;
-      vec2 base=crossing(eye,ray,earth.w+heights.x);
-      if (base.y > start) {
-        if (base.x > start) end=min(end,base.x);
-        else start=base.y;
-      }
-      float width=clamp(end-start,0.,15.);
-      if (width < .002) return 0.;
-      float density=0.;
-      for (int i=0;i<3;i++) {
-        vec3 p=eye+ray*(start+width*(float(i)+.5)/3.);
-        float altitude=(length(p)-earth.w-heights.x)/(heights.y-heights.x);
-        float volume=smoothstep(0.,.30,altitude)*(1.-smoothstep(.66,1.,altitude));
-        vec2 uv=(p.xz+vec2(.55,-.45)*p.y)*.35+drift;
-        float billow=cloudNoise(uv);
-        float detail=cloudNoise(uv*2.65+vec2(13.5,7.3));
-        density+=volume*smoothstep(.31,.72,billow*.76+detail*.24);
-      }
-      return (1.-exp(-density*width*.265))*(1.-smoothstep(26.,58.,start));
-    }
+    uniform mat3 cloudBasis;
+    uniform vec3 cloudEye;
+    uniform vec4 puffs[8], entry;
+
     void main() {
-      vec3 ray=normalize(direction), eye=cameraPosition-earth.xyz;
-      float height=length(eye)-earth.w;
-      float ground=crossing(eye,ray,earth.w).x;
-      if(ground<0.) ground=90.;
-      // The nearby inhabited terrain sits above the sphere. Stop below the local
-      // horizon so cloud on the far side cannot be painted over the town.
-      float slope=dot(ray,groundNormal);
-      float above=dot(eye,groundNormal)-(earth.w+.44);
-      if (above > 0. && slope < -.002) ground=min(ground,above/-slope);
-      vec2 air=crossing(eye,ray,earth.w+20.0);
-      float span=max(0.,min(ground,air.y)-max(0.,air.x));
-      float horizon=1.-abs(dot(ray,normalize(eye)));
-      float thickness=(1.-exp(-span*.062))*(.28+horizon*.34);
-      float upper=clouds(eye,ray,vec2(12.4,16.85),ground,vec2(entry.w*.072,11.12));
-      float lower=clouds(eye,ray,vec2(9.0,13.03),ground,vec2(7.37,-entry.w*.096));
-      float skyline=smoothstep(-.34,.065,slope);
-      upper*=mix(smoothstep(10.8,12.9,height),1.,skyline);
-      lower*=mix(smoothstep(8.,9.5,height),1.,skyline);
-      float covered=upper+lower*(1.-upper);
-      float heatBand=(height-17.8)*.36;
-      float heat=exp(-heatBand*heatBand)*horizon*horizon*(.17+entry.y*.19);
-      float clearing=1.-smoothstep(5.4,8.95,height);
-      float airAlpha=thickness*(.21-clearing*.135)+heat;
-      float alpha=clamp(covered*.92+airAlpha*(1.-covered),0.,.89)*entry.x;
-      vec3 airColor=mix(siteMist,vec3(.61,.70,.96),.40+thickness*.32);
-      vec3 lit=mix(vec3(.77,.82,.99),vec3(1.,.92,.90),smoothstep(-.8,.38,-ray.x));
-      vec3 lowerLit=mix(vec3(.69,.76,.92),lit,.62+lower*.31);
-      vec3 cloudColor=mix(lit,lowerLit,lower/max(.02,upper+lower));
-      vec3 color=mix(airColor,cloudColor,smoothstep(.02,.53,covered));
-      color=mix(color,vec3(1.,.74,.88),heat*.63);
-      gl_FragColor=vec4(color,alpha);
+      if (entry.x < .003) discard;
+      vec3 view=normalize(direction);
+      vec3 ray=vec3(dot(view,cloudBasis[0]),dot(view,cloudBasis[1]),dot(view,cloudBasis[2]));
+      vec3 stretch=vec3(1.38,1.,1.24);
+      vec3 line=ray/stretch;
+      float a=dot(line,line);
+      float totalDepth=0., totalLight=0.;
+      vec3 tint=vec3(0.);
+      vec3 wind=vec3(.12*sin(entry.w*.12),.10*sin(entry.w*.17),0.);
+      vec3 sun=normalize(vec3(-.34,.81,-.48));
+      for (int i=0;i<8;i++) {
+        vec4 puff=puffs[i];
+        vec3 origin=(cloudEye-puff.xyz-wind)/stretch;
+        float along=dot(origin,line)/a;
+        float radius2=puff.w*puff.w;
+        float miss2=dot(origin,origin)-along*along*a;
+        if (miss2 >= radius2) continue;
+        float span=sqrt(max(0.,(radius2-miss2)/a));
+        float near=max(0.,-along-span), far=-along+span;
+        if (far <= near) continue;
+        float body=sqrt(clamp(1.-miss2/radius2,0.,1.));
+        float optical=(far-near)*(.48+.79*body);
+        vec3 normal=normalize((origin+line*near)/stretch+vec3(.0,.0001,0.));
+        float lit=smoothstep(-.48,.84,dot(normal,sun));
+        vec3 color=mix(vec3(.76,.83,.95),vec3(1.,.99,.966),lit);
+        float inside=1.-smoothstep(.02,.82,length(origin)/puff.w);
+        color=mix(color,vec3(.987,.992,1.),inside);
+        float lightWeight=(1.-exp(-optical))*exp(-near*.18);
+        tint+=color*lightWeight;
+        totalLight+=lightWeight;
+        totalDepth+=optical;
+      }
+      float cover=1.-exp(-totalDepth*(1.+entry.y*.065));
+      if (cover < .002) discard;
+      // Deeper light has scattered enough to lose its individual shadows.
+      vec3 color=mix(tint/max(.0001,totalLight),vec3(.986,.991,1.),smoothstep(4.0,9.0,totalDepth)*.90);
+      gl_FragColor=vec4(color,smoothstep(.0,.998,cover)*entry.x);
     }`;
 
   const sceneryVertex = `
     attribute vec3 position, normal;
     attribute vec4 paint;
     uniform vec3 cameraPosition;
+    uniform float ambience;
     varying vec3 face, surface, ray;
     varying vec4 pigment;
     varying float installation;
@@ -318,7 +293,8 @@
     void main() {
       surface=position;
       face=normal;
-      ray=position-cameraPosition;
+      surface.y+=step(24.5,paint.w)*sin(ambience*.28+position.z*.24)*.053;
+      ray=surface-cameraPosition;
       installation=step(8.,paint.w)*(1.-step(16.,paint.w));
       pigment=vec4(paint.rgb,paint.w-8.*installation);
       gl_Position=project(viewPoint(ray));
@@ -352,7 +328,10 @@
       float kind=pigment.w;
       vec3 bounce=mix(vec3(.24,.36,.63),vec3(.64,.65,.79),.5+.5*n.y);
       vec3 color=pigment.rgb*(.50*bounce+.92*diffuse);
-      if (kind > 19.5) {
+      if (kind > 24.5) {
+        float softLight=smoothstep(-.32,.88,dot(n,normalize(vec3(-.41,.84,-.37))));
+        color=mix(vec3(.79,.85,.96),vec3(1.,.992,.965),softLight)*pigment.rgb;
+      } else if (kind > 19.5) {
         float glaze=relief(surface*11.);
         color=pigment.rgb*(.79+.13*diffuse+.12*glaze)+vec3(.075,.12,.20)*(grazing*.18+pow(glint,26.)*.28);
       } else if (kind > 18.5) {
@@ -411,8 +390,97 @@
       }
       float distanceHaze=smoothstep(38.,93.,length(ray));
       color=mix(color,vec3(.19,.19,.38),distanceHaze*.30);
-      float opacity=kind > 20.5 ? .59+grazing*.21 : 1.;
+      float opacity=kind > 20.5 && kind < 21.5 ? .59+grazing*.21 : 1.;
       gl_FragColor=vec4(color,opacity*visibility*(1.-distanceHaze*.88));
+    }`;
+
+  const walkerVertex = `
+    attribute vec3 position, normal;
+    attribute vec4 paint;
+    uniform mat3 walkerBasis;
+    uniform vec3 walkerOrigin, cameraPosition;
+    uniform float stride;
+    varying vec3 color, lighting;
+    varying float shadow;
+    ${projection}
+    void main() {
+      vec3 point=position, face=normal;
+      float limb=paint.w;
+      shadow=step(limb,-.5);
+      if (limb > .5) {
+        bool arm=limb > 2.5;
+        float hinge=arm ? .743 : .43;
+        float side=mod(limb,2.)*2.-1.;
+        float swing=sin(stride)*side*(arm ? -.41 : .49);
+        mat2 stepTurn=mat2(cos(swing),sin(swing),-sin(swing),cos(swing));
+        point.yz=stepTurn*(point.yz-vec2(hinge,0.))+vec2(hinge,0.);
+        face.yz=stepTurn*face.yz;
+      }
+      point.y+=abs(sin(stride))*.026*(1.-shadow);
+      gl_Position=project(viewPoint(walkerOrigin+walkerBasis*point-cameraPosition));
+      lighting=normalize(walkerBasis*face);
+      color=paint.rgb;
+    }`;
+
+  // The town uses modeled trim and tile courses. Lighting those details per
+  // vertex keeps the ground sharp without a full-screen texture cost.
+  const villageVertex = `
+    attribute vec3 position, normal;
+    attribute vec4 paint;
+    uniform vec3 cameraPosition;
+    uniform float ambience;
+    uniform vec4 placeLight;
+    varying vec3 color;
+    varying float wave;
+    ${projection}
+    void main() {
+      vec3 spot=position;
+      float kind=paint.w;
+      if (kind > 24.5) spot.y+=sin(ambience*.28+spot.z*.24)*.053;
+      vec3 ray=spot-cameraPosition;
+      float shade=dot(normal,vec3(-.41,.70,-.58));
+      float diffuse=max(0.,shade);
+      float distance=length(ray);
+      color=paint.rgb*(.78+.29*diffuse)+vec3(.045,.047,.065);
+      if (kind > 24.5) {
+        float sun=smoothstep(-.32,.88,dot(normal,vec3(-.41,.84,-.37)));
+        color=paint.rgb*mix(vec3(.79,.85,.96),vec3(1.,.992,.965),sun);
+      } else if (kind > 23.5) {
+        color=paint.rgb*(.89+.21*diffuse);
+        color=mix(color,vec3(.76,.76,.89),smoothstep(9.,33.,distance)*.36);
+      } else if (kind > 22.5) {
+        color=mix(color,vec3(.82,.78,.93),smoothstep(10.,31.,distance)*.25);
+      } else if (kind > 18.5) {
+        color=paint.rgb*(.935+.088*diffuse);
+      } else if (kind < 2.5) {
+        color=paint.rgb*(1.17+.077*sin(ambience*.80+spot.z*.32));
+      }
+      if (kind > 17.5 && kind < 23.5) {
+        vec3 lamp=placeLight.xyz-spot;
+        color+=paint.rgb*vec3(.19,.096,.044)*exp(-dot(lamp,lamp)*2.9)*placeLight.w;
+      }
+      wave=kind==17. ? spot.z+spot.x*.32 : -4000.;
+      gl_Position=project(viewPoint(ray));
+    }`;
+
+  const villageFragment = `
+    precision highp float;
+    uniform float presence, ambience;
+    varying vec3 color;
+    varying float wave;
+    void main() {
+      float fleck=0.;
+      if (wave > -3999.) fleck=pow(.5+.5*sin(wave*49.+ambience*.65),6.)*.065;
+      gl_FragColor=vec4(color+vec3(fleck*.63,fleck*.9,fleck),presence);
+    }`;
+
+  const walkerFragment = `
+    precision mediump float;
+    varying vec3 color, lighting;
+    varying float shadow;
+    void main() {
+      float sun=max(0.,dot(normalize(lighting),normalize(vec3(-.39,.80,-.47))));
+      gl_FragColor=vec4(color*(.71+.32*sun)+vec3(.062,.054,.073),1.-shadow*.72);
     }`;
 
   const ringPlane = `
@@ -1056,7 +1124,7 @@
 
       const common = ['viewBasis', 'lens', 'aspect', 'cameraPosition'];
       graphics.sky = pipeline(skyVertex, skyFragment, [...common, 'journey', 'cruise', 'nebulaMap',
-        'ambience', 'veilCenter', 'veilTint', 'daylight', 'skyMist']);
+        'ambience', 'veilCenter', 'veilTint', 'daylight', 'skyMist', 'storySky']);
       graphics.mesh = pipeline(meshVertex, meshFragment, [...common, 'mode', 'body', 'style', 'surfaceMap', 'geologyMap']);
       graphics.mesh.uv = gl.getAttribLocation(graphics.mesh.program, 'texcoord');
       graphics.spark = pipeline(starsVertex, starsFragment, [...common, 'closeDust', 'pixelScale', 'flight', 'trailTravel', 'starVisibility']);
@@ -1064,6 +1132,12 @@
       graphics.scenery = pipeline(sceneryVertex, sceneryFragment, [...common, 'ambience', 'presence', 'noiseMap', 'placeLight']);
       graphics.scenery.normal = gl.getAttribLocation(graphics.scenery.program, 'normal');
       graphics.scenery.paint = gl.getAttribLocation(graphics.scenery.program, 'paint');
+      graphics.village = pipeline(villageVertex, villageFragment,[...common, 'ambience', 'presence', 'placeLight']);
+      graphics.village.normal = gl.getAttribLocation(graphics.village.program,'normal');
+      graphics.village.paint = gl.getAttribLocation(graphics.village.program,'paint');
+      graphics.walker = pipeline(walkerVertex, walkerFragment, [...common, 'walkerBasis', 'walkerOrigin', 'stride']);
+      graphics.walker.normal = gl.getAttribLocation(graphics.walker.program, 'normal');
+      graphics.walker.paint = gl.getAttribLocation(graphics.walker.program, 'paint');
       graphics.routeMesh = {...geometry([], []), index: -1};
       graphics.siteMesh = {...geometry([], []), world: null};
       graphics.vista = pipeline(vistaVertex, vistaFragment, [...common, 'siteEye', 'siteBasis',
@@ -1071,7 +1145,7 @@
       graphics.vista.uv = gl.getAttribLocation(graphics.vista.program, 'texcoord');
       graphics.vista.matte = gl.getAttribLocation(graphics.vista.program, 'matte');
       graphics.vistaMesh = {...geometry([], []), type: '', aspect: 0};
-      graphics.entry = pipeline(skyVertex, entryFragment, [...common, 'earth', 'entry', 'siteMist', 'groundNormal', 'noiseMap']);
+      graphics.entry = pipeline(skyVertex, entryFragment, [...common, 'entry', 'cloudBasis', 'cloudEye', 'puffs[0]']);
       graphics.roomMap = gl.createTexture();
       graphics.textures.push(graphics.roomMap);
       gl.activeTexture(gl.TEXTURE4);
@@ -1095,7 +1169,7 @@
       gl.useProgram(graphics.vista.program);
       gl.uniform1i(graphics.vista.uniforms.roomMap, 4);
       gl.useProgram(graphics.entry.program);
-      gl.uniform1i(graphics.entry.uniforms.noiseMap, 0);
+      gl.uniform4fv(graphics.entry.uniforms['puffs[0]'], entryPuffs);
       root.dataset.renderer = 'webgl';
       resizeCanvas();
     } catch (error) {
@@ -1113,8 +1187,8 @@
 
   function resizeCanvas() {
     if (!gl || contextLost) return;
-    const pixelBudget = viewWidth < 600 ? 390000 : 805000;
-    const ratio = Math.min(devicePixelRatio || 1, 1.35, 1160 / viewWidth,
+    const pixelBudget = viewWidth < 600 ? 425000 : 930000;
+    const ratio = Math.min(devicePixelRatio || 1, 1.45, 1280 / viewWidth,
       Math.sqrt(pixelBudget / (viewWidth * viewHeight))) * quality;
     const width = Math.max(1, Math.round(viewWidth * ratio));
     const height = Math.max(1, Math.round(viewHeight * ratio));
@@ -1143,6 +1217,12 @@
   const dockingMargin = .064;
   const landingSpan = .68;
   const takeoffSpan = .31;
+  const entryPuffs = new Float32Array([
+    -21.5,25.7,-23.3,4.86, -26.0,27.2,-24.7,3.00,
+    -17.5,25.9,-22.6,2.98, -21.5,29.0,-21.5,2.85,
+    -25.7,24.2,-19.6,2.65, -28.8,27.7,-27.7,2.18,
+    -16.3,28.9,-29.5,1.88, -21.64,23.3,-21.2,3.45
+  ]);
   const panoramaStart = .56;
   const descentStart = .705;
   const roomClearance = .931;
@@ -1156,10 +1236,11 @@
   const valleyTrack = [
     [0,   [-18,72,-89],    [0,-4,2],       .76, -.03],
     [.17, [-16,54,-65],    [-2,-3,9],     .80, -.10],
-    [.30, [-19,39,-44],    [-1,-3,13],    .82, -.07],
-    [.40, [-22,31,-31],    [-3,-2,14],    .80, -.04],
+    [.30, [-19,39,-44],    [-1,-11,10],   .82, -.07],
+    [.40, [-22,31,-31],    [-3,-6,13],    .80, -.04],
     [.49, [-22,25,-23],    [-3,-2,15],    .76, -.01],
-    [.56, [-19,20.4,-16],  [-3,-1.5,16],  .71,  .02],
+    [.543,[-19.83,21.05,-17.47],[-3,2.9,19.2],.79,.016],
+    [.56, [-19,20.4,-16],  [-3,1.8,17],   .74,  .02],
     [.62, [-15.4,20.1,-12],[.7,-1.3,16.4],.67, .035],
     [.705,[-11.7,19.2,-9], [1,-1.25,13.9],.64, .031],
     [.745,[-10.4,16.2,-6.6],[.1,1,7.31],  .65,  .03],
@@ -1569,27 +1650,34 @@
     mesh.count = scene.indices.length;
   }
 
-  function drawSceneryMesh(mesh, presence, lamp, start = 0) {
+  function bindPaintedMesh(pipeline,mesh) {
+    gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vertexBuffer);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.indexBuffer);
+    for (const [slot,size,offset] of [[pipeline.position,3,0],[pipeline.normal,3,12],[pipeline.paint,4,24]]) {
+      gl.enableVertexAttribArray(slot);
+      gl.vertexAttribPointer(slot,size,gl.FLOAT,false,40,offset);
+    }
+  }
+
+  function unbindPaintedMesh(pipeline) {
+    gl.disableVertexAttribArray(pipeline.normal);
+    gl.disableVertexAttribArray(pipeline.paint);
+  }
+
+  function drawSceneryMesh(mesh, presence, lamp, start = 0, pipeline = graphics.scenery) {
     if (!mesh.count) return;
-    const pipeline = graphics.scenery;
     const u = applyView(pipeline);
     gl.uniform1f(u.presence, presence);
     gl.uniform1f(u.ambience, ambience);
-    if (lamp) gl.uniform4f(u.placeLight,lamp[0],lamp[1],lamp[2],1);
-    else gl.uniform4f(u.placeLight,0,0,0,0);
+    if (u.placeLight) {
+      if (lamp) gl.uniform4f(u.placeLight,lamp[0],lamp[1],lamp[2],1);
+      else gl.uniform4f(u.placeLight,0,0,0,0);
+    }
     gl.disable(gl.CULL_FACE);
     gl.disableVertexAttribArray(graphics.mesh.uv);
-    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vertexBuffer);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
-    gl.enableVertexAttribArray(pipeline.position);
-    gl.vertexAttribPointer(pipeline.position, 3, gl.FLOAT, false, 40, 0);
-    gl.enableVertexAttribArray(pipeline.normal);
-    gl.vertexAttribPointer(pipeline.normal, 3, gl.FLOAT, false, 40, 12);
-    gl.enableVertexAttribArray(pipeline.paint);
-    gl.vertexAttribPointer(pipeline.paint, 4, gl.FLOAT, false, 40, 24);
+    bindPaintedMesh(pipeline,mesh);
     gl.drawElements(gl.TRIANGLES, mesh.count-start, gl.UNSIGNED_SHORT, start*Uint16Array.BYTES_PER_ELEMENT);
-    gl.disableVertexAttribArray(pipeline.normal);
-    gl.disableVertexAttribArray(pipeline.paint);
+    unbindPaintedMesh(pipeline);
   }
 
   function drawScenery(index, phase) {
@@ -1606,6 +1694,9 @@
   }
 
   const riverAt = (z, hue) => 15 + 4.2*Math.sin(z*.117+hue*3.4) + 1.5*Math.sin(z*.237);
+  const castleSite = [7.6,33.2];
+  const castleStepsEnd = 8.22;
+  const terrainGrid = {west:-62, south:-38, dx:2.43, dz:2.7, rows:45, columns:54};
 
   function valleyHeight(x, z, hue) {
     const floodplain = smooth(2.65,6.6,Math.abs(x-riverAt(z,hue)));
@@ -1629,7 +1720,22 @@
       const mesa=(1-smooth(4.5,13,Math.abs(x+4.5)))*smooth(21,41,z)*(1-smooth(49,61,z));
       return ground+6.6*mesa;
     }
+    if (world.roomType === 'settlement') {
+      const hill=Math.hypot((x-castleSite[0])/12.6,(z-castleSite[1])/11.4);
+      return ground+4.2*(1-smooth(.25,1.1,hill));
+    }
     return ground;
+  }
+
+  // Roads and feet must follow the triangles users see, including on steep hills.
+  function villageGround(world,x,z) {
+    const {west,south,dx,dz}=terrainGrid;
+    const col=(x-west)/dx, row=(z-south)/dz;
+    const u=col-Math.floor(col), v=row-Math.floor(row);
+    const left=west+Math.floor(col)*dx, front=south+Math.floor(row)*dz;
+    const east=siteElevation(world,left+dx,front), north=siteElevation(world,left,front+dz);
+    if (u+v<=1) return east*u+north*v+siteElevation(world,left,front)*(1-u-v);
+    return east*(1-v)+north*(1-u)+siteElevation(world,left+dx,front+dz)*(u+v-1);
   }
 
   function groundRoad(scene, frame, height, route, width, tint) {
@@ -1643,31 +1749,45 @@
     }
   }
 
+  function villageRoad(scene,frame,height,route,width,tint) {
+    const trace=[route[0]];
+    for (let i=1;i<route.length;i++) {
+      const [x,z]=route[i-1], [nextX,nextZ]=route[i];
+      const steps=Math.ceil(Math.hypot(nextX-x,nextZ-z)/.60);
+      for(let j=1;j<=steps;j++) trace.push([mix(x,nextX,j/steps),mix(z,nextZ,j/steps)]);
+    }
+    groundRoad(scene,frame,(x,z)=>height(x,z)+.055,trace,width,tint);
+  }
+
   function buildValleyGround(scene, world, frame) {
     const {hue,site} = world;
-    const height = (x,z) => siteElevation(world,x,z);
+    const story=world.roomType === 'settlement';
+    const land = (x,z) => siteElevation(world,x,z);
+    const height = story ? (x,z)=>villageGround(world,x,z) : land;
     const m = site.basis;
-    const rows = 45, columns = 54;
+    const {west,south,dx:stepX,dz:stepZ,rows,columns}=terrainGrid;
+    const base = scene.vertices.length/10;
     for (let row=0;row<=rows;row++) {
-      const z = row*2.7-38;
+      const z = row*stepZ+south;
       for (let column=0;column<=columns;column++) {
-        const x = column*2.43-62;
-        const y = height(x,z);
-        const dx = (height(x-.21,z)-height(x+.21,z))/.42;
-        const dz = (height(x,z-.21)-height(x,z+.21))/.42;
+        const x = column*stepX+west;
+        const y = land(x,z);
+        const dx = (land(x-.21,z)-land(x+.21,z))/.42;
+        const dz = (land(x,z-.21)-land(x,z+.21))/.42;
         const length = Math.hypot(dx,1,dz);
         const ridge = smooth(-.45,10.5,y);
         const frost = smooth(7,16,y)*(1-smooth(.26,1.6,Math.hypot(dx,dz)));
         const grass = .5+.5*Math.sin(x*.45+z*.18)*Math.cos(z*.34-x*.35);
-        const meadow = world.roomType === 'wisteria' ? [.64+.09*grass,.47+.12*grass,.58+.12*grass] :
+        const meadow = story ? [.43+.13*grass,.62+.125*grass,.45+.12*grass] :
+          world.roomType === 'wisteria' ? [.64+.09*grass,.47+.12*grass,.58+.12*grass] :
           hue < .4 ? [.38+.11*grass,.58+.10*grass,.51+.10*grass] : [.53+.13*grass,.52+.09*grass,.62+.12*grass];
         const rock = [.39,.43,.64];
         const snow = [.81,.73,.87];
         scene.vertices.push(...frame([x,y,z]));
         for (let i=0;i<3;i++) scene.vertices.push((dx*m[i]+m[i+3]+dz*m[i+6])/length);
-        scene.vertices.push(...meadow.map((value,i)=>mix(mix(value,rock[i],ridge),snow[i],frost)),16);
+        scene.vertices.push(...meadow.map((value,i)=>mix(mix(value,rock[i],ridge),snow[i],frost)),story?24:16);
         if (row < rows && column < columns) {
-          const a = row*(columns+1)+column, b = a+columns+1;
+          const a = base+row*(columns+1)+column, b = a+columns+1;
           scene.indices.push(a,b,a+1,a+1,b,b+1);
         }
       }
@@ -1689,10 +1809,12 @@
       return [x,height(x,z)+.055,z];
     };
     for (let z=-6;z<38;z+=.6) {
-      facet(scene,frame,[paving(z,-.85),paving(z+.6,-.85),paving(z+.6,.85),paving(z,.85)],[.70,.62,.68],18);
+      facet(scene,frame,[paving(z,-.85),paving(z+.6,-.85),paving(z+.6,.85),paving(z,.85)],
+        story?[.80,.72,.61]:[.70,.62,.68],18);
     }
+    const bridgeStart=story ? riverAt(15.9,hue)-4.4 : 10.3;
     for (let i=0;i<11;i++) {
-      const x = 10.3+i*.69, z = 15.9;
+      const x = bridgeStart+i*(story?.86:.69), z = 15.9;
       box(scene,frame,[x,-1.46+.25*Math.sin(i/10*Math.PI),z],[.71,.31,1.75],[.57,.48,.55],18);
       for (const side of [-1,1]) {
         box(scene,frame,[x,-1.03+.25*Math.sin(i/10*Math.PI),z+side*.83],[.71,.052,.055],[.67,.60,.64],18);
@@ -1700,10 +1822,12 @@
           [.075,.44,.075],[.61,.54,.61],18);
       }
     }
-    if (world.roomType === 'settlement') {
-      const road = [[-19,22],[-15,19],[-12,16.3],[-8.6,14.7],[-4.9,15.35],[-1,16.1],[3.4,16.2],[7.7,15.95],[10.3,15.9]];
-      groundRoad(scene,frame,height,road,1.05,[.70,.64,.70]);
-      groundRoad(scene,frame,height,[[-16.8,24.2],[-13.9,25.4],[-10.6,25.1],[-8,24.25],[-5,22.4],[-4.1,20]],.69,[.72,.63,.68]);
+    if (story) {
+      const road = [[-19,22],[-15,19],[-12,16.3],[-8.6,14.7],[-4.9,15.35],[-1,16.1],[3.4,16.15],[bridgeStart,15.9]];
+      villageRoad(scene,frame,height,road,1.18,[.79,.70,.61]);
+      villageRoad(scene,frame,height,[[3.4,16.15],[2.3,20.5],[3.1,23.4],[5,24.50],
+        [castleSite[0],castleSite[1]-castleStepsEnd]],1.38,[.80,.71,.62]);
+      villageRoad(scene,frame,height,[[-16.8,24.2],[-13.9,25.4],[-10.6,25.1],[-8,24.25],[-5,22.4],[-4.1,20]],.69,[.79,.68,.60]);
       for (let j=1;j<road.length;j++) {
         const [x,z] = road[j], y=height(x,z+.65);
         box(scene,frame,[x,y+.43,z+.65],[.09,.85,.093],[.34,.24,.36],18);
@@ -1728,6 +1852,41 @@
       const lower=profile[i-1], upper=profile[i];
       for (let j=0;j<sides;j++) {
         facet(scene,frame,[ring(lower,j),ring(upper,j),ring(upper,j+1),ring(lower,j+1)],tint,kind);
+      }
+    }
+  }
+
+  function ellipsoid(scene, frame, center, radii, tint, kind, columns=14, rows=9) {
+    const base=scene.vertices.length/10;
+    const origin=frame([0,0,0]);
+    for (let row=0;row<=rows;row++) {
+      const latitude=(row/rows-.5)*Math.PI;
+      for (let column=0;column<=columns;column++) {
+        const longitude=column/columns*Math.PI*2;
+        const unit=[Math.cos(latitude)*Math.cos(longitude),Math.sin(latitude),Math.cos(latitude)*Math.sin(longitude)];
+        const point=frame(unit.map((v,i)=>center[i]+v*radii[i]));
+        const normal=frame(unit.map((v,i)=>v/radii[i])).map((v,i)=>v-origin[i]);
+        const length=Math.hypot(...normal);
+        scene.vertices.push(...point,...normal.map(v=>v/length),...tint,kind);
+        if (row<rows && column<columns) {
+          const a=base+row*(columns+1)+column, b=a+columns+1;
+          scene.indices.push(a,b,a+1,a+1,b,b+1);
+        }
+      }
+    }
+  }
+
+  function buildCloudDeck(scene, world, frame) {
+    const groups=[[-22.45,22.3,-11.0,1.04],[-11.24,23.42,-15.44,1.02],
+      [-14.7,17.45,8.3,1.27],[-27.6,17.7,24,1.51],
+      [27.8,16.95,20.1,1.52],[13.0,24.4,43.9,1.30],[-1.8,21.3,35.8,1.18]];
+    const puffs=[[-1.48,-.30,0,1.48,.76,1.00],[1.35,-.24,.15,1.52,.77,.97],
+      [-.67,.28,-.13,1.37,1.07,1.09],[.16,.54,.14,1.38,1.34,1.26],[1.27,.19,-.05,1.18,1.02,1.03]];
+    for (const [index,[x,y,z,scale]] of groups.entries()) {
+      if (index===2) scene.entryCloudEnd=scene.indices.length;
+      const local=modelFrame([x,y,z],world.hue*.45+index*.19,0,scale);
+      for (const [a,b,c,w,h,d] of puffs) {
+        ellipsoid(scene,p=>frame(local(p)),[a,b,c],[w,h,d],[1,.997,.996],25,index<2?18:15,index<2?11:9);
       }
     }
   }
@@ -1875,16 +2034,16 @@
     const x = width*.5, z = depth*.5;
     const gable = side => [[-x,eave,side*z],[x,eave,side*z],[0,eave+rise,side*z]];
     for (const side of [-1,1]) {
-      facet(scene,frame,gable(side),sandstone,18);
+      facet(scene,frame,gable(side),sandstone,23);
       const slope = (distance,edge) => [side*x*distance,eave+rise*(1-distance),edge*(z+.13)];
       for (let course=0;course<6;course++) {
         const a = course/6, b = (course+1)/6;
         const color = tint.map(value=>value*(.86+((course*3+2)%7)*.042));
         const tiles = [slope(a,-1),slope(b,-1),slope(b,1),slope(a,1)];
-        facet(scene,frame,side>0 ? tiles : tiles.reverse(),color,18);
+        facet(scene,frame,side>0 ? tiles : tiles.reverse(),color,23);
         for (const edge of [-1,1]) {
           const at = slope((a+b)*.5,edge);
-          box(scene,frame,at,[x/6+.025,.067,.074],tint.map(value=>value*.71),18);
+          box(scene,frame,at,[x/6+.035,.09,.095],tint.map(value=>value*.70),23);
         }
       }
     }
@@ -1893,71 +2052,234 @@
     box(scene,frame,[x*.54,eave+rise*.885,z*.49],[.48,.11,.50],valleyWood,18);
   }
 
-  function valleyHouse(scene, frame, width, depth, wall, roof) {
+  function archedPanel(scene,frame,x,y,z,width,height,tint,border=valleyWood) {
+    const arch=(w,h,base,layer)=>[
+      [x-w*.5,base,layer],[x+w*.5,base,layer],
+      ...Array.from({length:9},(_,i)=>{
+        const angle=i*Math.PI/8;
+        return [x+w*.5*Math.cos(angle),base+h*(.72+.28*Math.sin(angle)),layer];
+      })
+    ];
+    facet(scene,frame,arch(width,height,y,z),border,23);
+    facet(scene,frame,arch(width*.77,height*.86,y+height*.06,z-.018),tint,2);
+    box(scene,frame,[x,y+height*.42,z-.037],[width*.10,height*.74,.024],border,23);
+    box(scene,frame,[x,y+height*.62,z-.038],[width*.76,height*.07,.023],border,23);
+  }
+
+  function rafter(scene,frame,a,b,width,tint) {
+    const [x,y,z]=a, [nextX,nextY]=b;
+    const scale=width*.5/Math.hypot(nextX-x,nextY-y);
+    const dx=(y-nextY)*scale, dy=(nextX-x)*scale;
+    facet(scene,frame,[[x-dx,y-dy,z],[nextX-dx,nextY-dy,z],[nextX+dx,nextY+dy,z],[x+dx,y+dy,z]],tint,23);
+  }
+
+  function valleyHouse(scene, frame, width, depth, wall, roof, variant) {
     const w = width*.5, d = depth*.5;
-    box(scene,frame,[0,.16,0],[width+.18,.37,depth+.2],wall.map(value=>value*.76),18);
-    box(scene,frame,[0,.98,0],[width,1.66,depth],wall,18);
-    box(scene,frame,[0,1.71,0],[width+.13,.13,depth+.12],sandstone,18);
-    gabledRoof(scene,frame,width+.23,depth+.17,1.79,.76,roof);
-    for (const x of [-w*.53,w*.53]) {
-      for (const side of [-1,1]) {
-        box(scene,frame,[x,1.05,side*(d+.019)],[.48,.57,.065],valleyWood,18);
-        box(scene,frame,[x,1.05,side*(d+.063)],[.30,.39,.038],warmGlass,2);
-        box(scene,frame,[x,1.05,side*(d+.086)],[.045,.40,.027],valleyWood,18);
-        box(scene,frame,[x,.78,side*(d+.094)],[.56,.075,.16],sandstone,18);
+    const eave=1.93+(variant%3)*.18;
+    const rise=1.10+(variant%4)*.16;
+    box(scene,frame,[0,.14,0],[width+.19,.29,depth+.22],wall.map(v=>v*.68),23);
+    box(scene,frame,[0,eave*.52,0],[width,eave-.10,depth],wall,23);
+    box(scene,frame,[0,eave-.08,0],[width+.14,.12,depth+.14],sandstone,23);
+    gabledRoof(scene,frame,width+.37,depth+.29,eave,rise,roof);
+    const whitewash=[.91,.81,.62];
+    for (const side of [-1,1]) {
+      box(scene,frame,[side*(w-.11),eave*.51,-d-.024],[.116,eave-.20,.067],valleyWood,23);
+      rafter(scene,frame,[side*w,eave,-d-.17],[0,eave+rise,-d-.17],.13,whitewash);
+      rafter(scene,frame,[side*w*.89,eave-.32,-d-.036],[side*w*.55,eave-.09,-d-.036],.07,valleyWood);
+      archedPanel(scene,frame,side*w*.54,.74,-d-.055,.53,.65,warmGlass,roof);
+      box(scene,frame,[side*w*.54,.70,-d-.096],[.65,.106,.26],whitewash,23);
+    }
+    archedPanel(scene,frame,0,.19,-d-.055,.57,1.17,[.47,.29,.22],valleyWood);
+    archedPanel(scene,frame,0,eave+.15,-d-.20,.38,.60,[.94,.60,.38],roof);
+    box(scene,frame,[0,.12,-d-.26],[.79,.175,.44],sandstone,23);
+    for (const side of [-1,1]) {
+      box(scene,frame,[side*(w+.032),1.19,d*.08],[.071,.76,.72],valleyWood,23);
+      box(scene,frame,[side*(w+.077),1.19,d*.08],[.027,.54,.51],warmGlass,2);
+      box(scene,frame,[side*(w+.10),1.19,d*.08],[.033,.54,.053],whitewash,23);
+      box(scene,frame,[side*(w+.11),.80,d*.08],[.24,.1,.89],whitewash,23);
+    }
+  }
+
+  function buildCastle(scene,world,frame) {
+    const [x,z]=castleSite;
+    const up=villageGround(world,x,z)-.51;
+    const castle=([a,y,b])=>frame([x+a,up+y,z+b]);
+    const cream=[.94,.82,.72], shade=[.71,.65,.74], gold=[.97,.72,.36];
+    const violet=[.37,.39,.66], blue=[.24,.45,.65];
+    box(scene,castle,[0,-.63,0],[13.25,1.83,9.5],shade,23);
+    box(scene,castle,[0,1.29,0],[11.94,2.65,8.32],cream,23);
+    box(scene,castle,[0,2.59,0],[12.22,.21,8.57],shade,23);
+    box(scene,castle,[0,4.27,1.12],[6.52,3.79,5.55],cream,23);
+    box(scene,castle,[0,6.22,1.12],[6.79,.24,5.73],gold,23);
+    gabledRoof(scene,p=>castle([p[0],p[1],p[2]+1.12]),6.92,5.85,6.31,2.10,violet);
+    for(let i=0;i<12;i++) {
+      const post=-5.61+i*1.02;
+      box(scene,castle,[post,2.92,-4.20],[.46,.59,.49],cream,23);
+      box(scene,castle,[post,2.92,4.20],[.46,.59,.49],cream,23);
+    }
+    for (const side of [-1,1]) {
+      archedPanel(scene,castle,side*3.03,.53,-4.19,.66,1.26,[.91,.59,.32],shade);
+      archedPanel(scene,castle,side*1.48,3.91,-1.667,.84,1.89,[1.,.65,.32],shade);
+      box(scene,castle,[side*1.13,.84,-4.23],[.31,2.20,.39],shade,23);
+      for (let i=0;i<4;i++) {
+        const t=i/3*Math.PI;
+        box(scene,castle,[side*.89*Math.cos(t),1.94+.59*Math.sin(t),-4.29],[.25,.19,.23],cream,23);
       }
     }
-    box(scene,frame,[0,.57,-d-.025],[.35,1.07,.058],roof,18);
-    box(scene,frame,[0,.095,-d-.22],[.65,.16,.43],sandstone,18);
+    archedPanel(scene,castle,0,0,-4.23,1.99,2.48,[.46,.31,.31],shade);
+    const stepBase=villageGround(world,x,z-castleStepsEnd)-up+.10;
+    for (let i=0;i<=10;i++) {
+      const front=mix(4.54,castleStepsEnd,i/10);
+      const top=mix(.035,stepBase,i/10);
+      const base=Math.min(top-.13,villageGround(world,x,z-front-.22)-up-.075);
+      box(scene,castle,[0,(top+base)*.5,-front],[2.45,top-base,.404],shade,23);
+      box(scene,castle,[0,top-.028,-front],[2.54,.071,.425],cream,23);
+    }
+    for (const [tx,tz,r,h,cone] of [
+      [-5.56,-3.72,1.20,4.95,2.64],[5.56,-3.72,1.20,4.78,2.58],
+      [-4.62,2.82,1.08,6.32,2.60],[4.62,2.66,1.05,5.99,2.81], [.22,2.41,1.25,8.1,3.17]
+    ]) {
+      const spot=[tx,0,tz];
+      turnedProfile(scene,castle,spot,[[r*1.14,.05],[r*1.11,.37],[r,.62],[r*.94,h-.38],[r*1.13,h-.21],[r*1.14,h]],cream,23,22);
+      turnedProfile(scene,castle,spot,[[r*1.15,h-.011],[r*1.19,h+.13],[r*.88,h+cone*.34],[r*.65,h+cone*.66],
+        [r*.28,h+cone*.87],[.02,h+cone]],tx<0?violet:blue,23,22);
+      archedPanel(scene,castle,tx,h-1.75,tz-r*.94-.032,r*.59,1.16,warmGlass,shade);
+      box(scene,castle,[tx,h+cone+.21,tz],[.047,.66,.049],gold,23);
+      ellipsoid(scene,castle,[tx,h+cone+.54,tz],[.10,.10,.10],gold,23,9,6);
+      facet(scene,castle,[[tx+.024,h+cone+.45,tz],[tx+.024,h+cone+.054,tz],[tx+.91,h+cone+.27,tz+.31]],
+        [.90,.44,.47],23);
+    }
   }
 
   function buildVillage(scene, world, frame) {
-    const cottages = [[-12,2],[-12,12],[-13,18],[-8,17],[-7,24],[-.3,18],[4,14],[7.7,18],
-      [5,24],[-1,24],[-8,29],[-13,26],[-17,16],[-19,23],[23.3,18.7],[24.8,25],[24,32],[2,-2],[9.3,8],[24.7,7]];
-    const walls = [[.59,.67,.74],[.73,.55,.57],[.79,.67,.60],[.59,.61,.75]];
-    cottages.forEach(([x,z],i) => {
-      const y = valleyHeight(x,z,world.hue);
-      const place = modelFrame([x,y-.11,z],Math.sin(i*2.13)*.32,0,.78+(i*7%9)*.052);
-      valleyHouse(scene,point=>frame(place(point)),2.65+(i*3%5)*.25,2.25+(i*7%6)*.17,
-        walls[(i+world.seed)%walls.length],i%3===0 ? copper : roofBlue);
+    const cottages=[[-11.9,2],[-12.1,11.1],[-13.6,17.6],[-8.4,17.2],[-7.0,24.8],[-.6,18],[4.75,12.5],
+      [-3.5,24.2],[-13.3,25.9],[-17.9,19.7],[20.7,18.5],[22.7,24.7],[1.9,-2],[23.3,6.1]];
+    const walls=[[.77,.83,.68],[.93,.68,.48],[.90,.75,.72],[.69,.73,.88],[.87,.79,.56]];
+    const roofs=[[.73,.35,.31],[.28,.45,.60],[.55,.39,.66],[.41,.58,.53]];
+    cottages.forEach(([x,z],i)=>{
+      const y=villageGround(world,x,z);
+      const place=modelFrame([x,y-.085,z],Math.sin(i*2.13)*.32,0,.82+(i*7%9)*.055);
+      valleyHouse(scene,p=>frame(place(p)),2.53+(i*3%5)*.235,2.20+(i*7%6)*.15,
+        walls[(i+world.seed)%walls.length],roofs[i%roofs.length],i);
     });
 
-    const tower = [-9.4,valleyHeight(-9.4,22.4,world.hue),22.4];
-    turnedProfile(scene,frame,tower,[[1.15,.02],[1.15,.27],[.79,.31],[.72,2.9],[.83,2.95],[.83,3.18]],sandstone,18,12);
-    turnedProfile(scene,frame,tower,[[.60,3.14],[.60,3.78]],warmGlass,2,12);
-    turnedProfile(scene,frame,tower,[[.83,3.75],[.76,3.94],[.51,4.28],[.12,4.51],[.048,4.54]],roofBlue,18,18);
-    for (let i=0;i<8;i++) {
-      const angle=i*Math.PI/4;
-      box(scene,frame,[tower[0]+.59*Math.cos(angle),tower[1]+3.46,tower[2]+.59*Math.sin(angle)],
-        [.087,.74,.087],valleyWood,18);
-    }
+    const tower = [-9.45,villageGround(world,-9.45,22.2),22.2];
+    turnedProfile(scene,frame,tower,[[.90,.02],[.99,.25],[.76,.38],[.72,2.85],[.88,3.03],[.88,3.16]],sandstone,23,16);
+    turnedProfile(scene,frame,tower,[[.63,3.15],[.58,3.69]],warmGlass,2,16);
+    turnedProfile(scene,frame,tower,[[.86,3.66],[.76,3.83],[.48,4.28],[.30,4.60],[.017,4.88]],copper,23,18);
 
-    // Groves follow the mountains and the far bank, leaving the descent corridor clear.
-    const random = randomGenerator(786+world.seed*119);
-    for (let i=0;i<68;i++) {
+    const random=randomGenerator(786+world.seed*119);
+    const leaves=[[.41,.58,.37],[.61,.65,.34],[.64,.46,.58],[.32,.54,.46]];
+    for (let i=0;i<33;i++) {
       const bank = i%3;
-      const x = bank===0 ? -26+random()*11 : bank===1 ? 25+random()*10 : -13+random()*26;
-      const z = bank===2 ? 32+random()*15 : -3+random()*38;
-      const y = valleyHeight(x,z,world.hue);
-      const height = 1.04+random()*1.82;
-      const color = world.hue < .4 ? [.43,.65,.63] : [.65,.53,.73];
-      box(scene,frame,[x,y+.41,z],[.14,.88,.15],valleyWood,18);
-      for (let tier=0;tier<3;tier++) {
-        const base = y+height*(.32+tier*.21);
-        const width = height*(.32-tier*.067);
-        for (let face=0;face<7;face++) {
-          const crown = angle=>[x+width*Math.cos(angle),base,z+width*Math.sin(angle)];
-          facet(scene,frame,[crown(face*Math.PI*2/7),[x,base+height*.52,z],crown((face+1)*Math.PI*2/7)],
-            color.map(value=>value*(.83+tier*.059+(face%3)*.034)),16);
-        }
-      }
+      const x=bank===0 ? -25.8+random()*11 : bank===1 ? 22+random()*11 : -11+random()*14;
+      const z=bank===2 ? 35+random()*14 : -1+random()*35;
+      const y=villageGround(world,x,z), h=1.06+random()*2.19;
+      const color=leaves[i%leaves.length];
+      turnedProfile(scene,frame,[x,y,z],[[.18,0],[.125,.24],[.080,h*.64]],valleyWood,23,8);
+      ellipsoid(scene,frame,[x,y+h*.73,z],[h*.33,h*.41,h*.30],color,23,10,7);
+      if (i%3!==0) ellipsoid(scene,frame,[x+h*.19,y+h*.61,z-.16],[h*.24,h*.29,h*.23],color.map(c=>c*1.11),23,9,6);
     }
+    buildCastle(scene,world,frame);
+    buildObservatoryGarden(scene,world,frame);
   }
 
-  function buildObservatory(scene, world, frame) {
-    const warmPlaster = world.hue > .8 ? [.77,.58,.60] : [.75,.59,.49];
-    const tealWood = world.hue < .4 ? [.32,.55,.49] : world.hue > .73 ? [.39,.46,.62] : [.34,.52,.55];
-    const piece = (center,size,tint,kind=18) => box(scene,frame,center,size,tint,kind);
+  function buildObservatoryGarden(scene,world,frame) {
+    const ground=(x,z)=>villageGround(world,x,z);
+    const cream=[.90,.78,.58], leaves=[.40,.60,.36], brick=[.70,.43,.41];
+    for (let i=0;i<10;i++) {
+      const x=-4.20+i*.17, z=5.89+.14*Math.sin(i*.41);
+      ellipsoid(scene,frame,[x,ground(x,z)+.067,z],[.126,.073,.22],i%3===0?cream:sandstone,23,9,5);
+    }
+    for (const z of [4.64,9.66]) {
+      const x=-3.36, y=ground(x,z)+.12;
+      turnedProfile(scene,frame,[x,y,z],[[.20,-.08],[.24,.055],[.32,.21],[.29,.24]],brick,23,14);
+      ellipsoid(scene,frame,[x,y+.32,z],[.31,.17,.27],leaves,23,12,8);
+      for (let i=0;i<8;i++) {
+        const theta=i*Math.PI/4;
+        const at=[x+.24*Math.cos(theta),y+.38+.07*Math.sin(i*2.1),z+.19*Math.sin(theta)];
+        ellipsoid(scene,frame,at,[.077,.078,.074],i%3===0?[.91,.66,.36]:[.94,.55,.62],23,9,6);
+      }
+    }
+    const bench=[-3.26,ground(-3.26,9.06),9.06];
+    box(scene,frame,[bench[0],bench[1]+.38,bench[2]],[.42,.092,1.02],brick,23);
+    box(scene,frame,[bench[0]+.18,bench[1]+.62,bench[2]],[.08,.31,1.01],brick,23);
+    for (const z of [-.40,.40]) box(scene,frame,[bench[0],bench[1]+.19,bench[2]+z],[.26,.37,.075],valleyWood,23);
+    const light=[-5.58,ground(-5.58,5.2),5.2];
+    turnedProfile(scene,frame,light,[[.21,.00],[.18,.12],[.048,.26],[.045,1.12],[.13,1.17]],valleyWood,23,10);
+    turnedProfile(scene,frame,light,[[.11,1.17],[.16,1.27],[.12,1.45]],warmGlass,2,12);
+    turnedProfile(scene,frame,light,[[.17,1.45],[.14,1.54],[.045,1.59]],brick,23,12);
+  }
+
+  const walks = [
+    [-4.87,7.36,.12,2.90,.11,1.15], [-3.81,10.6,1.54,1.82,2.6,.95],
+    [-5.44,13.3,.24,2.13,1.32,1.07], [-.23,15.85,2.62,.30,3.88,1.02],
+    [-10.05,15.53,2.22,-.64,.18,1.10], [4.26,23.28,1.36,2.65,4.9,.96]
+  ];
+  const walkerBasis = new Float32Array(9);
+
+  function walkerMesh(coat,hat,skin) {
+    const scene={vertices:[],indices:[]}, local=p=>p;
+    const round=(at,radii,tint,limb=0)=>ellipsoid(scene,local,at,radii,tint,limb,8,6);
+    const dark=[.24,.24,.35], linen=[.94,.82,.62];
+    round([0,.035,0],[.30,.012,.235],[.23,.28,.26],-1);
+    for (const side of [-1,1]) {
+      const leg=side<0 ? 1 : 2, arm=side<0 ? 3 : 4;
+      round([side*.113,.294,-.018],[.082,.190,.082],dark,leg);
+      round([side*.113,.093,.041],[.091,.078,.143],dark,leg);
+      round([side*.232,.635,-.011],[.083,.182,.082],coat,arm);
+      round([side*.234,.474,-.001],[.066,.073,.067],skin,arm);
+    }
+    round([0,.625,-.024],[.246,.318,.164],coat);
+    round([0,.855,.004],[.177,.066,.151],linen);
+    round([0,.858,.119],[.078,.10,.048],linen);
+    round([0,1.048,.014],[.168,.186,.154],skin);
+    round([0,1.173,.006],[.197,.106,.184],hat);
+    turnedProfile(scene,local,[0,1.169,.014],[[.19,-.011],[.213,.004],[.172,.046]],hat,0,16);
+    for (const side of [-1,1]) round([side*.056,1.06,.157],[.019,.018,.016],dark);
+    for (const y of [.652,.728]) round([0,y,.136],[.028,.028,.018],linen);
+    return geometry(scene.vertices,scene.indices);
+  }
+
+  function drawVillageWalkers(world) {
+    if (!graphics.people) graphics.people=[
+      walkerMesh([.83,.32,.31],[.69,.48,.31],[.90,.67,.47]),
+      walkerMesh([.22,.52,.59],[.43,.63,.44],[.76,.54,.42]),
+      walkerMesh([.59,.43,.74],[.87,.64,.27],[.96,.73,.57])
+    ];
+    const pipeline=graphics.walker;
+    const u=applyView(pipeline);
+    const basis=world.site.basis;
+    for (const [index,[cx,cz,dx,dz,start,size]] of walks.entries()) {
+      const angle=ambience*.265+start;
+      const s=Math.sin(angle), c=Math.cos(angle), length=Math.hypot(dx,dz);
+      const sx=-dz/length*.29, sz=dx/length*.29;
+      const x=cx+dx*s+sx*c, z=cz+dz*s+sz*c;
+      const origin=sitePoint(world.site,x,villageGround(world,x,z)+.106,z);
+      const scale=world.site.scale*size;
+      if (!inView(...origin,scale*1.4)) continue;
+      const heading=Math.atan2(dx*c-sx*s,dz*c-sz*s);
+      const sy=Math.sin(heading), cy=Math.cos(heading);
+      for (let i=0;i<3;i++) {
+        walkerBasis[i]=(basis[i]*cy-basis[i+6]*sy)*scale;
+        walkerBasis[i+3]=basis[i+3]*scale;
+        walkerBasis[i+6]=(basis[i]*sy+basis[i+6]*cy)*scale;
+      }
+      const model=graphics.people[index%graphics.people.length];
+      bindPaintedMesh(pipeline,model);
+      gl.uniformMatrix3fv(u.walkerBasis,false,walkerBasis);
+      gl.uniform3fv(u.walkerOrigin,origin);
+      gl.uniform1f(u.stride,ambience*4.89+index*1.85);
+      gl.drawElements(gl.TRIANGLES,model.count,gl.UNSIGNED_SHORT,0);
+    }
+    unbindPaintedMesh(pipeline);
+  }
+
+  function buildObservatory(scene, frame) {
+    const warmPlaster = [.85,.66,.48];
+    const tealWood = [.35,.63,.57];
+    const cream=[.93,.79,.57];
+    const piece = (center,size,tint,kind=23) => box(scene,frame,center,size,tint,kind);
     const west = -2.35, east = 3.2, south = 4.1, north = 10.5;
     const center = (south+north)*.5;
     const width = east-west, depth = north-south;
@@ -1974,6 +2296,8 @@
       piece([(west+east)*.5,.91,z-.17],[1.16,1.04,.036],warmGlass,2);
       for (const x of [.11,.74]) piece([x,.91,z-.196],[.065,1.07,.042],valleyWood);
     }
+    archedPanel(scene,frame,-1.03,-1.36,south-.114,1.05,2.12,[.52,.28,.20],cream);
+    for (let i=0;i<3;i++) piece([-1.03,-1.41-i*.095,south-.23-i*.17],[1.29,.14,.31],sandstone);
 
     // The opening through the western wall is empty, including on the way back out.
     const windowA = 6.21, windowB = 8.34, sill = -.08, lintel = 2.04;
@@ -1989,8 +2313,16 @@
     }
     for (const y of [sill,lintel]) piece([west-.048,y,center],[.44,.095,2.45],sandstone);
     for (const z of [windowA,windowB]) {
-      piece([west-.067,.98,z],[.35,2.17,.108],sandstone);
-      piece([west-.17,.98,z+(z<center ? -.22 : .22)],[.095,1.95,.31],roofBlue);
+      piece([west-.067,.98,z],[.35,2.17,.108],cream);
+      piece([west-.17,.98,z+(z<center ? -.22 : .22)],[.095,1.95,.31],[.29,.49,.54]);
+      for(let i=0;i<7;i++) piece([west-.223,.20+i*.235,z+(z<center ? -.22 : .22)],
+        [.039,.037,.24],[.43,.65,.64]);
+    }
+    for (let i=0;i<11;i++) {
+      const z=center-1.34+i*.267, arch=.075*(1-((z-center)/1.37)**2);
+      facet(scene,frame,[[west+.20,2.43+arch,z],[west-.46,2.18+arch,z],[west-.46,2.185+arch,z+.271],
+        [west+.20,2.43+arch,z+.271]],i%3===0?[.71,.37,.30]:[.64,.32,.30],23);
+      piece([west-.50,2.147+arch,z+.122],[.095,.09,.26],cream);
     }
     for (const z of [south+.13,north-.13]) {
       piece([west-.025,.50,z],[.24,3.98,.155],valleyWood);
@@ -2008,7 +2340,10 @@
         i%3===0 ? [.73,.42,.59] : [.54,.64,.50],18,6);
     }
     const roofFrame = ([x,y,z])=>frame([x+(west+east)*.5,y,z+center]);
-    gabledRoof(scene,roofFrame,width+.45,depth+.42,2.54,1.53,world.hue > .74 ? [.52,.32,.48] : copper);
+    gabledRoof(scene,roofFrame,width+.53,depth+.49,2.54,1.78,[.74,.37,.34]);
+    for (const edge of [-1,1]) {
+      rafter(scene,roofFrame,[edge*(width+.49)*.5,2.55,-depth*.5-.32],[0,4.32,-depth*.5-.32],.15,cream);
+    }
     for (const z of [4.3,5.86,8.78,10.28]) piece([.43,2.49,z],[width,.15,.15],valleyWood);
 
     // Furnishings give the eye an intermediate room view before looking down.
@@ -2275,11 +2610,12 @@
   function buildValleyMesh(world, aspect) {
     const scene = {vertices:[], indices:[]};
     const frame = ([x,y,z]) => sitePoint(world.site,x,y,z);
+    buildCloudDeck(scene,world,frame);
     buildValleyGround(scene,world,frame);
     if (world.carrier==='notebook') {
       buildVillage(scene,world,frame);
       scene.interiorStart = scene.indices.length;
-      buildObservatory(scene,world,frame);
+      buildObservatory(scene,frame);
       buildNotebook(scene,world,frame,aspect);
     } else {
       const layout={chart:buildHighland,terminal:buildMirrorLab,slate:buildWisteria};
@@ -2395,7 +2731,7 @@
 
   function drawArrival(arrival, photo, speed) {
     const {world, approach, surface} = arrival;
-    const structure = surface ? smooth(.33,.53,approach) : smooth(.035,.20,approach);
+    const structure = surface ? smooth(.467,.527,approach) : smooth(.035,.20,approach);
     gl.depthMask(true);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
@@ -2404,23 +2740,24 @@
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
 
     if (photo) drawVista(arrival,photo,smooth(.065,.27,approach));
-    if (structure > .004) drawArrivalStructure(world,structure,world.carrier==='notebook' && approach >= roomClearance);
+    if (structure > .004) drawArrivalStructure(arrival,structure);
+    if (world.carrier==='notebook' && approach>=.555 && approach<roomClearance) drawVillageWalkers(world);
 
-    const air = surface ? smooth(.16,.34,approach)*(1-smooth(.67,.80,approach)) : 0;
-    if (air > .003) {
+    if (surface && approach > .24 && approach < .80) {
+      const air = smooth(.388,.411,approach)*(1-smooth(.559,.64,approach)) *
+        (1-smooth(15.5,17.0,arrival.height));
       gl.disable(gl.DEPTH_TEST);
       gl.depthMask(false);
       const u = applyView(graphics.entry);
       bindQuad(graphics.entry);
-      gl.uniform4f(u.earth,world.x,world.y,world.z,world.radius);
-      gl.uniform3fv(u.siteMist,world.site.mist);
-      gl.uniform3fv(u.groundNormal,world.site.basis.subarray(3,6));
+      gl.uniformMatrix3fv(u.cloudBasis,false,world.site.basis);
+      gl.uniform3fv(u.cloudEye,relativeEye(world.site));
       gl.uniform4f(u.entry,air,speed,arrival.height,ambience);
       gl.drawArrays(gl.TRIANGLES,0,6);
     }
   }
 
-  function drawArrivalStructure(world, strength, inside) {
+  function drawArrivalStructure({world,approach}, strength) {
     const mesh = graphics.siteMesh;
     const aspect = viewWidth/viewHeight;
     if (mesh.world !== world || mesh.aspect !== aspect) {
@@ -2429,9 +2766,13 @@
       mesh.world = world;
       mesh.aspect = aspect;
       mesh.interiorStart = scene.interiorStart;
+      mesh.entryCloudEnd = scene.entryCloudEnd ?? 0;
       mesh.lamp = world.carrier==='notebook' ? sitePoint(world.site,1.17,1.75,6.17) : null;
     }
-    drawSceneryMesh(mesh,strength,mesh.lamp,inside ? mesh.interiorStart : 0);
+    const notebook=world.carrier==='notebook';
+    const inside=notebook && approach>=roomClearance;
+    const first=inside ? mesh.interiorStart : approach>=.625 ? mesh.entryCloudEnd : 0;
+    drawSceneryMesh(mesh,strength,mesh.lamp,first,notebook ? graphics.village : graphics.scenery);
   }
 
   function carrierReveal(world) {
@@ -2462,12 +2803,13 @@
     alignCarrier(arrival);
     if (projectCopy) photoFor(worlds[index+1].roomType);
     const photo = arrival ? photoFor(arrival.world.roomType) : null;
-    const daylight = arrival?.surface ? smooth(.34,.57,arrival.approach) : 0;
+    const daylight = arrival?.surface ? smooth(.426,.537,arrival.approach) : 0;
     const room = arrival && arrival.approach > (arrival.surface ? .922 : .70);
     const study = arrival?.world.carrier==='notebook';
     insideRoom = (study || !!photo) && arrival.approach >= .993;
     const indoors = insideRoom || (study && arrival.approach >= roomClearance);
     root.toggleAttribute('data-space-descent',daylight > .23);
+    root.toggleAttribute('data-space-cloud',!!arrival?.surface && arrival.approach>=.393 && arrival.approach<.556);
     if (room) {
       if (root.dataset.spaceRoom !== arrival.world.place) root.dataset.spaceRoom = arrival.world.place;
     } else if (root.hasAttribute('data-space-room')) {
@@ -2483,7 +2825,7 @@
       const world = worlds[i];
       if (!world) continue;
       const depth = world.z - eye[2];
-      const ground = arrival?.surface && arrival.world === world ? smooth(.33,.50,arrival.approach) : 0;
+      const ground = arrival?.surface && arrival.world === world ? smooth(.448,.519,arrival.approach) : 0;
       const opacity = (1 - smooth(46, 110, depth)) * smooth(-15, -8, depth) * (1-ground);
       if (opacity < .001) continue;
       if (inView(world.x, world.y, world.z, world.radius * (world.kind === 3 ? 2.16 : 1.19))) {
@@ -2504,6 +2846,7 @@
     gl.uniform1f(uniforms.cruise, cruise);
     gl.uniform1f(uniforms.ambience, ambience);
     gl.uniform1f(uniforms.daylight,daylight);
+    gl.uniform1f(uniforms.storySky,study ? 1 : 0);
     if (daylight > 0) gl.uniform3fv(uniforms.skyMist,arrival.world.site.mist);
     if (cruise > .001) {
       gl.uniform3fv(uniforms.veilCenter, routeOffset(index, .62, 4, 2));
@@ -2580,6 +2923,7 @@
     insideRoom = false;
     root.removeAttribute('data-space-room');
     root.removeAttribute('data-space-descent');
+    root.removeAttribute('data-space-cloud');
   }
 
   function inView(x, y, z, radius) {
@@ -2893,7 +3237,13 @@
         if (drawingFlight && elapsed > 45) flightQuality = Math.max(.39, flightQuality * Math.sqrt(32 / elapsed));
         steadyFrames = 0;
       }
-      useQuality(flightQuality);
+      const site=projectCopy ? arrivalAt(cameraProgress) : null;
+      let detailFloor=0;
+      if (site?.world.carrier==='notebook') {
+        if (site.approach>=.522) detailFloor=viewWidth<600 ? .79 : .59;
+        else if (site.approach>=.388 && site.approach<.436) detailFloor=viewWidth<600 ? .69 : .54;
+      }
+      useQuality(Math.max(detailFloor,flightQuality));
       clearTimeout(detailTimer);
       detailTimer = setTimeout(() => {
         drawingFlight = false;

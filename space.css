@@ -45,6 +45,7 @@ html[data-theme=space] .space-sky::after{
   transition:opacity .26s ease;
 }
 html[data-theme=space][data-space-descent] .space-sky::after{opacity:.25}
+html[data-theme=space][data-space-cloud] .space-sky::after{opacity:.045}
 html[data-theme=space]:is([data-space-room=station],[data-space-room=cabin],[data-space-room=relay],[data-space-room=orbit]) .space-sky::after{opacity:.53}
 
 /* The instrument labels sit over the sky. The document underneath is the flight path. */
@@ -126,6 +127,14 @@ html[data-theme=space] .filter.active::after{
   font-size:12px;
 }
 .space-resume:hover{color:#ffdcff}
+
+html[data-theme=space][data-space-cloud]{
+  --ink:#253450;--muted:#3a506d;--space-contrast:0 1px 4px #fffe;
+}
+html[data-theme=space][data-space-cloud] :is(.brand-mark,.brand-caption,.site-header .text-link,.count,#pct,
+  .filter,.filter-count,.space-resume,.space-course-nav button,#space-course-position,#space-flight-stage,#space-flight-leg){color:#273852}
+html[data-theme=space][data-space-cloud] .theme-switch button{color:#3d4d65}
+html[data-theme=space][data-space-cloud] .theme-switch button[aria-pressed=true]{color:#273852;text-shadow:var(--space-contrast)}
 
 html[data-theme=space] .card{
   min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
