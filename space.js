@@ -230,13 +230,13 @@
       gl_FragColor=vec4(texture2D(roomMap,artUv).rgb,frame*vistaOpacity);
     }`;
 
-  // Analytic sphere intersections put the two moving cloud decks between
-  // the viewer and the ground. No volume march or offscreen buffer is needed.
+  // Each cloud deck has a depth. Short ray segments sample the bank before,
+  // during and after entry, in planet coordinates shared by both flight directions.
   const entryFragment = `
     precision highp float;
     varying vec3 direction;
     uniform sampler2D noiseMap;
-    uniform vec3 cameraPosition, siteMist;
+    uniform vec3 cameraPosition, siteMist, groundNormal;
     uniform vec4 earth, entry;
     vec2 crossing(vec3 eye, vec3 ray, float radius) {
       float b=dot(eye,ray);
@@ -250,44 +250,60 @@
       f=f*f*(3.-2.*f);
       return texture2D(noiseMap,(floor(p)+f+.5)/256.).r;
     }
-    float clouds(vec3 eye, vec3 ray, float height, float ground, vec2 drift) {
-      float relativeHeight=length(eye)-earth.w-height;
-      float fromAbove=smoothstep(-.85,.55,relativeHeight);
-      float around=1.-smoothstep(.0,1.65,abs(relativeHeight));
-      if (fromAbove+around < .01) return 0.;
-      vec2 times=crossing(eye,ray,earth.w+height);
-      float inFront=step(.0,times.x)*step(times.x,ground)*smoothstep(.12,5.8,times.y-times.x);
-      float t=mix(3.25,min(max(times.x,.3),ground),inFront*fromAbove);
-      vec3 p=eye+t*ray;
-      vec2 uv=(p.xz+vec2(.61,-.31)*p.y)*.31+drift;
-      float large=cloudNoise(uv);
-      float billow=cloudNoise(uv*2.18+vec2(13.5,7.3));
-      float edge=cloudNoise(uv*5.26+vec2(3.7,22.5));
-      float volume=smoothstep(.38,.72,large*.66+billow*.25+edge*.09);
-      float grazing=abs(dot(normalize(p),ray));
-      float throughDeck=mix(inFront,.96,around)*(1.-smoothstep(12.,35.,t));
-      return volume*(.88-.29*grazing)*throughDeck*clamp(fromAbove+around*.78,0.,1.);
+    float clouds(vec3 eye, vec3 ray, vec2 heights, float ground, vec2 drift) {
+      vec2 top=crossing(eye,ray,earth.w+heights.y);
+      float start=max(0.,top.x), end=min(ground,top.y);
+      if (end <= start) return 0.;
+      vec2 base=crossing(eye,ray,earth.w+heights.x);
+      if (base.y > start) {
+        if (base.x > start) end=min(end,base.x);
+        else start=base.y;
+      }
+      float width=clamp(end-start,0.,15.);
+      if (width < .002) return 0.;
+      float density=0.;
+      for (int i=0;i<3;i++) {
+        vec3 p=eye+ray*(start+width*(float(i)+.5)/3.);
+        float altitude=(length(p)-earth.w-heights.x)/(heights.y-heights.x);
+        float volume=smoothstep(0.,.30,altitude)*(1.-smoothstep(.66,1.,altitude));
+        vec2 uv=(p.xz+vec2(.55,-.45)*p.y)*.35+drift;
+        float billow=cloudNoise(uv);
+        float detail=cloudNoise(uv*2.65+vec2(13.5,7.3));
+        density+=volume*smoothstep(.31,.72,billow*.76+detail*.24);
+      }
+      return (1.-exp(-density*width*.265))*(1.-smoothstep(26.,58.,start));
     }
     void main() {
       vec3 ray=normalize(direction), eye=cameraPosition-earth.xyz;
       float height=length(eye)-earth.w;
       float ground=crossing(eye,ray,earth.w).x;
       if(ground<0.) ground=90.;
-      vec2 air=crossing(eye,ray,earth.w+9.4);
+      // The nearby inhabited terrain sits above the sphere. Stop below the local
+      // horizon so cloud on the far side cannot be painted over the town.
+      float slope=dot(ray,groundNormal);
+      float above=dot(eye,groundNormal)-(earth.w+.44);
+      if (above > 0. && slope < -.002) ground=min(ground,above/-slope);
+      vec2 air=crossing(eye,ray,earth.w+20.0);
       float span=max(0.,min(ground,air.y)-max(0.,air.x));
       float horizon=1.-abs(dot(ray,normalize(eye)));
-      float thickness=(1.-exp(-span*.095))*(.32+horizon*.37);
-      float upper=clouds(eye,ray,7.0,ground,vec2(entry.w*.14,11.12));
-      float lower=clouds(eye,ray,4.6,ground,vec2(7.37,-entry.w*.12));
-      float deck=upper*.74+lower*(1.-upper*.75);
-      float heatBand=(height-8.1)*.74;
-      float skim=exp(-heatBand*heatBand)*horizon*horizon;
-      float bloom=skim*(.13+entry.y*.23);
-      float alpha=clamp(thickness*.23+deck*.95+bloom,0.,.87)*entry.x;
-      vec3 airColor=mix(siteMist,vec3(.53,.62,.93),.26+thickness*.32);
-      vec3 cloudsLit=mix(vec3(.84,.83,.99),vec3(1.,.89,.88),smoothstep(-.75,.40,-ray.x));
-      vec3 cloudColor=mix(airColor,cloudsLit,smoothstep(.022,.61,deck)*.94);
-      vec3 color=mix(cloudColor,vec3(1.,.71,.85),bloom*.69);
+      float thickness=(1.-exp(-span*.062))*(.28+horizon*.34);
+      float upper=clouds(eye,ray,vec2(12.4,16.85),ground,vec2(entry.w*.072,11.12));
+      float lower=clouds(eye,ray,vec2(9.0,13.03),ground,vec2(7.37,-entry.w*.096));
+      float skyline=smoothstep(-.34,.065,slope);
+      upper*=mix(smoothstep(10.8,12.9,height),1.,skyline);
+      lower*=mix(smoothstep(8.,9.5,height),1.,skyline);
+      float covered=upper+lower*(1.-upper);
+      float heatBand=(height-17.8)*.36;
+      float heat=exp(-heatBand*heatBand)*horizon*horizon*(.17+entry.y*.19);
+      float clearing=1.-smoothstep(5.4,8.95,height);
+      float airAlpha=thickness*(.21-clearing*.135)+heat;
+      float alpha=clamp(covered*.92+airAlpha*(1.-covered),0.,.89)*entry.x;
+      vec3 airColor=mix(siteMist,vec3(.61,.70,.96),.40+thickness*.32);
+      vec3 lit=mix(vec3(.77,.82,.99),vec3(1.,.92,.90),smoothstep(-.8,.38,-ray.x));
+      vec3 lowerLit=mix(vec3(.69,.76,.92),lit,.62+lower*.31);
+      vec3 cloudColor=mix(lit,lowerLit,lower/max(.02,upper+lower));
+      vec3 color=mix(airColor,cloudColor,smoothstep(.02,.53,covered));
+      color=mix(color,vec3(1.,.74,.88),heat*.63);
       gl_FragColor=vec4(color,alpha);
     }`;
 
@@ -336,7 +352,10 @@
       float kind=pigment.w;
       vec3 bounce=mix(vec3(.24,.36,.63),vec3(.64,.65,.79),.5+.5*n.y);
       vec3 color=pigment.rgb*(.50*bounce+.92*diffuse);
-      if (kind > 18.5) {
+      if (kind > 19.5) {
+        float glaze=relief(surface*11.);
+        color=pigment.rgb*(.79+.13*diffuse+.12*glaze)+vec3(.075,.12,.20)*(grazing*.18+pow(glint,26.)*.28);
+      } else if (kind > 18.5) {
         float fiber=relief(surface*223.);
         color=pigment.rgb*(.93+.09*diffuse+.018*fiber);
       } else if (kind > 17.5) {
@@ -392,7 +411,8 @@
       }
       float distanceHaze=smoothstep(38.,93.,length(ray));
       color=mix(color,vec3(.19,.19,.38),distanceHaze*.30);
-      gl_FragColor=vec4(color,visibility*(1.-distanceHaze*.88));
+      float opacity=kind > 20.5 ? .59+grazing*.21 : 1.;
+      gl_FragColor=vec4(color,opacity*visibility*(1.-distanceHaze*.88));
     }`;
 
   const ringPlane = `
@@ -1013,7 +1033,10 @@
 
   function initGraphics() {
     try {
-      gl = canvas.getContext('webgl', {alpha: false, antialias: false, depth: true, powerPreference: 'low-power'});
+      // Keep the settled room visible when the animation loop parks indoors.
+      gl = canvas.getContext('webgl', {
+        alpha:false, antialias:false, depth:true, powerPreference:'low-power', preserveDrawingBuffer:true
+      });
       if (!gl) throw Error('WebGL unavailable');
       graphics = {buffers: [], programs: [], textures: []};
       graphics.quad = upload(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]));
@@ -1048,7 +1071,7 @@
       graphics.vista.uv = gl.getAttribLocation(graphics.vista.program, 'texcoord');
       graphics.vista.matte = gl.getAttribLocation(graphics.vista.program, 'matte');
       graphics.vistaMesh = {...geometry([], []), type: '', aspect: 0};
-      graphics.entry = pipeline(skyVertex, entryFragment, [...common, 'earth', 'entry', 'siteMist', 'noiseMap']);
+      graphics.entry = pipeline(skyVertex, entryFragment, [...common, 'earth', 'entry', 'siteMist', 'groundNormal', 'noiseMap']);
       graphics.roomMap = gl.createTexture();
       graphics.textures.push(graphics.roomMap);
       gl.activeTexture(gl.TEXTURE4);
@@ -1118,11 +1141,13 @@
 
   const worldSpacing = 116;
   const dockingMargin = .064;
-  const landingSpan = .66;
-  const takeoffSpan = .33;
-  const roomClearance = .875;
-  const notebookFocus = .93;
-  const notebookReveal = .958;
+  const landingSpan = .68;
+  const takeoffSpan = .31;
+  const panoramaStart = .56;
+  const descentStart = .705;
+  const roomClearance = .931;
+  const notebookFocus = .962;
+  const notebookReveal = .980;
   const paperHeight = -.202;
   const dockEye = [.13,1.83,7.29];
   const dockAim = [1,-.24,7.29];
@@ -1130,18 +1155,63 @@
   // clears the sill horizontally before the camera tilts down toward the desk.
   const valleyTrack = [
     [0,   [-18,72,-89],    [0,-4,2],       .76, -.03],
-    [.17, [-15,54,-62],    [0,-3,7],       .80, -.11],
-    [.30, [-12,26,-37],    [1,-3,9],       .86, -.08],
-    [.42, [-10,14,-21],    [2,0,11],       .85,  .04],
-    [.52, [-10,10.2,-12],  [4,.4,9],       .79,  .06],
-    [.62, [-9.15,6.4,-2.3],[.1,1.35,6.9], .71,  .05],
-    [.71, [-7,3.04,4.75],  [-2.1,1.15,7.13],.66,.025],
-    [.79, [-4.6,1.34,7.17],[-.1,1.11,7.27],.63,-.01],
-    [.835,[-2.75,1.26,7.24],[1.8,.78,7.25], .61,0],
-    [.892,[-.98,1.27,7.29],[2.3,.48,7.36],  .59,0],
-    [.947,[-.27,1.62,7.30],[1.51,-.21,7.33],.57,0],
+    [.17, [-16,54,-65],    [-2,-3,9],     .80, -.10],
+    [.30, [-19,39,-44],    [-1,-3,13],    .82, -.07],
+    [.40, [-22,31,-31],    [-3,-2,14],    .80, -.04],
+    [.49, [-22,25,-23],    [-3,-2,15],    .76, -.01],
+    [.56, [-19,20.4,-16],  [-3,-1.5,16],  .71,  .02],
+    [.62, [-15.4,20.1,-12],[.7,-1.3,16.4],.67, .035],
+    [.705,[-11.7,19.2,-9], [1,-1.25,13.9],.64, .031],
+    [.745,[-10.4,16.2,-6.6],[.1,1,7.31],  .65,  .03],
+    [.796,[-8.7,7.4,-.9],  [-1,1.25,6.95],.69, .045],
+    [.843,[-7,3.04,4.75],  [-2.1,1.15,7.13],.66,.025],
+    [.883,[-4.6,1.34,7.17],[-.1,1.11,7.27],.63,-.01],
+    [.908,[-2.75,1.26,7.24],[1.8,.78,7.25],.61, 0],
+    [.945,[-.98,1.27,7.29],[2.3,.48,7.36], .59, 0],
+    [.973,[-.27,1.62,7.30],[1.51,-.21,7.33],.57,0],
     [1,    dockEye,         dockAim,        .57,0]
   ];
+  const approachTrack = valleyTrack.filter(frame=>frame[0]<=panoramaStart);
+  const landings = {
+    settlement:{ carrier:'notebook', track:valleyTrack, survey:'山谷', landmark:'观测屋',
+      portal:'穿过侧窗', room:'进入书房', focus:'看向桌上的笔记' },
+    highland:{ carrier:'chart', survey:'暮山台地', landmark:'瞭望台',
+      portal:'飞过露台拱门', room:'抵达观星台', focus:'俯看星图台', track:[
+        ...approachTrack,
+        [.62, [-15.7,20.2,-12.2],[1.1,.2,17.3],.68,.048],
+        [.705,[-9.6,19.0,-7.9], [2.3,.4,16.4],.64,.045],
+        [.755,[-6.7,13.9,-2.4], [2.4,1.6,14], .66,.034],
+        [.812,[-3.9,6.4,4.8],   [2.6,2.1,13.8],.68,.03],
+        [.874,[.31,3.44,9.3],   [2.1,1.8,14.3],.63,.01],
+        [.918,[1.18,3.24,11.42],[2.25,1.82,15.5],.60,0],
+        [.957,[1.48,3.31,12.62],[2.3,1.58,15.5],.58,0],
+        [1,   [1.6,3.42,13.04], [2.2,1.04,15.11],.57,0]
+      ] },
+    mirror:{ carrier:'terminal', survey:'镜湖水域', landmark:'湖上实验站',
+      portal:'驶入玻璃长廊', room:'经过实验台', focus:'对准实验终端', track:[
+        ...approachTrack,
+        [.62, [-15.9,20.8,-11], [3,-1.3,19.3], .72,.045],
+        [.705,[-9.8,19.28,-5.6],[3,-1.1,18],   .66,.04],
+        [.755,[-6.4,15.5,.28],  [3.1,.52,18.5],.67,.03],
+        [.812,[-2.2,6.25,8.86], [3.1,1.64,20.6],.67,.023],
+        [.874,[2.08,2.18,12.05],[3.02,1.76,20.5],.63,0],
+        [.918,[2.53,1.97,14.95],[2.67,1.75,20.65],.60,0],
+        [.958,[2.56,1.92,16.67],[2.56,1.71,20.55],.58,0],
+        [1,   [2.56,1.92,17.7], [2.56,1.63,20.74],.57,0]
+      ] },
+    wisteria:{ carrier:'slate', survey:'紫藤花谷', landmark:'花园档案',
+      portal:'越过花廊拱门', room:'抵达庭院', focus:'看向石刻档案', track:[
+        ...approachTrack,
+        [.62, [-15.8,20.25,-12.4],[.6,-1.3,16.8],.69,.054],
+        [.705,[-10.25,19.7,-9.1],[2.3,-1.2,13.5],.67,.035],
+        [.755,[-7.4,16.4,-4], [2.6,.1,13.5],.66,.03],
+        [.808,[-4.3,7.4,3.5], [3,1.6,12.9],.67,.031],
+        [.875,[1.26,2.3,7.96],[3.08,1.57,15.72],.64,.02],
+        [.921,[2.95,1.79,10.2],[3.17,1.55,16.2], .61,0],
+        [.956,[3.11,1.76,12.55],[3.13,1.43,16.3],.58,0],
+        [1,   [3.12,1.74,13.7],[3.12,1.23,16.6],.57,0]
+      ] }
+  };
   // Sites follow course IDs when the library is filtered or reordered.
   const sites = {
     'old-1':      ['orbit',      'limb',   '晨昏观测点',   0, .05],
@@ -1157,11 +1227,11 @@
     'old-12':     ['relay',      'rise',   '北辰测绘阵列', 0, .22],
     'new-claude': ['station',    'coil',   '弧光训练站',   2, .38],
     'new-live':   ['cabin',      'limb',   '夜航号播报舱', 3, .86],
-    'new-smol':   ['settlement', 'dive',   '镜湖实验屋',   0, .15],
+    'new-smol':   ['settlement', 'dive',   '镜湖实验站',   0, .15,'mirror'],
     'new-arch':   ['relay',      'sail',   '经纬枢纽',     3, .64],
     'old-8':      ['orbit',      'rise',   '双星交会点',   2, .53],
     'old-7':      ['station',    'trench', '流光书库',     0, .32],
-    'old-9':      ['settlement', 'dive',   '紫藤谷学舍',   2, .83],
+    'old-9':      ['settlement', 'dive',   '紫藤花园档案', 2, .83,'wisteria'],
     'old-10':     ['cabin',      'coil',   '信天翁号前舱', 3, .57],
     'old-13':     ['orbit',      'limb',   '翡翠星潮区',   0, .16],
     'old-4':      ['relay',      'rise',   '余晖缓存站',   1, .72],
@@ -1176,6 +1246,8 @@
     rise:   {cruise: '爬升过天顶', tint: [.13,.26,.42], widen: .26}
   };
   const arrivalLabels = {orbit:'接近星球',station:'驶入环廊',settlement:'进入雾海',cabin:'并轨入舱',relay:'对准信标'};
+  const localFlyIn = {cabin:-2.8,station:1.2,relay:4.4,orbit:-4.8};
+  const boardingLabels = {orbit:'靠近观测台',relay:'靠近信标终端',station:'进入环廊内侧',cabin:'驶向舱内仪表'};
   const roomSources = {
     station:['space-assets/station.webp','space-assets/station-portrait.webp'],
     cabin:['space-assets/cabin.webp','space-assets/cabin-portrait.webp'],
@@ -1197,27 +1269,28 @@
   function createWorld(id, index) {
     const seed = (worldByCourse.get(id) ?? 23) - 1;
     const [place, path, name, kind, hue, roomType=place] = sites[id] ?? ['orbit','limb','归档航标',2,.54];
-    const onSurface = place === 'settlement';
-    const radius = (onSurface ? 12.9 : kind === 3 ? 4.85 : 5.2) + Math.sin(seed * 2.11) * .41;
+    const landing = landings[roomType];
+    const radius = (landing ? 12.9 : kind === 3 ? 4.85 : 5.2) + Math.sin(seed * 2.11) * .41;
     const x = Math.sin(index * 1.08 + .15) * 6.4 + Math.sin(index * .72) * 2.7;
     const y = Math.sin(index * .93 + .35) * 3.2 + Math.sin(index * 2.2) * 1.6;
     const z = index * worldSpacing + Math.sin(index * 1.62) * 6;
     const eyeX = radius + 2.38;
     const eyeY = Math.sin(index * 1.61 + .92) * 2.25;
     const eyeZ = radius * 1.87 + 2.46;
-    const pose = onSurface ? [x - 6.3, y + radius * 1.06, z - 19.1, .21, -.43] :
+    const pose = landing ? [x - 6.3, y + radius * 1.06, z - 19.1, .21, -.43] :
       [x - eyeX, y + eyeY, z - eyeZ, Math.atan2(eyeX, eyeZ), Math.atan2(-eyeY, Math.hypot(eyeX, eyeZ))];
-    const sitePitch = onSurface ? .44 : pose[4];
-    const siteYaw = onSurface ? (hue - .5) * .23 : pose[3];
+    const sitePitch = landing ? .44 : pose[4];
+    const siteYaw = landing ? (hue - .5) * .23 : pose[3]-(place === 'orbit' ? .195 : place === 'relay' ? .065 : 0);
     const siteBasis = new Float32Array(9);
     setView(siteYaw, sitePitch, 0, siteBasis);
-    const origin = onSurface ?
+    const origin = landing ?
       [x+(radius+.88)*siteBasis[3], y+(radius+.88)*siteBasis[4], z+(radius+.88)*siteBasis[5]] : pose.slice(0,3);
     return {
-      x, y, z, pose, radius, kind, place, path, name, hue, seed, roomType,
-      site: (onSurface || roomSources[roomType]) && {origin, basis:siteBasis, pitch:sitePitch, yaw:siteYaw,
-        scale: onSurface ? .32 : 1,
-        mist: onSurface ? (roomType === 'highland' ? [.34,.34,.55] : [.26,.32,.54]) : [.125,.18,.30]},
+      x, y, z, pose, radius, kind, place, path, name, hue, seed, roomType, landing,
+      carrier: id ? landing?.carrier ?? place : null,
+      site: id && {origin, basis:siteBasis, pitch:sitePitch, yaw:siteYaw,
+        scale: landing ? .32 : 1,
+        mist: landing ? (roomType === 'highland' ? [.34,.34,.55] : [.26,.32,.54]) : [.125,.18,.30]},
       longitude: seed * 1.39 + .52, light: seed * .74 + .23,
       moon: [x - 5.85 + Math.sin(seed) * .9, y + 5.15, z + 4.4,
         1.07 + Math.sin(seed * 2.6 + .9) * .29]
@@ -1341,10 +1414,11 @@
     return [Math.atan2(x,z),Math.atan2(y,Math.hypot(x,z))];
   }
 
-  function valleyPose(site, approach) {
-    const end = valleyTrack.findIndex(frame => frame[0] >= approach && frame[0] > 0);
-    const before = valleyTrack[Math.max(0,end-2)], start = valleyTrack[end-1];
-    const next = valleyTrack[end], after = valleyTrack[Math.min(end+1,valleyTrack.length-1)];
+  function landingPose({site,landing}, approach) {
+    const track = landing.track;
+    const end = track.findIndex(frame => frame[0] >= approach && frame[0] > 0);
+    const before = track[Math.max(0,end-2)], start = track[end-1];
+    const next = track[end], after = track[Math.min(end+1,track.length-1)];
     const duration = next[0]-start[0];
     const t = (approach-start[0])/duration;
     // Time-weighted Hermite tangents join the shots without stopping at each waypoint.
@@ -1359,8 +1433,8 @@
     const eyeLocal = start[1].map((_,i) => sample(before[1][i],start[1][i],next[1][i],after[1][i]));
     const aimLocal = start[2].map((_,i) => sample(before[2][i],start[2][i],next[2][i],after[2][i]));
     // A portrait frame sweeps across the village first, then rejoins the same window approach.
-    const survey = viewWidth/viewHeight < .95 ? smooth(.37,.52,approach)*(1-smooth(.55,.70,approach)) : 0;
-    aimLocal[0] -= survey*6.5;
+    const survey = viewWidth/viewHeight < .95 ? smooth(.43,.56,approach)*(1-smooth(.65,.745,approach)) : 0;
+    if (landing.carrier === 'notebook') aimLocal[0] -= survey*4.4;
     const [localYaw,localPitch] = cameraAngles(eyeLocal,aimLocal);
     setView(localYaw,localPitch,sample(before[4],start[4],next[4],after[4]),landingBasis);
     const m = site.basis;
@@ -1412,9 +1486,9 @@
       const remaining = 1-approach;
       const berth = destination.site;
       const turn = Math.sin(approach*Math.PI);
-      const dock = surface ? valleyPose(berth,approach) : {
-        position:sitePoint(berth,(destination.place === 'cabin' ? -2.8 : 1.2)*remaining**1.55,
-          .38*remaining**1.35,-23*remaining**1.67),
+      const dock = surface ? landingPose(destination,approach) : {
+        position:sitePoint(berth,localFlyIn[destination.place]*remaining**1.55,
+          (destination.place === 'orbit' ? 2.3 : .38)*remaining**1.35,-23*remaining**1.67),
         yaw:berth.yaw+.13*turn, pitch:berth.pitch-.07*turn, roll:.10*turn*remaining,
         focal:vistaFocal()+.032*turn
       };
@@ -1424,7 +1498,7 @@
       pitch = mix(pitch,dock.pitch,blended);
       roll = mix(roll,dock.roll,blended);
       focal = mix(focal,dock.focal,blended);
-      if (surface) lookStrength = 1-smooth(.68,notebookFocus,approach);
+      lookStrength = 1-smooth(.68,surface ? notebookFocus : .875,approach);
       arrival.height = Math.hypot(eye[0]-destination.x, eye[1]-destination.y, eye[2]-destination.z)-destination.radius;
     }
     setView(yaw + lookX * .034 * lookStrength, pitch + lookY * .027 * lookStrength, roll);
@@ -1544,9 +1618,34 @@
     return -2.63+floodplain*(1.03+.21*hills)+highland+hills*.3*smooth(2.1,6.5,highland);
   }
 
+  function siteElevation(world, x, z) {
+    const ground = valleyHeight(x,z,world.hue);
+    if (world.roomType === 'mirror') {
+      const coast = Math.hypot((x-3.8)/19.2,(z-15.4)/27.5);
+      const island = Math.hypot((x-2.56)/6.15,(z-20.1)/8.9);
+      return mix(-3.26+1.85*(1-smooth(.64,1.19,island)),ground,smooth(.89,1.09,coast));
+    }
+    if (world.roomType === 'highland') {
+      const mesa=(1-smooth(4.5,13,Math.abs(x+4.5)))*smooth(21,41,z)*(1-smooth(49,61,z));
+      return ground+6.6*mesa;
+    }
+    return ground;
+  }
+
+  function groundRoad(scene, frame, height, route, width, tint) {
+    for (let i=1;i<route.length;i++) {
+      const [x,z] = route[i-1], [nextX,nextZ] = route[i];
+      const scale=width*.5/Math.hypot(nextX-x,nextZ-z);
+      const dx=(nextZ-z)*scale, dz=(x-nextX)*scale;
+      const cell=([a,b])=>[a,height(a,b)+.082,b];
+      const points=[[x+dx,z+dz],[x-dx,z-dz],[nextX-dx,nextZ-dz],[nextX+dx,nextZ+dz]];
+      facet(scene,frame,points.map(cell),tint,18);
+    }
+  }
+
   function buildValleyGround(scene, world, frame) {
     const {hue,site} = world;
-    const height = (x,z) => valleyHeight(x,z,hue);
+    const height = (x,z) => siteElevation(world,x,z);
     const m = site.basis;
     const rows = 45, columns = 54;
     for (let row=0;row<=rows;row++) {
@@ -1560,8 +1659,8 @@
         const ridge = smooth(-.45,10.5,y);
         const frost = smooth(7,16,y)*(1-smooth(.26,1.6,Math.hypot(dx,dz)));
         const grass = .5+.5*Math.sin(x*.45+z*.18)*Math.cos(z*.34-x*.35);
-        const meadow = hue < .4 ? [.38+.11*grass,.58+.10*grass,.51+.10*grass] :
-          [.53+.13*grass,.52+.09*grass,.62+.12*grass];
+        const meadow = world.roomType === 'wisteria' ? [.64+.09*grass,.47+.12*grass,.58+.12*grass] :
+          hue < .4 ? [.38+.11*grass,.58+.10*grass,.51+.10*grass] : [.53+.13*grass,.52+.09*grass,.62+.12*grass];
         const rock = [.39,.43,.64];
         const snow = [.81,.73,.87];
         scene.vertices.push(...frame([x,y,z]));
@@ -1572,6 +1671,13 @@
           scene.indices.push(a,b,a+1,a+1,b,b+1);
         }
       }
+    }
+    if (world.roomType === 'mirror') {
+      for (let i=0;i<78;i++) {
+        const edge = angle=>[3.8+19.8*Math.cos(angle),-1.89,15.4+28.5*Math.sin(angle)];
+        facet(scene,frame,[[3.8,-1.89,15.4],edge(i*Math.PI/39),edge((i+1)*Math.PI/39)],[.27,.57,.66],17);
+      }
+      return;
     }
     const stream = (z, side) => [riverAt(z,hue)+side*(3.35+.56*Math.sin(z*.23)), -2.03, z];
     for (let z=-32;z<76;z+=.9) {
@@ -1594,6 +1700,16 @@
           [.075,.44,.075],[.61,.54,.61],18);
       }
     }
+    if (world.roomType === 'settlement') {
+      const road = [[-19,22],[-15,19],[-12,16.3],[-8.6,14.7],[-4.9,15.35],[-1,16.1],[3.4,16.2],[7.7,15.95],[10.3,15.9]];
+      groundRoad(scene,frame,height,road,1.05,[.70,.64,.70]);
+      groundRoad(scene,frame,height,[[-16.8,24.2],[-13.9,25.4],[-10.6,25.1],[-8,24.25],[-5,22.4],[-4.1,20]],.69,[.72,.63,.68]);
+      for (let j=1;j<road.length;j++) {
+        const [x,z] = road[j], y=height(x,z+.65);
+        box(scene,frame,[x,y+.43,z+.65],[.09,.85,.093],[.34,.24,.36],18);
+        box(scene,frame,[x,y+.87,z+.65],[.17,.124,.17],[.97,.71,.50],2);
+      }
+    }
   }
 
   const valleyWood = [.35,.20,.24];
@@ -1612,6 +1728,145 @@
       const lower=profile[i-1], upper=profile[i];
       for (let j=0;j<sides;j++) {
         facet(scene,frame,[ring(lower,j),ring(upper,j),ring(upper,j+1),ring(lower,j+1)],tint,kind);
+      }
+    }
+  }
+
+  function lintelArch(scene, frame, x, z, bottom, width, leg, vault, tint) {
+    for (const side of [-1,1]) {
+      box(scene,frame,[x+side*(width+.12),bottom+leg*.5,z],[.24,leg,.36],tint,18);
+      box(scene,frame,[x+side*(width+.12),bottom+.09,z],[.42,.18,.55],sandstone,18);
+    }
+    const point=(angle,rim,depth)=>[x+(width+rim)*Math.cos(angle),bottom+leg+(vault+rim)*Math.sin(angle),z+depth];
+    for (let i=0;i<20;i++) {
+      const a=i*Math.PI/20,b=(i+1)*Math.PI/20;
+      for (const side of [-1,1]) {
+        facet(scene,frame,[point(a,0,side*.18),point(b,0,side*.18),point(b,.24,side*.18),point(a,.24,side*.18)],tint,18);
+      }
+      facet(scene,frame,[point(a,0,-.18),point(a,0,.18),point(b,0,.18),point(b,0,-.18)],tint,18);
+      facet(scene,frame,[point(a,.24,-.18),point(a,.24,.18),point(b,.24,.18),point(b,.24,-.18)],tint,18);
+    }
+  }
+
+  function landingPlatform(scene, frame, center, size, tint) {
+    const [x,y,z]=center, [width,depth]=size;
+    box(scene,frame,[x,y-.16,z],[width,.32,depth],tint,18);
+    box(scene,frame,[x,y-.40,z],[width-.24,.15,depth-.24],tint.map(c=>c*.68),18);
+    for (const corner of [-1,1]) {
+      box(scene,frame,[x+corner*(width*.5-.18),y+.46,z],[.085,.07,depth-.21],tint.map(c=>c*1.18),18);
+      for (let d=.5;d<depth;d+=1.16) {
+        box(scene,frame,[x+corner*(width*.5-.18),y+.22,z+d-depth*.5],[.09,.49,.095],tint,18);
+      }
+    }
+  }
+
+  function buildHighland(scene,world,frame) {
+    const stone=[.57,.63,.74], bronze=[.79,.59,.43], glass=[.35,.43,.66];
+    for (const [x,z,r] of [[-11.3,24.2,2.7],[-3.7,34.4,3.6],[6.7,29.7,2.9],[20.2,25.6,2.1],[-18.4,30.3,2.3]]) {
+      const y=siteElevation(world,x,z);
+      turnedProfile(scene,frame,[x,y,z],[[r*1.17,.08],[r*1.17,.39],[r,.51],[r,1.47]],stone);
+      turnedProfile(scene,frame,[x,y,z],[[r,1.45],[r*.96,1.74],[r*.82,2.22],[r*.59,2.56],[r*.28,2.79],[.012,2.83]],glass,18,32);
+      turnedProfile(scene,frame,[x,y,z],[[r*1.024,1.48],[r*1.015,1.62]],bronze,18,28);
+      for(let i=0;i<9;i++) {
+        const angle=i*Math.PI*2/9;
+        const pier=modelFrame([x+Math.cos(angle)*(r+.02),y+.99,z+Math.sin(angle)*(r+.02)],-angle);
+        box(scene,p=>frame(pier(p)),[0,0,0],[.12,.38,.55],warmGlass,2);
+      }
+    }
+    groundRoad(scene,frame,(x,z)=>siteElevation(world,x,z),[[-16,19],[-11,21.5],[-7,23],[-2,25.3],[3.1,26],[11,23.8],[17,24]],1.45,stone);
+    landingPlatform(scene,frame,[2.45,.12,14.84],[8.12,8.62],stone);
+    for(let i=0;i<6;i++) box(scene,frame,[2.48,.015-i*.22,10.58-i*.42],[5.23,.24,.47],stone,18);
+    lintelArch(scene,frame,2.44,10.86,.12,3.45,2.04,2.33,stone);
+    const point=(angle,rise,r)=>[2.44+r*Math.cos(angle),4.43+rise,15.12+r*.85*Math.sin(angle)];
+    for (let i=0;i<48;i++) {
+      const a=i*Math.PI/24,b=(i+1)*Math.PI/24;
+      facet(scene,frame,[point(a,0,3.48),point(b,0,3.48),point(b,.09,3.61),point(a,.09,3.61)],bronze,18);
+      facet(scene,frame,[point(a,.13,3.46),point(b,.13,3.46),point(b,.26,3.24),point(a,.26,3.24)],stone,18);
+      if(i%2===0) facet(scene,frame,[point(a,.28,3.24),point(a+.06,.28,3.24),
+        point(a+.06,.32,3.15),point(a,.32,3.15)],[.88,.68,.51],2);
+    }
+    for (const z of [12.47,17.54]) for (const x of [-.15,5.03]) {
+      turnedProfile(scene,frame,[x,.12,z],[[.26,0],[.18,.23],[.12,.37],[.12,4.29],[.29,4.36]],stone,18,12);
+      box(scene,frame,[x,1.22,z-.12],[.16,.35,.14],warmGlass,2);
+    }
+    for (const side of [-1,1]) {
+      for (const y of [3.5,3.95]) box(scene,frame,[2.44+side*2.82,y,14.82],[.115,.16,8.04],bronze,18);
+    }
+    for (const [x,z] of [[.02,16.93],[5.45,16.55]]) {
+      turnedProfile(scene,frame,[x,.14,z],[[.36,0],[.24,.17],[.16,.63],[.35,.72],[.29,.86]],bronze);
+      turnedProfile(scene,frame,[x,.14,z],[[.28,.72],[.30,.81],[.16,.96]],warmGlass,2);
+    }
+    turnedProfile(scene,frame,[2.54,.16,17.53],[[.53,0],[.33,.26],[.28,.85],[.48,1.03],[.36,1.56]],glass);
+  }
+
+  function buildMirrorLab(scene,world,frame) {
+    const enamel=[.53,.75,.72], brass=[.73,.55,.35], glass=[.37,.65,.66], dark=[.18,.33,.37];
+    landingPlatform(scene,frame,[2.56,-.96,8.05],[3.44,14.29],dark);
+    landingPlatform(scene,frame,[2.56,-.62,20.02],[8.8,11.74],enamel);
+    for (const [x,z] of [[-8,7.3],[-8.6,24.3],[10.6,29.4],[18,21.7],[11.3,7.5]]) {
+      const y=Math.max(-1.51,siteElevation(world,x,z));
+      turnedProfile(scene,frame,[x,y,z],[[.83,0],[.83,.18],[.61,.25],[.39,.97],[.16,1.26]],brass);
+      turnedProfile(scene,frame,[x,y,z],[[.39,.97],[.35,1.12],[.16,1.20]],enamel,20);
+      turnedProfile(scene,frame,[x,y,z],[[.14,1.26],[.16,1.45],[.04,1.57]],warmGlass,2);
+    }
+    const start=14.31, length=10.4;
+    for (let i=0;i<7;i++) lintelArch(scene,frame,2.56,start+length*i/6,-.62,3.77,2.28,2.37,i%3===0?brass:enamel);
+    const skin=(angle,z)=>[2.56+3.77*Math.cos(angle),1.66+2.37*Math.sin(angle),z];
+    for (const [a,b] of [[.0,.52],[Math.PI-.52,Math.PI]]) {
+      for(let i=0;i<11;i++) {
+        const left=mix(a,b,i/11),right=mix(a,b,(i+1)/11);
+        facet(scene,frame,[skin(left,start),skin(right,start),skin(right,start+length),skin(left,start+length)],glass,20);
+      }
+    }
+    for (const x of [-.45,5.66]) {
+      box(scene,frame,[x,-.06,19.3],[.65,.14,6.6],dark,18);
+      for (let i=0;i<7;i++) {
+        const z=16.5+i*.81;
+        box(scene,frame,[x,-.28,z],[.28,.53,.11],enamel,18);
+        turnedProfile(scene,frame,[x,.02,z],[[.19,0],[.19,.31],[.17,.38],[.11,.42]],i%2===0?warmGlass:glass,i%2===0?2:20);
+      }
+    }
+    for (let j=0;j<6;j++) box(scene,frame,[2.56,3.13,15.1+j*1.65],[.52,.045,.12],warmGlass,2);
+  }
+
+  function buildWisteria(scene,world,frame) {
+    const pink=[.77,.54,.67], clay=[.64,.47,.62], sandstoneRose=[.70,.57,.66];
+    const x=3.12;
+    landingPlatform(scene,frame,[x,-.88,12.2],[7.65,11.8],sandstoneRose);
+    const random=randomGenerator(world.seed*83+19);
+    for (const [ix,z,r] of [[-11,17,2.1],[-7,24,1.8],[9.9,16.3,2.1],[11.9,22,2.3],[-13.7,12.6,1.8],[2.7,25.6,2.3]]) {
+      const y=siteElevation(world,ix,z);
+      turnedProfile(scene,frame,[ix,y,z],[[r,0],[r,.25],[r*.88,.37],[r*.85,.82],[r,.94]],clay);
+      turnedProfile(scene,frame,[ix,y+.23,z],[[r*.84,.75],[r*.76,.96],[r*.43,1.38],[.01,1.55]],pink,18,24);
+    }
+    const paving = Array.from({length:27},(_,i) => {
+      const a=i*Math.PI/13;
+      return [x+10.7*Math.cos(a),15.3+10.2*Math.sin(a)];
+    });
+    groundRoad(scene,frame,(x,z)=>siteElevation(world,x,z),paving,1.1,[.79,.60,.68]);
+    for(let i=0;i<39;i++) {
+      const a=i*Math.PI*2/39+random()*.08;
+      const radius=7.2+random()*1.84;
+      const west=x+radius*Math.cos(a),z=15.3+radius*Math.sin(a);
+      const y=siteElevation(world,west,z),w=.21+random()*.31;
+      turnedProfile(scene,frame,[west,y,z],[[w*.64,.01],[w,.36],[w*.82,.62],[.009,.91]],i%3===0?pink:clay,18,8);
+    }
+    for (const z of [9.67,11.8,14.16,17.45]) {
+      lintelArch(scene,frame,x,z,-.88,2.75,2.58,2,pink);
+      for (const side of [-1,1]) {
+        box(scene,frame,[x+side*2.62,2.17,z],[.20,.14,1.98],clay,18);
+        for(let i=0;i<12;i++) {
+          const offset=random()*.84, droop=random()*.54, size=.065+random()*.09;
+          const at=[x+side*(2.93-offset),2.47-droop,z-.91+i*.168];
+          turnedProfile(scene,frame,at,[[size*.70,-.21],[size,-.07],[size*.78,.12],[size*.16,.26]],
+            i%3===0?[.91,.63,.73]:[.74,.56,.78],18,8);
+        }
+      }
+    }
+    for (const side of [-1,1]) {
+      for (const z of [13.78,15.38,17.65]) {
+        turnedProfile(scene,frame,[x+side*3.18,-.86,z],[[.40,0],[.36,.11],[.23,.52],[.12,1.05]],clay);
+        turnedProfile(scene,frame,[x+side*3.18,-.86,z],[[.20,1.04],[.22,1.20],[.10,1.41]],warmGlass,2);
       }
     }
   }
@@ -1781,24 +2036,31 @@
     for (const z of [4.42,7.88]) piece([.48,-1.318,z],[3.39,.017,.038],[.73,.50,.58]);
   }
 
-  function notebookProjector(aspect) {
-    const [yaw,pitch] = cameraAngles(dockEye,dockAim);
+  const carrierPlanes = {
+    notebook:[1,paperHeight], chart:[1,1.12], terminal:[2,20.35], slate:[2,16.3],
+    station:[2,2.06], cabin:[2,1.92], relay:[2,4.15], orbit:[2,3.75]
+  };
+
+  function carrierProjector(world, aspect) {
+    const [,origin,aim] = world.landing?.track.at(-1) ?? [1,[0,0,0],[0,0,1]];
+    const [axis,depth] = carrierPlanes[world.carrier];
+    const [yaw,pitch] = cameraAngles(origin,aim);
     const dock = new Float32Array(9);
     setView(yaw,pitch,0,dock);
     const focal = vistaFocal();
-    return (u,v,y) => {
+    return (u,v,height=depth) => {
       const x = (2*u-1)*focal*aspect, up = (1-2*v)*focal;
       const ray = [0,1,2].map(i=>x*dock[i]+up*dock[i+3]+dock[i+6]);
-      const distance = (y-dockEye[1])/ray[1];
-      return dockEye.map((value,i)=>value+distance*ray[i]);
+      const distance = (height-origin[axis])/ray[axis];
+      return origin.map((value,i)=>value+distance*ray[i]);
     };
   }
 
-  function buildNotebook(scene, frame, aspect) {
+  function buildNotebook(scene, world, frame, aspect) {
     const compact = aspect < .95;
     // Back-project the page corners onto the tabletop once. The same geometry
     // is seen from across the room and keeps the accessible ink inside its margins.
-    const point = notebookProjector(aspect);
+    const point = carrierProjector(world,aspect);
     const left = compact ? .040 : .070, seam = compact ? .947 : .494, right = compact ? 1.62 : .914;
     const top = compact ? .205 : .209, bottom = compact ? .893 : .878;
     const paper = paperHeight;
@@ -1895,18 +2157,139 @@
     }
   }
 
+  const carrierColors = {
+    chart:    [[.086,.14,.235],[.48,.42,.37],[.61,.77,.99]],
+    terminal: [[.055,.143,.164],[.30,.47,.46],[.44,.91,.82]],
+    slate:    [[.92,.78,.75],[.53,.32,.42],[.70,.44,.51]],
+    station:  [[.057,.121,.192],[.24,.36,.49],[.49,.80,1.]],
+    cabin:    [[.082,.117,.159],[.37,.28,.24],[.95,.69,.41]],
+    relay:    [[.066,.132,.177],[.30,.35,.40],[.56,.88,.97]],
+    orbit:    [[.063,.102,.180],[.24,.30,.47],[.64,.77,.99]]
+  };
+
+  function buildCarrier(scene, world, frame, aspect) {
+    const {carrier,landing,hue} = world;
+    const compact=aspect<.95;
+    const project=carrierProjector(world,aspect);
+    const [axis,plane]=carrierPlanes[carrier];
+    const against=axis===1 ? -1 : 1;
+    const [face,metal,light]=carrierColors[carrier];
+    const hologram = carrier==='orbit' || carrier==='relay' || carrier==='station';
+    const accent = carrier==='relay' && hue>.52 ? [1,.71,.48] :
+      carrier==='orbit' && hue>.48 ? [.86,.69,1.] :
+      carrier==='cabin' && hue<.35 ? [.57,.93,.87] : light;
+    const left=compact ? .047 : .077;
+    const edge=compact ? .953 : !landing ? .503 : carrier==='slate' ? .857 : .911;
+    const top=compact ? .214 : .198, bottom=compact ? .874 : .868;
+    const clip=carrier==='slate' ? .022 : .011;
+    let shape=[[left+clip,top],[edge-clip,top],[edge,top+.024],[edge,bottom-.024],
+      [edge-clip,bottom],[left+clip,bottom],[left,bottom-.024],[left,top+.024]];
+    if (carrier==='orbit') shape=[[left+.047,top+.008],[edge-.030,top],[edge,top+.07],[edge-.014,bottom-.17],
+      [edge-.052,bottom-.09],[left+.020,bottom-.022],[left,bottom-.047],[left,top+.083]];
+    if (carrier==='relay') shape=[[left+.021,top],[edge-.044,top],[edge,top+.071],[edge,bottom-.135],
+      [edge-.085,bottom-.053],[left+.042,bottom],[left,bottom-.065],[left,top+.037]];
+    if (carrier==='chart') shape=[[left+.018,top],[edge-.121,top],[edge,top+.178],[edge,bottom-.122],
+      [edge-.083,bottom],[left+.021,bottom],[left,bottom-.056],[left,top+.043]];
+    if (carrier==='slate') shape=[[left+.042,top+.009],[edge-.078,top],[edge,top+.082],
+      [edge-.017,bottom-.038],[edge-.052,bottom],[left+.032,bottom],[left,bottom-.056],[left,top+.072]];
+    const panel = (points, offset, tint, kind=20) => {
+      facet(scene,frame,points.map(([u,v])=>project(u,v,plane+offset*against)),tint,kind);
+    };
+    const inset=(x,y,amount)=>[mix(x,(left+edge)*.5,amount),mix(y,(top+bottom)*.5,amount)];
+    const lip = shape.map(([x,y])=>inset(x,y,hologram ? .014 : .027));
+    const screen = shape.map(([x,y])=>inset(x,y,hologram ? .021 : .051));
+    for (let i=0;i<shape.length;i++) {
+      const j=(i+1)%shape.length;
+      const depth = hologram ? .076 : carrier==='slate' ? .34 : .16;
+      const housing=[project(...shape[i],plane+depth*against),project(...shape[j],plane+depth*against),
+        project(...lip[j],plane-.025*against),project(...lip[i],plane-.025*against)];
+      if (!hologram || i>=3 && i<=6) facet(scene,frame,housing,i%3===1?metal.map(c=>c*.75):metal,18);
+      if (!hologram || i%3!==1) panel([lip[i],lip[j],screen[j],screen[i]],-.025,accent,carrier==='slate'?18:2);
+    }
+    panel(screen,0,face,hologram ? 21 : carrier==='slate' ? 19 : 20);
+    const strip=(u1,v1,u2,v2,color,kind=20) =>
+      panel([[u1,v1],[u2,v1],[u2,v2],[u1,v2]],-.005,color,kind);
+    const rule=face.map((value,i)=>mix(value,accent[i],carrier==='slate'?.205:.38));
+    const innerLeft=left+.028, innerRight=edge-.028;
+    if (!hologram) {
+      strip(innerLeft,top+.077,innerRight-.06,top+.079,rule);
+      strip(innerLeft,bottom-.061,innerRight-.06,bottom-.059,rule);
+    }
+    for (let i=0;i<5;i++) {
+      const x=innerRight-i*.016-(hologram ? .045 : 0);
+      strip(x-.009,bottom-.031,x,bottom-.028,i===2?accent:rule,carrier==='slate'?20:2);
+    }
+    if (!compact && landing) {
+      const center = carrier==='slate'?.674:.723;
+      const cy=.493, rx=.119, ry=.172;
+      const graph = (points,color,kind) => panel(points.map(([x,y])=>[center+x*rx,cy+y*ry]),-.009,color,kind);
+      const circle = (a,r,s=0) => [r*Math.cos(a),r*Math.sin(a)+s];
+      for(let i=0;i<56;i++) {
+        const a=i*Math.PI/28,b=(i+1)*Math.PI/28;
+        if(carrier==='terminal' && i%8===5) continue;
+        graph([circle(a,1),circle(b,1),circle(b,.987),circle(a,.987)],accent,carrier==='slate'?19:2);
+        const outline = theta=>carrier==='slate' ? .49+.21*Math.cos(theta*6) :
+          carrier==='chart' ? .55+.21*Math.sin(theta*.75) : .61+.14*Math.sin(theta*8.);
+        const r=outline(a), next=outline(b);
+        graph([circle(a,r),circle(b,next),circle(b,next-.033),circle(a,r-.033)],accent,carrier==='slate'?19:2);
+        if(i%7===0) graph([circle(a,1.075),circle(a+.018,1.075),circle(a+.018,1.174),circle(a,1.174)],rule,20);
+      }
+      if (carrier==='chart') {
+        const stars=[[-.41,-.24],[-.14,-.02],[.31,-.35],[.44,.042],[.19,.27],[-.16,.39],[-.41,-.24]];
+        for(let i=1;i<stars.length;i++) {
+          const [x,y]=stars[i-1],[a,b]=stars[i];
+          graph([[x,y-.008],[a,b-.008],[a,b+.008],[x,y+.008]],rule,20);
+          graph([[x-.011,y],[x,y-.016],[x+.011,y],[x,y+.016]],accent,2);
+        }
+      }
+      strip(center-.121,.725,center+.121,.727,rule);
+    }
+    if(axis===1) {
+      for (const [u,v] of [[left+.05,top+.065],[edge-.057,top+.065],[left+.05,bottom-.079],[edge-.057,bottom-.079]]) {
+        const [x,y,z]=project(u,v,plane-.11);
+        box(scene,frame,[x,(y+.12)*.5,z],[.14,y-.12,.14],metal,18);
+      }
+      return;
+    }
+    const [x,y,z]=project((left+edge)*.5,bottom,plane+.16);
+    const foot = landing ? (carrier==='slate'?-.88:-.62) : y-.96;
+    const length=Math.max(.14,y-foot);
+    const spec=Math.abs(project(edge,bottom)[0]-project(left,bottom)[0]);
+    if(carrier==='slate') {
+      box(scene,frame,[x,foot+length*.5,z+.078],[spec*.68,length,.38],metal,18);
+      box(scene,frame,[x,foot+.18,z+.078],[spec*.82,.22,.63],metal,18);
+    } else {
+      for (const u of [mix(left,edge,.2),mix(left,edge,.80)]) {
+        const [x,,depth]=project(u,bottom-.005,plane+.18);
+        box(scene,frame,[x,foot+length*.5,depth],[.14,length,.33],metal,18);
+      }
+    }
+    box(scene,frame,[x,foot+.08,z],[spec*.96,.19,.78],metal,18);
+    if (carrier==='relay' || carrier==='orbit') {
+      const collar=project(edge+.041,bottom,plane+.42);
+      box(scene,frame,[collar[0],collar[1]-.28,collar[2]],[.13,.73,.11],metal,1);
+      box(scene,frame,[collar[0],collar[1]+.11,collar[2]],[.082,.10,.066],accent,2);
+    }
+  }
+
   function buildValleyMesh(world, aspect) {
     const scene = {vertices:[], indices:[]};
     const frame = ([x,y,z]) => sitePoint(world.site,x,y,z);
     buildValleyGround(scene,world,frame);
-    buildVillage(scene,world,frame);
-    scene.interiorStart = scene.indices.length;
-    buildObservatory(scene,world,frame);
-    buildNotebook(scene,frame,aspect);
+    if (world.carrier==='notebook') {
+      buildVillage(scene,world,frame);
+      scene.interiorStart = scene.indices.length;
+      buildObservatory(scene,world,frame);
+      buildNotebook(scene,world,frame,aspect);
+    } else {
+      const layout={chart:buildHighland,terminal:buildMirrorLab,slate:buildWisteria};
+      layout[world.carrier](scene,world,frame);
+      buildCarrier(scene,world,frame,aspect);
+    }
     return scene;
   }
 
-  function buildSiteMesh(world) {
+  function buildSiteMesh(world, aspect) {
     const scene = {vertices:[], indices:[]};
     const project = ([x,y,z]) => sitePoint(world.site,x,y,z);
     if (world.place === 'station') {
@@ -1925,7 +2308,7 @@
             point(a+.049,2.2),point(a+.019,2.2)],[.23,.60,.83],2);
         }
       }
-    } else {
+    } else if (world.place==='cabin') {
       // A beveled courier airlock follows the outline of its real opening.
       const corners = [[-3.12,-1.68],[-2.18,-2.37],[2.18,-2.37],[3.12,-1.68],[3.12,1.68],[2.18,2.37],[-2.18,2.37],[-3.12,1.68]];
       const strip = (a,b,scale,z) => [[a[0]*scale,a[1]*scale,z],[b[0]*scale,b[1]*scale,z]];
@@ -1942,6 +2325,7 @@
         facet(scene,project,[inB,inA,endA,endB],i%2 ? [.14,.19,.26] : [.21,.25,.33],1);
       }
     }
+    buildCarrier(scene,world,project,aspect);
     return scene;
   }
 
@@ -2011,8 +2395,7 @@
 
   function drawArrival(arrival, photo, speed) {
     const {world, approach, surface} = arrival;
-    const structure = surface ? smooth(.29,.48,approach) :
-      smooth(.035,.20,approach)*(1-smooth(.89,.985,approach));
+    const structure = surface ? smooth(.33,.53,approach) : smooth(.035,.20,approach);
     gl.depthMask(true);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
@@ -2021,9 +2404,9 @@
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
 
     if (photo) drawVista(arrival,photo,smooth(.065,.27,approach));
-    if (structure > .004) drawArrivalStructure(world,structure,surface && approach >= roomClearance);
+    if (structure > .004) drawArrivalStructure(world,structure,world.carrier==='notebook' && approach >= roomClearance);
 
-    const air = surface ? smooth(.17,.36,approach)*(1-smooth(.53,.63,approach)) : 0;
+    const air = surface ? smooth(.16,.34,approach)*(1-smooth(.67,.80,approach)) : 0;
     if (air > .003) {
       gl.disable(gl.DEPTH_TEST);
       gl.depthMask(false);
@@ -2031,6 +2414,7 @@
       bindQuad(graphics.entry);
       gl.uniform4f(u.earth,world.x,world.y,world.z,world.radius);
       gl.uniform3fv(u.siteMist,world.site.mist);
+      gl.uniform3fv(u.groundNormal,world.site.basis.subarray(3,6));
       gl.uniform4f(u.entry,air,speed,arrival.height,ambience);
       gl.drawArrays(gl.TRIANGLES,0,6);
     }
@@ -2038,46 +2422,51 @@
 
   function drawArrivalStructure(world, strength, inside) {
     const mesh = graphics.siteMesh;
-    const aspect = world.place === 'settlement' ? viewWidth/viewHeight : 0;
+    const aspect = viewWidth/viewHeight;
     if (mesh.world !== world || mesh.aspect !== aspect) {
-      const scene = aspect ? buildValleyMesh(world,aspect) : buildSiteMesh(world);
+      const scene = world.landing ? buildValleyMesh(world,aspect) : buildSiteMesh(world,aspect);
       fillMesh(mesh,scene);
       mesh.world = world;
       mesh.aspect = aspect;
       mesh.interiorStart = scene.interiorStart;
-      mesh.lamp = aspect ? sitePoint(world.site,1.17,1.75,6.17) : null;
+      mesh.lamp = world.carrier==='notebook' ? sitePoint(world.site,1.17,1.75,6.17) : null;
     }
     drawSceneryMesh(mesh,strength,mesh.lamp,inside ? mesh.interiorStart : 0);
   }
 
-  function alignNotebook(arrival) {
-    if (!arrival?.surface || arrival.approach < notebookReveal) return;
+  function carrierReveal(world) {
+    return world.landing ? notebookReveal : .83;
+  }
+
+  function alignCarrier(arrival) {
+    if (!arrival || arrival.approach < carrierReveal(arrival.world)) return;
     const card = entries[arrival.stop].card;
     const aspect = viewWidth/viewHeight;
     const compact = aspect < .95;
     // These are the ink margins in space.css, projected from the same paper plane.
     const u = compact ? .10 : .114;
     const v = viewHeight <= 700 && viewWidth <= 860 ? .26 : compact ? .29 : .27;
-    const point = notebookProjector(aspect)(u,v,paperHeight);
+    const point = carrierProjector(arrival.world,aspect)(u,v);
     const relative = sitePoint(arrival.world.site,...point).map((coordinate,i)=>coordinate-eye[i]);
     const dot = offset => relative[0]*basis[offset]+relative[1]*basis[offset+1]+relative[2]*basis[offset+2];
     const depth = dot(6);
     const x = (.5+.5*(dot(0)/depth+lens[0])/(lens[2]*aspect)-u)*viewWidth;
     const y = (.5-.5*(dot(3)/depth+lens[1])/lens[2]-v)*viewHeight;
-    card.style.setProperty('--space-paper-x',x.toFixed(2)+'px');
-    card.style.setProperty('--space-paper-y',y.toFixed(2)+'px');
+    card.style.setProperty('--space-ink-x',x.toFixed(2)+'px');
+    card.style.setProperty('--space-ink-y',y.toFixed(2)+'px');
   }
 
   function paintSky(value, speed) {
     const [x, y, z] = eye;
     const {index, phase, cruise, style, arrival} = placeCamera(value, speed);
-    alignNotebook(arrival);
+    alignCarrier(arrival);
     if (projectCopy) photoFor(worlds[index+1].roomType);
     const photo = arrival ? photoFor(arrival.world.roomType) : null;
-    const daylight = arrival?.surface ? smooth(.32,.56,arrival.approach) : 0;
-    const room = arrival?.surface ? arrival.approach > .851 : photo && arrival.approach > .70;
-    insideRoom = !!room && arrival.approach >= .993;
-    const indoors = insideRoom || (arrival?.surface && arrival.approach >= roomClearance);
+    const daylight = arrival?.surface ? smooth(.34,.57,arrival.approach) : 0;
+    const room = arrival && arrival.approach > (arrival.surface ? .922 : .70);
+    const study = arrival?.world.carrier==='notebook';
+    insideRoom = (study || !!photo) && arrival.approach >= .993;
+    const indoors = insideRoom || (study && arrival.approach >= roomClearance);
     root.toggleAttribute('data-space-descent',daylight > .23);
     if (room) {
       if (root.dataset.spaceRoom !== arrival.world.place) root.dataset.spaceRoom = arrival.world.place;
@@ -2094,7 +2483,7 @@
       const world = worlds[i];
       if (!world) continue;
       const depth = world.z - eye[2];
-      const ground = arrival?.surface && arrival.world === world ? smooth(.29,.46,arrival.approach) : 0;
+      const ground = arrival?.surface && arrival.world === world ? smooth(.33,.50,arrival.approach) : 0;
       const opacity = (1 - smooth(46, 110, depth)) * smooth(-15, -8, depth) * (1-ground);
       if (opacity < .001) continue;
       if (inView(world.x, world.y, world.z, world.radius * (world.kind === 3 ? 2.16 : 1.19))) {
@@ -2276,7 +2665,7 @@
   function updateFlightStatus(value) {
     const nearest = Math.round(value);
     const arrival = arrivalAt(value);
-    flightStatus.hidden = !projectCopy || (arrival?.surface ? arrival.approach >= .977 : Math.abs(value-nearest) <= .126);
+    flightStatus.hidden = !projectCopy || (arrival ? arrival.approach >= (arrival.surface ? .989 : .87) : Math.abs(value-nearest) <= .126);
     if (flightStatus.hidden) return;
     const lower = Math.floor(value);
     const forward = flightDirection > 0;
@@ -2285,18 +2674,22 @@
     let stage = fraction < .23 ? '离开' + worlds[from].name :
       fraction < .69 ? flightPaths[worlds[lower + 1].path].cruise : arrivalLabels[worlds[to].place];
     if (arrival?.surface && arrival.approach > .16) {
+      const {survey,landmark,portal,room,focus} = arrival.world.landing;
       const stages = [
-        [.32,'接近星球','回到轨道'],
-        [.44,'进入大气层','飞离大气层'],
-        [.55,'穿过云层','从云海升起'],
-        [.64,'俯瞰山谷','掠过山谷'],
-        [.79,'降向观测屋','飞离观测屋'],
-        [.86,'穿过侧窗','从侧窗起飞'],
-        [notebookFocus,'进入书房','转向窗外'],
-        [1,'看向桌上的笔记','抬头离开桌面']
+        [.29,'接近星球','回到轨道'],
+        [.39,'进入大气层','飞离大气层'],
+        [panoramaStart,'穿过云层','从云海升起'],
+        [descentStart,'高空俯瞰'+survey,'掠过'+survey+'上空'],
+        [.745,'锁定'+landmark,'离开'+landmark+'上空'],
+        [.887,'降向'+landmark,'飞离'+landmark],
+        [.922,portal,'退出'+landmark],
+        [notebookFocus,room,'转向外侧'],
+        [1,focus,'起身离开']
       ];
       const shot = stages.find(([end]) => arrival.approach < end);
       if (shot) stage = shot[arrival.stop === to ? 1 : 2];
+    } else if (arrival && arrival.stop===to && arrival.approach>.57) {
+      stage=boardingLabels[arrival.world.place];
     }
     const name = i => i < entries.length ? formatPosition(i + 1) : '备份';
     const leg = name(from) + ' → ' + name(to);
@@ -2310,8 +2703,8 @@
     root.toggleAttribute('data-space-projection', projectCopy);
     const index = entries.length ? clamp(Math.round(value), 0, entries.length - 1) : -1;
     const arrival = projectCopy ? arrivalAt(value) : null;
-    const atNotebook = arrival?.surface && arrival.stop === index;
-    const atStop = !projectCopy || (atNotebook ? arrival.approach >= .985 : Math.abs(value-index) < dockingMargin);
+    const atCarrier = arrival?.stop === index;
+    const atStop = !projectCopy || (atCarrier && arrival.approach >= (arrival.surface ? .990 : .918));
     const card = atStop && value < entries.length - .5 ? entries[index]?.card ?? null : null;
     if (index !== currentIndex || card !== currentCard) {
       currentCard?.removeAttribute('aria-current');
@@ -2334,22 +2727,12 @@
     if (projectCopy) {
       const lower = Math.max(0, Math.floor(value));
       for (let i = lower; i < Math.min(entries.length, lower + 2); i++) {
-        const distance = i - value;
         const {card: neighbor, anchor} = entries[i];
-        // Compensate for document travel, then move the transmission within its own safe area.
-        const travel = clamp(distance * 3.2, -.42, .42);
-        const notebook = worlds[i].place === 'settlement';
-        const notebookApproach = atNotebook && i === index ? arrival.approach : 0;
-        const opacity = notebook ? smooth(notebookReveal,.993,notebookApproach) :
-          1-smooth(.022, worlds[i]?.site ? .083 : .126, Math.abs(distance));
-        neighbor.toggleAttribute('data-space-notebook',notebook);
-        if (notebook) {
-          neighbor.style.setProperty('--space-x','0px');
-          neighbor.style.setProperty('--space-y',(scroll-anchor).toFixed(1)+'px');
-        } else {
-          neighbor.style.setProperty('--space-x', (travel * (viewWidth <= 620 ? 20 : 55)).toFixed(1) + 'px');
-          neighbor.style.setProperty('--space-y', (scroll - anchor + travel * 94).toFixed(1) + 'px');
-        }
+        const world = worlds[i];
+        const approach = atCarrier && i === index ? arrival.approach : 0;
+        const opacity = smooth(carrierReveal(world),world.landing ? .994 : .90,approach);
+        if (neighbor.dataset.spaceCarrier !== world.carrier) neighbor.dataset.spaceCarrier = world.carrier;
+        neighbor.style.setProperty('--space-y',(scroll-anchor).toFixed(1)+'px');
         neighbor.style.setProperty('--space-copy-alpha', opacity.toFixed(3));
         neighbor.toggleAttribute('data-space-docked', neighbor === card);
         nearby.push(neighbor);
@@ -2367,13 +2750,12 @@
   }
 
   function clearCard(card) {
-    card.style.removeProperty('--space-x');
     card.style.removeProperty('--space-y');
     card.style.removeProperty('--space-copy-alpha');
-    card.style.removeProperty('--space-paper-x');
-    card.style.removeProperty('--space-paper-y');
+    card.style.removeProperty('--space-ink-x');
+    card.style.removeProperty('--space-ink-y');
     card.removeAttribute('data-space-docked');
-    card.removeAttribute('data-space-notebook');
+    card.removeAttribute('data-space-carrier');
   }
 
   function clearNavigation() {
@@ -2413,7 +2795,7 @@
       const distance = Math.abs(index - scrollProgress(start));
       const landing = worlds[index]?.place === 'settlement';
       const departing = worlds[Math.round(progress)]?.place === 'settlement';
-      const duration = clamp((landing ? 6380 : departing ? 4320 : 2580) * distance ** .78, 360, 6950);
+      const duration = clamp((landing ? 7280 : departing ? 4500 : 2580) * distance ** .78, 360, 7850);
       navigation = {start, elapsed: 0, stamp: 0, duration, landing};
     }
     schedule();
@@ -2439,7 +2821,10 @@
     navigation.elapsed += navigation.stamp ? Math.min(112, now - navigation.stamp) : 16;
     navigation.stamp = now;
     const t = motion.matches ? 1 : clamp(navigation.elapsed / navigation.duration);
-    const travel = navigation.landing ? t+.51*t*(1-t) : t;
+    // Reserve part of the automatic flight for the survey. Native gestures still
+    // run directly along the route, including when they interrupt this pacing.
+    const surveyTime = smooth(.57,.75,t)-smooth(.79,.97,t);
+    const travel = navigation.landing ? t+.51*t*(1-t)-.040*surveyTime : t;
     window.scrollTo({top: mix(navigation.start, target, travel), behavior: 'instant'});
     if (t === 1) clearNavigation();
     else schedule();

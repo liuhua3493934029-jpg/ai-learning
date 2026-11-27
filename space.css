@@ -10,7 +10,7 @@
 
 .space-sky,.space-canvas,.space-story,.space-site-name{display:none}
 html[data-theme=space]{
-  color-scheme:dark;scroll-behavior:auto;scroll-padding:115px 0 104px;
+  color-scheme:dark;scroll-behavior:auto;scroll-padding:115px 0 104px;overflow-anchor:none;
   --paper:#101231;--card:#171a3a;--ink:#f8f5ff;--muted:#d0d5ef;--line:#b8c6ff51;
   --forest:#dfdfff;--sage:#242653;--accent:#c7caff;
   --space-inset:max(clamp(24px,5vw,76px),calc((100vw - 1340px)/2));
@@ -45,6 +45,7 @@ html[data-theme=space] .space-sky::after{
   transition:opacity .26s ease;
 }
 html[data-theme=space][data-space-descent] .space-sky::after{opacity:.25}
+html[data-theme=space]:is([data-space-room=station],[data-space-room=cabin],[data-space-room=relay],[data-space-room=orbit]) .space-sky::after{opacity:.53}
 
 /* The instrument labels sit over the sky. The document underneath is the flight path. */
 html[data-theme=space] .site-header{
@@ -228,7 +229,7 @@ html[data-theme=space] .toggle{
 html[data-theme=space] .toggle:hover{color:#ffd2ff}
 html[data-theme=space] .toggle.donebtn{color:#c5eadd;background:transparent}
 html[data-theme=space][data-space-projection] .card > *{
-  transform:translate3d(var(--space-x,0px),var(--space-y,0px),0);
+  transform:translate3d(0,var(--space-y,0px),0);
   opacity:var(--space-copy-alpha,0);
 }
 html[data-theme=space][data-space-projection] .card:not([data-space-docked]) > *{pointer-events:none}
@@ -360,47 +361,56 @@ html[data-theme=space] .page-footer{display:none}
   html[data-theme=space] .card{padding:clamp(115px,29svh,214px) 0 calc(104px + env(safe-area-inset-bottom,0px))}
 }
 
-/* The WebGL pages carry real HTML ink so course actions stay readable and usable. */
-html[data-theme=space] .card[data-space-notebook]{position:relative}
-html[data-theme=space] .card[data-space-notebook] .space-transmission{
+/* Accessible course text follows the modeled page, slate or instrument. */
+html[data-theme=space] .card[data-space-carrier]{position:relative}
+html[data-theme=space] .card[data-space-carrier] .space-transmission{
   position:absolute;top:27svh;left:calc(11.4vw - var(--space-inset));width:34.8vw;margin:0;
-  transform:translate3d(var(--space-paper-x,0px),calc(var(--space-y,0px) + var(--space-paper-y,0px)),0);
+  transform:translate3d(var(--space-ink-x,0px),calc(var(--space-y,0px) + var(--space-ink-y,0px)),0);
   --ink:#332537;--muted:#55414b;--space-ink:#63434c;--space-contrast:none;
   color:var(--ink);text-shadow:none;
+  --space-carrier-line:#63434c64;--space-carrier-hover:#793650;
 }
-html[data-theme=space] .card[data-space-notebook] .space-transmission::before{display:none}
-html[data-theme=space] .card[data-space-notebook] .space-site-name{
+html[data-theme=space] .card[data-space-carrier]:not([data-space-carrier=notebook],[data-space-carrier=slate]) .space-transmission{
+  --ink:#edf6ff;--muted:#d5e7f6;--space-ink:#a6d6ee;
+  --space-carrier-line:#a8d4ed79;--space-carrier-hover:#fff3bd;
+}
+html[data-theme=space] .card:is([data-space-carrier=orbit],[data-space-carrier=relay],[data-space-carrier=station]) .space-transmission{
+  --space-contrast:0 1px 4px #030b20,0 0 14px #091226;
+  text-shadow:var(--space-contrast);
+}
+html[data-theme=space] .card[data-space-carrier] .space-transmission::before{display:none}
+html[data-theme=space] .card[data-space-carrier] .space-site-name{
   font-size:10px;letter-spacing:.16em;margin:0 0 12px;
 }
-html[data-theme=space] .card[data-space-notebook] .card-top{margin-bottom:10px;gap:5px 9px}
-html[data-theme=space] .card[data-space-notebook] h3{
+html[data-theme=space] .card[data-space-carrier] .card-top{margin-bottom:10px;gap:5px 9px}
+html[data-theme=space] .card[data-space-carrier] h3{
   font-size:clamp(26px,min(3.7vw,5.7svh),55px);color:var(--ink);line-height:1.04;
   word-break:normal;text-wrap:balance;
 }
-html[data-theme=space] .card[data-space-notebook] :is(.step,.meta,.note,.description,.platform,.badge,.link,.toggle){
+html[data-theme=space] .card[data-space-carrier] :is(.step,.meta,.note,.description,.platform,.badge,.link,.toggle){
   color:var(--ink);
 }
-html[data-theme=space] .card[data-space-notebook] .platform{border-color:#63434c64}
-html[data-theme=space] .card[data-space-notebook] .meta{margin-top:12px}
-html[data-theme=space] .card[data-space-notebook] .description{margin-top:8px}
-html[data-theme=space] .card[data-space-notebook] .note{margin:7px 0 9px}
-html[data-theme=space] .card[data-space-notebook] .note svg{color:var(--space-ink)}
-html[data-theme=space] .card[data-space-notebook] .card-actions{border-color:#63434c58;gap:0 18px;padding-top:0}
-html[data-theme=space] .card[data-space-notebook] .link svg{border-color:#63434c7d;background:#9f5a5314;box-shadow:none}
-html[data-theme=space] .card[data-space-notebook] :is(.link,.toggle):hover{color:#793650}
-html[data-theme=space] .card[data-space-notebook] :focus-visible{outline-color:#793650}
+html[data-theme=space] .card[data-space-carrier] .platform{border-color:var(--space-carrier-line)}
+html[data-theme=space] .card[data-space-carrier] .meta{margin-top:12px}
+html[data-theme=space] .card[data-space-carrier] .description{margin-top:8px}
+html[data-theme=space] .card[data-space-carrier] .note{margin:7px 0 9px}
+html[data-theme=space] .card[data-space-carrier] .note svg{color:var(--space-ink)}
+html[data-theme=space] .card[data-space-carrier] .card-actions{border-color:var(--space-carrier-line);gap:0 18px;padding-top:0}
+html[data-theme=space] .card[data-space-carrier] .link svg{border-color:var(--space-carrier-line);background:transparent;box-shadow:none}
+html[data-theme=space] .card[data-space-carrier] :is(.link,.toggle):hover{color:var(--space-carrier-hover)}
+html[data-theme=space] .card[data-space-carrier] :focus-visible{outline-color:var(--space-carrier-hover)}
 
 @media(max-aspect-ratio:19/20){
-  html[data-theme=space] .card[data-space-notebook] .space-transmission{
+  html[data-theme=space] .card[data-space-carrier] .space-transmission{
     left:calc(10vw - var(--space-inset));top:29svh;width:77vw;
   }
-  html[data-theme=space] .card[data-space-notebook] h3{font-size:clamp(26px,min(9.2vw,5svh),49px)}
+  html[data-theme=space] .card[data-space-carrier] h3{font-size:clamp(26px,min(9.2vw,5svh),49px)}
 }
 @media(max-height:700px) and (max-width:860px){
-  html[data-theme=space] .card[data-space-notebook] .space-transmission{top:26svh}
-  html[data-theme=space] .card[data-space-notebook] h3{font-size:clamp(24px,min(8.3vw,4.4svh),38px)}
-  html[data-theme=space] .card[data-space-notebook] :is(.space-site-name,.card-top){margin-bottom:6px}
-  html[data-theme=space] .card[data-space-notebook] :is(.meta,.description){margin-top:6px}
+  html[data-theme=space] .card[data-space-carrier] .space-transmission{top:26svh}
+  html[data-theme=space] .card[data-space-carrier] h3{font-size:clamp(24px,min(8.3vw,4.4svh),38px)}
+  html[data-theme=space] .card[data-space-carrier] :is(.space-site-name,.card-top){margin-bottom:6px}
+  html[data-theme=space] .card[data-space-carrier] :is(.meta,.description){margin-top:6px}
 }
 @media(prefers-reduced-motion:reduce){
   html[data-theme=space][data-space-projection] .card > *{transform:none;opacity:1}

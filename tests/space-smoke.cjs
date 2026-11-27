@@ -256,21 +256,31 @@ const root = path.resolve(__dirname, '..');
       await seek(phase);
       await page.waitForFunction(value => Math.abs(testGraphics.air[0] - value) < .002,phase);
     };
-    await airAt(1.556);
+    await airAt(1.521);
     assert.equal(await page.locator('#space-flight-stage').textContent(), '进入大气层');
-    assert.ok(await page.evaluate(() => testGraphics.air[2] > 9.4), 'the approach is initially above the atmospheric shell');
-    await airAt(1.642);
+    assert.ok(await page.evaluate(() => testGraphics.air[2] > 17), 'the approach starts above both cloud decks');
+    await airAt(1.638);
     const betweenDecks = await page.evaluate(() => testGraphics.air[2]);
-    assert.ok(betweenDecks < 7.0 && betweenDecks > 4.6, 'the camera crosses the upper cloud deck in three-dimensional space');
+    assert.ok(betweenDecks < 12.4 && betweenDecks > 9.0, 'the camera crosses the lower cloud deck in three-dimensional space');
     assert.equal(await page.locator('#space-flight-stage').textContent(), '穿过云层');
-    await airAt(1.73);
-    assert.ok(await page.evaluate(() => testGraphics.air[2] < 4.6 && testGraphics.air[2] > 0), 'the viewport reaches the valley below the lower deck');
-    assert.equal(await page.locator('#space-flight-stage').textContent(), '俯瞰山谷');
-    await airAt(1.642);
+    await airAt(1.718);
+    const firstSurvey = await page.evaluate(() => ({eye:testGraphics.eye,height:testGraphics.air[2]}));
+    assert.ok(firstSurvey.height < 9 && firstSurvey.height > 7, 'the camera clears the clouds at survey altitude');
+    assert.equal(await page.locator('#space-flight-stage').textContent(), '高空俯瞰山谷');
+    await airAt(1.78);
+    const lastSurvey = await page.evaluate(() => ({eye:testGraphics.eye,height:testGraphics.air[2]}));
+    assert.ok(Math.abs(firstSurvey.height-lastSurvey.height)<1.2 &&
+      Math.hypot(...firstSurvey.eye.map((axis,i)=>axis-lastSurvey.eye[i]))>1.2,
+      'the camera surveys the town laterally before descending');
+    assert.equal(await page.locator('#space-flight-stage').textContent(), '高空俯瞰山谷');
+    await page.mouse.wheel(0,-Math.round((courseAnchors[2]-courseAnchors[1])*.13));
+    await page.waitForFunction(() => Math.abs(testGraphics.journey-1.65)<.004);
+    assert.equal(await page.locator('#space-flight-stage').textContent(), '从云海升起');
+    await airAt(1.638);
     assert.ok(Math.abs((await page.evaluate(() => testGraphics.air[2])) - betweenDecks) < .16,
       'the same atmosphere can be retraced in reverse');
     const note = page.locator('[data-course-id=old-3] .space-transmission');
-    for (const [position,stage] of [[1.82,'降向观测屋'],[1.898,'穿过侧窗'],[1.945,'进入书房']]) {
+    for (const [position,stage] of [[1.812,'锁定观测屋'],[1.874,'降向观测屋'],[1.934,'穿过侧窗'],[1.963,'进入书房']]) {
       await seek(position);
       await page.waitForFunction(value => Math.abs(testGraphics.journey-value) < .003,position);
       assert.equal(await page.locator('#space-flight-stage').textContent(),stage);
@@ -291,12 +301,41 @@ const root = path.resolve(__dirname, '..');
       return getComputedStyle(link.closest('.space-transmission')).opacity==='1' &&
         link.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
     }), 'the notebook contains the usable course link');
+    await page.waitForTimeout(320);
+    assert.ok(await page.locator('#space-canvas').evaluate(canvas=>{
+      const gl=canvas.getContext('webgl'), sample=new Uint8Array(4);
+      gl.readPixels(Math.floor(gl.drawingBufferWidth*.23),Math.floor(gl.drawingBufferHeight*.44),
+        1,1,gl.RGBA,gl.UNSIGNED_BYTE,sample);
+      return sample[0]>100 && sample[1]>100;
+    }), 'the parked notebook still has a readable page when drawing pauses');
     await seek(2.46);
     await page.waitForFunction(() => testGraphics.journey > 2.44 && testGraphics.journey < 2.48);
     assert.equal(await page.locator('#space-flight-stage').textContent(), '穿行碎石峡');
     const canyon = await page.evaluate(() => testGraphics.scenery);
     assert.ok(canyon > 1500 && canyon !== rings, 'the canyon uses a different route mesh');
     await assertRoom(3,'old-5','cabin');
+    for (const [tab,id,carrier] of [
+      ['core','new-eval','chart'],['optional','new-smol','terminal'],['archive','old-9','slate']
+    ]) {
+      await page.locator(`[data-tab=${tab}]`).click();
+      await page.waitForFunction(id=>document.querySelector(`[data-course-id=${id}][data-space-place]`),id);
+      await page.locator('#space-route').evaluate((slider,id)=>{
+        const cards=[...document.querySelectorAll('#courses [data-course-id]')];
+        slider.value=cards.findIndex(card=>card.dataset.courseId===id);
+        slider.dispatchEvent(new Event('input',{bubbles:true}));
+      },id);
+      await page.waitForFunction(id=>document.querySelector('#courses [data-space-docked]')?.dataset.courseId===id,id);
+      const destination=page.locator(`[data-course-id=${id}][data-space-docked]`);
+      assert.equal(await destination.getAttribute('data-space-carrier'),carrier);
+      assert.ok(await destination.locator('.link').evaluate(link=>{
+        const {x,y,width,height}=link.getBoundingClientRect();
+        return link.contains(document.elementFromPoint(x+width/2,y+height/2));
+      }), 'the landing leaves the original course action on the carrier');
+    }
+    await page.locator('[data-tab=core]').click();
+    await waitAt(0);
+    await seek(3);
+    await waitAt(3);
     await seek(wheelStop);
     await waitAt(wheelStop);
     assert.equal(await page.locator('#space-flight-leg').textContent(), '02 → 01');
