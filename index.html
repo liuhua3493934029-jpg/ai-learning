@@ -248,7 +248,7 @@
       *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
-  <link rel="stylesheet" href="space.css?v=interstellar-1">
+  <link rel="stylesheet" href="space.css?v=interstellar-2">
   <link rel="stylesheet" href="weft.css">
   <link rel="stylesheet" href="terrain.css">
   <style id="form-isolation">.form-hero,.form-route,.form-library-opening,.form-quick,.form-cover-note,.course-art,.course-page-fold,.course-pager,.course-stage,.form-entry-overlay{display:none}.course-book{display:contents}</style>
@@ -285,6 +285,7 @@
     <div class="space-story">
       <a class="space-resume" id="space-resume" href="#learning-library" hidden>继续学习 <span aria-hidden="true">↗</span></a>
       <nav class="space-course-nav" aria-label="星际课程航线">
+        <span class="space-flight" id="space-flight" aria-hidden="true" hidden><span id="space-flight-stage"></span><span id="space-flight-leg"></span></span>
         <span class="space-course-position"><span class="space-route-label">航线</span><b id="space-course-position"></b></span>
         <input id="space-route" type="range" min="0" max="0" value="0" aria-label="定位航线课程">
         <button id="space-prev" type="button" aria-label="上一课" title="上一课" aria-disabled="true"><span aria-hidden="true">↑</span></button>
@@ -566,7 +567,7 @@ document.getElementById('file').onchange = async event => {
 render();
 
 </script>
-<script src="space.js?v=interstellar-1"></script>
+<script src="space.js?v=interstellar-2"></script>
   <script src="terrain.js"></script>
   <script src="weft.js"></script>
 <script src="form.js?v=five-theme-q19-1"></script>

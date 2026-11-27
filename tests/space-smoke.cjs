@@ -117,19 +117,21 @@ const root = path.resolve(__dirname, '..');
     }));
     await page.mouse.move(1024, 520);
     const leg = courseAnchors[1] - courseAnchors[0];
+    assert.ok(leg > 900 * 1.26, 'a vertical gesture traverses a longer interplanetary leg');
     const wheelDistance = Math.round(leg * .39);
     await page.mouse.wheel(0, wheelDistance);
     await page.waitForFunction(() => testGraphics.journey > .35 && testGraphics.journey < .45);
     assert.equal(await page.locator('#space-course-position').textContent(), '01 / 10');
     const eyeInFlight = await page.evaluate(() => testGraphics.eye);
-    assert.ok(eyeInFlight[2] - eyeAtDeparture[2] > 7 && Math.abs(eyeInFlight[0] - eyeAtDeparture[0]) > 1,
-      'the eye translates in depth and changes its flight line');
-    const transmission = await page.locator('[data-course-id=old-1] h3').evaluate(title => ({
-      top: title.getBoundingClientRect().top,
-      opacity: Number(getComputedStyle(title).opacity)
-    }));
-    assert.ok(transmission.top > 135 && transmission.opacity > 0 && transmission.opacity < 1,
-      'the title is projected into the reading area throughout the flyby');
+    assert.ok(eyeInFlight[2] - eyeAtDeparture[2] > 26 && Math.abs(eyeInFlight[0] - eyeAtDeparture[0]) > 3,
+      'the camera traverses a deep route and changes course on the way out');
+    assert.equal(await page.locator('#space-flight-stage').textContent(), '深空巡航');
+    assert.equal(await page.locator('#space-flight-leg').textContent(), '01 → 02');
+    assert.equal(await page.locator('#courses [aria-current=true]').count(), 0);
+    for (const id of ['old-1', 'old-2']) {
+      assert.equal(await page.locator(`[data-course-id=${id}] h3`).evaluate(title => getComputedStyle(title).opacity), '0',
+        'course text waits while the camera is cruising');
+    }
     await page.mouse.wheel(0, -wheelDistance);
     await page.waitForFunction(() => testGraphics.journey < .015);
     assert.deepEqual(await page.evaluate(() => testGraphics.eye), eyeAtDeparture, 'reversing the wheel retraces world position');
@@ -145,6 +147,21 @@ const root = path.resolve(__dirname, '..');
     await page.mouse.wheel(0, wheelDistance);
     await page.waitForFunction(() => testGraphics.journey > .35 && testGraphics.journey < .45);
     assert.deepEqual(await page.evaluate(() => testGraphics.eye), eyeInFlight);
+
+    const seek = phase => page.evaluate(top => scrollTo({top, behavior: 'instant'}), courseAnchors[0] + leg * phase);
+    await seek(.80);
+    await page.waitForFunction(() => testGraphics.journey > .79 && testGraphics.journey < .81);
+    assert.equal(await page.locator('#space-flight-stage').textContent(), '进近');
+    assert.equal(await page.locator('[data-course-id=old-2] h3').evaluate(title => getComputedStyle(title).opacity), '0');
+    await seek(.974);
+    await page.waitForFunction(() => testGraphics.journey > .97);
+    assert.ok((await page.evaluate(() => testGraphics.eye[2])) - eyeAtDeparture[2] > 110);
+    assert.ok(await page.locator('[data-course-id=old-2] h3').evaluate(title => {
+      return Number(getComputedStyle(title).opacity) > .96 && title.getBoundingClientRect().top > 135;
+    }), 'the destination title resolves inside the reading area near docking');
+    await seek(.39);
+    await page.waitForFunction(() => testGraphics.journey > .35 && testGraphics.journey < .45);
+    assert.equal(await page.locator('#space-flight-leg').textContent(), '02 → 01');
 
     await page.locator('#space-next').evaluate(button => {
       button.click();
@@ -226,7 +243,8 @@ const root = path.resolve(__dirname, '..');
     for (const y of [650, 600, 520, 440, 350, 270, 185, 120]) await finger('touchMove', y);
     await finger('touchEnd');
     await touch.waitForFunction(top => scrollY > top + 280, start);
-    await touch.waitForFunction(() => document.getElementById('space-course-position').textContent !== '01 / 10');
+    await touch.waitForFunction(() => !document.getElementById('space-flight').hidden ||
+      document.getElementById('space-course-position').textContent !== '01 / 10');
     assert.equal(await touch.locator('#courses .card').count(), 10);
     await touchContext.close();
 

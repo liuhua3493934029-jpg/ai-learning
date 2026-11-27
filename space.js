@@ -10,6 +10,9 @@
   const story = document.querySelector('.space-story');
   const courseNav = document.querySelector('.space-course-nav');
   const courseSlider = document.getElementById('space-route');
+  const flightStatus = document.getElementById('space-flight');
+  const flightStage = document.getElementById('space-flight-stage');
+  const flightLeg = document.getElementById('space-flight-leg');
   const resumeLink = document.getElementById('space-resume');
   const positionLabel = document.getElementById('space-course-position');
   const previousCourse = document.getElementById('space-prev');
@@ -31,6 +34,7 @@
   let navigation = null;
   let viewWidth = innerWidth, viewHeight = innerHeight, closingAnchor = 1, layoutDirty = true;
   let progress = -1, frame = 0, graphicsFrame = 0, projectCopy = false;
+  let flightDirection = 1;
   let gl, graphics;
   let contextLost = false, renderDirty = true, lastDraw = 0;
   let quality = 1, flightQuality = 1, drawingFlight = false, profileFrame = 0, detailTimer = 0, profiled = false;
@@ -159,12 +163,14 @@
     varying vec3 direction;
     uniform sampler2D nebulaMap;
     uniform vec3 cameraPosition;
-    uniform float journey;
+    uniform float journey, cruise;
     void main() {
       vec3 ray=direction-vec3(cameraPosition.xy*.00021,0.);
       vec2 uv=ray.xy/dot(abs(ray),vec3(1.));
       if (ray.z < 0.) uv=(1.-abs(uv.yx))*sign(uv.xy);
       vec3 color=texture2D(nebulaMap,uv*.5+.5).rgb*(.965+.035*cos(journey*1.12));
+      // Light spilling through the brighter portions of the galactic dust lane.
+      color+=vec3(.058,.035,.092)*cruise*smoothstep(.19,.58,color.b);
       gl_FragColor=vec4(color,1.);
     }`;
 
@@ -206,31 +212,46 @@
   const starsVertex = `
     attribute vec4 position;
     attribute vec4 color;
-    uniform vec3 cameraPosition;
+    uniform vec3 cameraPosition, trailTravel;
     uniform float pixelScale, flight;
     uniform bool closeDust;
     varying vec4 ink;
+    varying vec3 tail;
     ${projection}
     void main() {
       vec3 point=viewPoint(closeDust ? position.xyz-cameraPosition :
         position.xyz-vec3(cameraPosition.xy*color.w*.00065,0.));
       gl_Position=project(point);
       float scale=closeDust ? clamp(2.5+position.w*12./max(1.,point.z),2.6,17.) : position.w;
-      gl_PointSize=max(1.,scale*pixelScale);
-      float visibility=closeDust ? smoothstep(1.8,6.5,point.z)*(1.-smoothstep(24.,34.,point.z))*(.40+flight*.60) : 1.;
+      tail=vec3(0.,0.,1.);
+      float diameter=scale;
+      if (closeDust && point.z > 1.8) {
+        // Project the same stationary particle from the trailing camera position.
+        vec4 previous=project(point+viewPoint(trailTravel));
+        vec2 drift=(previous.xy/max(1.8,previous.w)-gl_Position.xy/gl_Position.w)*vec2(aspect,-1.);
+        float amount=length(drift);
+        float stretch=min(amount*82.,11.);
+        diameter+=2.*stretch;
+        tail=vec3(drift/max(amount,.0001)*(2.*stretch/diameter),diameter/scale);
+      }
+      gl_PointSize=max(1.,diameter*pixelScale);
+      float visibility=closeDust ? smoothstep(1.8,6.5,point.z)*(1.-smoothstep(28.,43.,point.z))*(.34+flight*.66) : 1.;
       ink=vec4(color.rgb,visibility);
     }`;
 
   const starsFragment = `
     precision highp float;
     varying vec4 ink;
+    varying vec3 tail;
     void main() {
-      vec2 p=abs(gl_PointCoord-.5)*2.;
+      vec2 uv=(gl_PointCoord-.5)*2.;
+      float along=clamp(dot(uv,tail.xy)/max(dot(tail.xy,tail.xy),.0001),0.,1.);
+      vec2 p=abs(uv-tail.xy*along)*tail.z;
       float r=dot(p,p);
       float glow=exp(-r*5.5)*.21;
       float core=exp(-r*19.);
       float flare=exp(-min(p.x,p.y)*43.-sqrt(r)*5.2)*.38;
-      gl_FragColor=vec4(ink.rgb,(glow+core+flare)*ink.w*(1.-smoothstep(.55,1.,r)));
+      gl_FragColor=vec4(ink.rgb,(glow+core+flare)*ink.w*(1.-smoothstep(.55,1.,r))*(1.-along*.84));
     }`;
 
   const meshFragment = `
@@ -464,11 +485,11 @@
     const random = randomGenerator(dust ? 0x622183f1 : 0x9c27b55e);
     const stars = [];
     if (dust) {
-      for (let layer = -1; layer <= courses.length; layer++) {
-        for (let i = 0; i < 42; i++) {
+      for (let layer = firstDustLayer; layer < lastDustLayer; layer++) {
+        for (let i = 0; i < starsPerLayer; i++) {
           const amber = random();
-          stars.push(random() * 45 - 22, random() * 23 - 9, (layer + random()) * 35, random() * 4 + 1.3,
-            mix(.30, .79, amber), mix(.57, .68, amber), mix(1, .82, amber), 0);
+          stars.push(random() * 62 - 41, random() * 38 - 16, (layer + random()) * dustLayerDepth, random() * 4 + 1.3,
+            mix(.41, .88, amber), mix(.58, .68, amber), mix(1, .86, amber), 0);
         }
       }
     } else {
@@ -548,10 +569,10 @@
       bakeMaps();
 
       const common = ['viewBasis', 'lens', 'aspect', 'cameraPosition'];
-      graphics.sky = pipeline(skyVertex, skyFragment, [...common, 'journey', 'nebulaMap']);
+      graphics.sky = pipeline(skyVertex, skyFragment, [...common, 'journey', 'cruise', 'nebulaMap']);
       graphics.mesh = pipeline(meshVertex, meshFragment, [...common, 'mode', 'body', 'style', 'surfaceMap', 'geologyMap']);
       graphics.mesh.uv = gl.getAttribLocation(graphics.mesh.program, 'texcoord');
-      graphics.spark = pipeline(starsVertex, starsFragment, [...common, 'closeDust', 'pixelScale', 'flight']);
+      graphics.spark = pipeline(starsVertex, starsFragment, [...common, 'closeDust', 'pixelScale', 'flight', 'trailTravel']);
       graphics.spark.color = gl.getAttribLocation(graphics.spark.program, 'color');
       graphics.sphere = sphereGeometry(82, 46);
       graphics.smallSphere = sphereGeometry(42, 25);
@@ -607,16 +628,23 @@
   }
 
   const worldKinds = [0, 3, 2, 1, 0, 2, 3, 1];
+  const worldSpacing = 116;
+  const dockingMargin = .064;
+  const dustLayerDepth = 32;
+  const starsPerLayer = 56;
+  const firstDustLayer = -2;
+  const lastDustLayer = Math.ceil((courses.length * worldSpacing + 88) / dustLayerDepth);
   const eye = new Float32Array(3);
   const basis = new Float32Array(9);
   const lens = new Float32Array(3);
+  const trailTravel = new Float32Array(3);
 
   function createWorld(seed, index) {
     const kind = worldKinds[seed % worldKinds.length];
     const radius = (kind === 3 ? 4.15 : 4.85) + Math.sin(seed * 2.11) * .35;
     const x = Math.sin(index * 1.08 + .15) * 6.4 + Math.sin(index * .72) * 2.7;
     const y = Math.sin(index * .93 + .35) * 3.2 + Math.sin(index * 2.2) * 1.6;
-    const z = index * 35 + Math.sin(index * 1.62) * 2.25;
+    const z = index * worldSpacing + Math.sin(index * 1.62) * 6;
     const eyeX = radius + 2.38;
     const eyeY = Math.sin(index * 1.61 + .92) * 2.25;
     const eyeZ = radius * 1.92 + 2.42;
@@ -651,7 +679,7 @@
     const phase = clamp(value - index);
     // Progress is entirely reversible. A small linear term lets the eye move immediately.
     const glide = phase ** 3 * (phase * (phase * 6 - 15) + 10);
-    const t = mix(phase, glide, .85);
+    const t = mix(phase, glide, .91);
     const bell = Math.sin(phase * Math.PI) ** 2;
     const a = worlds[Math.max(0, index - 1)].pose, b = worlds[index].pose;
     const c = worlds[index + 1].pose, d = worlds[Math.min(last, index + 2)].pose;
@@ -659,15 +687,17 @@
     const aspect = viewWidth / viewHeight;
     const compact = aspect < .95;
     const bankDirection = Math.cos(index * 1.08 + .15);
-    eye[0] = sample(0) - 5.75 * bell;
-    eye[1] = sample(1) + (3.28 + bankDirection * 1.1) * bell;
+    const turn = Math.sin(phase * Math.PI * 2) * bell;
+    eye[0] = sample(0) - 12.5 * bell + turn * 3.2;
+    eye[1] = sample(1) + (5.05 + bankDirection * 1.8) * bell + turn * 1.9;
     eye[2] = sample(2);
-    setView(sample(3) - (.24 + bankDirection * .095) * bell + lookX * .034,
-      sample(4) - (.095 + bankDirection * .081) * bell + lookY * .027,
-      (.16 * bankDirection + Math.sin(phase * Math.PI * 2) * .086) * bell);
-    const focal = (compact ? .67 : .55) + bell * .10;
+    setView(sample(3) - (.34 + bankDirection * .10) * bell + turn * .075 + lookX * .034,
+      sample(4) - (.11 + bankDirection * .07) * bell + turn * .045 + lookY * .027,
+      .16 * bankDirection * bell + turn * .15);
+    const focal = (compact ? .67 : .55) + bell * .18;
     lens.set([(compact ? .10 : .49) * aspect * focal, (compact ? .34 : .09) * focal + bell * .057, focal]);
-    return {index, acceleration: bell};
+    const cruise = smooth(.23, .43, phase) * (1 - smooth(.58, .79, phase));
+    return {index, cruise};
   }
 
   function applyView(pipeline) {
@@ -680,7 +710,7 @@
     return uniforms;
   }
 
-  function drawSparks(dust, acceleration) {
+  function drawSparks(dust, cruise) {
     const pipeline = graphics.spark;
     const uniforms = applyView(pipeline);
     const {buffer, count} = dust ? graphics.dust : graphics.stars;
@@ -691,8 +721,12 @@
     gl.vertexAttribPointer(pipeline.color, 4, gl.FLOAT, false, 32, 16);
     gl.uniform1i(uniforms.closeDust, dust ? 1 : 0);
     gl.uniform1f(uniforms.pixelScale, clamp(canvas.height / 690, .55, 1.28));
-    gl.uniform1f(uniforms.flight, acceleration);
-    gl.drawArrays(gl.POINTS, 0, count);
+    gl.uniform1f(uniforms.flight, cruise);
+    gl.uniform3fv(uniforms.trailTravel, trailTravel);
+    // Nearby buckets are sufficient even as the course route extends across the sky.
+    const start = dust ? (Math.max(firstDustLayer, Math.floor((eye[2] - 18) / dustLayerDepth)) - firstDustLayer) * starsPerLayer : 0;
+    const end = dust ? Math.min(count, (Math.floor((eye[2] + 78) / dustLayerDepth) + 1 - firstDustLayer) * starsPerLayer) : count;
+    gl.drawArrays(gl.POINTS, start, end - start);
     gl.disableVertexAttribArray(pipeline.color);
   }
 
@@ -716,15 +750,19 @@
     gl.drawElements(gl.TRIANGLES, geometry.count, gl.UNSIGNED_SHORT, 0);
   }
 
-  function paintSky(value) {
-    const {index, acceleration} = placeCamera(value);
+  function paintSky(value, speed) {
+    const [x, y, z] = eye;
+    const {index, cruise} = placeCamera(value);
+    const distance = Math.hypot(eye[0] - x, eye[1] - y, eye[2] - z);
+    const trailLength = distance > .001 ? speed * cruise * 4.5 / distance : 0;
+    trailTravel.set([(eye[0] - x) * trailLength, (eye[1] - y) * trailLength, (eye[2] - z) * trailLength]);
     const planets = [], moons = [];
     // All bodies stay in world coordinates. The four neighboring stops span the visible range.
     for (let i = index + 2; i >= Math.max(0, index - 1); i--) {
       const world = worlds[i];
       if (!world) continue;
       const depth = world.z - eye[2];
-      const opacity = (1 - smooth(60, 71, depth)) * smooth(-15, -8, depth);
+      const opacity = (1 - smooth(39, 84, depth)) * smooth(-15, -8, depth);
       if (opacity < .001) continue;
       if (inView(world.x, world.y, world.z, world.radius * (world.kind === 3 ? 2.16 : 1.19))) {
         planets.push({...world, opacity});
@@ -741,12 +779,13 @@
     const uniforms = applyView(graphics.sky);
     bindQuad(graphics.sky);
     gl.uniform1f(uniforms.journey, value);
+    gl.uniform1f(uniforms.cruise, cruise);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     gl.depthMask(false);
-    drawSparks(false, acceleration);
+    drawSparks(false, cruise);
 
     gl.depthMask(true);
     gl.enable(gl.DEPTH_TEST);
@@ -774,7 +813,7 @@
     gl.disableVertexAttribArray(graphics.mesh.uv);
     gl.disable(gl.CULL_FACE);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-    drawSparks(true, acceleration);
+    drawSparks(true, cruise);
     if (!root.hasAttribute('data-space-ready')) root.dataset.spaceReady = 'true';
   }
 
@@ -826,26 +865,53 @@
     return next - 1 + clamp((scroll - from) / (entries[next].anchor - from));
   }
 
+  function courseInDirection(step) {
+    if (requestedIndex !== null) return requestedIndex + step;
+    const nearest = Math.round(progress);
+    const margin = projectCopy ? dockingMargin : .003;
+    if (Math.abs(progress - nearest) < margin) return nearest + step;
+    return step > 0 ? Math.ceil(progress) : Math.floor(progress);
+  }
+
+  function updateFlightStatus(value) {
+    const nearest = Math.round(value);
+    flightStatus.hidden = !projectCopy || Math.abs(value - nearest) <= .126;
+    if (flightStatus.hidden) return;
+    const lower = Math.floor(value);
+    const forward = flightDirection > 0;
+    const from = lower + (forward ? 0 : 1), to = lower + (forward ? 1 : 0);
+    const fraction = forward ? value - lower : lower + 1 - value;
+    const stage = fraction < .29 ? '离轨' : fraction < .69 ? '深空巡航' : '进近';
+    const name = i => i < entries.length ? formatPosition(i + 1) : '备份';
+    const leg = name(from) + ' → ' + name(to);
+    if (flightStage.textContent !== stage) flightStage.textContent = stage;
+    if (flightLeg.textContent !== leg) flightLeg.textContent = leg;
+  }
+
   function updateCourseState(value, scroll) {
+    projectCopy = !motion.matches && !contextLost && !!gl && viewHeight >= 590 &&
+      entries.every(entry => entry.height <= viewHeight + 1);
+    root.toggleAttribute('data-space-projection', projectCopy);
     const index = entries.length ? clamp(Math.round(value), 0, entries.length - 1) : -1;
-    const card = value < entries.length - .5 ? entries[index]?.card ?? null : null;
+    const atStop = !projectCopy || Math.abs(value - index) < dockingMargin;
+    const card = atStop && value < entries.length - .5 ? entries[index]?.card ?? null : null;
     if (index !== currentIndex || card !== currentCard) {
       currentCard?.removeAttribute('aria-current');
       currentCard = card;
       currentCard?.setAttribute('aria-current', 'true');
       currentIndex = index;
-      courseSlider.setAttribute('aria-valuetext', entries[index]?.card.querySelector('h3').textContent ?? '无课程');
     }
-    const text = index < 0 ? '—' : formatPosition(index + 1) + ' / ' + formatPosition(entries.length);
+    const from = atStop ? index : flightDirection > 0 ? Math.floor(value) : Math.ceil(value);
+    const text = index < 0 ? '—' : formatPosition(clamp(from, 0, entries.length - 1) + 1) + ' / ' + formatPosition(entries.length);
     if (positionLabel.textContent !== text) positionLabel.textContent = text;
     const navigationIndex = requestedIndex ?? index;
     if (Number(courseSlider.value) !== navigationIndex) courseSlider.value = navigationIndex;
-    setDisabled(previousCourse, navigationIndex <= 0);
-    setDisabled(nextCourse, navigationIndex >= entries.length - 1);
+    const sliderLabel = entries[navigationIndex]?.card.querySelector('h3').textContent ?? '无课程';
+    if (courseSlider.getAttribute('aria-valuetext') !== sliderLabel) courseSlider.setAttribute('aria-valuetext', sliderLabel);
+    setDisabled(previousCourse, courseInDirection(-1) < 0);
+    setDisabled(nextCourse, courseInDirection(1) >= entries.length);
+    updateFlightStatus(value);
 
-    projectCopy = !motion.matches && viewHeight >= 590 &&
-      entries.every(entry => entry.height <= viewHeight + 1);
-    root.toggleAttribute('data-space-projection', projectCopy);
     const nearby = [];
     if (projectCopy) {
       const lower = Math.max(0, Math.floor(value));
@@ -853,11 +919,12 @@
         const distance = i - value;
         const {card: neighbor, anchor} = entries[i];
         // Compensate for document travel, then move the transmission within its own safe area.
-        const travel = clamp(distance, -.55, .55);
-        const opacity = 1 - smooth(.14, .53, Math.abs(distance));
+        const travel = clamp(distance * 3.2, -.42, .42);
+        const opacity = 1 - smooth(.022, .126, Math.abs(distance));
         neighbor.style.setProperty('--space-x', (travel * (viewWidth <= 620 ? 20 : 55)).toFixed(1) + 'px');
         neighbor.style.setProperty('--space-y', (scroll - anchor + travel * 94).toFixed(1) + 'px');
         neighbor.style.setProperty('--space-copy-alpha', opacity.toFixed(3));
+        neighbor.toggleAttribute('data-space-docked', neighbor === card);
         nearby.push(neighbor);
       }
     }
@@ -876,6 +943,7 @@
     card.style.removeProperty('--space-x');
     card.style.removeProperty('--space-y');
     card.style.removeProperty('--space-copy-alpha');
+    card.removeAttribute('data-space-docked');
   }
 
   function clearNavigation() {
@@ -904,19 +972,21 @@
     const entry = entries[index];
     if (!entry) return;
     requestedIndex = index;
-    if (immediate || motion.matches) {
+    if (immediate || motion.matches || contextLost) {
       clearNavigation();
       window.scrollTo({top: entry.anchor, behavior: 'instant'});
     } else {
       const start = window.scrollY;
       if (!navigation) addEventListener('wheel', interruptFlightWithWheel, {passive: false});
-      navigation = {start, elapsed: 0, stamp: 0, duration: 460 + Math.min(600, Math.abs(start - entry.anchor) / viewHeight * 35)};
+      const distance = Math.abs(index - scrollProgress(start));
+      const duration = clamp(1460 * distance ** .78, 350, 3100);
+      navigation = {start, elapsed: 0, stamp: 0, duration};
     }
     schedule();
   }
 
   function moveToCourse(step) {
-    goToCourse((requestedIndex ?? currentIndex) + step);
+    goToCourse(courseInDirection(step));
   }
 
   function resumeStudy(event) {
@@ -931,8 +1001,8 @@
   function advanceNavigation(now) {
     if (!navigation) return;
     const target = entries[requestedIndex].anchor;
-    // Button travel advances with the rendered frames. Wheel and touch gestures can take over at once.
-    navigation.elapsed += navigation.stamp ? Math.min(32, now - navigation.stamp) : 16;
+    // Cap unusually long frames without serializing or delaying fresh input.
+    navigation.elapsed += navigation.stamp ? Math.min(112, now - navigation.stamp) : 16;
     navigation.stamp = now;
     const t = motion.matches ? 1 : clamp(navigation.elapsed / navigation.duration);
     window.scrollTo({top: mix(navigation.start, target, t), behavior: 'instant'});
@@ -960,6 +1030,7 @@
     // The copy and camera use document position directly, without a queued or timed transition.
     const previousValue = progress;
     const scrolled = value !== previousValue;
+    if (!changed && scrolled && previousValue >= 0) flightDirection = Math.sign(value - previousValue);
     progress = value;
     updateCourseState(value, scroll);
     queueGraphics();
@@ -981,13 +1052,15 @@
         drawingFlight = false;
         if (active && !document.hidden) {
           useQuality(1);
+          renderDirty = true;
           schedule();
         }
       }, 170);
     }
     drawingFlight = inMotion;
     const started = performance.now();
-    paintSky(reduce ? 0 : value);
+    const speed = inMotion ? clamp(Math.abs(value - previousValue) * 2000 / Math.max(elapsed, 16)) : 0;
+    paintSky(reduce ? 0 : value, speed);
     renderDirty = false;
     lastDraw = now;
     if (!profiled && !profileFrame) {
@@ -1039,6 +1112,8 @@
     requestedIndex = null;
     clearNavigation();
     projectCopy = false;
+    flightDirection = 1;
+    flightStatus.hidden = true;
     root.removeAttribute('data-space-projection');
     pointerX = pointerY = lookX = lookY = 0;
   }
@@ -1129,8 +1204,8 @@
   resumeLink.addEventListener('click', resumeStudy);
   courseRoot.addEventListener('focusin', event => {
     if (!active || !projectCopy || !event.target.matches(':focus-visible')) return;
-    const id = event.target.closest('[data-course-id]')?.dataset.courseId;
-    if (id && id !== currentCard?.dataset.courseId) goToCourse(entries.findIndex(entry => entry.id === id), true);
+    const card = event.target.closest('[data-course-id]');
+    if (card && !card.hasAttribute('data-space-docked')) goToCourse(entries.findIndex(entry => entry.card === card), true);
   });
   addEventListener('scroll', schedule, {passive: true});
   addEventListener('resize', invalidateLayout, {passive: true});
@@ -1169,6 +1244,7 @@
     contextLost = true;
     delete root.dataset.spaceReady;
     root.dataset.renderer = 'fallback';
+    schedule();
   });
   canvas.addEventListener('webglcontextrestored', () => {
     gl = graphics = null;
