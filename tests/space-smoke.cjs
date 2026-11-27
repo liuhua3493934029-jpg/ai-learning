@@ -9,10 +9,11 @@ const root = path.resolve(__dirname, '..');
 
 (async () => {
   const files = {'/':'index.html', '/index.html':'index.html', '/space.css':'space.css', '/space.js':'space.js', '/terrain.css':'terrain.css', '/terrain.js':'terrain.js', '/weft.css':'weft.css', '/weft.js':'weft.js','/form.css':'form.css','/form.js':'form.js','/form-performance.css':'form-performance.css','/form-performance.js':'form-performance.js','/form-renderer.js':'form-renderer.js','/form-render-worker.js':'form-render-worker.js'};
+  for (const file of fs.readdirSync(path.join(root, 'space-assets'))) files['/space-assets/' + file] = 'space-assets/' + file;
   const server = http.createServer((request, response) => {
     const file = files[new URL(request.url, 'http://localhost').pathname];
     if (!file) { response.writeHead(404); response.end(); return; }
-    response.setHeader('Content-Type', file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8');
+    response.setHeader('Content-Type', file.endsWith('.webp') ? 'image/webp' : file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8');
     response.end(fs.readFileSync(path.join(root, file)));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -144,15 +145,17 @@ const root = path.resolve(__dirname, '..');
     await waitAt(wheelStop);
     assert.equal(await page.locator('#space-course-position').textContent(), '01 / 10');
     const eyeInFlight = await page.evaluate(() => testGraphics.eye);
-    assert.ok(eyeInFlight[2] - eyeAtDeparture[2] > 26 && Math.abs(eyeInFlight[0] - eyeAtDeparture[0]) > 3,
+    assert.ok(eyeInFlight[2] - eyeAtDeparture[2] > 26 &&
+      Math.hypot(eyeInFlight[0] - eyeAtDeparture[0], eyeInFlight[1] - eyeAtDeparture[1]) > 3,
       'the camera traverses a deep route and changes course on the way out');
-    assert.equal(await page.locator('#space-flight-stage').textContent(), '深空巡航');
+    assert.equal(await page.locator('#space-flight-stage').textContent(), '绕入引导环');
     assert.equal(await page.locator('#space-flight-leg').textContent(), '01 → 02');
     assert.equal(await page.locator('#courses [aria-current=true]').count(), 0);
-    const belt = await page.evaluate(() => testGraphics.scenery);
-    assert.ok(belt > 1500, 'the asteroid belt is drawn in real 3D during the flight');
+    const rings = await page.evaluate(() => testGraphics.scenery);
+    assert.ok(rings > 1500, 'the guidance rings are drawn in real 3D during the spiral');
     for (const id of ['old-1', 'old-2']) {
-      assert.equal(await page.locator(`[data-course-id=${id}] h3`).evaluate(title => getComputedStyle(title).opacity), '0',
+      assert.equal(await page.locator(`[data-course-id=${id}] h3`).evaluate(title =>
+        getComputedStyle(title.closest('.space-transmission') || title).opacity), '0',
         'course text waits while the camera is cruising');
     }
     await page.mouse.wheel(0, -wheelDistance);
@@ -205,18 +208,37 @@ const root = path.resolve(__dirname, '..');
       'one fast wheel gesture produces a stronger flight wake than the same travel at a measured pace');
     await seek(.80);
     await page.waitForFunction(() => testGraphics.journey > .79 && testGraphics.journey < .81);
-    assert.equal(await page.locator('#space-flight-stage').textContent(), '进近');
-    assert.equal(await page.locator('[data-course-id=old-2] h3').evaluate(title => getComputedStyle(title).opacity), '0');
+    assert.equal(await page.locator('#space-flight-stage').textContent(), '驶入环廊');
+    assert.equal(await page.locator('[data-course-id=old-2] .space-transmission').evaluate(surface =>
+      getComputedStyle(surface).opacity), '0');
     await seek(.974);
     await page.waitForFunction(() => testGraphics.journey > .97);
     assert.ok((await page.evaluate(() => testGraphics.eye[2])) - eyeAtDeparture[2] > 110);
     assert.ok(await page.locator('[data-course-id=old-2] h3').evaluate(title => {
-      return Number(getComputedStyle(title).opacity) > .96 && title.getBoundingClientRect().top > 135;
+      return Number(getComputedStyle(title.closest('.space-transmission')).opacity) > .96 &&
+        title.getBoundingClientRect().top > 135;
     }), 'the destination title resolves inside the reading area near docking');
+    async function assertRoom(position, id, place) {
+      await seek(position);
+      await waitAt(position);
+      assert.equal(await page.getAttribute('html','data-space-room'), place);
+      assert.match(await page.locator('#space-room img').getAttribute('src'), new RegExp(place+'(\\.webp|-portrait)'));
+      assert.ok(await page.locator('#space-room img').evaluate(image => image.naturalWidth > 0));
+      assert.equal(await page.locator(`#courses [aria-current=true][data-course-id=${id}]`).getAttribute('data-space-place'), place);
+      assert.ok(await page.locator(`[data-course-id=${id}] .space-transmission .link`).isVisible());
+    }
+    await assertRoom(1,'old-2','station');
     await seek(1.53);
     await page.waitForFunction(() => testGraphics.journey > 1.51 && testGraphics.journey < 1.55);
-    const station = await page.evaluate(() => testGraphics.scenery);
-    assert.ok(station > 1000 && station !== belt, 'the next leg has a different 3D scene');
+    assert.equal(await page.locator('#space-flight-stage').textContent(), '沿行星弧面下降');
+    assert.ok(await page.evaluate(() => testGraphics.eye[1] > 21), 'the surface approach comes in from high altitude');
+    await assertRoom(2,'old-3','settlement');
+    await seek(2.46);
+    await page.waitForFunction(() => testGraphics.journey > 2.44 && testGraphics.journey < 2.48);
+    assert.equal(await page.locator('#space-flight-stage').textContent(), '穿行碎石峡');
+    const canyon = await page.evaluate(() => testGraphics.scenery);
+    assert.ok(canyon > 1500 && canyon !== rings, 'the canyon uses a different route mesh');
+    await assertRoom(3,'old-5','cabin');
     await seek(wheelStop);
     await waitAt(wheelStop);
     assert.equal(await page.locator('#space-flight-leg').textContent(), '02 → 01');
@@ -236,6 +258,12 @@ const root = path.resolve(__dirname, '..');
     await page.locator('#space-resume').click();
     await page.waitForFunction(() => document.querySelector('#courses [aria-current=true]')?.dataset.courseId === 'old-5');
     await waitAt(3);
+    await page.waitForTimeout(350);
+    const parked = await page.evaluate(() => testGraphics.draws);
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => testGraphics.draws), parked, 'the hidden sky rests inside a room');
+    await seek(0);
+    await waitAt(0);
     const docked = await page.evaluate(() => ({eye: testGraphics.eye, time: testGraphics.ambience}));
     await page.waitForFunction(time => testGraphics.ambience > time + .16, docked.time);
     assert.deepEqual(await page.evaluate(() => testGraphics.eye), docked.eye, 'ambient motion keeps the docked camera and course steady');
@@ -292,6 +320,16 @@ const root = path.resolve(__dirname, '..');
     touch.on('pageerror', error => errors.push(error.message));
     await touch.goto(url + '?theme=space');
     await touch.waitForFunction(() => document.getElementById('space-course-position').textContent === '01 / 10');
+    await touch.waitForFunction(() => document.documentElement.dataset.spaceReady === 'true');
+    await touch.locator('#space-next').tap();
+    await touch.waitForFunction(() => scrollY > 115);
+    await touch.setViewportSize({width:390, height:859});
+    await touch.waitForFunction(() => {
+      const card = document.querySelector('#courses [data-space-docked][data-course-id=old-2]');
+      return card && Math.abs(card.getBoundingClientRect().top) < 2;
+    });
+    await touch.evaluate(() => scrollTo({top:0,behavior:'instant'}));
+    await touch.waitForFunction(() => document.querySelector('#courses [data-space-docked]')?.dataset.courseId === 'old-1');
     const start = await touch.evaluate(() => scrollY);
     const touchSession = await touchContext.newCDPSession(touch);
     const finger = (type, y) => touchSession.send('Input.dispatchTouchEvent', {

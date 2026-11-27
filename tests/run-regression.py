@@ -21,6 +21,7 @@ def main():
     assets = ['index.html', 'space.css', 'space.js', 'terrain.css', 'terrain.js',
               'weft.css', 'weft.js', 'form.css', 'form.js', 'form-performance.css',
               'form-performance.js', 'form-renderer.js', 'form-render-worker.js']
+    assets += sorted(file.relative_to(root).as_posix() for file in (root / 'space-assets').glob('*.webp'))
 
     def hashes():
         return {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in assets}
@@ -63,7 +64,7 @@ def main():
         assert hashes() == initial, 'Runtime changed during verification'
         if result.returncode:
             raise SystemExit(result.returncode)
-    print(f'PASS {len(results)} release groups; all 13 runtime hashes unchanged.', flush=True)
+    print(f'PASS {len(results)} release groups; all {len(assets)} runtime hashes unchanged.', flush=True)
 
 
 if __name__ == '__main__':

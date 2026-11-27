@@ -3,6 +3,7 @@
   'use strict';
   const root = document.documentElement;
   const canvas = document.getElementById('space-canvas');
+  const room = document.getElementById('space-room');
   const library = document.getElementById('learning-library');
   const courseRoot = document.getElementById('courses');
   const endpoint = document.getElementById('space-end');
@@ -39,7 +40,7 @@
   let contextLost = false, renderDirty = true, lastDraw = 0;
   let quality = 1, flightQuality = 1, drawingFlight = false, steadyFrames = 0;
   let profileFrame = 0, detailTimer = 0, profiled = false;
-  let cameraProgress = -1, thrust = 0, ambience = 0, ambientTimer = 0;
+  let cameraProgress = -1, thrust = 0, ambience = 0, ambientTimer = 0, insideRoom = false;
   let pointerX = 0, pointerY = 0, lookX = 0, lookY = 0;
 
   const vertex = `
@@ -180,7 +181,7 @@
         vec3 miss=offset-localRay*max(0.,depth);
         float bank=exp(-dot(miss,miss)*.013)*smoothstep(-4.,9.,depth);
         float folds=smoothstep(.09,.58,texture2D(nebulaMap,uv*.72+vec2(.68,.43)).b);
-        color+=cruise*(vec3(.034,.016,.049)*smoothstep(.19,.58,color.b)+veilTint*bank*(.15+.69*folds));
+        color+=cruise*(vec3(.032,.018,.061)*smoothstep(.19,.58,color.b)+veilTint*bank*(.08+.43*folds));
       }
       gl_FragColor=vec4(color,1.);
     }`;
@@ -189,17 +190,15 @@
     attribute vec3 position, normal;
     attribute vec4 paint;
     uniform vec3 cameraPosition;
-    uniform float ambience;
     varying vec3 face, surface, ray;
     varying vec4 pigment;
+    varying float installation;
     ${projection}
     void main() {
-      float path=floor(paint.w/8.);
-      float time=ambience*(.19+path*.047)+path*1.8;
-      vec3 drift=vec3(sin(time)*2.2,cos(time)*.75,sin(time*.71)*2.4)*step(1.,path);
       surface=position;
       face=normal;
-      ray=position+drift-cameraPosition;
+      ray=position-cameraPosition;
+      installation=step(8.,paint.w);
       pigment=vec4(paint.rgb,mod(paint.w,8.));
       gl_Position=project(viewPoint(ray));
     }`;
@@ -207,9 +206,10 @@
   const sceneryFragment = `
     precision highp float;
     uniform sampler2D noiseMap;
-    uniform float presence;
+    uniform float presence, ambience;
     varying vec3 face, surface, ray;
     varying vec4 pigment;
+    varying float installation;
     float relief(vec3 p) {
       vec3 i=floor(p), f=fract(p);
       f=f*f*(3.-2.*f);
@@ -218,23 +218,29 @@
         texture2D(noiseMap,(lattice+vec2(37.,17.))/256.).r,f.z);
     }
     void main() {
+      float visibility=mix(presence,1.,installation);
+      if (visibility < .008) discard;
       vec3 n=normalize(face);
       vec3 light=normalize(vec3(-.41,.64,-.65));
       vec3 view=normalize(-ray);
       float diffuse=max(0.,dot(n,light));
-      float grazing=pow(1.-abs(dot(n,view)),3.);
+      float facing=abs(dot(n,view));
+      float grazing=pow(1.-facing,4.);
       float glint=max(0.,dot(n,normalize(light+view)));
       float kind=pigment.w;
-      vec3 color=pigment.rgb*(.32+.94*diffuse);
-      if (kind < .5) {
+      vec3 bounce=mix(vec3(.24,.36,.63),vec3(.64,.65,.79),.5+.5*n.y);
+      vec3 color=pigment.rgb*(.50*bounce+.92*diffuse);
+      if (kind > 5.5) {
+        color=pigment.rgb*(.58+.38*diffuse+.47*grazing)+bounce*.18;
+      } else if (kind < .5) {
         float strata=relief(surface*1.8);
-        float powder=relief(surface*5.9);
+        float powder=relief(surface*6.9);
         float shadow=smoothstep(.20,.58,strata);
         float seam=pow(1.-abs(2.*relief(surface*vec3(1.15,2.4,.87))-1.),7.);
-        color*=mix(vec3(.51,.54,.70),vec3(1.14,1.06,1.03),shadow)*(.78+.38*powder);
+        color*=mix(vec3(.58,.59,.72),vec3(1.10,1.06,1.04),shadow)*(.83+.31*powder);
         color+=pigment.rgb*vec3(.39,.24,.20)*seam*diffuse;
-        color+=vec3(.21,.24,.43)*grazing*(.15+diffuse*.31)+pow(glint,28.)*.047;
-      } else if (kind > 3.5) {
+        color+=vec3(.28,.24,.48)*grazing*(.23+diffuse*.41)+pow(glint,28.)*.041;
+      } else if (kind > 3.5 && kind < 4.5) {
         float strata=relief(surface*vec3(2.2,.64,1.36));
         float frost=relief(surface*7.5);
         float vein=smoothstep(.52,.75,strata)*(.40+frost*.60);
@@ -242,15 +248,17 @@
         color+=mix(vec3(.065,.23,.33),vec3(.32,.33,.58),strata)*(grazing*.71+vein*.56);
         color+=vec3(.49,.72,.83)*pow(glint,38.)*.72;
       } else if (kind < 1.5) {
-        color+=pow(glint,30.)*.62+vec3(.11,.13,.25)*grazing;
+        float brushed=relief(surface*vec3(8.5,2.2,13.));
+        color*=.92+.16*brushed;
+        color+=bounce*(.08+.26*grazing)+pow(glint,52.)*.66+pow(glint,9.)*vec3(.13,.113,.10);
       } else if (kind < 2.5) {
-        color=pigment.rgb*1.37;
-      } else {
-        color+=pow(glint,38.)*vec3(.16,.25,.52);
+        color=pigment.rgb*(1.25+.22*grazing+.105*sin(ambience*.8+surface.z*.32));
+      } else if (kind < 3.5) {
+        color+=(.18+grazing*.49)*vec3(.27,.44,.70)+pow(glint,49.)*vec3(.33,.53,.78);
       }
-      float fog=smoothstep(34.,88.,length(ray));
-      color=mix(color,vec3(.34,.28,.55),fog*.68);
-      gl_FragColor=vec4(color,presence*(1.-fog*.80));
+      float distanceHaze=smoothstep(38.,93.,length(ray));
+      color=mix(color,vec3(.19,.19,.38),distanceHaze*.30);
+      gl_FragColor=vec4(color,visibility*(1.-distanceHaze*.88));
     }`;
 
   const ringPlane = `
@@ -357,7 +365,7 @@
       return vec3(.91,.52,.74);
     }
     vec3 sun(float heading) {
-      return normalize(vec3(-.62+sin(heading)*.21,.54+cos(heading)*.15,-.62));
+      return normalize(vec3(-.61+sin(heading)*.24,.68+cos(heading)*.18,-.35));
     }
     float ringBelt(float radius) {
       float edge = smoothstep(1.28,1.36,radius)*(1.-smoothstep(2.04,2.16,radius));
@@ -378,14 +386,15 @@
       if (kind < .5) {
         float land = smoothstep(.478,.534,terrain);
         float shallows = smoothstep(.41,.49,terrain)*(1.-land);
-        vec3 water = mix(vec3(.025,.057,.20),vec3(.075,.27,.43),shallows);
-        vec3 ground = mix(vec3(.089,.16,.28),vec3(.31,.32,.38),smoothstep(.50,.68,terrain));
-        float snow = smoothstep(.72,.92,latitude+terrain*.23+map.a*.06)*.89;
-        material = mix(mix(water,ground*(.55+map.g*.62),land),vec3(.60,.72,.78),snow);
+        vec3 water = mix(vec3(.032,.103,.29),vec3(.059,.38,.51),shallows);
+        vec3 ground = mix(vec3(.106,.25,.29),vec3(.40,.48,.47),smoothstep(.49,.67,terrain));
+        float snow = smoothstep(.74,.92,latitude+terrain*.23+map.a*.06)*.91;
+        material = mix(mix(water,ground*(.62+map.g*.57),land),vec3(.69,.80,.90),snow);
         cloud = texture2D(surfaceMap,loc+vec2(.025+local.y*.019,-.013)).b;
-        material *= 1.-texture2D(surfaceMap,loc+vec2(.029+local.y*.02,-.007)).b*.22;
-        material = mix(material,vec3(.72,.77,.95),cloud*.72);
-        specWeight = (1.-land)*(1.-cloud)*.32;
+        float cloudShadow = texture2D(surfaceMap,loc+vec2(.028+local.y*.019,-.007)).b;
+        material *= 1.-cloudShadow*.26;
+        material = mix(material,mix(vec3(.52,.68,.91),vec3(.99,.98,.97),smoothstep(.18,.79,cloud)),cloud*.83);
+        specWeight = (1.-land)*(1.-cloud)*.47;
       } else if (kind < 1.5) {
         float deposits = smoothstep(.34,.69,terrain*.73+map.g*.23);
         vec3 basalt = mix(vec3(.085,.038,.031),vec3(.25,.096,.067),deposits);
@@ -396,7 +405,7 @@
                            texture2D(geologyMap,loc+vec2(0.,.003)).r))*.91;
         specWeight = .024;
       } else if (kind < 2.5) {
-        vec3 ice = mix(vec3(.13,.11,.29),vec3(.57,.52,.86),smoothstep(.35,.67,terrain));
+        vec3 ice = mix(vec3(.16,.19,.40),vec3(.69,.69,.91),smoothstep(.35,.67,terrain));
         float fissure = geo.g*smoothstep(.36,.55,1.-terrain);
         material = mix(ice*(.65+map.g*.49),vec3(.10,.29,.53),fissure*.57);
         cloud = texture2D(surfaceMap,loc+vec2(-.04,.018)).b*.31;
@@ -404,7 +413,7 @@
         specWeight = .095+fissure*.08;
       } else {
         float bands = smoothstep(.19,.82,geo.b);
-        material = mix(vec3(.38,.19,.32),vec3(.81,.55,.46),bands);
+        material = mix(vec3(.39,.25,.42),vec3(.96,.70,.55),bands);
         material = mix(material,vec3(.31,.34,.51),smoothstep(.40,.79,latitude+geo.a*.16)*.72);
         vec2 oval = vec2(local.x+.29,(local.y+.24)*3.5);
         float radius = length(oval);
@@ -420,11 +429,12 @@
       float diffuse = max(0.,dot(normal,light));
       float terminator = smoothstep(-.22,.27,solar);
       float facing = max(0.,dot(n,-ray));
-      vec3 illumination = mix(vec3(.39,.49,.74),vec3(1.,.90,.79),terminator);
-      vec3 col = material*illumination*(.14+diffuse*1.37);
-      float gloss = pow(max(dot(reflect(-light,normal),-ray),0.),38.);
-      col += vec3(.77,.88,1.)*gloss*specWeight;
-      col += atmosphere(kind)*pow(1.-facing,3.)*(.032+.41*terminator)*(kind < .5 ? 1. : .63);
+      vec3 illumination = mix(vec3(.55,.70,1.),vec3(1.,.96,.90),terminator);
+      vec3 col = material*illumination*(.215+diffuse*1.40);
+      float reflection = max(dot(reflect(-light,normal),-ray),0.);
+      float gloss = pow(reflection,48.)+.21*pow(reflection,12.);
+      col += vec3(.77,.91,1.)*gloss*specWeight;
+      col += atmosphere(kind)*pow(1.-facing,3.4)*(.058+.37*terminator)*(kind < .5 ? 1. : .77);
       if (kind > 2.5) {
         vec3 plane = ringPlane(style.w), hitPoint = n*radius;
         float distanceToRing = -dot(plane,hitPoint)/dot(plane,light);
@@ -445,7 +455,7 @@
         float height=length(center-ray*depth)/body.w-1.;
         if (height < 0.) discard;
         float sunlit=smoothstep(-.55,.82,dot(normalize(ray*depth-center),sun(style.w)));
-        float air=(exp(-height*57.)*.40+exp(-height*16.)*.13)*(.085+sunlit*.91);
+        float air=(exp(-height*68.)*.44+exp(-height*19.)*.14)*(.15+sunlit*.88);
         gl_FragColor=vec4(atmosphere(style.x)*air*style.z,1.);
         return;
       }
@@ -563,18 +573,19 @@
   const metals = {
     hull: [.53, .59, .72],
     dark: [.12, .17, .29],
-    gold: [.82, .56, .34],
     solar: [.18, .25, .53],
-    cyan: [.47, .90, 1.0],
-    amber: [1.0, .64, .31]
+    cyan: [.47, .90, 1.0]
   };
 
-  function modelFrame(center, yaw = 0, roll = 0, scale = 1) {
+  function modelFrame(center, yaw = 0, roll = 0, scale = 1, pitch = 0) {
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cr = Math.cos(roll), sr = Math.sin(roll);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
     return ([x, y, z]) => {
-      const sideways = x * cy + z * sy;
-      return [center[0] + (sideways * cr - y * sr) * scale, center[1] + (sideways * sr + y * cr) * scale,
-        center[2] + (z * cy - x * sy) * scale];
+      const vertical = y * cp + z * sp;
+      const depth = z * cp - y * sp;
+      const sideways = x * cy + depth * sy;
+      return [center[0] + (sideways * cr - vertical * sr) * scale, center[1] + (sideways * sr + vertical * cr) * scale,
+        center[2] + (depth * cy - x * sy) * scale];
     };
   }
 
@@ -609,7 +620,7 @@
   function asteroid(scene, center, radius, random, icy = false, tint) {
     const frame = modelFrame(center, random() * 6.3, random() * 2 - 1, radius);
     const phase = random() * 7;
-    const rows = radius > 2 ? 15 : 7, columns = radius > 2 ? 24 : 12;
+    const rows = radius > 2 ? 19 : 8, columns = radius > 2 ? 30 : 14;
     const points = [], normals = [], triangles = [], shades = [];
     for (let i = 0; i <= rows; i++) {
       const elevation = (i / rows - .5) * Math.PI;
@@ -650,139 +661,153 @@
     }
   }
 
-  function observationStation(scene, center, yaw, tilt) {
-    const frame = modelFrame(center, yaw, tilt);
-    const {hull, dark, gold, solar, cyan} = metals;
-    const rim = (r, angle, z) => [Math.cos(angle) * r, Math.sin(angle) * r, z];
-    const band = (a, b, inner, outer, z, tint, kind = 1) => {
-      const section = [rim(inner,a,z),rim(outer,a,z),rim(outer,b,z),rim(inner,b,z)];
-      facet(scene, frame, z < 0 ? section.reverse() : section, tint, kind);
-    };
-    const wall = (a, b, radius, depth, inside, tint, kind = 1) => {
-      const section = [rim(radius,a,-depth),rim(radius,b,-depth),rim(radius,b,depth),rim(radius,a,depth)];
-      facet(scene, frame, inside ? section.reverse() : section, tint, kind);
-    };
-    for (let i = 0; i < 40; i++) {
-      const a = i * Math.PI / 20, b = a + Math.PI / 20;
-      band(a,b,4,4.9,1.05,i % 5 === 0 ? gold : hull);
-      band(a,b,4,4.9,-1.05,i % 5 === 0 ? gold : hull);
-      band(a,b,5.24,5.43,.04,gold);
-      wall(a,b,4.9,1.05,false,i % 5 === 0 ? dark : hull);
-      wall(a,b,4,1.05,true,dark);
-      if (i % 2 === 0) {
-        band(a+.029,b-.022,4.35,4.46,-1.07,cyan,2);
-        band(a+.029,b-.022,4.35,4.46,1.07,cyan,2);
-        wall(a+.023,b-.018,4.924,.20,false,dark);
-        wall(a+.050,b-.034,4.932,.077,false,cyan,2);
+  function guideRing(scene, center, radius, yaw, pitch, accent, depth = .78) {
+    const frame = modelFrame(center, yaw, 0, 1, pitch);
+    const skin = [.60,.65,.72], recess = [.105,.16,.24], ceramic = [.80,.84,.87];
+    const profile = [[-.54,-depth*.59],[-.74,-depth*.27],[-.74,depth*.31],[-.47,depth*.63],
+      [.02,depth*.50],[.09,-depth*.38],[-.19,-depth*.63]];
+    const point = (angle, [offset,z]) => [(radius + offset)*Math.cos(angle),(radius + offset)*Math.sin(angle),z];
+    const segments = 64;
+    for (let i=0; i<segments; i++) {
+      const a = i * Math.PI * 2 / segments, b = (i+1) * Math.PI * 2 / segments;
+      for (let side=0; side<profile.length; side++) {
+        const near=profile[side], far=profile[(side+1)%profile.length];
+        const tint = side === 1 ? recess : (i % 8 < 2 ? skin : ceramic);
+        facet(scene, frame, [point(a,near),point(b,near),point(b,far),point(a,far)], tint, side === 1 ? 5 : 1);
       }
-    }
-    box(scene, frame, [0,0,0], [2.7,2.1,5.45], hull);
-    box(scene, frame, [0,0,-2.85], [1.2,.9,.4], cyan, 2);
-    for (let i = 0; i < 4; i++) {
-      const a=i*Math.PI*.5+.34, c=Math.cos(a), s=Math.sin(a);
-      const arm=([x,y,z])=>frame([x*c-y*s,x*s+y*c,z]);
-      box(scene, arm, [2.65,0,0], [3.7,.29,.50], dark);
-      box(scene, arm, [4.4,0,0], [.56,.64,2.35], gold);
-    }
-    for (const sign of [-1,1]) {
-      box(scene, frame, [sign*6.2,0,0], [3.8,.32,.35], gold);
-      for (let i = 0; i < 3; i++) {
-        const x=sign*(6.06+i*1.15);
-        box(scene, frame, [x,0,0], [1.05,2.92,.14], hull);
-        box(scene, frame, [x,0,-.078], [.88,2.66,.026], solar,3);
-        box(scene, frame, [x,0,.078], [.88,2.66,.026], solar,3);
-        for (let j=-1;j<=1;j++) box(scene, frame, [x,j*.66,-.10], [.87,.025,.025], cyan,2);
+      const stripe = (edge,z,tint,material) => facet(scene, frame, [
+        point(a+.008,[edge,z]),point(a+.008,[edge+.045,z]),
+        point(b-.008,[edge+.045,z]),point(b-.008,[edge,z])
+      ], tint,material);
+      stripe(-.28,-depth*.647,recess,5);
+      if (i % 8 > 1) stripe(-.46,-depth*.651,accent,2);
+      if (i % 16 === 0) {
+        const c=Math.cos(a), s=Math.sin(a);
+        const arm=([x,y,z])=>frame([x*c-y*s,x*s+y*c,z]);
+        box(scene,arm,[radius+.14,0,0],[.91,.73,depth*1.95],skin);
+        box(scene,arm,[radius+.52,0,0],[.065,.39,depth*1.96],accent,2);
       }
     }
   }
 
-  function surveyCraft(scene, center, yaw, roll, scale = 1, path = 1) {
-    const frame = modelFrame(center, yaw, roll, scale);
-    const {hull, dark, gold, cyan, amber} = metals;
-    const nose = [0,0,2.52], ridge = [0,.66,.68], underside = [0,-.40,.50];
-    const metal = path * 8 + 1, light = path * 8 + 2;
+  function relayArray(scene, world) {
+    const [x,y,z,yaw] = world.pose;
+    const center = [x+Math.sin(yaw)*9.8+.65,y+1.0,z+Math.cos(yaw)*9.8];
+    const angle = yaw-.32+world.hue*.46;
+    const accent = world.hue > .54 ? [1,.68,.46] : [.46,.86,1];
+    guideRing(scene,center,2.66,angle,.10,accent,.40);
+    const frame = modelFrame(center,angle,-.26+world.hue*.48);
     for (const sign of [-1,1]) {
-      const panel = (points, tint, material = metal) => facet(scene, frame, sign < 0 ? points.reverse() : points, tint, material);
-      const rear=[sign*.72,-.04,-1.83], shoulder=[sign*.76,.12,.33], wing=[sign*2.03,-.1,-1.26];
-      panel([shoulder,ridge,nose], hull);
-      panel([nose,underside,shoulder], dark);
-      panel([ridge,shoulder,rear], hull);
-      panel([shoulder,wing,rear], gold);
-      panel([shoulder,rear,underside], dark);
-      box(scene, frame, [sign*.59,-.15,-1.65], [.40,.45,.92], dark,metal);
-      box(scene, frame, [sign*.59,-.15,-2.12], [.24,.27,.07], amber,light);
-      box(scene, frame, [sign*1.58,-.075,-1.29], [.50,.035,.10], cyan,light);
-      panel([[0,.45,1.28],[sign*.22,.34,.90],[sign*.18,.60,.63],[0,.65,.70]], cyan,light);
+      box(scene,frame,[sign*2.34,0,.08],[2.46,.13,.20],metals.hull);
+      for(let j=0;j<5;j++) {
+        const x=sign*(3.00+j*.25), span=1.12+j*.23;
+        box(scene,frame,[x,.03,.04],[.20,span,.075],metals.solar,3);
+        box(scene,frame,[x,.03,-.011],[.024,span*.94,.017],accent,2);
+      }
     }
-    facet(scene, frame, [[-.72,-.04,-1.83],[0,.66,.68],[.72,-.04,-1.83]], hull,metal);
-    box(scene, frame, [0,.49,-1.02], [.12,.58,.77], gold,metal);
+    const arms = 28;
+    for (let i=0;i<arms;i++) {
+      const a=i*Math.PI*2/arms,b=(i+1)*Math.PI*2/arms;
+      const point=(r,theta,z)=>[r*Math.cos(theta),r*Math.sin(theta),z];
+      facet(scene,frame,[point(1.16,a,-.38),point(1.16,b,-.38),point(.82,b,-.67),point(.82,a,-.67)],metals.hull,1);
+      facet(scene,frame,[point(.82,a,-.67),point(.82,b,-.67),[0,0,-1.05]], paletteLens(i/arms,accent),3);
+    }
+    box(scene,frame,[0,0,.2],[.12,4.22,.11],metals.dark,5);
   }
 
-  function iceShard(scene, center, radius, angle, length) {
-    const frame = modelFrame(center, angle, .7 + angle * .2, radius);
-    const ring = (i,y,r) => [Math.cos(i * Math.PI / 3) * r,y,Math.sin(i * Math.PI / 3) * r];
-    for(let i=0;i<6;i++) {
-      const tint = i%2 ? [.20,.45,.66] : [.45,.70,.84];
-      const a=ring(i,-length*.25,.68), b=ring(i+1,-length*.25,.68);
-      const c=ring(i+1,length*.27,.90), d=ring(i,length*.27,.90);
-      facet(scene, frame, [a,b,c,d], tint,4);
-      facet(scene, frame, [d,c,[.24,length*.85,-.23]], [.57,.76,.92],4);
-      facet(scene, frame, [b,a,[-.16,-length*.64,.14]], [.32,.58,.75],4);
+  function paletteLens(phase, accent) {
+    const shine = .52 + .32 * Math.sin(phase*Math.PI*2+.7);
+    return accent.map(component=>component*shine);
+  }
+
+  function courierHull(scene, center, yaw, roll, scale) {
+    const frame = modelFrame(center,yaw,roll,scale);
+    const sections = [[-4.8,1.05,.58],[-3.7,1.63,.83],[-1.0,1.46,.81],[1.56,1.12,.59],[3.66,.72,.32],[5.4,.18,.11]];
+    const segments = 24;
+    const point = ([z,w,h],angle) => [Math.cos(angle)*w,Math.sin(angle)*h,z];
+    for(let j=0;j<sections.length-1;j++) {
+      for(let i=0;i<segments;i++) {
+        const a=i*Math.PI*2/segments,b=(i+1)*Math.PI*2/segments;
+        const glass = j>1 && i>=3 && i<9;
+        const tint = glass ? [.16,.35,.48] : i<12 ? [.64,.68,.74] : [.29,.34,.43];
+        facet(scene,frame,[point(sections[j],a),point(sections[j],b),point(sections[j+1],b),point(sections[j+1],a)],tint,glass?3:1);
+      }
+    }
+    for(const side of [-1,1]) {
+      facet(scene,frame,[[side*1.12,-.15,1.39],[side*3.83,-.21,-3.05],[side*2.92,-.31,-4.25],[side*.89,-.38,-3.96]],metals.hull,1);
+      box(scene,frame,[side*1.12,-.33,-4.71],[.44,.25,.22],metals.cyan,2);
     }
   }
 
   function makeScenery(index) {
     const scene = {vertices: [], indices: []};
-    const seed = (index + 2) * 0x514d + Math.floor(worlds[index].longitude * 1029);
-    const random = randomGenerator(seed);
-    const kind = index % routeLooks.length;
-    const variant = Math.floor(index / routeLooks.length);
-    const shift = Math.min(variant, 4) * .017;
-    const mirror = variant % 2 ? -1 : 1;
-    const point = (phase, x, y, depth) => routeOffset(index, phase + shift, x * mirror, y, depth);
-    if (kind === 0) {
-      // Large silhouettes bookend the belt. Smaller rocks sit at different depths.
-      asteroid(scene, point(.406,8.45,-4.6), 5.05, random);
-      asteroid(scene, point(.495,-8.85,2.3), 3.62, random);
-      for (let i = 0; i < 22 + variant; i++) {
-        const side = i % 2 ? 1 : -1;
-        asteroid(scene, point(.29 + random()*.29,side*(4.75+random()*12),random()*13-6.8,random()*5),
-          .43 + random()**2.1*1.85, random);
+    const target = worlds[index+1];
+    const random = randomGenerator((target.seed+2)*0x514d+Math.floor(target.hue*1029));
+    const point = (phase,x=0,y=0,depth=0)=>routeOffset(index,phase,x,y,depth);
+    const pathGate = (phase, radius, accent, depth) => {
+      const pose = routePose(index,phase), ahead = routePose(index,Math.min(1,phase+.012));
+      const sx=ahead.x-pose.x, sy=ahead.y-pose.y, sz=ahead.z-pose.z;
+      const yaw = Math.atan2(sx,sz), pitch = Math.atan2(sy,Math.hypot(sx,sz));
+      guideRing(scene,[pose.x,pose.y,pose.z],radius,yaw,pitch,accent,depth);
+    };
+    const blue = [.36,.83,1], lilac = [.70,.54,.98];
+    if (target.path === 'coil' || target.path === 'rise') {
+      const coils = target.path === 'coil';
+      const accent = target.hue>.50 ? lilac : blue;
+      if (coils) {
+        pathGate(.41,10.2,accent,.92);
+        pathGate(.57,8.0,accent,1.64);
+        pathGate(.73,6.6,accent,.71);
+      } else {
+        pathGate(.52,11.8,accent,1.24);
+        pathGate(.72,8.3,accent,.84);
       }
-      surveyCraft(scene, point(.635,6.05,2.1), -.74, .20, 1.13, 2);
-      surveyCraft(scene, point(.674,10.2,3.4), -.93, -.10, .73, 3);
-    } else if (kind === 1) {
-      observationStation(scene, point(.604,9.55,3.1 - variant*.75), -.52*mirror, -.26 + variant*.23);
-      surveyCraft(scene, point(.534,-6.9,1.15), .88*mirror, -.31, .94);
-      surveyCraft(scene, point(.698,10.3,-2.8), -1.09*mirror, .21, 1.21, 2);
-      for (let i = 0; i < 6; i++) {
-        const anchor = point(.48+i*.024,-10.6+random()*3.6,7.2+random()*2.3);
-        const frame = modelFrame(anchor, -.7, .41);
-        box(scene, frame, [0,0,0], [.74,.99,1.18], metals.hull);
-        box(scene, frame, [0,0,0], [2.13,.60,.12], metals.solar,3);
-        box(scene, frame, [0,0,-.64], [.25,.26,.10], metals.cyan,2);
+    } else if (target.path === 'trench') {
+      const size = target.hue > .55 ? 1 : .86;
+      asteroid(scene,point(.39, -7.3,1.1),4.80*size,random,false,[.30,.32,.40]);
+      asteroid(scene,point(.45, 8.7,1.2),5.72*size,random,false,[.44,.32,.38]);
+      asteroid(scene,point(.53, 1.8,7.6),4.40*size,random,true,[.29,.42,.54]);
+      asteroid(scene,point(.56,-7.2,-1.8),4.82*size,random,false,[.33,.34,.44]);
+      asteroid(scene,point(.61, 8.0,2.7),3.9*size,random,false,[.38,.33,.43]);
+      for(let i=0;i<9;i++) {
+        const phase=.34+random()*.29, angle=random()*Math.PI*2;
+        const radius=6.2+random()*4.7;
+        asteroid(scene,point(phase,Math.cos(angle)*radius,Math.sin(angle)*radius),
+          .41+random()*1.08,random,i%4===0);
       }
-    } else if (kind === 2) {
-      asteroid(scene, point(.435,-7.25,-5.0), 4.6, random, true);
-      asteroid(scene, point(.598,11.2,4.0), 4.5, random, true);
-      for (let i = 0; i < 22 + variant*2; i++) {
-        const side = i % 3 === 0 ? -1 : 1;
-        iceShard(scene, point(.34+random()*.31,side*(5.8+random()*11.4),random()*13.5-5.5),
-          .27+random()**1.65*1.85, .45+random()*1.6, 1.75+random()*1.85);
+    } else if (target.path === 'sail') {
+      const accent = target.hue > .52 ? lilac : blue;
+      const frame=modelFrame(point(.55,1.4,6.8),-.52,.22);
+      for(const side of [-1,1]) {
+        const curve = (t, lip) => {
+          const sweep = Math.sin(t*Math.PI);
+          return [side*(.47+t*16.8),-.92+sweep*3.70+t*2.15-lip*4.95*sweep, 2.5*t*t+lip*sweep*.9];
+        };
+        for(let j=0;j<32;j++) {
+          const a=j/32, b=(j+1)/32;
+          const sheen = [.48,.63,.81].map(v=>v*(.91+.09*Math.cos(j*.7)));
+          facet(scene,frame,[curve(a,0),curve(b,0),curve(b,1),curve(a,1)],sheen,6);
+          facet(scene,frame,[curve(a,0),curve(b,0),curve(b,.062),curve(a,.062)],accent,2);
+          facet(scene,frame,[curve(a,.93),curve(b,.93),curve(b,.985),curve(a,.985)],accent,2);
+          if(j%5===0) {
+            facet(scene,frame,[curve(a,.06),curve(a+.004,.06),curve(a+.004,.93),curve(a,.93)],metals.hull,1);
+          }
+        }
       }
-      surveyCraft(scene, point(.662,-7.5,-3.4), .96*mirror, .14, .93, 3);
-    } else {
-      // A charged cloud backlights a sparse train of pale, eroded bodies.
-      asteroid(scene, point(.535,8.75,1.5), 4.95, random, true, [.56,.47,.65]);
-      asteroid(scene, point(.609,11.7,5.1), 2.63, random, true, [.44,.46,.59]);
-      for (let i = 0; i < 11; i++) {
-        const phase = .48 + i*.019;
-        asteroid(scene, point(phase,8.4+i*.79,1.1+i*.36+random()*2.4), .48+random()*.72,
-          random, true, [.49,.43,.61]);
-      }
-      surveyCraft(scene, point(.565,-7.4,-2.3), .81*mirror, -.15, 1.18, 3);
-      surveyCraft(scene, point(.637,-9.5,.1), 1.08*mirror, .18, .77);
+      box(scene,frame,[0,-.72,0],[1.64,.49,2.90],metals.hull);
+      box(scene,frame,[0,-.72,-1.48],[.67,.15,.03],accent,2);
     }
+    if (target.place === 'station') pathGate(.89,5.1,blue,1.92);
+    if (target.place === 'cabin') {
+      courierHull(scene,point(.736,4.45,-1.4),-.29,-.30,1.2);
+    }
+    // Nearby relay bodies persist on either side of the same stop.
+    const flightEnd = scene.vertices.length;
+    for(let i=Math.max(0,index-1);i<=Math.min(worlds.length-1,index+2);i++) {
+      if(worlds[i].place==='relay') relayArray(scene,worlds[i]);
+    }
+    for(let i=flightEnd+9;i<scene.vertices.length;i+=10) scene.vertices[i]+=8;
+    scene.hasInstallations = scene.vertices.length > flightEnd;
     return scene;
   }
 
@@ -940,15 +965,51 @@
     });
   }
 
-  const worldKinds = [0, 3, 2, 1, 0, 2, 3, 1];
   const worldSpacing = 116;
   const dockingMargin = .064;
-  const routeLooks = [
-    {turn: 3.20, lift: 1.90, pitch: .045, roll: .15, gaze: .055, cloud: [.60,6,0], tint: [.20,.09,.15]},
-    {turn: -4.75, lift: 1.90, pitch: -.095, roll: .15, gaze: .115, cloud: [.67,10,3], tint: [.17,.22,.55]},
-    {turn: 3.20, lift: -3.60, pitch: .045, roll: -.14, gaze: .037, cloud: [.63,3,-1], tint: [.095,.44,.53]},
-    {turn: -2.40, lift: 4.85, pitch: .10, roll: -.17, gaze: .09, cloud: [.66,12,5], tint: [.61,.24,.39]}
-  ];
+  // Sites follow course IDs when the library is filtered or reordered.
+  const sites = {
+    'old-1':      ['orbit',      'limb',   '晨昏观测点',   0, .05],
+    'old-2':      ['station',    'coil',   '棱镜轨道站',   0, .20],
+    'old-3':      ['settlement', 'dive',   '雾海小镇',     2, .66],
+    'old-5':      ['cabin',      'trench', '曙光号驾驶舱', 1, .88],
+    'old-6':      ['relay',      'sail',   '弦光档案信标', 2, .47],
+    'new-spec':   ['orbit',      'limb',   '琥珀环观测区', 3, .94],
+    'old-11':     ['station',    'rise',   '远望环廊',     2, .60,'garden'],
+    'new-review': ['relay',      'trench', '回声检阅台',   3, .29],
+    'new-mcp':    ['cabin',      'sail',   '星桥号中继舱', 0, .13,'laboratory'],
+    'new-eval':   ['settlement', 'dive',   '暮山瞭望屋',   2, .79,'highland'],
+    'old-12':     ['relay',      'rise',   '北辰测绘阵列', 0, .22],
+    'new-claude': ['station',    'coil',   '弧光训练站',   2, .38],
+    'new-live':   ['cabin',      'limb',   '夜航号播报舱', 3, .86],
+    'new-smol':   ['settlement', 'dive',   '镜湖实验屋',   0, .15],
+    'new-arch':   ['relay',      'sail',   '经纬枢纽',     3, .64],
+    'old-8':      ['orbit',      'rise',   '双星交会点',   2, .53],
+    'old-7':      ['station',    'trench', '流光书库',     0, .32],
+    'old-9':      ['settlement', 'dive',   '紫藤谷学舍',   2, .83],
+    'old-10':     ['cabin',      'coil',   '信天翁号前舱', 3, .57],
+    'old-13':     ['orbit',      'limb',   '翡翠星潮区',   0, .16],
+    'old-4':      ['relay',      'rise',   '余晖缓存站',   1, .72],
+    'old-14':     ['orbit',      'sail',   '静海背光面',   2, .67]
+  };
+  const flightPaths = {
+    coil:   {cruise: '绕入引导环', tint: [.12,.29,.40], widen: .28},
+    dive:   {cruise: '沿行星弧面下降', tint: [.27,.18,.35], widen: .33},
+    trench: {cruise: '穿行碎石峡', tint: [.28,.15,.22], widen: .22},
+    sail:   {cruise: '越过引力帆', tint: [.13,.33,.35], widen: .18},
+    limb:   {cruise: '沿晨昏线变轨', tint: [.23,.15,.38], widen: .16},
+    rise:   {cruise: '爬升过天顶', tint: [.13,.26,.42], widen: .26}
+  };
+  const arrivalLabels = {orbit:'接近星球',station:'驶入环廊',settlement:'进入雾海',cabin:'并轨入舱',relay:'对准信标'};
+  const roomSources = {
+    station:['space-assets/station.webp','space-assets/station-portrait.webp'],
+    settlement:['space-assets/settlement.webp','space-assets/settlement-portrait.webp'],
+    cabin:['space-assets/cabin.webp','space-assets/cabin-portrait.webp'],
+    garden:['space-assets/garden.webp'],
+    laboratory:['space-assets/laboratory.webp'],
+    highland:['space-assets/highland.webp']
+  };
+  const roomPhotos = new Map();
   const dustLayerDepth = 32;
   const starsPerLayer = 56;
   const firstDustLayer = -2;
@@ -959,19 +1020,22 @@
   const trailTravel = new Float32Array(3);
   const trailDirection = new Float32Array(3);
 
-  function createWorld(seed, index) {
-    const kind = worldKinds[seed % worldKinds.length];
-    const radius = (kind === 3 ? 4.15 : 4.85) + Math.sin(seed * 2.11) * .35;
+  function createWorld(id, index) {
+    const seed = (worldByCourse.get(id) ?? 23) - 1;
+    const [place, path, name, kind, hue, roomType=place] = sites[id] ?? ['orbit','limb','归档航标',2,.54];
+    const onSurface = place === 'settlement';
+    const radius = (onSurface ? 12.9 : kind === 3 ? 4.85 : 5.2) + Math.sin(seed * 2.11) * .41;
     const x = Math.sin(index * 1.08 + .15) * 6.4 + Math.sin(index * .72) * 2.7;
     const y = Math.sin(index * .93 + .35) * 3.2 + Math.sin(index * 2.2) * 1.6;
     const z = index * worldSpacing + Math.sin(index * 1.62) * 6;
     const eyeX = radius + 2.38;
     const eyeY = Math.sin(index * 1.61 + .92) * 2.25;
-    const eyeZ = radius * 1.92 + 2.42;
-    const pose = [x - eyeX, y + eyeY, z - eyeZ,
-      Math.atan2(eyeX, eyeZ), Math.atan2(-eyeY, Math.hypot(eyeX, eyeZ))];
+    const eyeZ = radius * 1.87 + 2.46;
+    const pose = onSurface ? [x - 6.3, y + radius * 1.06, z - 19.1, .21, -.43] :
+      [x - eyeX, y + eyeY, z - eyeZ, Math.atan2(eyeX, eyeZ), Math.atan2(-eyeY, Math.hypot(eyeX, eyeZ))];
     return {
-      x, y, z, pose, radius, kind, longitude: seed * 1.39 + .52, light: seed * .74 + .23,
+      x, y, z, pose, radius, kind, place, path, name, hue, seed, roomType,
+      longitude: seed * 1.39 + .52, light: seed * .74 + .23,
       moon: [x - 5.85 + Math.sin(seed) * .9, y + 5.15, z + 4.4,
         1.07 + Math.sin(seed * 2.6 + .9) * .29]
     };
@@ -997,23 +1061,60 @@
     const last = worlds.length - 1;
     // Progress is entirely reversible. A small linear term lets the eye move immediately.
     const glide = phase ** 3 * (phase * (phase * 6 - 15) + 10);
-    const t = mix(phase, glide, .91);
+    const t = mix(phase, glide, .84);
     const bell = Math.sin(phase * Math.PI) ** 2;
     const a = worlds[Math.max(0, index - 1)].pose, b = worlds[index].pose;
     const c = worlds[index + 1].pose, d = worlds[Math.min(last, index + 2)].pose;
     const sample = axis => spline(a[axis], b[axis], c[axis], d[axis], t);
-    const bankDirection = Math.cos(index * 1.08 + .15);
-    const turn = Math.sin(phase * Math.PI * 2) * bell;
-    const style = routeLooks[index % routeLooks.length];
-    return {
-      x: sample(0) - 12.5 * bell + turn * style.turn,
-      y: sample(1) + (5.05 + bankDirection * 1.8) * bell + turn * style.lift,
-      z: sample(2),
-      yaw: sample(3) - (.34 + bankDirection * .10) * bell + turn * .075,
-      pitch: sample(4) - (.11 + bankDirection * .07) * bell + turn * style.pitch,
-      roll: .16 * bankDirection * bell + turn * style.roll,
-      bell
-    };
+    const {path, hue} = worlds[index + 1];
+    const sweep = Math.sin(phase * Math.PI * 2);
+    const side = Math.cos(hue * Math.PI);
+    const pose = {x:sample(0), y:sample(1), z:sample(2), yaw:sample(3), pitch:sample(4), roll:0, bell};
+    if (path === 'coil') {
+      const angle = phase * Math.PI * 2.40 + hue * 1.8 - .8;
+      pose.x += Math.sin(angle) * bell * 12.7;
+      pose.y += Math.cos(angle) * bell * 9.8;
+      pose.yaw += (.29 * Math.cos(angle) - .30) * bell;
+      pose.pitch -= .29 * Math.sin(angle) * bell;
+      pose.roll += .47 * bell;
+    } else if (path === 'dive') {
+      const climb = smooth(.11,.47,phase) * (1 - smooth(.53,.98,phase));
+      pose.x += (sweep * 4.2 - 6.5) * bell;
+      pose.y += 24 * climb;
+      pose.yaw -= (.26 - sweep*.12) * bell;
+      pose.pitch += .19 * climb * sweep - .38 * smooth(.36,.62,phase) * (1-smooth(.78,1,phase));
+      pose.roll += (.10+sweep*.19)*bell;
+    } else if (path === 'trench') {
+      pose.x += (sweep * 10.1 - 4.6) * bell;
+      pose.y += sweep * 6.8 * bell;
+      pose.yaw += (-.42 + Math.cos(phase*Math.PI*2)*.20) * bell;
+      pose.pitch += .14 * sweep * bell;
+      pose.roll -= .35 * sweep * bell;
+    } else if (path === 'sail') {
+      pose.x += (15.9 * side - 7.2) * bell;
+      pose.y -= (6.1 + 6.2 * sweep) * bell;
+      pose.yaw += (-.23 - .38 * side) * bell;
+      pose.pitch += .37 * bell;
+      pose.roll -= .31 * bell;
+    } else if (path === 'rise') {
+      pose.x += (8.2 * side - 7.6) * bell;
+      pose.y -= 15 * bell * (sweep + .54);
+      pose.yaw -= .27 * bell;
+      pose.pitch += (.22 + .24 * sweep) * bell;
+      pose.roll += (.18 * side + .29 * sweep) * bell;
+    } else {
+      pose.x -= (18.1 + side*5.3) * bell;
+      pose.y += (6.4 + 4.9 * sweep) * bell;
+      pose.yaw -= (.25 + sweep*.17) * bell;
+      pose.pitch -= .14 * bell;
+      pose.roll += .23 * side * bell;
+    }
+    const departure = smooth(.015,.20,phase)*(1-smooth(.31,.56,phase));
+    const source = worlds[index];
+    pose.x -= (source.radius + 6.2) * departure;
+    pose.y += (source.place === 'settlement' ? source.radius*.95 : 1.2) * departure;
+    pose.yaw -= .22*departure;
+    return pose;
   }
 
   function routeOffset(index, phase, x, y, depth = 0) {
@@ -1026,17 +1127,35 @@
     const phase = clamp(value - index);
     const pose = routePose(index, phase);
     const aspect = viewWidth / viewHeight, compact = aspect < .95;
-    const mirror = Math.floor(index / routeLooks.length) % 2 ? -1 : 1;
-    const style = routeLooks[index % routeLooks.length];
-    const cruise = smooth(.23, .43, phase) * (1 - smooth(.58, .79, phase));
+    const world = worlds[index + 1];
+    const style = flightPaths[world.path];
+    const cruise = smooth(.17, .39, phase) * (1 - smooth(.59, .84, phase));
     eye.set([pose.x, pose.y, pose.z]);
-    setView(pose.yaw + lookX * .034 + cruise * style.gaze * mirror, pose.pitch + lookY * .027, pose.roll);
-    const focal = (compact ? .67 : .55) + pose.bell * .18 + cruise * velocity * .14;
+    let yaw = pose.yaw, pitch = pose.pitch;
+    let aim, alignment = 0;
+    if (world.path === 'sail') {
+      alignment = smooth(.16,.31,phase)*(1-smooth(.436,.54,phase))*.79;
+      const [x,y,z] = routeOffset(index,.55,1.4,6.8);
+      aim = {x,y,z};
+    } else if (world.place === 'station') {
+      alignment = smooth(.53,.72,phase)*(1-smooth(.855,.959,phase));
+      aim = routePose(index,.911);
+    } else if (world.path === 'dive') {
+      alignment = smooth(.31,.49,phase)*(1-smooth(.71,.85,phase))*.73;
+      aim = {x:world.x,y:world.y+world.radius*.43,z:world.z};
+    }
+    if (alignment > .001) {
+      const depth = Math.max(1,aim.z-pose.z);
+      yaw += clamp(Math.atan2(aim.x-pose.x,depth)-yaw,-.52,.45)*alignment;
+      pitch += clamp(Math.atan2(aim.y-pose.y,depth)-pitch,-.42,.42)*alignment;
+    }
+    setView(yaw + lookX * .034, pitch + lookY * .027, pose.roll);
+    const focal = (compact ? .68 : .53) + pose.bell * style.widen + cruise * velocity * .12;
     lens.set([
-      mix(compact ? .10 : .49, compact ? .045 : .24, cruise) * aspect * focal,
-      mix(compact ? .34 : .09, compact ? .07 : -.045, cruise) * focal + pose.bell * .042, focal
+      mix(compact ? .075 : .47, .005, cruise) * aspect * focal,
+      mix(compact ? .33 : .09, -.04, cruise) * focal, focal
     ]);
-    return {index, phase, cruise, mirror, style};
+    return {index, phase, cruise, style};
   }
 
   function applyView(pipeline) {
@@ -1091,8 +1210,7 @@
   }
 
   function drawScenery(index, phase) {
-    const presence = smooth(.12, .24, phase) * (1 - smooth(.78, .865, phase));
-    if (presence < .001) return;
+    const presence = smooth(.025,.24,phase)*(1-smooth(.86,.995,phase));
     const mesh = graphics.routeMesh;
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vertexBuffer);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
@@ -1102,7 +1220,9 @@
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(scene.indices), gl.STATIC_DRAW);
       mesh.index = index;
       mesh.count = scene.indices.length;
+      mesh.hasInstallations = scene.hasInstallations;
     }
+    if (!mesh.count || (presence < .008 && !mesh.hasInstallations)) return;
     const pipeline = graphics.scenery;
     const u = applyView(pipeline);
     gl.uniform1f(u.presence, presence);
@@ -1123,18 +1243,19 @@
 
   function paintSky(value, speed) {
     const [x, y, z] = eye;
-    const {index, phase, cruise, mirror, style} = placeCamera(value, speed);
+    const {index, phase, cruise, style} = placeCamera(value, speed);
+    insideRoom = updateRoom(value, index);
     const distance = Math.hypot(eye[0] - x, eye[1] - y, eye[2] - z);
     if (distance > .001) trailDirection.set([(eye[0] - x) / distance, (eye[1] - y) / distance, (eye[2] - z) / distance]);
     const trailLength = speed * cruise * 6.1;
     trailTravel.set([trailDirection[0] * trailLength, trailDirection[1] * trailLength, trailDirection[2] * trailLength]);
     const planets = [], moons = [];
     // All bodies stay in world coordinates. The four neighboring stops span the visible range.
-    for (let i = index + 2; i >= Math.max(0, index - 1); i--) {
+    for (let i = index + 2; !insideRoom && i >= Math.max(0, index - 1); i--) {
       const world = worlds[i];
       if (!world) continue;
       const depth = world.z - eye[2];
-      const opacity = (1 - smooth(39, 84, depth)) * smooth(-15, -8, depth);
+      const opacity = (1 - smooth(46, 110, depth)) * smooth(-15, -8, depth);
       if (opacity < .001) continue;
       if (inView(world.x, world.y, world.z, world.radius * (world.kind === 3 ? 2.16 : 1.19))) {
         planets.push({...world, opacity});
@@ -1154,11 +1275,12 @@
     gl.uniform1f(uniforms.cruise, cruise);
     gl.uniform1f(uniforms.ambience, ambience);
     if (cruise > .001) {
-      const [phase, x, y] = style.cloud;
-      gl.uniform3fv(uniforms.veilCenter, routeOffset(index, phase, x * mirror, y));
+      gl.uniform3fv(uniforms.veilCenter, routeOffset(index, .62, 4, 2));
       gl.uniform3fv(uniforms.veilTint, style.tint);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 6);
+    if (!root.hasAttribute('data-space-ready')) root.dataset.spaceReady = 'true';
+    if (insideRoom) return;
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
@@ -1193,7 +1315,90 @@
     gl.disable(gl.CULL_FACE);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     drawSparks(true, cruise);
-    if (!root.hasAttribute('data-space-ready')) root.dataset.spaceReady = 'true';
+  }
+
+  function photoFor(type) {
+    const sources = roomSources[type];
+    const source = viewWidth / viewHeight < .84 ? sources?.[1] ?? sources?.[0] : sources?.[0];
+    if (!source) return null;
+    if (!roomPhotos.has(source)) {
+      const photo = new Image();
+      photo.alt = '';
+      const plate = {photo, decoded:false};
+      const ready = () => {
+        plate.decoded = true;
+        if (active) {
+          renderDirty = true;
+          schedule();
+        }
+      };
+      if (!photo.decode) photo.addEventListener('load', ready, {once:true});
+      photo.src = source;
+      if (photo.decode) photo.decode().then(ready, () => {});
+      roomPhotos.set(source, plate);
+    }
+    const plate = roomPhotos.get(source);
+    return plate.decoded ? plate.photo : null;
+  }
+
+  function hideRoom() {
+    insideRoom = false;
+    if (room.hidden) return;
+    room.hidden = true;
+    delete root.dataset.spaceRoom;
+  }
+
+  function updateRoom(value, leg) {
+    if (!projectCopy) {
+      hideRoom();
+      return false;
+    }
+    photoFor(worlds[leg+1].roomType);
+    const stop = Math.round(value);
+    const {place, roomType, hue} = worlds[stop];
+    const photo = photoFor(roomType);
+    const distance = value - stop;
+    const reveal = 1 - smooth(.028, place === 'settlement' ? .257 : .173, Math.abs(distance));
+    if (!photo || reveal < .004) {
+      hideRoom();
+      return false;
+    }
+    if (room.firstElementChild !== photo) room.replaceChildren(photo);
+    if (room.dataset.roomType !== roomType) room.dataset.roomType = roomType;
+    room.hidden = false;
+    if (root.dataset.spaceRoom !== place) root.dataset.spaceRoom = place;
+    const aperture = smooth(0, .98, reveal);
+    let mask = 'none';
+    if (aperture < .999) {
+      if (place === 'station') {
+        const gate = routePose(leg, .91);
+        const dx=gate.x-eye[0], dy=gate.y-eye[1], dz=gate.z-eye[2];
+        const depth = dx*basis[6]+dy*basis[7]+dz*basis[8];
+        let centerX=53, centerY=46;
+        if (distance < 0 && depth > .7) {
+          const lateral = (dx*basis[0]+dy*basis[1]+dz*basis[2])/depth;
+          const vertical = (dx*basis[3]+dy*basis[4]+dz*basis[5])/depth;
+          const steering = 1-smooth(.30,.86,aperture);
+          centerX = mix(centerX,50+50*clamp((lateral+lens[0])/(lens[2]*viewWidth/viewHeight),-.5,.5),steering);
+          centerY = mix(centerY,50-50*clamp((vertical+lens[1])/lens[2],-.41,.41),steering);
+        }
+        mask = `radial-gradient(ellipse at ${centerX.toFixed(1)}% ${centerY.toFixed(1)}%, #000 ${2+113*aperture}%, transparent ${17+118*aperture}%)`;
+      } else if (place === 'settlement') {
+        const horizon = 95-aperture*122;
+        mask = `linear-gradient(172deg, transparent ${horizon-22}%, #000 ${horizon+12}%)`;
+      } else {
+        const shutter = 89-aperture*121;
+        mask = `linear-gradient(110deg, transparent ${shutter-14}%, #000 ${shutter+8}%)`;
+      }
+    }
+    room.style.maskImage = mask;
+    room.style.webkitMaskImage = mask;
+    room.style.opacity = smooth(0,.41,reveal).toFixed(3);
+    room.style.setProperty('--room-scale', (1.035 + (1-aperture)*.085).toFixed(3));
+    room.style.setProperty('--room-x', (distance*19 + lookX*7).toFixed(2)+'px');
+    room.style.setProperty('--room-y', (distance*(place === 'settlement' ? -58 : 29) - lookY*6).toFixed(2)+'px');
+    room.style.setProperty('--room-tone', ((hue - ({station:.20,settlement:.66,cabin:.88}[place]))*27).toFixed(1)+'deg');
+    return aperture >= .999;
   }
 
   function inView(x, y, z, radius) {
@@ -1215,22 +1420,45 @@
     viewWidth = width;
     viewHeight = height;
     const scroll = window.scrollY;
-    const previous = entries;
-    entries = [...courseRoot.querySelectorAll('[data-course-id]')].map(card => {
+    const focused = document.activeElement;
+    const cards = [...courseRoot.querySelectorAll('[data-course-id]')];
+    const routeChanged = !worlds.length || entries.length !== cards.length ||
+      cards.some((card, i) => card.dataset.courseId !== entries[i].id);
+    if (routeChanged) {
+      requestedIndex = null;
+      clearNavigation();
+      worlds = cards.map((card, i) => createWorld(card.dataset.courseId, i));
+      // The backup stop uses the same flight path at the end of every category.
+      worlds.push(createWorld(null, entries.length));
+      if (graphics) graphics.routeMesh.index = -1;
+    }
+    cards.forEach((card, i) => {
+      if (card.hasAttribute('data-space-place')) return;
+      card.dataset.spacePlace = worlds[i].place;
+      const label = document.createElement('p');
+      label.className = 'space-site-name';
+      label.textContent = worlds[i].name;
+      card.prepend(label);
+      if (roomSources[worlds[i].place]) {
+        const surface = document.createElement('div');
+        surface.className = 'space-transmission';
+        surface.append(...card.children);
+        card.append(surface);
+      }
+    });
+    entries = cards.map(card => {
       const rect = card.getBoundingClientRect();
       return {card, id: card.dataset.courseId, anchor: scroll + rect.top, height: rect.height};
     });
-    if (!worlds.length || previous.length !== entries.length || entries.some((entry, i) => entry.id !== previous[i].id)) {
-      worlds = entries.map((entry, i) => createWorld(worldByCourse.get(entry.id) - 1, i));
-      // The backup stop uses the same flight path at the end of every category.
-      worlds.push(createWorld(worldKinds.length + 2, entries.length));
-      if (graphics) graphics.routeMesh.index = -1;
-    }
     closingAnchor = scroll + backup.getBoundingClientRect().top;
     resumeLink.hidden = document.getElementById('continue-link').hidden;
     resumeLink.title = document.getElementById('next').textContent;
     courseSlider.max = Math.max(0, entries.length - 1);
+    if (focused?.isConnected && courseRoot.contains(focused) && document.activeElement !== focused) {
+      focused.focus({preventScroll:true});
+    }
     if (resized) resizeCanvas();
+    return routeChanged;
   }
 
   function scrollProgress(scroll) {
@@ -1261,7 +1489,8 @@
     const forward = flightDirection > 0;
     const from = lower + (forward ? 0 : 1), to = lower + (forward ? 1 : 0);
     const fraction = forward ? value - lower : lower + 1 - value;
-    const stage = fraction < .29 ? '离轨' : fraction < .69 ? '深空巡航' : '进近';
+    const stage = fraction < .23 ? '离开' + worlds[from].name :
+      fraction < .69 ? flightPaths[worlds[lower + 1].path].cruise : arrivalLabels[worlds[to].place];
     const name = i => i < entries.length ? formatPosition(i + 1) : '备份';
     const leg = name(from) + ' → ' + name(to);
     if (flightStage.textContent !== stage) flightStage.textContent = stage;
@@ -1361,7 +1590,7 @@
       const start = window.scrollY;
       if (!navigation) addEventListener('wheel', interruptFlightWithWheel, {passive: false});
       const distance = Math.abs(index - scrollProgress(start));
-      const duration = clamp(2260 * distance ** .78, 360, 4000);
+      const duration = clamp(2580 * distance ** .78, 360, 4400);
       navigation = {start, elapsed: 0, stamp: 0, duration};
     }
     schedule();
@@ -1396,9 +1625,10 @@
     frame = 0;
     if (!active || document.hidden) return;
     const changed = layoutDirty;
+    let routeChanged = false;
     if (changed) {
       layoutDirty = false;
-      measureLayout();
+      routeChanged = measureLayout();
     }
     advanceNavigation(now);
     const scroll = window.scrollY;
@@ -1416,7 +1646,7 @@
     const reduce = motion.matches;
     const elapsed = lastDraw ? Math.max(1, now - lastDraw) : 16.7;
     const oldCamera = cameraProgress, oldThrust = thrust;
-    const natural = !reduce && !changed && !!gl && !contextLost && oldCamera >= 0 && Math.abs(increment) < 1.8;
+    const natural = !reduce && !routeChanged && !!gl && !contextLost && oldCamera >= 0 && Math.abs(increment) < 1.8;
     const rate = natural ? Math.abs(increment) * 1000 / clamp(elapsed, 16, 120) : 0;
     const targetThrust = rate / (rate + .87);
     thrust = natural ? mix(thrust, targetThrust, 1 - Math.exp(-elapsed / (targetThrust > thrust ? 35 : 110))) : 0;
@@ -1426,7 +1656,7 @@
     const response = 1 - Math.exp(-Math.min(elapsed, 66) / mix(52, 32, thrust));
     cameraProgress = natural && Math.abs(remaining) > .00065 ?
       oldCamera + clamp(remaining * response, -.18, .18) : value;
-    if (!changed && oldCamera >= 0 && Math.abs(cameraProgress - oldCamera) > .0004) {
+    if (!routeChanged && oldCamera >= 0 && Math.abs(cameraProgress - oldCamera) > .0004) {
       flightDirection = Math.sign(cameraProgress - oldCamera);
     }
     const settling = cameraProgress !== value || thrust !== 0;
@@ -1484,10 +1714,10 @@
   }
 
   function scheduleAmbience() {
-    if (ambientTimer || !active || document.hidden || motion.matches || !gl || contextLost) return;
+    if (ambientTimer || !active || document.hidden || motion.matches || !gl || contextLost || insideRoom) return;
     ambientTimer = setTimeout(() => {
       ambientTimer = 0;
-      if (active && !document.hidden && !motion.matches) {
+      if (active && !document.hidden && !motion.matches && !insideRoom) {
         renderDirty = true;
         schedule();
       }
@@ -1507,8 +1737,6 @@
   function invalidateLayout() {
     if (!active) return;
     layoutDirty = true;
-    requestedIndex = null;
-    clearNavigation();
     schedule();
   }
 
@@ -1539,6 +1767,13 @@
     flightDirection = 1;
     flightStatus.hidden = true;
     root.removeAttribute('data-space-projection');
+    hideRoom();
+    entries.forEach(({card}) => {
+      const surface = card.querySelector('.space-transmission');
+      if (surface) surface.replaceWith(...surface.children);
+      card.removeAttribute('data-space-place');
+      card.querySelector('.space-site-name')?.remove();
+    });
     pointerX = pointerY = lookX = lookY = 0;
   }
 
@@ -1588,6 +1823,11 @@
         restoreFrame = 0;
         const saved = pendingAnchor;
         pendingAnchor = null;
+        if (active && layoutDirty) {
+          // Destination surfaces affect card height, so restore after they have been attached.
+          layoutDirty = false;
+          measureLayout();
+        }
         const element = saved && (saved.element.isConnected ? saved.element :
           courseRoot.querySelector(`[data-course-id="${saved.element.dataset.courseId}"]`));
         window.scrollTo({top: element ? window.scrollY + element.getBoundingClientRect().top - saved.offset : 0, behavior: 'instant'});
@@ -1666,6 +1906,7 @@
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     contextLost = true;
+    hideRoom();
     delete root.dataset.spaceReady;
     root.dataset.renderer = 'fallback';
     schedule();

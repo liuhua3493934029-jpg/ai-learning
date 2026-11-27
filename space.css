@@ -8,7 +8,7 @@
   .toast{bottom:76px}
 }
 
-.space-sky,.space-canvas,.space-story{display:none}
+.space-sky,.space-canvas,.space-story,.space-site-name{display:none}
 html[data-theme=space]{
   color-scheme:dark;scroll-behavior:auto;scroll-padding:115px 0 104px;
   --paper:#101231;--card:#171a3a;--ink:#f8f5ff;--muted:#d0d5ef;--line:#b8c6ff51;
@@ -37,6 +37,30 @@ html[data-theme=space] .space-canvas{
   display:block;position:absolute;inset:0;width:100%;height:100%;opacity:0;
 }
 html[data-theme=space][data-space-ready=true] .space-canvas{opacity:1}
+.space-room:not([hidden]){
+  position:absolute;inset:0;overflow:hidden;isolation:isolate;pointer-events:none;
+  background:#0b1529;
+}
+.space-room img{
+  width:100%;height:100%;object-fit:cover;object-position:54% 51%;display:block;
+  transform:translate3d(var(--room-x,0),var(--room-y,0),0) scale(var(--room-scale,1.035));
+  filter:hue-rotate(var(--room-tone,0deg));
+}
+.space-room::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,#060e207b,transparent 62%),
+    linear-gradient(0deg,#040b19a6,transparent 51%);
+}
+html[data-space-room=settlement] .space-room img{object-position:59% 50%}
+.space-room:is([data-room-type=garden],[data-room-type=laboratory],[data-room-type=highland]) img{object-position:64% 50%}
+html[data-space-room=settlement] .space-room::after{
+  background:linear-gradient(90deg,#141019aa,transparent 64%),
+    linear-gradient(0deg,#100c16a6,transparent 46%);
+}
+html[data-space-room=cabin] .space-room::after{
+  background:linear-gradient(90deg,#080f217a,transparent 56%),
+    linear-gradient(0deg,#050c1aac,transparent 48%);
+}
 html[data-theme=space] .space-sky::after{
   content:'';position:absolute;inset:0;
   background:radial-gradient(ellipse at 4% 56%,#090c24e8 0,#0c0d288d 26%,transparent 62%),
@@ -131,6 +155,44 @@ html[data-theme=space] .card{
   color:var(--ink);text-shadow:var(--space-contrast);scroll-margin:0;
 }
 html[data-theme=space] .card > *{width:min(100%,min(42vw,556px))}
+html[data-theme=space] .card .space-site-name{
+  width:fit-content;max-width:100%;display:flex;align-items:center;gap:12px;margin:0 0 16px;
+  color:var(--space-ink,#d8d7ff);font:500 11px/1.4 ui-monospace,monospace;letter-spacing:.2em;
+}
+html[data-theme=space] .space-site-name::before{
+  content:'';width:20px;height:1px;background:currentColor;box-shadow:0 0 12px currentColor;
+}
+html[data-theme=space] [data-space-place=station]{--space-ink:#aef2ff}
+html[data-theme=space] [data-space-place=settlement]{--space-ink:#ffd7ac}
+html[data-theme=space] [data-space-place=cabin]{--space-ink:#ffd7a5}
+html[data-theme=space] [data-space-place=relay]{--space-ink:#bbf7ff}
+html[data-theme=space] [data-space-place=station] .space-site-name::before{
+  height:6px;width:16px;background:none;border:1px solid currentColor;border-radius:6px;
+}
+html[data-theme=space] [data-space-place=settlement] .space-site-name::before{
+  height:6px;width:13px;background:none;border-block:1px solid currentColor;box-shadow:none;
+}
+html[data-theme=space] [data-space-place=cabin] .space-site-name::before{
+  width:8px;height:8px;border-radius:2px;transform:rotate(45deg);
+}
+html[data-theme=space] [data-space-place=relay] .space-site-name::before{
+  width:8px;height:8px;background:none;border:1px solid currentColor;border-radius:50%;
+}
+html[data-theme=space] [data-space-place] .card-actions{border-top-color:color-mix(in srgb,var(--space-ink,#d8d7ff) 53%,transparent)}
+html[data-theme=space] .card[data-space-place=cabin] h3{
+  font-family:var(--sans);font-weight:550;font-size:clamp(34px,4.1vw,64px);letter-spacing:-.048em;line-height:1.06;
+}
+html[data-theme=space] .card[data-space-place=station] h3{color:#effbff}
+html[data-theme=space] .card[data-space-place=settlement] h3{color:#fff2e7}
+@media(min-width:851px) and (min-height:665px){
+  html[data-theme=space] .card:is([data-space-place=station],[data-space-place=settlement],[data-space-place=cabin]){
+    justify-content:flex-end;padding:22svh 0 16svh;
+  }
+  html[data-theme=space] .card[data-space-place=cabin]{padding-bottom:17svh}
+  html[data-theme=space] .card[data-space-place=settlement]{padding-bottom:14svh}
+  html[data-theme=space] .card[data-space-place=settlement] > *{margin-left:clamp(5px,1.6vw,26px)}
+  html[data-theme=space] .card:is([data-space-place=station],[data-space-place=cabin]) > *{margin-left:clamp(6px,2.2vw,35px)}
+}
 html[data-theme=space] .card-top{
   width:fit-content;max-width:100%;margin:0 0 15px;gap:10px;color:#dce2ff;flex-wrap:wrap;
 }
@@ -141,7 +203,7 @@ html[data-theme=space] .badge.current,html[data-theme=space] .badge.success{colo
 html[data-theme=space] .badge.current::before{background:#f0bdf9;box-shadow:0 0 9px #e8adff}
 html[data-theme=space] .badge.warn{color:#ffdaab}
 html[data-theme=space] .card h3{
-  font:400 clamp(37px,min(4.95vw,8.3svh),72px)/1.10 var(--serif);letter-spacing:-.052em;
+  font:400 clamp(36px,min(4.55vw,7.12svh),67px)/1.10 var(--serif);letter-spacing:-.052em;
   color:#faf4ff;text-wrap:balance;word-break:keep-all;
 }
 html[data-theme=space] .meta{margin-top:17px;color:#d2d8f5;font-size:12px}
@@ -151,6 +213,27 @@ html[data-theme=space] .note svg{color:#c8b4ff}
 html[data-theme=space] .card-actions{
   width:min(100%,388px);margin-top:0;padding-top:5px;justify-content:flex-start;gap:8px 27px;
   border-top:1px solid #c1b9f06a;min-height:0;
+}
+html[data-theme=space] .space-transmission{position:relative;isolation:isolate}
+html[data-theme=space] .space-transmission::before{
+  content:'';position:absolute;z-index:-1;inset:-16px -23px -12px;pointer-events:none;
+}
+html[data-theme=space] [data-space-place=station] .space-transmission::before{
+  border-left:1px solid #b5f6ff87;border-bottom:1px solid #85daed38;
+  clip-path:polygon(0 0,86% 0,100% 21%,100% 100%,0 100%);
+  background:linear-gradient(111deg,#0a2132cb,#0c1c2c4c 58%,#1224351f);
+}
+html[data-theme=space] [data-space-place=settlement] .space-transmission::before{
+  border-radius:1px 16px 7px 1px;transform:perspective(850px) rotateX(4deg) rotateZ(-1.25deg);
+  border-block:1px solid #f7c59552;
+  background:repeating-linear-gradient(0deg,transparent 0 20px,#fbd4a018 21px,transparent 22px),
+    linear-gradient(90deg,#c59f7878 0 3px,#332123bb 3px,#201823be 18px,#23182175 100%);
+  box-shadow:0 3px 0 #1a1325db,0 5px 0 #a7886678,0 12px 18px #06081170;
+}
+html[data-theme=space] [data-space-place=cabin] .space-transmission::before{
+  border-left:2px solid #eeb77ca8;border-top:1px solid #f7d39c55;
+  clip-path:polygon(0 0,90% 0,100% 16%,100% 76%,89% 100%,0 100%);
+  background:linear-gradient(130deg,#102132d9,#07121dcc 68%,#10263480);
 }
 html[data-theme=space] .link{
   gap:9px;min-height:44px;color:#f6edff;font-size:13px;font-weight:600;
@@ -261,6 +344,9 @@ html[data-theme=space] .page-footer{display:none}
     background:radial-gradient(ellipse at 24% 76%,#080a24f4,#0b0d28a3 38%,transparent 67%),
       linear-gradient(0deg,#090c28e0,transparent 25%),linear-gradient(180deg,#090b27c9,transparent 17%);
   }
+  .space-room::after,html[data-space-room=settlement] .space-room::after,html[data-space-room=cabin] .space-room::after{
+    background:linear-gradient(0deg,#070b18b8,transparent 60%),linear-gradient(180deg,#080c1d8a,transparent 19%);
+  }
   html[data-theme=space] .progress-card{top:20px;right:calc(var(--space-inset) + 91px);gap:2px;width:34px}
   html[data-theme=space] .progress-top{display:none}
   html[data-theme=space] #pct{font-size:15px}
@@ -276,6 +362,9 @@ html[data-theme=space] .page-footer{display:none}
   html[data-theme=space] .card > *{width:100%}
   html[data-theme=space] .card .card-top{width:fit-content;margin-bottom:9px}
   html[data-theme=space] .card h3{font-size:clamp(31px,9.75vw,54px);letter-spacing:-.04em}
+  html[data-theme=space] .card[data-space-place=cabin] h3{font-size:clamp(30px,8.5vw,48px)}
+  html[data-theme=space] .card .space-site-name{margin-bottom:11px;font-size:10px}
+  html[data-theme=space] .space-transmission::before{inset:-11px -9px -7px}
   html[data-theme=space] .meta{margin-top:11px;font-size:11px}
   html[data-theme=space] .description{font-size:13px;margin-top:8px}
   html[data-theme=space] .note{font-size:11px;margin:6px 0 8px}

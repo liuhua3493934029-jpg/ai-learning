@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Bundle the existing website into one offline HTML, without changing sources."""
 import argparse
+from base64 import b64encode
 import json
 from pathlib import Path
 import re
@@ -32,6 +33,12 @@ def build():
         name = match.group(1).split('?')[0]
         assert name in {'space.js', 'terrain.js', 'weft.js', 'form.js', 'form-renderer.js', 'form-performance.js'}, name
         source = (ROOT / name).read_text()
+        if name == 'space.js':
+            def embed_room(asset):
+                data = (ROOT / asset.group()).read_bytes()
+                return 'data:image/webp;base64,' + b64encode(data).decode('ascii')
+
+            source = re.sub(r'space-assets/[a-z-]+\.webp', embed_room, source)
         if name == 'form-performance.js':
             expression = 'URL.createObjectURL(new Blob([' + json.dumps(worker) + '],{type:"text/javascript"}))'
             source, count = re.subn(r'new URL\("form-render-worker\.js[^"\n]*",document.currentScript.src\)', lambda _: expression, source)
