@@ -24,11 +24,12 @@ const root = path.resolve(__dirname, '..');
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
-      window.testGraphics = {draws: 0, textures: 0, framebuffer: null, journey: -1, drawnAt: 0};
+      window.testGraphics = {draws: 0, textures: 0, framebuffer: null, journey: -1, drawnAt: 0, eye: []};
       const prototype = WebGLRenderingContext.prototype;
       const draw = prototype.drawArrays, texture = prototype.createTexture, bind = prototype.bindFramebuffer;
-      const locate = prototype.getUniformLocation, uniform = prototype.uniform1f;
+      const locate = prototype.getUniformLocation, uniform = prototype.uniform1f, vector = prototype.uniform3fv;
       const journeys = new WeakSet();
+      const cameras = new WeakSet();
       prototype.drawArrays = function(...args) {
         if (!testGraphics.framebuffer) {
           testGraphics.draws++;
@@ -41,11 +42,16 @@ const root = path.resolve(__dirname, '..');
       prototype.getUniformLocation = function(program, name) {
         const location = locate.call(this, program, name);
         if (name === 'journey' && location) journeys.add(location);
+        if (name === 'cameraPosition' && location) cameras.add(location);
         return location;
       };
       prototype.uniform1f = function(location, value) {
         if (journeys.has(location)) testGraphics.journey = value;
         return uniform.call(this, location, value);
+      };
+      prototype.uniform3fv = function(location, value) {
+        if (cameras.has(location)) testGraphics.eye = Array.from(value);
+        return vector.call(this, location, value);
       };
     });
     const url = `http://127.0.0.1:${server.address().port}`;
@@ -89,7 +95,7 @@ const root = path.resolve(__dirname, '..');
     assert.equal(await page.locator('#pct').textContent(), '40%');
     await importProgress('{invalid');
     assert.equal(await page.locator('#pct').textContent(), '40%');
-    // The cover and library are usable immediately, with or without the renderer.
+    // Space begins on a usable course, including its original actions.
     await page.evaluate(() => scrollTo({top:0, behavior:'instant'}));
     await page.locator('[data-theme-choice=space]').click();
     assert.equal(await page.evaluate(() => scrollY), 0);
@@ -100,35 +106,60 @@ const root = path.resolve(__dirname, '..');
     await page.waitForFunction(() => document.documentElement.dataset.spaceReady === 'true');
     const resources = await page.evaluate(() => testGraphics.textures);
     assert.ok(resources > 0);
-    await page.locator('.space-link').click();
-    assert.equal(new URL(page.url()).hash, '#learning-library');
-    const courseAnchors = await page.locator('#courses .card').evaluateAll(cards => cards.map(card => {
-      const rect = card.getBoundingClientRect();
-      return scrollY + rect.top + rect.height / 2 - innerHeight * .5;
+    assert.equal(await page.locator('#courses [aria-current=true]').getAttribute('data-course-id'), 'old-1');
+    assert.ok(await page.locator('[data-course-id=old-1] .link').evaluate(link => {
+      const rect = link.getBoundingClientRect();
+      return rect.top > 0 && rect.bottom < innerHeight;
     }));
-    await page.evaluate(top => scrollTo({top, behavior:'instant'}), courseAnchors[0]);
-    await page.waitForFunction(() => Math.abs(testGraphics.journey - 1) < .01);
+    const eyeAtDeparture = await page.evaluate(() => testGraphics.eye);
+    const courseAnchors = await page.locator('#courses .card').evaluateAll(cards => cards.map(card => {
+      return scrollY + card.getBoundingClientRect().top;
+    }));
     await page.mouse.move(1024, 520);
-    await page.mouse.wheel(0, Math.round((courseAnchors[1] - courseAnchors[0]) * .39));
-    await page.waitForFunction(() => testGraphics.journey > 1.35 && testGraphics.journey < 1.45);
+    const leg = courseAnchors[1] - courseAnchors[0];
+    const wheelDistance = Math.round(leg * .39);
+    await page.mouse.wheel(0, wheelDistance);
+    await page.waitForFunction(() => testGraphics.journey > .35 && testGraphics.journey < .45);
     assert.equal(await page.locator('#space-course-position').textContent(), '01 / 10');
-    const halfway = await page.locator('#courses .card').evaluateAll(cards => cards.slice(0, 2).map(card => ({
-      lift: parseFloat(card.style.getPropertyValue('--space-course-lift')),
-      opacity: parseFloat(card.style.getPropertyValue('--space-course-visibility'))
-    })));
-    assert.ok(halfway[0].lift < 0 && halfway[1].lift > 0 && halfway.every(card => card.opacity < 1),
-      'both course titles transition at the same partial scroll position as the sky');
+    const eyeInFlight = await page.evaluate(() => testGraphics.eye);
+    assert.ok(eyeInFlight[2] - eyeAtDeparture[2] > 7 && Math.abs(eyeInFlight[0] - eyeAtDeparture[0]) > 1,
+      'the eye translates in depth and changes its flight line');
+    const transmission = await page.locator('[data-course-id=old-1] h3').evaluate(title => ({
+      top: title.getBoundingClientRect().top,
+      opacity: Number(getComputedStyle(title).opacity)
+    }));
+    assert.ok(transmission.top > 135 && transmission.opacity > 0 && transmission.opacity < 1,
+      'the title is projected into the reading area throughout the flyby');
+    await page.mouse.wheel(0, -wheelDistance);
+    await page.waitForFunction(() => testGraphics.journey < .015);
+    assert.deepEqual(await page.evaluate(() => testGraphics.eye), eyeAtDeparture, 'reversing the wheel retraces world position');
+
+    await page.locator('#space-next').click();
+    await page.waitForFunction(() => testGraphics.journey > .12 && testGraphics.journey < .8);
+    await page.mouse.move(1024, 520);
+    await page.mouse.wheel(0, -Math.ceil(leg));
+    await page.waitForFunction(() => testGraphics.journey < .015);
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => scrollY), 0, 'wheel input cancels an in-progress button flight');
+
+    await page.mouse.wheel(0, wheelDistance);
+    await page.waitForFunction(() => testGraphics.journey > .35 && testGraphics.journey < .45);
+    assert.deepEqual(await page.evaluate(() => testGraphics.eye), eyeInFlight);
 
     await page.locator('#space-next').evaluate(button => {
       button.click();
       button.click();
       button.click();
     });
-    await page.waitForFunction(() => Math.abs(testGraphics.journey - 4) < .01);
+    await page.waitForFunction(() => Math.abs(testGraphics.journey - 3) < .01);
     assert.equal(await page.locator('#space-course-position').textContent(), '04 / 10');
     assert.equal(await page.locator('#courses [aria-current=true]').getAttribute('data-course-id'), 'old-5');
     await page.locator('#space-prev').click();
-    await page.waitForFunction(() => Math.abs(testGraphics.journey - 3) < .01);
+    await page.waitForFunction(() => Math.abs(testGraphics.journey - 2) < .01);
+    await page.locator('[data-tab=optional]').click();
+    await page.waitForFunction(() => document.getElementById('space-route').max === '5');
+    await page.locator('#space-resume').click();
+    await page.waitForFunction(() => document.querySelector('#courses [aria-current=true]')?.dataset.courseId === 'old-5');
     await page.waitForFunction(() => performance.now() - testGraphics.drawnAt > 175, null, {timeout:4000});
     const idleDraws = await page.evaluate(() => testGraphics.draws);
     await page.waitForTimeout(150);
@@ -175,7 +206,6 @@ const root = path.resolve(__dirname, '..');
     });
     await unavailable.goto(url);
     await unavailable.waitForFunction(() => document.documentElement.dataset.renderer === 'fallback');
-    await unavailable.locator('.space-link').click();
     await unavailable.locator('#space-next').click();
     await unavailable.waitForFunction(() => document.getElementById('space-course-position').textContent === '02 / 10');
     await unavailable.locator('[data-course-id=old-5] [data-action=toggle]').click();
@@ -186,14 +216,14 @@ const root = path.resolve(__dirname, '..');
     const touch = await touchContext.newPage();
     touch.on('pageerror', error => errors.push(error.message));
     await touch.goto(url + '?theme=space');
-    await touch.locator('.space-link').tap();
+    await touch.waitForFunction(() => document.getElementById('space-course-position').textContent === '01 / 10');
     const start = await touch.evaluate(() => scrollY);
     const touchSession = await touchContext.newCDPSession(touch);
     const finger = (type, y) => touchSession.send('Input.dispatchTouchEvent', {
       type, touchPoints: y === undefined ? [] : [{x:185, y}]
     });
     await finger('touchStart', 690);
-    for (const y of [650, 600, 520, 440, 350, 270, 185]) await finger('touchMove', y);
+    for (const y of [650, 600, 520, 440, 350, 270, 185, 120]) await finger('touchMove', y);
     await finger('touchEnd');
     await touch.waitForFunction(top => scrollY > top + 280, start);
     await touch.waitForFunction(() => document.getElementById('space-course-position').textContent !== '01 / 10');

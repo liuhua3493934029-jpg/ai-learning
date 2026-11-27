@@ -9,6 +9,8 @@
   const backup = document.getElementById('backup');
   const story = document.querySelector('.space-story');
   const courseNav = document.querySelector('.space-course-nav');
+  const courseSlider = document.getElementById('space-route');
+  const resumeLink = document.getElementById('space-resume');
   const positionLabel = document.getElementById('space-course-position');
   const previousCourse = document.getElementById('space-prev');
   const nextCourse = document.getElementById('space-next');
@@ -25,11 +27,13 @@
 
   let active = false, currentTheme = null, retainedCourseId = null;
   let restoreFrame = 0, pendingAnchor = null, anchoringState = null;
-  let entries = [], styledCards = [], currentCard = null, currentIndex = -1, requestedIndex = null;
+  let entries = [], worlds = [], styledCards = [], currentCard = null, currentIndex = -1, requestedIndex = null;
+  let navigation = null;
   let viewWidth = innerWidth, viewHeight = innerHeight, closingAnchor = 1, layoutDirty = true;
-  let progress = -1, frame = 0, graphicsFrame = 0;
-  let gl, program, buffer, noiseTexture, maps = [], uniforms = {};
-  let contextLost = false, renderDirty = true, quality = 1, lastDraw = 0, slowTime = 0;
+  let progress = -1, frame = 0, graphicsFrame = 0, projectCopy = false;
+  let gl, graphics;
+  let contextLost = false, renderDirty = true, lastDraw = 0;
+  let quality = 1, flightQuality = 1, drawingFlight = false, profileFrame = 0, detailTimer = 0, profiled = false;
   let pointerX = 0, pointerY = 0, lookX = 0, lookY = 0;
 
   const vertex = `
@@ -71,6 +75,12 @@
       vec2 st = uv*.5+.5;
       float lon = (st.x-.5)*6.2831853, lat = (st.y-.5)*3.1415927;
       vec3 n = vec3(cos(lat)*cos(lon), sin(lat), cos(lat)*sin(lon));
+      if (mode > 1.5) {
+        // Octahedral coordinates keep the interactive sky pass to one texture sample.
+        n = vec3(uv,1.-abs(uv.x)-abs(uv.y));
+        if (n.z < 0.) n.xy=(1.-abs(n.yx))*sign(n.xy);
+        n=normalize(n);
+      }
       vec3 warp = vec3(fbm(n*2.5), fbm(n*2.5+8.4), fbm(n*2.5-6.1))-.48;
       if (mode < .5) {
         float land = fbm(n*4.4+warp*3.6);
@@ -104,37 +114,133 @@
         float field = fbm(n*4.3+warp*5.6+6.);
         float curls = fbm(n*10.+warp*9.+3.7);
         float threads = fbm(n*22.+warp*11.);
-        float latitude = dot(n, normalize(vec3(.57,.80,-.12)))+(warp.x-.05)*.74;
-        float belt = exp(-sq(latitude*3.35));
-        float folds = smoothstep(.28,.72,field*.69+curls*.31);
-        float lane = smoothstep(.40,.72,threads*.64+curls*.36);
+        float latitude = dot(n, normalize(vec3(.28,.90,.06)))+(warp.x-.05)*.74;
+        float belt = exp(-sq(latitude*2.88));
+        float folds = smoothstep(.245,.70,field*.69+curls*.31);
+        float lane = smoothstep(.34,.73,threads*.68+curls*.32);
         float sheet = exp(-sq((latitude+.22)*4.6))*smoothstep(.26,.64,curls);
         float core = belt*folds*(.68+.76*lane);
-        float detail = exp(-sq((latitude-.17)*11.))*lane*folds;
-        gl_FragColor = vec4(core, sheet, detail, 1.);
+        float filament = smoothstep(.16,.57,1.-abs(2.*threads-1.));
+        float detail = exp(-sq((latitude-.054+curls*.09)*9.))*lane*folds*filament;
+        vec3 color=vec3(.012,.017,.056);
+        color += vec3(.086,.152,.53)*pow(max(core,0.),.84)*1.49;
+        color += vec3(.33,.14,.50)*pow(max(sheet,0.),1.28)*1.31;
+        color += vec3(.68,.38,.71)*pow(max(detail,0.),1.34)*.76;
+        float jewel=max(0.,dot(n,normalize(vec3(.22,.46,.86))));
+        color += vec3(.17,.18,.45)*pow(jewel,29.)*.75;
+        color += vec3(.42,.42,.72)*pow(jewel,410.)*.22;
+        gl_FragColor = vec4(pow(1.-exp(-color*1.38),vec3(.87)),1.);
       }
     }`;
 
-  const fragment = `
-    precision highp float;
-    varying vec2 uv;
-    uniform vec2 resolution, look;
-    uniform float journey;
-    uniform vec4 bodyA, bodyB, styleA, styleB;
-    uniform sampler2D surfaceMap, geologyMap, nebulaMap;
+  const projection = `
+    uniform mat3 viewBasis;
+    uniform vec3 lens;
+    uniform float aspect;
+    vec3 viewPoint(vec3 p) {
+      return vec3(dot(p,viewBasis[0]),dot(p,viewBasis[1]),dot(p,viewBasis[2]));
+    }
+    vec4 project(vec3 p) {
+      return vec4((p.x+lens.x*p.z)/(lens.z*aspect), (p.y+lens.y*p.z)/lens.z,
+        p.z*1.0025-.4005,p.z);
+    }`;
 
-    float hash(vec2 p) {
-      vec3 q = fract(vec3(p.xyx)*.1031);
-      q += dot(q,q.yzx+33.33);
-      return fract((q.x+q.y)*q.z);
-    }
-    vec2 sphereUV(vec3 n) {
-      return vec2(atan(n.z,n.x)*.15915494+.5, asin(clamp(n.y,-1.,1.))*.31830989+.5);
-    }
-    vec3 spin(vec3 p, float a) {
-      float c=cos(a), s=sin(a);
-      return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);
-    }
+  const skyVertex = `
+    attribute vec2 position;
+    varying vec3 direction;
+    ${projection}
+    void main() {
+      direction=viewBasis*vec3(position*vec2(aspect,1.)*lens.z-lens.xy,1.);
+      gl_Position=vec4(position,0.,1.);
+    }`;
+
+  const skyFragment = `
+    precision highp float;
+    varying vec3 direction;
+    uniform sampler2D nebulaMap;
+    uniform vec3 cameraPosition;
+    uniform float journey;
+    void main() {
+      vec3 ray=direction-vec3(cameraPosition.xy*.00021,0.);
+      vec2 uv=ray.xy/dot(abs(ray),vec3(1.));
+      if (ray.z < 0.) uv=(1.-abs(uv.yx))*sign(uv.xy);
+      vec3 color=texture2D(nebulaMap,uv*.5+.5).rgb*(.965+.035*cos(journey*1.12));
+      gl_FragColor=vec4(color,1.);
+    }`;
+
+  const ringPlane = `
+    vec3 ringPlane(float heading) {
+      return normalize(vec3(.33+sin(heading)*.10,.86,-.35+cos(heading)*.17));
+    }`;
+
+  const meshVertex = `
+    attribute vec3 position;
+    attribute vec2 texcoord;
+    uniform vec4 body, style;
+    uniform vec3 cameraPosition;
+    uniform mediump int mode;
+    varying vec3 surface, eyeRay, localNormal;
+    varying vec2 mapUv;
+    ${projection}
+    ${ringPlane}
+    void main() {
+      surface=position*body.w;
+      localNormal=position;
+      mapUv=texcoord;
+      if (mode==0) {
+        vec3 p=vec3(position.x,position.y*.962-position.z*.272,position.z*.962+position.y*.272);
+        float c=cos(style.y), s=sin(style.y);
+        surface=vec3(c*p.x-s*p.z,p.y,s*p.x+c*p.z)*body.w;
+      }
+      if (mode==1) surface*=1.19;
+      if (mode==2) {
+        vec3 normal=ringPlane(style.w);
+        vec3 first=normalize(vec3(normal.y,-normal.x,0.));
+        vec3 second=cross(normal,first);
+        surface=(first*position.x+second*position.z)*body.w;
+      }
+      eyeRay=body.xyz-cameraPosition+surface;
+      gl_Position=project(viewPoint(eyeRay));
+    }`;
+
+  const starsVertex = `
+    attribute vec4 position;
+    attribute vec4 color;
+    uniform vec3 cameraPosition;
+    uniform float pixelScale, flight;
+    uniform bool closeDust;
+    varying vec4 ink;
+    ${projection}
+    void main() {
+      vec3 point=viewPoint(closeDust ? position.xyz-cameraPosition :
+        position.xyz-vec3(cameraPosition.xy*color.w*.00065,0.));
+      gl_Position=project(point);
+      float scale=closeDust ? clamp(2.5+position.w*12./max(1.,point.z),2.6,17.) : position.w;
+      gl_PointSize=max(1.,scale*pixelScale);
+      float visibility=closeDust ? smoothstep(1.8,6.5,point.z)*(1.-smoothstep(24.,34.,point.z))*(.40+flight*.60) : 1.;
+      ink=vec4(color.rgb,visibility);
+    }`;
+
+  const starsFragment = `
+    precision highp float;
+    varying vec4 ink;
+    void main() {
+      vec2 p=abs(gl_PointCoord-.5)*2.;
+      float r=dot(p,p);
+      float glow=exp(-r*5.5)*.21;
+      float core=exp(-r*19.);
+      float flare=exp(-min(p.x,p.y)*43.-sqrt(r)*5.2)*.38;
+      gl_FragColor=vec4(ink.rgb,(glow+core+flare)*ink.w*(1.-smoothstep(.55,1.,r)));
+    }`;
+
+  const meshFragment = `
+    precision highp float;
+    uniform vec4 body, style;
+    uniform mediump int mode;
+    uniform sampler2D surfaceMap, geologyMap;
+    varying vec3 surface, eyeRay, localNormal;
+    varying vec2 mapUv;
+    ${ringPlane}
     float hitSphere(vec3 origin, vec3 ray, vec4 body) {
       vec3 delta = body.xyz-origin;
       float t = dot(delta, ray);
@@ -143,43 +249,15 @@
       float hit = t-sqrt(d);
       return hit > 0. ? hit : 1.e4;
     }
-    vec2 visibleSphere(vec3 ray, vec4 body) {
-      float distance = dot(body.xyz,ray);
-      if (distance <= 0.) return vec2(1.e4,0.);
-      float impact = length(body.xyz-ray*distance);
-      float edge = distance*1.15/resolution.y;
-      float coverage = 1.-smoothstep(body.w-edge,body.w+edge,impact);
-      if (coverage <= 0.) return vec2(1.e4,0.);
-      return vec2(distance-sqrt(max(0.,body.w*body.w-impact*impact)),coverage);
-    }
     float sq(float value) { return value*value; }
-    vec3 stars(vec2 p, float rare, float strength) {
-      vec2 cell = floor(p);
-      float seed = hash(cell);
-      if (seed <= rare) return vec3(0.);
-      vec2 offset = vec2(hash(cell+7.9),hash(cell-9.3))*.78+.11;
-      vec2 d = fract(p)-offset;
-      float vivid = smoothstep(.982,.999,seed);
-      float size = mix(.037,.111,vivid);
-      float core = exp(-dot(d,d)/(size*size));
-      float halo = exp(-dot(d,d)*30.)*vivid*.11;
-      float ray = exp(-min(abs(d.x),abs(d.y))*132.-length(d)*10.)
-        * smoothstep(.994,.999,seed)*.068;
-      vec3 tint = mix(vec3(.51,.70,1.),vec3(1.,.76,.57),hash(cell+.15));
-      return tint*(core+halo+ray)*smoothstep(rare, .997, seed)*strength;
-    }
-
     vec3 atmosphere(float kind) {
-      if (kind < .5) return vec3(.10,.38,1.);
-      if (kind < 1.5) return vec3(.91,.36,.14);
-      if (kind < 2.5) return vec3(.34,.32,.98);
-      return vec3(.67,.39,.50);
+      if (kind < .5) return vec3(.32,.52,1.);
+      if (kind < 1.5) return vec3(1.,.49,.25);
+      if (kind < 2.5) return vec3(.50,.43,1.);
+      return vec3(.91,.52,.74);
     }
     vec3 sun(float heading) {
-      return normalize(vec3(-.64+sin(heading)*.17,.52+cos(heading)*.11,-.61));
-    }
-    vec3 ringPlane(float heading) {
-      return normalize(vec3(.33+sin(heading)*.10,.86,-.35+cos(heading)*.17));
+      return normalize(vec3(-.62+sin(heading)*.21,.54+cos(heading)*.15,-.62));
     }
     float ringBelt(float radius) {
       float edge = smoothstep(1.28,1.36,radius)*(1.-smoothstep(2.04,2.16,radius));
@@ -187,11 +265,9 @@
       float streams = .61+sin(radius*104.)*.09+sin(radius*37.)*.18+sin(radius*231.)*.055;
       return edge*gap*streams;
     }
-    vec3 shadeWorld(vec3 ray, float hit, vec4 body, vec4 style) {
-      vec3 n = normalize(ray*hit-body.xyz);
-      vec3 local = spin(n,style.y);
-      local = normalize(vec3(local.x,local.y*.962+local.z*.272,local.z*.962-local.y*.272));
-      vec2 loc = sphereUV(local);
+    vec3 shadeWorld(vec3 ray, vec3 n, float radius, vec4 style) {
+      vec3 local = normalize(localNormal);
+      vec2 loc = mapUv;
       vec4 map = texture2D(surfaceMap, loc);
       vec4 geo = texture2D(geologyMap, loc);
       float kind = style.x, terrain = map.r, cloud = 0., specWeight = .0;
@@ -202,13 +278,13 @@
       if (kind < .5) {
         float land = smoothstep(.478,.534,terrain);
         float shallows = smoothstep(.41,.49,terrain)*(1.-land);
-        vec3 water = mix(vec3(.012,.041,.109),vec3(.045,.20,.24),shallows);
-        vec3 ground = mix(vec3(.070,.16,.14),vec3(.27,.28,.21),smoothstep(.50,.68,terrain));
+        vec3 water = mix(vec3(.025,.057,.20),vec3(.075,.27,.43),shallows);
+        vec3 ground = mix(vec3(.089,.16,.28),vec3(.31,.32,.38),smoothstep(.50,.68,terrain));
         float snow = smoothstep(.72,.92,latitude+terrain*.23+map.a*.06)*.89;
         material = mix(mix(water,ground*(.55+map.g*.62),land),vec3(.60,.72,.78),snow);
         cloud = texture2D(surfaceMap,loc+vec2(.025+local.y*.019,-.013)).b;
         material *= 1.-texture2D(surfaceMap,loc+vec2(.029+local.y*.02,-.007)).b*.22;
-        material = mix(material,vec3(.69,.78,.81),cloud*.69);
+        material = mix(material,vec3(.72,.77,.95),cloud*.72);
         specWeight = (1.-land)*(1.-cloud)*.32;
       } else if (kind < 1.5) {
         float deposits = smoothstep(.34,.69,terrain*.73+map.g*.23);
@@ -220,15 +296,15 @@
                            texture2D(geologyMap,loc+vec2(0.,.003)).r))*.91;
         specWeight = .024;
       } else if (kind < 2.5) {
-        vec3 ice = mix(vec3(.085,.091,.19),vec3(.53,.59,.74),smoothstep(.35,.67,terrain));
+        vec3 ice = mix(vec3(.13,.11,.29),vec3(.57,.52,.86),smoothstep(.35,.67,terrain));
         float fissure = geo.g*smoothstep(.36,.55,1.-terrain);
-        material = mix(ice*(.65+map.g*.49),vec3(.075,.15,.30),fissure*.59);
+        material = mix(ice*(.65+map.g*.49),vec3(.10,.29,.53),fissure*.57);
         cloud = texture2D(surfaceMap,loc+vec2(-.04,.018)).b*.31;
         material = mix(material,vec3(.72,.65,.81),cloud);
         specWeight = .095+fissure*.08;
       } else {
         float bands = smoothstep(.19,.82,geo.b);
-        material = mix(vec3(.38,.23,.30),vec3(.69,.54,.41),bands);
+        material = mix(vec3(.38,.19,.32),vec3(.81,.55,.46),bands);
         material = mix(material,vec3(.31,.34,.51),smoothstep(.40,.79,latitude+geo.a*.16)*.72);
         vec2 oval = vec2(local.x+.29,(local.y+.24)*3.5);
         float radius = length(oval);
@@ -248,92 +324,52 @@
       vec3 col = material*illumination*(.14+diffuse*1.37);
       float gloss = pow(max(dot(reflect(-light,normal),-ray),0.),38.);
       col += vec3(.77,.88,1.)*gloss*specWeight;
-      col += atmosphere(kind)*pow(1.-facing,3.)*(.022+.31*terminator)*(kind < .5 ? 1. : .63);
+      col += atmosphere(kind)*pow(1.-facing,3.)*(.032+.41*terminator)*(kind < .5 ? 1. : .63);
       if (kind > 2.5) {
-        vec3 plane = ringPlane(style.w), hitPoint = ray*hit-body.xyz;
+        vec3 plane = ringPlane(style.w), hitPoint = n*radius;
         float distanceToRing = -dot(plane,hitPoint)/dot(plane,light);
-        float radiusInRing = length(hitPoint+light*distanceToRing)/body.w;
+        float radiusInRing = length(hitPoint+light*distanceToRing)/radius;
         col *= 1.-step(0.,distanceToRing)*ringBelt(radiusInRing)*.49;
       }
       return col;
     }
 
-    vec3 shadeAir(vec3 ray, float front, vec4 body, vec4 style) {
-      if (style.z <= .0) return vec3(0.);
-      float t = dot(body.xyz,ray);
-      float height = length(body.xyz-ray*t)/body.w-1.;
-      if (height < 0. || height > .19 || t > front) return vec3(0.);
-      vec3 edge = normalize(ray*t-body.xyz);
-      float sunlit = smoothstep(-.55,.82,dot(edge,sun(style.w)));
-      float thin = exp(-height*60.), scatter = exp(-height*19.);
-      float amount = (thin*.28+scatter*.102)*(.058+sunlit*.94);
-      return atmosphere(style.x)*amount*style.z*(style.x < .5 ? 1. : .69);
+    vec3 displayColor(vec3 col) {
+      return pow(1.-exp(-max(col,vec3(0.))*1.38),vec3(.87));
     }
-    void drawRing(inout vec3 col, inout float front, vec3 ray, vec4 body, vec4 style) {
-      if (style.x < 2.5 || style.z <= .0) return;
-      vec3 plane = ringPlane(style.w);
-      float denominator = dot(plane,ray);
-      if (abs(denominator) < .0001) return;
-      float distanceToRing = dot(plane,body.xyz)/denominator;
-      if (distanceToRing <= 0. || distanceToRing > front) return;
-      vec3 point = ray*distanceToRing;
-      float radius = length(point-body.xyz)/body.w;
-      float band = ringBelt(radius);
-      if (band <= .002) return;
-      vec3 light = sun(style.w);
-      float shadow = hitSphere(point+light*.012,light,body) < 1.e4 ? .13 : 1.;
-      float grains = .77+.18*sin(radius*163.)+.05*sin(radius*353.);
-      vec3 rock = mix(vec3(.26,.22,.33),vec3(.71,.60,.45),smoothstep(1.35,1.93,radius));
-      col = mix(col,rock*grains*shadow,band*style.z*.86);
-      if (band > .39) front = distanceToRing;
-    }
-
     void main() {
-      float aspect = resolution.x/resolution.y;
-      vec2 plane = uv*vec2(aspect,1.);
-      vec3 ray = normalize(vec3(plane*.55,1.));
-      vec2 drift = vec2(sin(journey*.43)*.088,journey*.075)+look*.40;
-      vec3 skyRay = normalize(vec3(plane*.78+drift*.58,1.));
-      vec3 dust = texture2D(nebulaMap,sphereUV(skyRay)).rgb;
-      vec3 sky = vec3(.006,.011,.025);
-      sky += vec3(.067,.132,.26)*dust.r*1.03;
-      sky += vec3(.24,.097,.17)*pow(dust.g,1.28)*1.07;
-      sky += vec3(.22,.15,.26)*dust.b*.68;
-      sky += vec3(.021,.035,.073)*exp(-dot(plane-vec2(.38,.36),plane-vec2(.38,.36))*.77);
-      sky += stars((plane+drift*.76)*117.,.976,.22);
-      sky += stars((plane+drift*1.27)*57.+117.,.981,.52);
-      sky += stars((plane+drift*1.90)*19.-43.,.989,.47);
-
-      // The remote moon and both passing worlds share the same perspective and occlusion.
-      float moonX = mix(-.55,.08,smoothstep(.45,.95,aspect))+sin(journey*.59)*.26;
-      vec4 moon = vec4(moonX*aspect*12.,
-                       6.5+sin(journey*.27)*1.18, 29., 1.48);
-      vec2 moonHit = visibleSphere(ray,moon);
-      float front = moonHit.x;
-      vec3 col = sky;
-      if (front < 1.e4) {
-        vec3 normal = normalize(ray*front-moon.xyz);
-        vec4 detail = texture2D(geologyMap,sphereUV(spin(normal,.6)));
-        float light = max(0.,dot(normal,sun(.28)));
-        vec3 lunar = vec3(.42,.31,.34)*(.16+light*.91)*(.52+detail.r*.88);
-        col = mix(sky,lunar,moonHit.y);
+      vec3 ray=normalize(eyeRay);
+      if (mode==1) {
+        vec3 center=eyeRay-surface;
+        float depth=dot(center,ray);
+        float height=length(center-ray*depth)/body.w-1.;
+        if (height < 0.) discard;
+        float sunlit=smoothstep(-.55,.82,dot(normalize(ray*depth-center),sun(style.w)));
+        float air=(exp(-height*57.)*.40+exp(-height*16.)*.13)*(.085+sunlit*.91);
+        gl_FragColor=vec4(atmosphere(style.x)*air*style.z,1.);
+        return;
       }
-
-      vec2 a = styleA.z > .0 ? visibleSphere(ray,bodyA) : vec2(1.e4,0.);
-      vec2 b = styleB.z > .0 ? visibleSphere(ray,bodyB) : vec2(1.e4,0.);
-      if (a.x < front && a.x <= b.x) {
-        col = mix(col,shadeWorld(ray,a.x,bodyA,styleA),styleA.z*a.y);
-        front = a.x;
-      } else if (b.x < front) {
-        col = mix(col,shadeWorld(ray,b.x,bodyB,styleB),styleB.z*b.y);
-        front = b.x;
+      if (mode==2) {
+        float radius=length(surface)/body.w;
+        float band=ringBelt(radius);
+        vec3 light=sun(style.w);
+        float shadow=hitSphere(surface+light*.012,light,vec4(0.,0.,0.,body.w)) < 1.e4 ? .14 : 1.;
+        float dust=.77+.18*sin(radius*163.)+.05*sin(radius*353.);
+        vec3 stone=mix(vec3(.30,.21,.39),vec3(.85,.68,.62),smoothstep(1.36,1.92,radius));
+        gl_FragColor=vec4(displayColor(stone*dust*shadow),band*style.z*.86);
+        return;
       }
-      drawRing(col,front,ray,bodyA,styleA);
-      drawRing(col,front,ray,bodyB,styleB);
-      col += shadeAir(ray,front,bodyA,styleA)+shadeAir(ray,front,bodyB,styleB);
-      col *= 1.-.18*dot(uv*.64,uv*.64);
-      col = pow(1.-exp(-col*1.36),vec3(.88));
-      gl_FragColor = vec4(col,1.);
+      vec3 normal=normalize(surface);
+      float coverage=style.z*smoothstep(-.006,.071,dot(normal,-ray));
+      if (style.x < -.5) {
+        vec4 rock=texture2D(surfaceMap,mapUv);
+        float crater=texture2D(geologyMap,mapUv).r;
+        float diffuse=max(0.,dot(normal,sun(style.w)));
+        vec3 stone=mix(vec3(.14,.125,.23),vec3(.55,.44,.52),rock.r);
+        gl_FragColor=vec4(displayColor(stone*(.13+diffuse*1.55)*(.46+crater*.76+rock.g*.30)),coverage);
+      } else {
+        gl_FragColor=vec4(displayColor(shadeWorld(ray,normal,body.w,style)),coverage);
+      }
     }`;
 
   function compile(type, source) {
@@ -359,63 +395,149 @@
     throw Error(message);
   }
 
-  function bindProgram(target) {
-    gl.useProgram(target);
-    const position = gl.getAttribLocation(target, 'position');
-    gl.enableVertexAttribArray(position);
-    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+  function pipeline(vertexSource, fragmentSource, names) {
+    const shader = compile(gl.VERTEX_SHADER, vertexSource);
+    try {
+      const program = link(shader, fragmentSource);
+      graphics.programs.push(program);
+      const uniforms = Object.fromEntries(names.map(name => [name, gl.getUniformLocation(program, name)]));
+      return {program, uniforms, position: gl.getAttribLocation(program, 'position')};
+    } finally {
+      gl.deleteShader(shader);
+    }
   }
 
-  const mapSizes = {surfaceMap: 1024, geologyMap: 512, nebulaMap: 768};
-  function bakeMaps(vertexShader) {
-    let baking, framebuffer;
+  function upload(target, data) {
+    const buffer = gl.createBuffer();
+    graphics.buffers.push(buffer);
+    gl.bindBuffer(target, buffer);
+    gl.bufferData(target, data, gl.STATIC_DRAW);
+    return buffer;
+  }
+
+  function geometry(vertices, indices) {
+    const vertexBuffer = upload(gl.ARRAY_BUFFER, new Float32Array(vertices));
+    const indexBuffer = upload(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices));
+    return {vertexBuffer, indexBuffer, count: indices.length};
+  }
+
+  function sphereGeometry(meridians, parallels) {
+    const vertices = [], indices = [];
+    for (let row = 0; row <= parallels; row++) {
+      const latitude = (row / parallels - .5) * Math.PI;
+      for (let column = 0; column <= meridians; column++) {
+        const longitude = (column / meridians - .5) * 2 * Math.PI;
+        vertices.push(Math.cos(latitude) * Math.cos(longitude), Math.sin(latitude),
+          Math.cos(latitude) * Math.sin(longitude), column / meridians, row / parallels);
+        if (row === parallels || column === meridians) continue;
+        const a = row * (meridians + 1) + column, b = a + meridians + 1;
+        indices.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+    return geometry(vertices, indices);
+  }
+
+  function ringGeometry() {
+    const vertices = [], indices = [], segments = 108;
+    for (let i = 0; i <= segments; i++) {
+      const angle = i / segments * Math.PI * 2;
+      const x = Math.cos(angle), z = Math.sin(angle);
+      vertices.push(x * 1.28, 0, z * 1.28, 0, 0, x * 2.16, 0, z * 2.16, 0, 0);
+      if (i < segments) {
+        const n = i * 2;
+        indices.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+      }
+    }
+    return geometry(vertices, indices);
+  }
+
+  function randomGenerator(seed) {
+    return () => {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      return (seed >>> 0) / 4294967296;
+    };
+  }
+
+  function starGeometry(dust) {
+    const random = randomGenerator(dust ? 0x622183f1 : 0x9c27b55e);
+    const stars = [];
+    if (dust) {
+      for (let layer = -1; layer <= courses.length; layer++) {
+        for (let i = 0; i < 42; i++) {
+          const amber = random();
+          stars.push(random() * 45 - 22, random() * 23 - 9, (layer + random()) * 35, random() * 4 + 1.3,
+            mix(.30, .79, amber), mix(.57, .68, amber), mix(1, .82, amber), 0);
+        }
+      }
+    } else {
+      for (let i = 0; i < 2830; i++) {
+        const brightness = random();
+        const x = random() * 4.2 - 1.9;
+        const y = random() * 2.9 - 1.45;
+        const tint = random();
+        const size = 1.5 + brightness ** 6 * 9.1;
+        const strength = .20 + brightness ** 1.6 * .69;
+        stars.push(x, y, 1, size, mix(.65, 1, tint) * strength, mix(.78, .66, tint) * strength,
+          mix(1, .83, tint) * strength, i % 4 ? 0 : .66);
+      }
+      stars.push(.024, .247, 1, 36, .67, .80, 1, 0,
+        .642, -.333, 1, 32, .97, .65, .82, 0, -.328, .129, 1, 29, .68, .64, .94, 0);
+    }
+    return {buffer: upload(gl.ARRAY_BUFFER, new Float32Array(stars)), count: stars.length / 8};
+  }
+
+  const mapSizes = {surfaceMap: 1024, geologyMap: 512, nebulaMap: 1024};
+  function bakeMaps() {
+    const bake = pipeline(vertex, bakeFragment, ['noiseMap', 'mode']);
+    gl.useProgram(bake.program);
+    bindQuad(bake);
+    gl.uniform1i(bake.uniforms.noiseMap, 0);
+    const framebuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     try {
-      baking = link(vertexShader, bakeFragment);
-      bindProgram(baking);
-      gl.uniform1i(gl.getUniformLocation(baking, 'noiseMap'), 0);
-      const mode = gl.getUniformLocation(baking, 'mode');
-      framebuffer = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
       Object.values(mapSizes).forEach((size, index) => {
-        const map = gl.createTexture();
-        maps.push(map);
+        const texture = gl.createTexture();
+        graphics.textures.push(texture);
         gl.activeTexture(gl.TEXTURE1 + index);
-        gl.bindTexture(gl.TEXTURE_2D, map);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size / 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, index < 2 ? gl.REPEAT : gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, map, 0);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
         if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw Error('Unable to bake sky textures');
         gl.viewport(0, 0, size, size / 2);
-        gl.uniform1f(mode, index);
+        gl.uniform1f(bake.uniforms.mode, index);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       });
     } finally {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      if (framebuffer) gl.deleteFramebuffer(framebuffer);
-      if (baking) gl.deleteProgram(baking);
+      gl.deleteFramebuffer(framebuffer);
+      gl.deleteProgram(bake.program);
+      graphics.programs.pop();
     }
   }
 
+  function bindQuad(pipeline) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, graphics.quad);
+    gl.enableVertexAttribArray(pipeline.position);
+    gl.vertexAttribPointer(pipeline.position, 2, gl.FLOAT, false, 0, 0);
+  }
+
   function initGraphics() {
-    let vertexShader;
     try {
-      gl = canvas.getContext('webgl', {alpha: false, antialias: false, depth: false, powerPreference: 'low-power'});
+      gl = canvas.getContext('webgl', {alpha: false, antialias: false, depth: true, powerPreference: 'low-power'});
       if (!gl) throw Error('WebGL unavailable');
-      vertexShader = compile(gl.VERTEX_SHADER, vertex);
-      program = link(vertexShader, fragment);
-      buffer = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]), gl.STATIC_DRAW);
+      graphics = {buffers: [], programs: [], textures: []};
+      graphics.quad = upload(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]));
+      const random = randomGenerator(0x6a09e667);
       const pixels = new Uint8Array(256 * 256);
-      let seed = 0x6a09e667;
-      for (let i = 0; i < pixels.length; i++) {
-        seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
-        pixels[i] = seed & 255;
-      }
-      noiseTexture = gl.createTexture();
+      for (let i = 0; i < pixels.length; i++) pixels[i] = random() * 256;
+      const noiseTexture = gl.createTexture();
+      graphics.textures.push(noiseTexture);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, noiseTexture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 256, 256, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, pixels);
@@ -423,35 +545,43 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-      bakeMaps(vertexShader);
-      bindProgram(program);
-      const samplers = Object.keys(mapSizes);
-      for (const name of ['resolution', 'look', 'journey', 'bodyA', 'bodyB', 'styleA', 'styleB', ...samplers]) {
-        uniforms[name] = gl.getUniformLocation(program, name);
-      }
-      samplers.forEach((name, index) => gl.uniform1i(uniforms[name], index + 1));
+      bakeMaps();
+
+      const common = ['viewBasis', 'lens', 'aspect', 'cameraPosition'];
+      graphics.sky = pipeline(skyVertex, skyFragment, [...common, 'journey', 'nebulaMap']);
+      graphics.mesh = pipeline(meshVertex, meshFragment, [...common, 'mode', 'body', 'style', 'surfaceMap', 'geologyMap']);
+      graphics.mesh.uv = gl.getAttribLocation(graphics.mesh.program, 'texcoord');
+      graphics.spark = pipeline(starsVertex, starsFragment, [...common, 'closeDust', 'pixelScale', 'flight']);
+      graphics.spark.color = gl.getAttribLocation(graphics.spark.program, 'color');
+      graphics.sphere = sphereGeometry(82, 46);
+      graphics.smallSphere = sphereGeometry(42, 25);
+      graphics.ring = ringGeometry();
+      graphics.stars = starGeometry(false);
+      graphics.dust = starGeometry(true);
+      gl.useProgram(graphics.sky.program);
+      gl.uniform1i(graphics.sky.uniforms.nebulaMap, 3);
+      gl.useProgram(graphics.mesh.program);
+      gl.uniform1i(graphics.mesh.uniforms.surfaceMap, 1);
+      gl.uniform1i(graphics.mesh.uniforms.geologyMap, 2);
       root.dataset.renderer = 'webgl';
       resizeCanvas();
     } catch (error) {
       root.dataset.renderer = 'fallback';
       contextLost = true;
-      if (gl) {
-        maps.forEach(map => gl.deleteTexture(map));
-        if (noiseTexture) gl.deleteTexture(noiseTexture);
-        if (buffer) gl.deleteBuffer(buffer);
-        if (program) gl.deleteProgram(program);
+      if (gl && graphics) {
+        graphics.textures.forEach(texture => gl.deleteTexture(texture));
+        graphics.buffers.forEach(buffer => gl.deleteBuffer(buffer));
+        graphics.programs.forEach(program => gl.deleteProgram(program));
       }
+      gl = graphics = null;
       console.warn('Space is using its static sky:', error.message);
-    } finally {
-      if (gl && vertexShader) gl.deleteShader(vertexShader);
-      if (contextLost) gl = null;
     }
   }
 
   function resizeCanvas() {
     if (!gl || contextLost) return;
-    const pixelBudget = viewWidth < 600 ? 390000 : 900000;
-    const ratio = Math.min(devicePixelRatio || 1, 1.35, 1240 / viewWidth,
+    const pixelBudget = viewWidth < 600 ? 390000 : 805000;
+    const ratio = Math.min(devicePixelRatio || 1, 1.35, 1160 / viewWidth,
       Math.sqrt(pixelBudget / (viewWidth * viewHeight))) * quality;
     const width = Math.max(1, Math.round(viewWidth * ratio));
     const height = Math.max(1, Math.round(viewHeight * ratio));
@@ -476,42 +606,187 @@
     });
   }
 
-  const worldKinds = [0, 1, 2, 3, 0, 2, 1, 3];
-  const depths = [10.4, 11.8, 12.4, 14.2];
-  const angularSizes = [.278, .264, .249, .191];
-  const noBody = [0, 0, 1, 0];
-  const noStyle = [0, 0, 0, 0];
-  function placeWorld(scene, shift, bodyUniform, styleUniform) {
-    if (scene === undefined) {
-      gl.uniform4fv(bodyUniform, noBody);
-      gl.uniform4fv(styleUniform, noStyle);
-      return;
-    }
-    const kind = worldKinds[scene % worldKinds.length];
+  const worldKinds = [0, 3, 2, 1, 0, 2, 3, 1];
+  const eye = new Float32Array(3);
+  const basis = new Float32Array(9);
+  const lens = new Float32Array(3);
+
+  function createWorld(seed, index) {
+    const kind = worldKinds[seed % worldKinds.length];
+    const radius = (kind === 3 ? 4.15 : 4.85) + Math.sin(seed * 2.11) * .35;
+    const x = Math.sin(index * 1.08 + .15) * 6.4 + Math.sin(index * .72) * 2.7;
+    const y = Math.sin(index * .93 + .35) * 3.2 + Math.sin(index * 2.2) * 1.6;
+    const z = index * 35 + Math.sin(index * 1.62) * 2.25;
+    const eyeX = radius + 2.38;
+    const eyeY = Math.sin(index * 1.61 + .92) * 2.25;
+    const eyeZ = radius * 1.92 + 2.42;
+    const pose = [x - eyeX, y + eyeY, z - eyeZ,
+      Math.atan2(eyeX, eyeZ), Math.atan2(-eyeY, Math.hypot(eyeX, eyeZ))];
+    return {
+      x, y, z, pose, radius, kind, longitude: seed * 1.39 + .52, light: seed * .74 + .23,
+      moon: [x - 5.85 + Math.sin(seed) * .9, y + 5.15, z + 4.4,
+        1.07 + Math.sin(seed * 2.6 + .9) * .29]
+    };
+  }
+
+  function spline(a, b, c, d, t) {
+    return b + .5 * t * (c - a + t * (2*a - 5*b + 4*c - d + t * (3*b - a - 3*c + d)));
+  }
+
+  function setView(yaw, pitch, roll) {
+    const sinYaw = Math.sin(yaw), cosYaw = Math.cos(yaw);
+    const sinPitch = Math.sin(pitch), cosPitch = Math.cos(pitch);
+    const cosRoll = Math.cos(roll), sinRoll = Math.sin(roll);
+    const ux = -sinYaw * sinPitch, uy = cosPitch, uz = -cosYaw * sinPitch;
+    basis.set([
+      cosYaw * cosRoll + ux * sinRoll, uy * sinRoll, -sinYaw * cosRoll + uz * sinRoll,
+      ux * cosRoll - cosYaw * sinRoll, uy * cosRoll, uz * cosRoll + sinYaw * sinRoll,
+      sinYaw * cosPitch, sinPitch, cosYaw * cosPitch
+    ]);
+  }
+
+  function placeCamera(value) {
+    const last = worlds.length - 1;
+    const index = Math.min(last - 1, Math.floor(value));
+    const phase = clamp(value - index);
+    // Progress is entirely reversible. A small linear term lets the eye move immediately.
+    const glide = phase ** 3 * (phase * (phase * 6 - 15) + 10);
+    const t = mix(phase, glide, .85);
+    const bell = Math.sin(phase * Math.PI) ** 2;
+    const a = worlds[Math.max(0, index - 1)].pose, b = worlds[index].pose;
+    const c = worlds[index + 1].pose, d = worlds[Math.min(last, index + 2)].pose;
+    const sample = axis => spline(a[axis], b[axis], c[axis], d[axis], t);
     const aspect = viewWidth / viewHeight;
-    const portrait = aspect < .83 && viewWidth < 810;
-    const distance = depths[kind] * (shift < 0 ? 1 - shift * .46 : 1 - shift * .17);
-    const x = (portrait ? .38 : .41) + (kind === 3 ? -.063 : 0) + (Math.abs(shift) * .20) + lookX * .034;
-    const y = (portrait ? .44 : scene === 0 ? .16 : .072)
-      + 1.97 * Math.sign(shift) * Math.abs(shift) ** 1.24 + lookY * .038;
-    const variation = scene === 0 ? 1.04 : 1 + Math.sin(scene * 2.2) * .046;
-    const size = angularSizes[kind] * (portrait ? .86 : 1) * variation;
-    const opacity = 1 - smooth(.78, 1, Math.abs(shift));
-    gl.uniform4f(bodyUniform, x * aspect * distance * .55, y * distance * .55, distance, depths[kind] * size);
-    gl.uniform4f(styleUniform, kind, scene * 1.13 + .52 + shift * .24, opacity, scene * .65 + .23);
+    const compact = aspect < .95;
+    const bankDirection = Math.cos(index * 1.08 + .15);
+    eye[0] = sample(0) - 5.75 * bell;
+    eye[1] = sample(1) + (3.28 + bankDirection * 1.1) * bell;
+    eye[2] = sample(2);
+    setView(sample(3) - (.24 + bankDirection * .095) * bell + lookX * .034,
+      sample(4) - (.095 + bankDirection * .081) * bell + lookY * .027,
+      (.16 * bankDirection + Math.sin(phase * Math.PI * 2) * .086) * bell);
+    const focal = (compact ? .67 : .55) + bell * .10;
+    lens.set([(compact ? .10 : .49) * aspect * focal, (compact ? .34 : .09) * focal + bell * .057, focal]);
+    return {index, acceleration: bell};
+  }
+
+  function applyView(pipeline) {
+    const {program, uniforms} = pipeline;
+    gl.useProgram(program);
+    gl.uniformMatrix3fv(uniforms.viewBasis, false, basis);
+    gl.uniform3fv(uniforms.lens, lens);
+    gl.uniform3fv(uniforms.cameraPosition, eye);
+    gl.uniform1f(uniforms.aspect, viewWidth / viewHeight);
+    return uniforms;
+  }
+
+  function drawSparks(dust, acceleration) {
+    const pipeline = graphics.spark;
+    const uniforms = applyView(pipeline);
+    const {buffer, count} = dust ? graphics.dust : graphics.stars;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.enableVertexAttribArray(pipeline.position);
+    gl.vertexAttribPointer(pipeline.position, 4, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(pipeline.color);
+    gl.vertexAttribPointer(pipeline.color, 4, gl.FLOAT, false, 32, 16);
+    gl.uniform1i(uniforms.closeDust, dust ? 1 : 0);
+    gl.uniform1f(uniforms.pixelScale, clamp(canvas.height / 690, .55, 1.28));
+    gl.uniform1f(uniforms.flight, acceleration);
+    gl.drawArrays(gl.POINTS, 0, count);
+    gl.disableVertexAttribArray(pipeline.color);
+  }
+
+  function bindGeometry(mesh) {
+    const {position, uv} = graphics.mesh;
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vertexBuffer);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
+    gl.enableVertexAttribArray(position);
+    gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(uv);
+    gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 20, 12);
+  }
+
+  function drawSphere(world, mode) {
+    const u = graphics.mesh.uniforms;
+    const distant = Math.hypot(world.x - eye[0], world.y - eye[1], world.z - eye[2]) > world.radius * 4.9;
+    const geometry = mode === 2 ? graphics.ring : distant || quality < .60 ? graphics.smallSphere : graphics.sphere;
+    bindGeometry(geometry);
+    gl.uniform4f(u.body, world.x, world.y, world.z, world.radius);
+    gl.uniform4f(u.style, world.kind, world.longitude, world.opacity, world.light);
+    gl.drawElements(gl.TRIANGLES, geometry.count, gl.UNSIGNED_SHORT, 0);
   }
 
   function paintSky(value) {
-    const whole = Math.floor(value);
-    const blend = value - whole;
-    const scene = index => index === 0 ? 0 : entries[index - 1]?.world;
-    placeWorld(scene(whole), blend, uniforms.bodyA, uniforms.styleA);
-    placeWorld(scene(whole + 1), blend - 1, uniforms.bodyB, uniforms.styleB);
-    gl.uniform2f(uniforms.resolution, canvas.width, canvas.height);
-    gl.uniform2f(uniforms.look, lookX * .036, lookY * .049);
+    const {index, acceleration} = placeCamera(value);
+    const planets = [], moons = [];
+    // All bodies stay in world coordinates. The four neighboring stops span the visible range.
+    for (let i = index + 2; i >= Math.max(0, index - 1); i--) {
+      const world = worlds[i];
+      if (!world) continue;
+      const depth = world.z - eye[2];
+      const opacity = (1 - smooth(60, 71, depth)) * smooth(-15, -8, depth);
+      if (opacity < .001) continue;
+      if (inView(world.x, world.y, world.z, world.radius * (world.kind === 3 ? 2.16 : 1.19))) {
+        planets.push({...world, opacity});
+      }
+      const [x, y, z, radius] = world.moon;
+      if (inView(x, y, z, radius)) moons.push({x, y, z, radius, kind: -1, longitude: .53 + i * .6, light: world.light, opacity});
+    }
+
+    gl.depthMask(true);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.BLEND);
+    const uniforms = applyView(graphics.sky);
+    bindQuad(graphics.sky);
     gl.uniform1f(uniforms.journey, value);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.depthMask(false);
+    drawSparks(false, acceleration);
+
+    gl.depthMask(true);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.frontFace(gl.CW);
+    gl.cullFace(gl.BACK);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    const mesh = applyView(graphics.mesh);
+    gl.uniform1i(mesh.mode, 0);
+    for (const planet of planets) drawSphere(planet, 0);
+    for (const moon of moons) drawSphere(moon, 0);
+
+    gl.depthMask(false);
+    gl.disable(gl.CULL_FACE);
+    const ringed = planets.filter(planet => planet.kind === 3);
+    if (ringed.length) {
+      gl.uniform1i(mesh.mode, 2);
+      for (const planet of ringed) drawSphere(planet, 2);
+    }
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.FRONT);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.uniform1i(mesh.mode, 1);
+    for (const planet of planets) drawSphere(planet, 1);
+    gl.disableVertexAttribArray(graphics.mesh.uv);
+    gl.disable(gl.CULL_FACE);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    drawSparks(true, acceleration);
     if (!root.hasAttribute('data-space-ready')) root.dataset.spaceReady = 'true';
+  }
+
+  function inView(x, y, z, radius) {
+    const dx = x - eye[0], dy = y - eye[1], dz = z - eye[2];
+    const side = dx * basis[0] + dy * basis[1] + dz * basis[2];
+    const up = dx * basis[3] + dy * basis[4] + dz * basis[5];
+    const forward = dx * basis[6] + dy * basis[7] + dz * basis[8];
+    if (forward + radius <= 0) return false;
+    const horizontal = lens[2] * viewWidth / viewHeight;
+    return Math.abs(side + lens[0] * forward) < horizontal * Math.max(forward, 0) + radius * (1 + horizontal + lens[0]) &&
+      Math.abs(up + lens[1] * forward) < lens[2] * Math.max(forward, 0) + radius * (1 + lens[2] + lens[1]);
   }
 
   const formatPosition = number => String(number).padStart(2, '0');
@@ -522,58 +797,67 @@
     viewWidth = width;
     viewHeight = height;
     const scroll = window.scrollY;
-    const viewportCenter = height * (width <= 800 ? .55 : .50);
+    const previous = entries;
     entries = [...courseRoot.querySelectorAll('[data-course-id]')].map(card => {
       const rect = card.getBoundingClientRect();
-      return {
-        card,
-        world: worldByCourse.get(card.dataset.courseId),
-        anchor: scroll + rect.top + rect.height * .5 - viewportCenter
-      };
+      return {card, id: card.dataset.courseId, anchor: scroll + rect.top, height: rect.height};
     });
-    const lastAnchor = entries.at(-1)?.anchor ?? 0;
-    closingAnchor = Math.max(lastAnchor + height * .25, scroll + backup.getBoundingClientRect().top - height * .40);
+    if (!worlds.length || previous.length !== entries.length || entries.some((entry, i) => entry.id !== previous[i].id)) {
+      worlds = entries.map((entry, i) => createWorld(worldByCourse.get(entry.id) - 1, i));
+      // The backup stop uses the same flight path at the end of every category.
+      worlds.push(createWorld(worldKinds.length + 2, entries.length));
+    }
+    closingAnchor = scroll + backup.getBoundingClientRect().top;
+    resumeLink.hidden = document.getElementById('continue-link').hidden;
+    resumeLink.title = document.getElementById('next').textContent;
+    courseSlider.max = Math.max(0, entries.length - 1);
     if (resized) resizeCanvas();
   }
 
   function scrollProgress(scroll) {
     if (!entries.length) return 0;
     const next = entries.findIndex(entry => entry.anchor > scroll);
-    if (next === 0) return clamp(scroll / Math.max(1, entries[0].anchor));
+    if (next === 0) return 0;
     if (next < 0) {
       const last = entries.at(-1).anchor;
-      return entries.length + clamp((scroll - last) / (closingAnchor - last));
+      return entries.length - 1 + clamp((scroll - last) / Math.max(1, closingAnchor - last));
     }
     const from = entries[next - 1].anchor;
-    return next + clamp((scroll - from) / (entries[next].anchor - from));
+    return next - 1 + clamp((scroll - from) / (entries[next].anchor - from));
   }
 
-  function updateCourseState(value) {
-    const index = entries.length ? clamp(Math.round(value) - 1, 0, entries.length - 1) : -1;
-    const card = entries[index]?.card ?? null;
+  function updateCourseState(value, scroll) {
+    const index = entries.length ? clamp(Math.round(value), 0, entries.length - 1) : -1;
+    const card = value < entries.length - .5 ? entries[index]?.card ?? null : null;
     if (index !== currentIndex || card !== currentCard) {
       currentCard?.removeAttribute('aria-current');
       currentCard = card;
       currentCard?.setAttribute('aria-current', 'true');
       currentIndex = index;
+      courseSlider.setAttribute('aria-valuetext', entries[index]?.card.querySelector('h3').textContent ?? '无课程');
     }
     const text = index < 0 ? '—' : formatPosition(index + 1) + ' / ' + formatPosition(entries.length);
     if (positionLabel.textContent !== text) positionLabel.textContent = text;
     const navigationIndex = requestedIndex ?? index;
+    if (Number(courseSlider.value) !== navigationIndex) courseSlider.value = navigationIndex;
     setDisabled(previousCourse, navigationIndex <= 0);
     setDisabled(nextCourse, navigationIndex >= entries.length - 1);
 
-    // Return to the default styles before a card leaves the animation's range.
+    projectCopy = !motion.matches && viewHeight >= 590 &&
+      entries.every(entry => entry.height <= viewHeight + 1);
+    root.toggleAttribute('data-space-projection', projectCopy);
     const nearby = [];
-    if (!motion.matches) {
-      const start = Math.max(0, Math.floor(value) - 2);
-      for (let i = start; i < Math.min(entries.length, start + 4); i++) {
-        const distance = i + 1 - value;
-        if (Math.abs(distance) >= 1.4) continue;
-        const {card: neighbor} = entries[i];
-        const weight = 1 - smooth(.73, 1.4, Math.abs(distance));
-        neighbor.style.setProperty('--space-course-lift', (clamp(distance, -1, 1) * 21 * weight).toFixed(1) + 'px');
-        neighbor.style.setProperty('--space-course-visibility', (1 - smooth(0, .72, Math.abs(distance)) * .27 * weight).toFixed(3));
+    if (projectCopy) {
+      const lower = Math.max(0, Math.floor(value));
+      for (let i = lower; i < Math.min(entries.length, lower + 2); i++) {
+        const distance = i - value;
+        const {card: neighbor, anchor} = entries[i];
+        // Compensate for document travel, then move the transmission within its own safe area.
+        const travel = clamp(distance, -.55, .55);
+        const opacity = 1 - smooth(.14, .53, Math.abs(distance));
+        neighbor.style.setProperty('--space-x', (travel * (viewWidth <= 620 ? 20 : 55)).toFixed(1) + 'px');
+        neighbor.style.setProperty('--space-y', (scroll - anchor + travel * 94).toFixed(1) + 'px');
+        neighbor.style.setProperty('--space-copy-alpha', opacity.toFixed(3));
         nearby.push(neighbor);
       }
     }
@@ -589,23 +873,71 @@
   }
 
   function clearCard(card) {
-    card.style.removeProperty('--space-course-lift');
-    card.style.removeProperty('--space-course-visibility');
+    card.style.removeProperty('--space-x');
+    card.style.removeProperty('--space-y');
+    card.style.removeProperty('--space-copy-alpha');
+  }
+
+  function clearNavigation() {
+    if (!navigation) return;
+    navigation = null;
+    removeEventListener('wheel', interruptFlightWithWheel);
   }
 
   function stopFollowingNavigation() {
     if (requestedIndex === null) return;
     requestedIndex = null;
+    clearNavigation();
+    schedule();
+  }
+
+  function interruptFlightWithWheel(event) {
+    stopFollowingNavigation();
+    if (!event.cancelable || event.ctrlKey || event.shiftKey || !event.deltaY) return;
+    // Apply the first wheel delta after canceling, so it cannot race an already submitted scroll.
+    const unit = event.deltaMode === 2 ? viewHeight : event.deltaMode === 1 ? 16 : 1;
+    event.preventDefault();
+    window.scrollBy({top: event.deltaY * unit, behavior: 'instant'});
+  }
+
+  function goToCourse(index, immediate = false) {
+    const entry = entries[index];
+    if (!entry) return;
+    requestedIndex = index;
+    if (immediate || motion.matches) {
+      clearNavigation();
+      window.scrollTo({top: entry.anchor, behavior: 'instant'});
+    } else {
+      const start = window.scrollY;
+      if (!navigation) addEventListener('wheel', interruptFlightWithWheel, {passive: false});
+      navigation = {start, elapsed: 0, stamp: 0, duration: 460 + Math.min(600, Math.abs(start - entry.anchor) / viewHeight * 35)};
+    }
     schedule();
   }
 
   function moveToCourse(step) {
-    const index = (requestedIndex ?? currentIndex) + step;
-    const entry = entries[index];
-    if (!entry) return;
-    requestedIndex = index;
-    window.scrollTo({top: entry.anchor, behavior: motion.matches ? 'instant' : 'smooth'});
-    schedule();
+    goToCourse((requestedIndex ?? currentIndex) + step);
+  }
+
+  function resumeStudy(event) {
+    event.preventDefault();
+    const changedCategory = tab !== 'core';
+    if (changedCategory) document.querySelector('[data-tab=core]').click();
+    measureLayout();
+    const index = entries.findIndex(entry => entry.card.classList.contains('next'));
+    goToCourse(index, changedCategory || Math.abs(index - currentIndex) > 1);
+  }
+
+  function advanceNavigation(now) {
+    if (!navigation) return;
+    const target = entries[requestedIndex].anchor;
+    // Button travel advances with the rendered frames. Wheel and touch gestures can take over at once.
+    navigation.elapsed += navigation.stamp ? Math.min(32, now - navigation.stamp) : 16;
+    navigation.stamp = now;
+    const t = motion.matches ? 1 : clamp(navigation.elapsed / navigation.duration);
+    window.scrollTo({top: mix(navigation.start, target, t), behavior: 'instant'});
+    if (t === 1) clearNavigation();
+    else schedule();
   }
 
   function draw(now) {
@@ -616,17 +948,22 @@
       layoutDirty = false;
       measureLayout();
     }
+    advanceNavigation(now);
     const scroll = window.scrollY;
     const value = scrollProgress(scroll);
     if (requestedIndex !== null && (!entries[requestedIndex] ||
-      Math.abs(scroll - entries[requestedIndex].anchor) < 2)) requestedIndex = null;
+      Math.abs(scroll - entries[requestedIndex].anchor) < 2)) {
+      requestedIndex = null;
+      clearNavigation();
+    }
 
     // The copy and camera use document position directly, without a queued or timed transition.
-    const scrolled = value !== progress;
+    const previousValue = progress;
+    const scrolled = value !== previousValue;
     progress = value;
-    updateCourseState(value);
+    updateCourseState(value, scroll);
     queueGraphics();
-    if (!gl || contextLost) return;
+    if (!gl || contextLost || worlds.length < 2) return;
 
     const reduce = motion.matches;
     const elapsed = lastDraw ? now - lastDraw : 16.7;
@@ -635,18 +972,39 @@
     lookY = reduce ? 0 : mix(lookY, pointerY, weight);
     const looking = !reduce && Math.hypot(lookX - pointerX, lookY - pointerY) > .006;
     if (!renderDirty && !(!reduce && (changed || scrolled || looking))) return;
+    const inMotion = !reduce && scrolled && !changed && Math.abs(previousValue - value) < 1;
+    if (inMotion) {
+      if (drawingFlight && elapsed > 42) flightQuality = Math.max(.39, flightQuality * Math.sqrt(29 / elapsed));
+      useQuality(flightQuality);
+      clearTimeout(detailTimer);
+      detailTimer = setTimeout(() => {
+        drawingFlight = false;
+        if (active && !document.hidden) {
+          useQuality(1);
+          schedule();
+        }
+      }, 170);
+    }
+    drawingFlight = inMotion;
+    const started = performance.now();
     paintSky(reduce ? 0 : value);
     renderDirty = false;
     lastDraw = now;
-    // Lower fill cost only during a sustained run of slow interactive frames.
-    if (scrolled && elapsed > 30 && elapsed < 120) slowTime += elapsed;
-    else slowTime = Math.max(0, slowTime - elapsed * 2);
-    if (slowTime > 240 && quality > .55) {
-      quality = Math.max(.55, quality * .84);
-      slowTime = 0;
-      resizeCanvas();
+    if (!profiled && !profileFrame) {
+      profileFrame = requestAnimationFrame(() => {
+        profileFrame = 0;
+        profiled = true;
+        const interval = performance.now() - started;
+        flightQuality = clamp(Math.sqrt(34 / Math.max(34, interval)), .39, 1);
+      });
     }
-    if (looking || renderDirty) schedule();
+    if (looking) schedule();
+  }
+
+  function useQuality(value) {
+    if (value === quality) return;
+    quality = value;
+    resizeCanvas();
   }
 
   function schedule() {
@@ -657,13 +1015,19 @@
     if (!active) return;
     layoutDirty = true;
     requestedIndex = null;
+    clearNavigation();
     schedule();
   }
 
   function pause() {
     cancelAnimationFrame(frame);
     cancelAnimationFrame(graphicsFrame);
-    frame = graphicsFrame = lastDraw = 0;
+    cancelAnimationFrame(profileFrame);
+    clearTimeout(detailTimer);
+    clearNavigation();
+    requestedIndex = null;
+    frame = graphicsFrame = profileFrame = lastDraw = 0;
+    drawingFlight = false;
   }
 
   function releaseCourseState() {
@@ -673,6 +1037,9 @@
     currentCard = null;
     currentIndex = -1;
     requestedIndex = null;
+    clearNavigation();
+    projectCopy = false;
+    root.removeAttribute('data-space-projection');
     pointerX = pointerY = lookX = lookY = 0;
   }
 
@@ -745,6 +1112,7 @@
       try { localStorage.setItem(preference, theme); } catch { /* The current session still switches. */ }
     }
     if (active) {
+      useQuality(1);
       renderDirty = true;
       progress = -1;
       invalidateLayout();
@@ -757,14 +1125,22 @@
   choices.forEach(button => button.addEventListener('click', () => select(button.dataset.themeChoice)));
   previousCourse.addEventListener('click', () => moveToCourse(-1));
   nextCourse.addEventListener('click', () => moveToCourse(1));
+  courseSlider.addEventListener('input', () => goToCourse(Number(courseSlider.value), true));
+  resumeLink.addEventListener('click', resumeStudy);
+  courseRoot.addEventListener('focusin', event => {
+    if (!active || !projectCopy || !event.target.matches(':focus-visible')) return;
+    const id = event.target.closest('[data-course-id]')?.dataset.courseId;
+    if (id && id !== currentCard?.dataset.courseId) goToCourse(entries.findIndex(entry => entry.id === id), true);
+  });
   addEventListener('scroll', schedule, {passive: true});
   addEventListener('resize', invalidateLayout, {passive: true});
-  addEventListener('wheel', stopFollowingNavigation, {passive: true});
+  addEventListener('touchmove', stopFollowingNavigation, {passive: true});
   addEventListener('pointerdown', event => {
     if (!courseNav.contains(event.target)) stopFollowingNavigation();
   }, {passive: true});
   addEventListener('keydown', event => {
-    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) stopFollowingNavigation();
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key) ||
+      (event.code === 'Space' && !event.target.closest?.('button, a, input'))) stopFollowingNavigation();
   });
   addEventListener('pointermove', event => {
     if (!active || motion.matches || event.pointerType !== 'mouse' || !gl) return;
@@ -795,9 +1171,10 @@
     root.dataset.renderer = 'fallback';
   });
   canvas.addEventListener('webglcontextrestored', () => {
-    gl = program = buffer = noiseTexture = null;
-    maps = [];
+    gl = graphics = null;
     contextLost = false;
+    profiled = false;
+    quality = 1;
     schedule();
   });
   addEventListener('pagehide', pause);
