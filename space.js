@@ -182,7 +182,16 @@
         float folds=smoothstep(.09,.58,texture2D(nebulaMap,uv*.72+vec2(.68,.43)).b);
         color+=cruise*(vec3(.032,.018,.061)*smoothstep(.19,.58,color.b)+veilTint*bank*(.08+.43*folds));
       }
-      color=mix(color,skyMist*(.52+.37*smoothstep(-.25,.81,normalize(direction).y)),daylight);
+      if (daylight > .001) {
+        vec3 line=normalize(direction);
+        float horizon=line.y*.902-line.z*.426;
+        float afterglow=exp(-abs(horizon+.045)*4.6);
+        float sun=max(0.,dot(line,normalize(vec3(-.62,.31,.71))));
+        vec3 zenith=mix(vec3(.28,.43,.70),skyMist,.32);
+        vec3 afternoon=mix(zenith,vec3(.81,.70,.78),afterglow*.92);
+        afternoon+=vec3(.32,.12,.08)*pow(sun,13.);
+        color=mix(color,afternoon,daylight);
+      }
       gl_FragColor=vec4(color,1.);
     }`;
 
@@ -203,14 +212,13 @@
 
   const vistaFragment = `
     precision highp float;
-    uniform sampler2D roomMap, areaMap;
+    uniform sampler2D roomMap;
     uniform vec3 siteEye, aperture;
-    uniform vec4 vistaStyle;
-    uniform vec3 siteMist;
+    uniform float vistaOpacity;
     varying vec2 artUv, edges;
     varying vec3 localRay;
     void main() {
-      if (aperture.x > .5 && siteEye.z < aperture.y) {
+      if (siteEye.z < aperture.y) {
         float t=(aperture.y-siteEye.z)/max(.0001,localRay.z);
         vec2 gate=abs(siteEye.xy+t*localRay.xy);
         if (aperture.x < 1.5) {
@@ -218,22 +226,8 @@
         } else if (gate.x>aperture.z || gate.y>aperture.z*.76 || gate.x+gate.y>aperture.z*1.54) discard;
       }
       float extent=max(abs(edges.x),abs(edges.y));
-      bool terrain=aperture.x < .5;
-      float surround=smoothstep(1.04,2.25,extent)*float(terrain);
-      vec3 illustration=texture2D(roomMap,artUv).rgb;
-      illustration=mix(illustration,siteMist*(.56+.18*smoothstep(-1.7,.83,edges.y)),surround*.66);
-      float frame=terrain ? 1.-smoothstep(2.12,2.61,extent) : 1.-smoothstep(1.41,1.83,extent);
-      float distance=length(localRay);
-      vec3 color=illustration;
-      if (vistaStyle.y > .001) {
-        float remoteness=smoothstep(3.,39.,distance);
-        float detail=1.-vistaStyle.y*(.51+remoteness*.46);
-        vec3 relief=texture2D(areaMap,artUv).rgb;
-        color=mix(relief,illustration,detail);
-        color=mix(color,siteMist,vistaStyle.y*(.13+remoteness*.35));
-      }
-      float opacity=frame*vistaStyle.x;
-      gl_FragColor=vec4(color,opacity);
+      float frame=1.-smoothstep(1.41,1.83,extent);
+      gl_FragColor=vec4(texture2D(roomMap,artUv).rgb,frame*vistaOpacity);
     }`;
 
   // Analytic sphere intersections put the two moving cloud decks between
@@ -262,16 +256,16 @@
       float around=1.-smoothstep(.0,1.65,abs(relativeHeight));
       if (fromAbove+around < .01) return 0.;
       vec2 times=crossing(eye,ray,earth.w+height);
-      float inFront=step(.0,times.x)*step(times.x,ground);
+      float inFront=step(.0,times.x)*step(times.x,ground)*smoothstep(.12,5.8,times.y-times.x);
       float t=mix(3.25,min(max(times.x,.3),ground),inFront*fromAbove);
       vec3 p=eye+t*ray;
       vec2 uv=(p.xz+vec2(.61,-.31)*p.y)*.31+drift;
       float large=cloudNoise(uv);
       float billow=cloudNoise(uv*2.18+vec2(13.5,7.3));
       float edge=cloudNoise(uv*5.26+vec2(3.7,22.5));
-      float volume=smoothstep(.32,.73,large*.62+billow*.29+edge*.09);
+      float volume=smoothstep(.38,.72,large*.66+billow*.25+edge*.09);
       float grazing=abs(dot(normalize(p),ray));
-      float throughDeck=mix(inFront,.90,around)*(1.-smoothstep(19.,53.,t));
+      float throughDeck=mix(inFront,.96,around)*(1.-smoothstep(12.,35.,t));
       return volume*(.88-.29*grazing)*throughDeck*clamp(fromAbove+around*.78,0.,1.);
     }
     void main() {
@@ -279,19 +273,20 @@
       float height=length(eye)-earth.w;
       float ground=crossing(eye,ray,earth.w).x;
       if(ground<0.) ground=90.;
-      vec2 air=crossing(eye,ray,earth.w+7.5);
+      vec2 air=crossing(eye,ray,earth.w+9.4);
       float span=max(0.,min(ground,air.y)-max(0.,air.x));
       float horizon=1.-abs(dot(ray,normalize(eye)));
       float thickness=(1.-exp(-span*.095))*(.32+horizon*.37);
-      float upper=clouds(eye,ray,5.8,ground,vec2(entry.w*.14,11.12));
-      float lower=clouds(eye,ray,2.9,ground,vec2(7.37,-entry.w*.12));
-      float deck=upper*.72+lower*(1.-upper*.74);
-      float heatBand=(height-4.25)*.69;
+      float upper=clouds(eye,ray,7.0,ground,vec2(entry.w*.14,11.12));
+      float lower=clouds(eye,ray,4.6,ground,vec2(7.37,-entry.w*.12));
+      float deck=upper*.74+lower*(1.-upper*.75);
+      float heatBand=(height-8.1)*.74;
       float skim=exp(-heatBand*heatBand)*horizon*horizon;
       float bloom=skim*(.13+entry.y*.23);
-      float alpha=clamp(thickness*.25+deck*.78+bloom,0.,.76)*entry.x;
+      float alpha=clamp(thickness*.23+deck*.95+bloom,0.,.87)*entry.x;
       vec3 airColor=mix(siteMist,vec3(.53,.62,.93),.26+thickness*.32);
-      vec3 cloudColor=mix(airColor,vec3(.89,.84,1.),smoothstep(.035,.61,deck)*.87);
+      vec3 cloudsLit=mix(vec3(.84,.83,.99),vec3(1.,.89,.88),smoothstep(-.75,.40,-ray.x));
+      vec3 cloudColor=mix(airColor,cloudsLit,smoothstep(.022,.61,deck)*.94);
       vec3 color=mix(cloudColor,vec3(1.,.71,.85),bloom*.69);
       gl_FragColor=vec4(color,alpha);
     }`;
@@ -308,8 +303,8 @@
       surface=position;
       face=normal;
       ray=position-cameraPosition;
-      installation=step(8.,paint.w);
-      pigment=vec4(paint.rgb,mod(paint.w,8.));
+      installation=step(8.,paint.w)*(1.-step(16.,paint.w));
+      pigment=vec4(paint.rgb,paint.w-8.*installation);
       gl_Position=project(viewPoint(ray));
     }`;
 
@@ -317,6 +312,7 @@
     precision highp float;
     uniform sampler2D noiseMap;
     uniform float presence, ambience;
+    uniform vec4 placeLight;
     varying vec3 face, surface, ray;
     varying vec4 pigment;
     varying float installation;
@@ -340,7 +336,26 @@
       float kind=pigment.w;
       vec3 bounce=mix(vec3(.24,.36,.63),vec3(.64,.65,.79),.5+.5*n.y);
       vec3 color=pigment.rgb*(.50*bounce+.92*diffuse);
-      if (kind > 6.5) {
+      if (kind > 18.5) {
+        float fiber=relief(surface*223.);
+        color=pigment.rgb*(.93+.09*diffuse+.018*fiber);
+      } else if (kind > 17.5) {
+        float patina=relief(surface*vec3(9.2,59.,27.));
+        color=pigment.rgb*(.77+.26*diffuse+.074*patina)+bounce*.09*grazing;
+        color+=vec3(.51,.38,.31)*pow(glint,28.)*.10;
+        color=mix(color,vec3(.79,.71,.83),smoothstep(6.,27.,length(ray))*.66);
+      } else if (kind > 16.5) {
+        float wave=relief(surface*vec3(14.,3.,47.)+vec3(.28,0.,.39)*ambience);
+        float ripples=smoothstep(.44,.76,wave)*.44;
+        color=mix(pigment.rgb,vec3(.69,.73,.92),grazing*.63+ripples*.39);
+        color+=vec3(.98,.78,.76)*(pow(glint,8.)*.25+ripples*.16);
+      } else if (kind > 15.5) {
+        float strata=relief(surface*vec3(1.7,3.9,2.7));
+        float grass=relief(surface*26.);
+        color=pigment.rgb*(.73+.30*diffuse+.15*strata+.07*grass);
+        color+=vec3(.20,.10,.23)*smoothstep(.54,.74,strata)*.24;
+        color=mix(color,vec3(.73,.68,.82),smoothstep(5.5,28.,length(ray))*.79);
+      } else if (kind > 6.5) {
         float grain=relief(surface*.82);
         color=pigment.rgb*(.55+.52*diffuse+.22*grain)+bounce*.14;
         color+=vec3(.34,.48,.67)*(grazing*.22+pow(glint,21.)*.28);
@@ -369,6 +384,11 @@
         color=pigment.rgb*(1.25+.22*grazing+.105*sin(ambience*.8+surface.z*.32));
       } else if (kind < 3.5) {
         color+=(.18+grazing*.49)*vec3(.27,.44,.70)+pow(glint,49.)*vec3(.33,.53,.78);
+      }
+      if (kind > 17.5 && placeLight.w > .001) {
+        vec3 lamp=placeLight.xyz-surface;
+        float falloff=exp(-dot(lamp,lamp)*2.9);
+        color+=pigment.rgb*vec3(.30,.15,.062)*falloff*placeLight.w;
       }
       float distanceHaze=smoothstep(38.,93.,length(ray));
       color=mix(color,vec3(.19,.19,.38),distanceHaze*.30);
@@ -713,7 +733,7 @@
     const shape = points.map(frame);
     const normal = faceNormal(...shape);
     const area = Math.hypot(...normal);
-    if (area < .00001) return;
+    if (area < 1e-10) return;
     const base = scene.vertices.length / 10;
     const unit = normal.map(coordinate => coordinate / area);
     for (const point of shape) scene.vertices.push(...point, ...unit, ...tint, kind);
@@ -1018,27 +1038,25 @@
       graphics.mesh.uv = gl.getAttribLocation(graphics.mesh.program, 'texcoord');
       graphics.spark = pipeline(starsVertex, starsFragment, [...common, 'closeDust', 'pixelScale', 'flight', 'trailTravel', 'starVisibility']);
       graphics.spark.color = gl.getAttribLocation(graphics.spark.program, 'color');
-      graphics.scenery = pipeline(sceneryVertex, sceneryFragment, [...common, 'ambience', 'presence', 'noiseMap']);
+      graphics.scenery = pipeline(sceneryVertex, sceneryFragment, [...common, 'ambience', 'presence', 'noiseMap', 'placeLight']);
       graphics.scenery.normal = gl.getAttribLocation(graphics.scenery.program, 'normal');
       graphics.scenery.paint = gl.getAttribLocation(graphics.scenery.program, 'paint');
       graphics.routeMesh = {...geometry([], []), index: -1};
       graphics.siteMesh = {...geometry([], []), world: null};
       graphics.vista = pipeline(vistaVertex, vistaFragment, [...common, 'siteEye', 'siteBasis',
-        'roomMap', 'areaMap', 'aperture', 'vistaStyle', 'siteMist']);
+        'roomMap', 'aperture', 'vistaOpacity']);
       graphics.vista.uv = gl.getAttribLocation(graphics.vista.program, 'texcoord');
       graphics.vista.matte = gl.getAttribLocation(graphics.vista.program, 'matte');
       graphics.vistaMesh = {...geometry([], []), type: '', aspect: 0};
       graphics.entry = pipeline(skyVertex, entryFragment, [...common, 'earth', 'entry', 'siteMist', 'noiseMap']);
-      for (const [name,unit] of [['roomMap',4],['areaMap',5]]) {
-        graphics[name] = gl.createTexture();
-        graphics.textures.push(graphics[name]);
-        gl.activeTexture(gl.TEXTURE0+unit);
-        gl.bindTexture(gl.TEXTURE_2D, graphics[name]);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      }
+      graphics.roomMap = gl.createTexture();
+      graphics.textures.push(graphics.roomMap);
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, graphics.roomMap);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       graphics.sphere = sphereGeometry(82, 46);
       graphics.smallSphere = sphereGeometry(42, 25);
       graphics.ring = ringGeometry();
@@ -1053,7 +1071,6 @@
       gl.uniform1i(graphics.scenery.uniforms.noiseMap, 0);
       gl.useProgram(graphics.vista.program);
       gl.uniform1i(graphics.vista.uniforms.roomMap, 4);
-      gl.uniform1i(graphics.vista.uniforms.areaMap, 5);
       gl.useProgram(graphics.entry.program);
       gl.uniform1i(graphics.entry.uniforms.noiseMap, 0);
       root.dataset.renderer = 'webgl';
@@ -1101,6 +1118,30 @@
 
   const worldSpacing = 116;
   const dockingMargin = .064;
+  const landingSpan = .66;
+  const takeoffSpan = .33;
+  const roomClearance = .875;
+  const notebookFocus = .93;
+  const notebookReveal = .958;
+  const paperHeight = -.202;
+  const dockEye = [.13,1.83,7.29];
+  const dockAim = [1,-.24,7.29];
+  // One track through the same coordinates in either direction. The last turn
+  // clears the sill horizontally before the camera tilts down toward the desk.
+  const valleyTrack = [
+    [0,   [-18,72,-89],    [0,-4,2],       .76, -.03],
+    [.17, [-15,54,-62],    [0,-3,7],       .80, -.11],
+    [.30, [-12,26,-37],    [1,-3,9],       .86, -.08],
+    [.42, [-10,14,-21],    [2,0,11],       .85,  .04],
+    [.52, [-10,10.2,-12],  [4,.4,9],       .79,  .06],
+    [.62, [-9.15,6.4,-2.3],[.1,1.35,6.9], .71,  .05],
+    [.71, [-7,3.04,4.75],  [-2.1,1.15,7.13],.66,.025],
+    [.79, [-4.6,1.34,7.17],[-.1,1.11,7.27],.63,-.01],
+    [.835,[-2.75,1.26,7.24],[1.8,.78,7.25], .61,0],
+    [.892,[-.98,1.27,7.29],[2.3,.48,7.36],  .59,0],
+    [.947,[-.27,1.62,7.30],[1.51,-.21,7.33],.57,0],
+    [1,    dockEye,         dockAim,        .57,0]
+  ];
   // Sites follow course IDs when the library is filtered or reordered.
   const sites = {
     'old-1':      ['orbit',      'limb',   '晨昏观测点',   0, .05],
@@ -1137,11 +1178,9 @@
   const arrivalLabels = {orbit:'接近星球',station:'驶入环廊',settlement:'进入雾海',cabin:'并轨入舱',relay:'对准信标'};
   const roomSources = {
     station:['space-assets/station.webp','space-assets/station-portrait.webp'],
-    settlement:['space-assets/settlement.webp','space-assets/settlement-portrait.webp'],
     cabin:['space-assets/cabin.webp','space-assets/cabin-portrait.webp'],
     garden:['space-assets/garden.webp'],
-    laboratory:['space-assets/laboratory.webp'],
-    highland:['space-assets/highland.webp']
+    laboratory:['space-assets/laboratory.webp']
   };
   const roomPhotos = new Map();
   const gateDepth = -5.2;
@@ -1173,10 +1212,11 @@
     const siteBasis = new Float32Array(9);
     setView(siteYaw, sitePitch, 0, siteBasis);
     const origin = onSurface ?
-      [x+(radius+1.28)*siteBasis[3], y+(radius+1.28)*siteBasis[4], z+(radius+1.28)*siteBasis[5]] : pose.slice(0,3);
+      [x+(radius+.88)*siteBasis[3], y+(radius+.88)*siteBasis[4], z+(radius+.88)*siteBasis[5]] : pose.slice(0,3);
     return {
       x, y, z, pose, radius, kind, place, path, name, hue, seed, roomType,
-      site: roomSources[roomType] && {origin, basis:siteBasis, pitch:sitePitch, yaw:siteYaw,
+      site: (onSurface || roomSources[roomType]) && {origin, basis:siteBasis, pitch:sitePitch, yaw:siteYaw,
+        scale: onSurface ? .32 : 1,
         mist: onSurface ? (roomType === 'highland' ? [.34,.34,.55] : [.26,.32,.54]) : [.125,.18,.30]},
       longitude: seed * 1.39 + .52, light: seed * .74 + .23,
       moon: [x - 5.85 + Math.sin(seed) * .9, y + 5.15, z + 4.4,
@@ -1267,28 +1307,71 @@
 
   function sitePoint(site, x, y, z) {
     const m = site.basis;
-    return site.origin.map((coordinate, i) => coordinate+x*m[i]+y*m[i+3]+z*m[i+6]);
+    return site.origin.map((coordinate, i) => coordinate+site.scale*(x*m[i]+y*m[i+3]+z*m[i+6]));
   }
 
   function relativeEye(site) {
     const [x,y,z] = eye.map((coordinate,i) => coordinate-site.origin[i]);
     const m = site.basis;
-    return [m[0]*x+m[1]*y+m[2]*z, m[3]*x+m[4]*y+m[5]*z, m[6]*x+m[7]*y+m[8]*z];
+    return [m[0]*x+m[1]*y+m[2]*z, m[3]*x+m[4]*y+m[5]*z, m[6]*x+m[7]*y+m[8]*z]
+      .map(value => value/site.scale);
   }
 
   function arrivalAt(value) {
-    const stop = Math.round(value);
-    const world = worlds[stop];
-    if (!world?.site) return null;
-    const signed = value-stop;
-    const surface = world.place === 'settlement';
-    const span = surface ? (signed <= 0 ? .50 : .36) : (signed <= 0 ? .285 : .24);
-    const approach = 1-Math.abs(signed)/span;
-    return approach > 0 ? {world, approach, surface} : null;
+    const lower = Math.floor(value);
+    for (const stop of [lower,lower+1]) {
+      const world = worlds[stop];
+      if (!world?.site) continue;
+      const surface = world.place === 'settlement';
+      const span = surface ? (value <= stop ? landingSpan : takeoffSpan) : (value <= stop ? .285 : .24);
+      const approach = 1-Math.abs(value-stop)/span;
+      if (approach > 0) return {world, stop, approach, surface};
+    }
+    return null;
   }
 
   function vistaFocal() {
     return viewWidth/viewHeight < .95 ? .68 : .57;
+  }
+
+  const landingBasis = new Float32Array(9);
+
+  function cameraAngles(from, to) {
+    const [x,y,z] = to.map((value,i) => value-from[i]);
+    return [Math.atan2(x,z),Math.atan2(y,Math.hypot(x,z))];
+  }
+
+  function valleyPose(site, approach) {
+    const end = valleyTrack.findIndex(frame => frame[0] >= approach && frame[0] > 0);
+    const before = valleyTrack[Math.max(0,end-2)], start = valleyTrack[end-1];
+    const next = valleyTrack[end], after = valleyTrack[Math.min(end+1,valleyTrack.length-1)];
+    const duration = next[0]-start[0];
+    const t = (approach-start[0])/duration;
+    // Time-weighted Hermite tangents join the shots without stopping at each waypoint.
+    const sample = (a,b,c,d) => {
+      const velocity = (left,right) => left*right > 0 ?
+        Math.sign(left)*Math.min(Math.abs(left),Math.abs(right))*duration : 0;
+      const middle = (c-b)/duration;
+      const startSpeed = start === before ? middle*duration : velocity((b-a)/(start[0]-before[0]),middle);
+      const endSpeed = next === after ? 0 : velocity(middle,(d-c)/(after[0]-next[0]));
+      return mix(b,c,t*t*(3-2*t)) + t*(1-t)*(startSpeed*(1-t)-endSpeed*t);
+    };
+    const eyeLocal = start[1].map((_,i) => sample(before[1][i],start[1][i],next[1][i],after[1][i]));
+    const aimLocal = start[2].map((_,i) => sample(before[2][i],start[2][i],next[2][i],after[2][i]));
+    // A portrait frame sweeps across the village first, then rejoins the same window approach.
+    const survey = viewWidth/viewHeight < .95 ? smooth(.37,.52,approach)*(1-smooth(.55,.70,approach)) : 0;
+    aimLocal[0] -= survey*6.5;
+    const [localYaw,localPitch] = cameraAngles(eyeLocal,aimLocal);
+    setView(localYaw,localPitch,sample(before[4],start[4],next[4],after[4]),landingBasis);
+    const m = site.basis;
+    const direction = offset => [0,1,2].map(i =>
+      landingBasis[offset]*m[i]+landingBasis[offset+1]*m[i+3]+landingBasis[offset+2]*m[i+6]);
+    const [fx,fy,fz] = direction(6), [rx,ry,rz] = direction(0);
+    const yaw = Math.atan2(fx,fz), pitch = Math.atan2(fy,Math.hypot(fx,fz));
+    const roll = Math.atan2(Math.cos(pitch)*ry-Math.sin(pitch)*(Math.sin(yaw)*rx+Math.cos(yaw)*rz),
+      Math.cos(yaw)*rx-Math.sin(yaw)*rz);
+    const focal = sample(before[3],start[3],next[3],after[3])+vistaFocal()-.57+survey*.13;
+    return {position:sitePoint(site,...eyeLocal),yaw,pitch,roll,focal};
   }
 
   function placeCamera(value, velocity) {
@@ -1321,6 +1404,7 @@
     }
     const arrival = projectCopy ? arrivalAt(value) : null;
     let blended = 0;
+    let lookStrength = 1;
     let focal = (compact ? .68 : .53) + pose.bell * style.widen + cruise * velocity * .12;
     eye.set([pose.x, pose.y, pose.z]);
     if (arrival) {
@@ -1328,20 +1412,22 @@
       const remaining = 1-approach;
       const berth = destination.site;
       const turn = Math.sin(approach*Math.PI);
-      const [x,y,z] = surface ?
-        sitePoint(berth,-4.1*remaining**1.45+turn*.72,19*remaining**2.2,-29*remaining**1.91) :
-        sitePoint(berth,(destination.place === 'cabin' ? -2.8 : 1.2)*remaining**1.55,
-          .38*remaining**1.35,-23*remaining**1.67);
-      blended = smooth(.065,.49,approach);
-      eye.set([mix(pose.x,x,blended), mix(pose.y,y,blended), mix(pose.z,z,blended)]);
-      const pitchDown = surface ? .58*smooth(.06,.39,approach)*(1-smooth(.44,.86,approach)) : .07*turn;
-      yaw = mix(yaw,berth.yaw+(surface ? .055 : .13)*turn,blended);
-      pitch = mix(pitch,berth.pitch-pitchDown,blended);
-      roll = mix(roll,(surface ? -.14 : .10)*turn*remaining,blended);
-      focal = mix(focal,vistaFocal()+(surface ? .10 : .032)*turn,blended);
+      const dock = surface ? valleyPose(berth,approach) : {
+        position:sitePoint(berth,(destination.place === 'cabin' ? -2.8 : 1.2)*remaining**1.55,
+          .38*remaining**1.35,-23*remaining**1.67),
+        yaw:berth.yaw+.13*turn, pitch:berth.pitch-.07*turn, roll:.10*turn*remaining,
+        focal:vistaFocal()+.032*turn
+      };
+      blended = surface ? smooth(.04,.30,approach) : smooth(.065,.49,approach);
+      eye.set([mix(pose.x,dock.position[0],blended), mix(pose.y,dock.position[1],blended), mix(pose.z,dock.position[2],blended)]);
+      yaw = mix(yaw,dock.yaw,blended);
+      pitch = mix(pitch,dock.pitch,blended);
+      roll = mix(roll,dock.roll,blended);
+      focal = mix(focal,dock.focal,blended);
+      if (surface) lookStrength = 1-smooth(.68,notebookFocus,approach);
       arrival.height = Math.hypot(eye[0]-destination.x, eye[1]-destination.y, eye[2]-destination.z)-destination.radius;
     }
-    setView(yaw + lookX * .034, pitch + lookY * .027, roll);
+    setView(yaw + lookX * .034 * lookStrength, pitch + lookY * .027 * lookStrength, roll);
     lens.set([
       (1-blended)*mix(compact ? .075 : .47, .005, cruise) * aspect * focal,
       (1-blended)*mix(compact ? .33 : .09, -.04, cruise) * focal, focal
@@ -1409,12 +1495,14 @@
     mesh.count = scene.indices.length;
   }
 
-  function drawSceneryMesh(mesh, presence) {
+  function drawSceneryMesh(mesh, presence, lamp, start = 0) {
     if (!mesh.count) return;
     const pipeline = graphics.scenery;
     const u = applyView(pipeline);
     gl.uniform1f(u.presence, presence);
     gl.uniform1f(u.ambience, ambience);
+    if (lamp) gl.uniform4f(u.placeLight,lamp[0],lamp[1],lamp[2],1);
+    else gl.uniform4f(u.placeLight,0,0,0,0);
     gl.disable(gl.CULL_FACE);
     gl.disableVertexAttribArray(graphics.mesh.uv);
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vertexBuffer);
@@ -1425,7 +1513,7 @@
     gl.vertexAttribPointer(pipeline.normal, 3, gl.FLOAT, false, 40, 12);
     gl.enableVertexAttribArray(pipeline.paint);
     gl.vertexAttribPointer(pipeline.paint, 4, gl.FLOAT, false, 40, 24);
-    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+    gl.drawElements(gl.TRIANGLES, mesh.count-start, gl.UNSIGNED_SHORT, start*Uint16Array.BYTES_PER_ELEMENT);
     gl.disableVertexAttribArray(pipeline.normal);
     gl.disableVertexAttribArray(pipeline.paint);
   }
@@ -1443,42 +1531,385 @@
     gl.useProgram(graphics.mesh.program);
   }
 
-  // Raised banks and low water sit below the illustration and are visible
-  // through the cloud breaks while the camera is still above the valley.
-  function terrainAt(x, z, hue) {
-    const shore = Math.abs(x - 3.2*Math.sin(z*.105+hue*5));
-    const bank = smooth(3.1,15.,shore);
-    const ridge = 2.85+1.65*Math.sin(z*.19+x*.25)+.69*Math.cos(z*.29-x*.21);
-    const height = -1.6 + bank*ridge + smooth(20,43,z)*(1.5+2.2*Math.sin(x*.22+hue*3)**2);
-    return [height, bank];
+  const riverAt = (z, hue) => 15 + 4.2*Math.sin(z*.117+hue*3.4) + 1.5*Math.sin(z*.237);
+
+  function valleyHeight(x, z, hue) {
+    const floodplain = smooth(2.65,6.6,Math.abs(x-riverAt(z,hue)));
+    const hills = Math.sin(x*.23+z*.15+hue*7) * Math.cos(z*.16-x*.14);
+    const west = smooth(16,43,-x)*(3.5+10*(.5+.5*Math.sin(z*.156+.68))**2);
+    const east = smooth(27,50,x)*(3.2+10*(.5+.5*Math.sin(z*.131+2.1))**2);
+    const north = smooth(25,66,z)*(4.0+20*(.51+.29*Math.sin(x*.111)+.20*Math.cos(x*.249))**1.6);
+    const south = smooth(27,44,-z)*(4.6+5.3*(.5+.5*Math.sin(x*.17)));
+    const highland = Math.max(west,east,north,south);
+    return -2.63+floodplain*(1.03+.21*hills)+highland+hills*.3*smooth(2.1,6.5,highland);
+  }
+
+  function buildValleyGround(scene, world, frame) {
+    const {hue,site} = world;
+    const height = (x,z) => valleyHeight(x,z,hue);
+    const m = site.basis;
+    const rows = 45, columns = 54;
+    for (let row=0;row<=rows;row++) {
+      const z = row*2.7-38;
+      for (let column=0;column<=columns;column++) {
+        const x = column*2.43-62;
+        const y = height(x,z);
+        const dx = (height(x-.21,z)-height(x+.21,z))/.42;
+        const dz = (height(x,z-.21)-height(x,z+.21))/.42;
+        const length = Math.hypot(dx,1,dz);
+        const ridge = smooth(-.45,10.5,y);
+        const frost = smooth(7,16,y)*(1-smooth(.26,1.6,Math.hypot(dx,dz)));
+        const grass = .5+.5*Math.sin(x*.45+z*.18)*Math.cos(z*.34-x*.35);
+        const meadow = hue < .4 ? [.38+.11*grass,.58+.10*grass,.51+.10*grass] :
+          [.53+.13*grass,.52+.09*grass,.62+.12*grass];
+        const rock = [.39,.43,.64];
+        const snow = [.81,.73,.87];
+        scene.vertices.push(...frame([x,y,z]));
+        for (let i=0;i<3;i++) scene.vertices.push((dx*m[i]+m[i+3]+dz*m[i+6])/length);
+        scene.vertices.push(...meadow.map((value,i)=>mix(mix(value,rock[i],ridge),snow[i],frost)),16);
+        if (row < rows && column < columns) {
+          const a = row*(columns+1)+column, b = a+columns+1;
+          scene.indices.push(a,b,a+1,a+1,b,b+1);
+        }
+      }
+    }
+    const stream = (z, side) => [riverAt(z,hue)+side*(3.35+.56*Math.sin(z*.23)), -2.03, z];
+    for (let z=-32;z<76;z+=.9) {
+      facet(scene,frame,[stream(z,-1),stream(z+.9,-1),stream(z+.9,1),stream(z,1)],[.30,.57,.70],17);
+    }
+    const lane = z => -4.44+.65*Math.sin((z-5)*.46);
+    const paving = (z,side) => {
+      const x = lane(z)+side;
+      return [x,height(x,z)+.055,z];
+    };
+    for (let z=-6;z<38;z+=.6) {
+      facet(scene,frame,[paving(z,-.85),paving(z+.6,-.85),paving(z+.6,.85),paving(z,.85)],[.70,.62,.68],18);
+    }
+    for (let i=0;i<11;i++) {
+      const x = 10.3+i*.69, z = 15.9;
+      box(scene,frame,[x,-1.46+.25*Math.sin(i/10*Math.PI),z],[.71,.31,1.75],[.57,.48,.55],18);
+      for (const side of [-1,1]) {
+        box(scene,frame,[x,-1.03+.25*Math.sin(i/10*Math.PI),z+side*.83],[.71,.052,.055],[.67,.60,.64],18);
+        if (i%2 === 0) box(scene,frame,[x,-1.19+.25*Math.sin(i/10*Math.PI),z+side*.83],
+          [.075,.44,.075],[.61,.54,.61],18);
+      }
+    }
+  }
+
+  const valleyWood = [.35,.20,.24];
+  const sandstone = [.77,.64,.61];
+  const copper = [.63,.36,.39];
+  const roofBlue = [.23,.36,.50];
+  const warmGlass = [1.,.70,.38];
+
+  function turnedProfile(scene, frame, center, profile, tint, kind=18, sides=14) {
+    const [x,y,z] = center;
+    const ring = ([radius, height],i) => {
+      const angle = i*Math.PI*2/sides;
+      return [x+radius*Math.cos(angle),y+height,z+radius*Math.sin(angle)];
+    };
+    for (let i=1;i<profile.length;i++) {
+      const lower=profile[i-1], upper=profile[i];
+      for (let j=0;j<sides;j++) {
+        facet(scene,frame,[ring(lower,j),ring(upper,j),ring(upper,j+1),ring(lower,j+1)],tint,kind);
+      }
+    }
+  }
+
+  function gabledRoof(scene, frame, width, depth, eave, rise, tint) {
+    const x = width*.5, z = depth*.5;
+    const gable = side => [[-x,eave,side*z],[x,eave,side*z],[0,eave+rise,side*z]];
+    for (const side of [-1,1]) {
+      facet(scene,frame,gable(side),sandstone,18);
+      const slope = (distance,edge) => [side*x*distance,eave+rise*(1-distance),edge*(z+.13)];
+      for (let course=0;course<6;course++) {
+        const a = course/6, b = (course+1)/6;
+        const color = tint.map(value=>value*(.86+((course*3+2)%7)*.042));
+        const tiles = [slope(a,-1),slope(b,-1),slope(b,1),slope(a,1)];
+        facet(scene,frame,side>0 ? tiles : tiles.reverse(),color,18);
+        for (const edge of [-1,1]) {
+          const at = slope((a+b)*.5,edge);
+          box(scene,frame,at,[x/6+.025,.067,.074],tint.map(value=>value*.71),18);
+        }
+      }
+    }
+    box(scene,frame,[0,eave+rise+.042,0],[.16,.13,depth+.34],tint.map(value=>value*1.18),18);
+    box(scene,frame,[x*.54,eave+rise*.57,z*.49],[.35,rise*.63,.38],sandstone,18);
+    box(scene,frame,[x*.54,eave+rise*.885,z*.49],[.48,.11,.50],valleyWood,18);
+  }
+
+  function valleyHouse(scene, frame, width, depth, wall, roof) {
+    const w = width*.5, d = depth*.5;
+    box(scene,frame,[0,.16,0],[width+.18,.37,depth+.2],wall.map(value=>value*.76),18);
+    box(scene,frame,[0,.98,0],[width,1.66,depth],wall,18);
+    box(scene,frame,[0,1.71,0],[width+.13,.13,depth+.12],sandstone,18);
+    gabledRoof(scene,frame,width+.23,depth+.17,1.79,.76,roof);
+    for (const x of [-w*.53,w*.53]) {
+      for (const side of [-1,1]) {
+        box(scene,frame,[x,1.05,side*(d+.019)],[.48,.57,.065],valleyWood,18);
+        box(scene,frame,[x,1.05,side*(d+.063)],[.30,.39,.038],warmGlass,2);
+        box(scene,frame,[x,1.05,side*(d+.086)],[.045,.40,.027],valleyWood,18);
+        box(scene,frame,[x,.78,side*(d+.094)],[.56,.075,.16],sandstone,18);
+      }
+    }
+    box(scene,frame,[0,.57,-d-.025],[.35,1.07,.058],roof,18);
+    box(scene,frame,[0,.095,-d-.22],[.65,.16,.43],sandstone,18);
+  }
+
+  function buildVillage(scene, world, frame) {
+    const cottages = [[-12,2],[-12,12],[-13,18],[-8,17],[-7,24],[-.3,18],[4,14],[7.7,18],
+      [5,24],[-1,24],[-8,29],[-13,26],[-17,16],[-19,23],[23.3,18.7],[24.8,25],[24,32],[2,-2],[9.3,8],[24.7,7]];
+    const walls = [[.59,.67,.74],[.73,.55,.57],[.79,.67,.60],[.59,.61,.75]];
+    cottages.forEach(([x,z],i) => {
+      const y = valleyHeight(x,z,world.hue);
+      const place = modelFrame([x,y-.11,z],Math.sin(i*2.13)*.32,0,.78+(i*7%9)*.052);
+      valleyHouse(scene,point=>frame(place(point)),2.65+(i*3%5)*.25,2.25+(i*7%6)*.17,
+        walls[(i+world.seed)%walls.length],i%3===0 ? copper : roofBlue);
+    });
+
+    const tower = [-9.4,valleyHeight(-9.4,22.4,world.hue),22.4];
+    turnedProfile(scene,frame,tower,[[1.15,.02],[1.15,.27],[.79,.31],[.72,2.9],[.83,2.95],[.83,3.18]],sandstone,18,12);
+    turnedProfile(scene,frame,tower,[[.60,3.14],[.60,3.78]],warmGlass,2,12);
+    turnedProfile(scene,frame,tower,[[.83,3.75],[.76,3.94],[.51,4.28],[.12,4.51],[.048,4.54]],roofBlue,18,18);
+    for (let i=0;i<8;i++) {
+      const angle=i*Math.PI/4;
+      box(scene,frame,[tower[0]+.59*Math.cos(angle),tower[1]+3.46,tower[2]+.59*Math.sin(angle)],
+        [.087,.74,.087],valleyWood,18);
+    }
+
+    // Groves follow the mountains and the far bank, leaving the descent corridor clear.
+    const random = randomGenerator(786+world.seed*119);
+    for (let i=0;i<68;i++) {
+      const bank = i%3;
+      const x = bank===0 ? -26+random()*11 : bank===1 ? 25+random()*10 : -13+random()*26;
+      const z = bank===2 ? 32+random()*15 : -3+random()*38;
+      const y = valleyHeight(x,z,world.hue);
+      const height = 1.04+random()*1.82;
+      const color = world.hue < .4 ? [.43,.65,.63] : [.65,.53,.73];
+      box(scene,frame,[x,y+.41,z],[.14,.88,.15],valleyWood,18);
+      for (let tier=0;tier<3;tier++) {
+        const base = y+height*(.32+tier*.21);
+        const width = height*(.32-tier*.067);
+        for (let face=0;face<7;face++) {
+          const crown = angle=>[x+width*Math.cos(angle),base,z+width*Math.sin(angle)];
+          facet(scene,frame,[crown(face*Math.PI*2/7),[x,base+height*.52,z],crown((face+1)*Math.PI*2/7)],
+            color.map(value=>value*(.83+tier*.059+(face%3)*.034)),16);
+        }
+      }
+    }
+  }
+
+  function buildObservatory(scene, world, frame) {
+    const warmPlaster = world.hue > .8 ? [.77,.58,.60] : [.75,.59,.49];
+    const tealWood = world.hue < .4 ? [.32,.55,.49] : world.hue > .73 ? [.39,.46,.62] : [.34,.52,.55];
+    const piece = (center,size,tint,kind=18) => box(scene,frame,center,size,tint,kind);
+    const west = -2.35, east = 3.2, south = 4.1, north = 10.5;
+    const center = (south+north)*.5;
+    const width = east-west, depth = north-south;
+    piece([(west+east)*.5,-1.56,center],[width+.29,.22,depth+.32],sandstone);
+    for (let i=0;i<17;i++) {
+      const z = south+(i+.5)*depth/17;
+      piece([(west+east)*.5,-1.405,z],[width-.13,.08,depth/17-.012],
+        [.54+(i%4)*.027,.34+(i%4)*.017,.29+(i%4)*.012]);
+    }
+    piece([east,.54,center],[.18,3.99,depth],warmPlaster);
+    for (const z of [south,north]) {
+      piece([(west+east)*.5,.54,z],[width,3.99,.20],z===north ? [.57,.51,.61] : warmPlaster);
+      piece([(west+east)*.5,.91,z-.12],[1.34,1.23,.08],valleyWood);
+      piece([(west+east)*.5,.91,z-.17],[1.16,1.04,.036],warmGlass,2);
+      for (const x of [.11,.74]) piece([x,.91,z-.196],[.065,1.07,.042],valleyWood);
+    }
+
+    // The opening through the western wall is empty, including on the way back out.
+    const windowA = 6.21, windowB = 8.34, sill = -.08, lintel = 2.04;
+    for (const [low,high] of [[south,windowA],[windowB,north]]) {
+      piece([west,.54,(low+high)*.5],[.21,3.99,high-low],tealWood);
+    }
+    piece([west,(sill-1.45)*.5,(windowA+windowB)*.5],[.21,sill+1.45,windowB-windowA],tealWood);
+    piece([west,(lintel+2.54)*.5,(windowA+windowB)*.5],[.21,2.54-lintel,windowB-windowA],tealWood);
+    for (let y=.15;y<2.48;y+=.155) {
+      for (const [low,high] of [[south,windowA-.07],[windowB+.07,north]]) {
+        piece([west-.11,y,(low+high)*.5],[.021,.013,high-low],[.23,.41,.45]);
+      }
+    }
+    for (const y of [sill,lintel]) piece([west-.048,y,center],[.44,.095,2.45],sandstone);
+    for (const z of [windowA,windowB]) {
+      piece([west-.067,.98,z],[.35,2.17,.108],sandstone);
+      piece([west-.17,.98,z+(z<center ? -.22 : .22)],[.095,1.95,.31],roofBlue);
+    }
+    for (const z of [south+.13,north-.13]) {
+      piece([west-.025,.50,z],[.24,3.98,.155],valleyWood);
+      const lantern = [west-.27,1.48,z];
+      turnedProfile(scene,frame,lantern,[[.087,-.16],[.126,-.087],[.085,.09]],warmGlass,2,10);
+      turnedProfile(scene,frame,lantern,[[.08,.06],[.15,.12],[.067,.22],[.019,.24]],valleyWood,18,10);
+    }
+    piece([west-.085,2.48,center],[.34,.19,depth+.27],valleyWood);
+    piece([east-.08,2.52,center],[.27,.16,depth],valleyWood);
+    piece([west-.25,-.21,center],[.25,.23,1.70],valleyWood);
+    for (let i=0;i<19;i++) {
+      const z=6.51+i*.086, x=west-.29-.06*Math.sin(i*3.6);
+      const y=-.035+.064*Math.sin(i*2.8);
+      turnedProfile(scene,frame,[x,y,z],[[.018,-.13],[.033,0],[.062,.09],[.024,.13]],
+        i%3===0 ? [.73,.42,.59] : [.54,.64,.50],18,6);
+    }
+    const roofFrame = ([x,y,z])=>frame([x+(west+east)*.5,y,z+center]);
+    gabledRoof(scene,roofFrame,width+.45,depth+.42,2.54,1.53,world.hue > .74 ? [.52,.32,.48] : copper);
+    for (const z of [4.3,5.86,8.78,10.28]) piece([.43,2.49,z],[width,.15,.15],valleyWood);
+
+    // Furnishings give the eye an intermediate room view before looking down.
+    for (const y of [-1.09,-.44,.21,.86]) piece([2.40,y,9.42],[1.30,.072,1.37],valleyWood);
+    for (const z of [8.76,10.09]) piece([2.83,-.12,z],[.077,2.19,.086],tealWood);
+    for (let i=0;i<14;i++) {
+      const row = Math.floor(i/5), slot = i%5;
+      piece([2.54,-.88+row*.64,8.90+slot*.21],[.36,.28+(i%3)*.055,.15],
+        [[.65,.36,.40],[.47,.62,.64],[.71,.57,.44],[.56,.47,.62]][i%4]);
+    }
+    for (const z of [south+.19,north-.19,8.72,5.82]) {
+      piece([east-.17,.61,z],[.11,3.28,.068],[.51,.35,.34]);
+    }
+    piece([east-.155,-.83,center],[.10,.07,depth-.11],[.51,.35,.34]);
+    piece([1.17,2.19,6.17],[.038,.55,.038],valleyWood);
+    turnedProfile(scene,frame,[1.17,1.82,6.17],[[.26,-.04],[.29,.012],[.23,.08],[.11,.18],[.075,.20]],copper);
+    turnedProfile(scene,frame,[1.17,1.82,6.17],[[0,-.046],[.23,-.042],[.23,-.031]],warmGlass,2);
+    piece([2.57,.88,6.14],[.067,1.16,1.49],valleyWood);
+    piece([2.527,.88,6.14],[.037,1.05,1.37],[.75,.70,.75]);
+    for (let i=0;i<9;i++) {
+      const theta = (i+.4)*2.4;
+      piece([2.50,.90+Math.sin(theta)*.39,6.14+Math.cos(theta)*.55],[.021,.028,.028],[.38,.26,.38]);
+    }
+    piece([.48,-1.345,6.15],[3.57,.047,3.75],[.49,.31,.43]);
+    for (const z of [4.42,7.88]) piece([.48,-1.318,z],[3.39,.017,.038],[.73,.50,.58]);
+  }
+
+  function notebookProjector(aspect) {
+    const [yaw,pitch] = cameraAngles(dockEye,dockAim);
+    const dock = new Float32Array(9);
+    setView(yaw,pitch,0,dock);
+    const focal = vistaFocal();
+    return (u,v,y) => {
+      const x = (2*u-1)*focal*aspect, up = (1-2*v)*focal;
+      const ray = [0,1,2].map(i=>x*dock[i]+up*dock[i+3]+dock[i+6]);
+      const distance = (y-dockEye[1])/ray[1];
+      return dockEye.map((value,i)=>value+distance*ray[i]);
+    };
+  }
+
+  function buildNotebook(scene, frame, aspect) {
+    const compact = aspect < .95;
+    // Back-project the page corners onto the tabletop once. The same geometry
+    // is seen from across the room and keeps the accessible ink inside its margins.
+    const point = notebookProjector(aspect);
+    const left = compact ? .040 : .070, seam = compact ? .947 : .494, right = compact ? 1.62 : .914;
+    const top = compact ? .205 : .209, bottom = compact ? .893 : .878;
+    const paper = paperHeight;
+    const quad = (x1,z1,x2,z2,y) => [point(x1,z1,y),point(x1,z2,y),point(x2,z2,y),point(x2,z1,y)];
+    const sheet = (x1,z1,x2,z2,y,color) => facet(scene,frame,quad(x1,z1,x2,z2,y),color,19);
+    const corners = quad(left-.02,top-.016,right+.018,bottom+.02,paper-.048);
+    const edges = axis=>corners.map(p=>p[axis]);
+    const [minX,maxX] = [Math.min(...edges(0))-.16,Math.max(...edges(0))+.24];
+    const [minZ,maxZ] = [Math.min(...edges(2))-.22,Math.max(...edges(2))+.24];
+    const deskX=(minX+maxX)*.5, deskZ=(minZ+maxZ)*.5;
+    box(scene,frame,[deskX,-.322,deskZ],[maxX-minX,.092,maxZ-minZ],[.57,.34,.24],18);
+    box(scene,frame,[deskX,-.432,deskZ],[maxX-minX-.11,.15,maxZ-minZ-.10],[.41,.235,.21],18);
+    for (const x of [minX+.12,maxX-.14]) {
+      for (const z of [minZ+.13,maxZ-.13]) {
+        box(scene,frame,[x,-.91,z],[.10,1.01,.11],[.48,.26,.22],18);
+      }
+    }
+    facet(scene,frame,corners,[.34,.19,.29],19);
+    const block = quad(left-.007,top-.004,right+.006,bottom+.008,paper-.027);
+    for (let i=0;i<block.length;i++) {
+      const a=block[i], b=block[(i+1)%block.length];
+      facet(scene,frame,[a,b,[b[0],paper-.075,b[2]],[a[0],paper-.075,a[2]]],[.69,.53,.47],19);
+    }
+    sheet(left,top,seam,bottom,paper,[.982,.929,.848]);
+    sheet(seam,top,right,bottom,paper,[.966,.893,.787]);
+    // Darken the valley fold and lift its shoulders off the paper plane.
+    sheet(seam-.005,top,seam+.006,bottom,paper+.002,[.74,.58,.50]);
+    sheet(seam-.012,top,seam-.005,bottom,paper+.002,[.84,.71,.62]);
+    sheet(seam-.022,top,seam-.012,bottom,paper+.002,[.92,.85,.75]);
+    sheet(seam+.006,top,seam+.014,bottom,paper+.002,[.84,.72,.60]);
+    sheet(seam+.014,top,seam+.025,bottom,paper+.002,[.92,.83,.70]);
+    sheet(left+.018,top+.018,seam-.033,top+.020,paper+.002,[.73,.55,.49]);
+    sheet(left+.018,bottom-.029,seam-.033,bottom-.027,paper+.002,[.73,.55,.49]);
+    for (let i=0;i<13;i++) {
+      const y = top+.046+i*.041;
+      sheet(left+.018,y,seam-.032,y+.00135,paper+.002,[.90,.83,.75]);
+      if (i>8) sheet(seam+.035,y,right-.019,y+.0016,paper+.002,[.87,.78,.65]);
+    }
+    const cx=mix(seam,right,.50), cy=top+.242;
+    const width = compact ? .19 : .105;
+    drawFieldSketch((points,depth,color) => {
+      const shape = points.map(([x,y])=>point(cx+x*width,cy+y*.161,paper+depth));
+      facet(scene,frame,shape,color,19);
+    });
+    const marker = point(seam+.045,bottom+.032,paper-.039);
+    box(scene,frame,marker,[.12,.017,.047],[.58,.29,.43],19);
+    const cup = point(left+.04,top-.062,-.27);
+    turnedProfile(scene,frame,cup,[[.10,0],[.115,.042],[.144,.18],[.148,.196],[.13,.196],[.124,.169]],
+      [.47,.56,.59],18,20);
+    turnedProfile(scene,frame,cup,[[0,.15],[.122,.15]],valleyWood,19,20);
+  }
+
+  function drawFieldSketch(polygon) {
+    const ink = [.56,.39,.46];
+    const stroke = (path,width,color,depth) => {
+      for (let i=1;i<path.length;i++) {
+        const [x,y]=path[i-1], [endX,endY]=path[i];
+        const length=Math.hypot(endX-x,endY-y);
+        const dx=(y-endY)*width/length, dy=(endX-x)*width/length;
+        polygon([[x+dx,y+dy],[x-dx,y-dy],[endX-dx,endY-dy],[endX+dx,endY+dy]],depth,color);
+      }
+    };
+    const circle = (x,y,r) => Array.from({length:65},(_,i) => {
+      const angle = i*Math.PI/32;
+      return [x+r*Math.cos(angle),y+r*Math.sin(angle)];
+    });
+    polygon(circle(0,0,.917),.003,[.936,.837,.757]);
+    polygon(circle(-.28,-.29,.21),.005,[.94,.73,.61]);
+    stroke(circle(0,0,.976),.005,ink,.013);
+    const ridge = (height, amplitude, frequency) => Array.from({length:38},(_,i)=>{
+      const x=(i/37-.5)*1.78, taper=Math.sqrt(1-(x/.96)**2);
+      return [x,taper*(height+amplitude*Math.cos(x*frequency)+.085*Math.sin(x*frequency*1.8))];
+    });
+    for (const [height,amplitude,freq,color,layer] of [
+      [.16,.19,8,[.76,.64,.69],.007], [.39,.13,11,[.68,.55,.64],.009], [.59,.09,15,[.75,.62,.66],.011]
+    ]) {
+      const edge=ridge(height,amplitude,freq);
+      for (let i=1;i<edge.length;i++) {
+        const [x,y]=edge[i-1], [nextX,nextY]=edge[i];
+        const bottom=u=>Math.sqrt(.917**2-u**2);
+        polygon([[x,y],[x,bottom(x)],[nextX,bottom(nextX)],[nextX,nextY]],layer,color);
+      }
+      stroke(edge,.006,ink,layer+.001);
+    }
+    const river = [[.07,.38],[-.01,.50],[.25,.60],[.26,.68],[.09,.74],[.31,.86]];
+    stroke(river,.027,[.89,.77,.78],.014);
+    stroke(river,.006,[.96,.85,.81],.015);
+    for (const [x,y,s] of [[-.60,-.37,.032],[.14,-.58,.049],[.54,-.35,.036],[.38,-.69,.020]]) {
+      polygon([[x,y-s],[x+s*.45,y],[x,y+s],[x-s*.45,y]],.014,ink);
+    }
+    for (const angle of [0,Math.PI*.5,Math.PI,Math.PI*1.5]) {
+      const mark=r=>[r*Math.cos(angle),r*Math.sin(angle)];
+      stroke([mark(1.012),mark(1.083)],.006,ink,.013);
+    }
+  }
+
+  function buildValleyMesh(world, aspect) {
+    const scene = {vertices:[], indices:[]};
+    const frame = ([x,y,z]) => sitePoint(world.site,x,y,z);
+    buildValleyGround(scene,world,frame);
+    buildVillage(scene,world,frame);
+    scene.interiorStart = scene.indices.length;
+    buildObservatory(scene,world,frame);
+    buildNotebook(scene,frame,aspect);
+    return scene;
   }
 
   function buildSiteMesh(world) {
     const scene = {vertices:[], indices:[]};
     const project = ([x,y,z]) => sitePoint(world.site,x,y,z);
-    if (world.place === 'settlement') {
-      const rows=32, columns=40, dx=1.9, dz=2.15;
-      const m = world.site.basis;
-      for (let row=0;row<=rows;row++) {
-        const z = row*dz-22;
-        for (let column=0;column<=columns;column++) {
-          const x = (column-columns*.5)*dx;
-          const [height, bank] = terrainAt(x,z,world.hue);
-          const sx = (height-terrainAt(x+.15,z,world.hue)[0])/.15;
-          const sz = (height-terrainAt(x,z+.15,world.hue)[0])/.15;
-          const length = Math.hypot(sx,1,sz);
-          const [r,g,b] = [mix(.28,.37,bank),mix(.42,.32,bank),mix(.58,.54,bank)];
-          for (const coordinate of project([x,height,z])) scene.vertices.push(coordinate);
-          for (let i=0;i<3;i++) scene.vertices.push((sx*m[i]+m[i+3]+sz*m[i+6])/length);
-          scene.vertices.push(r,g,b,7);
-          if (row<rows && column<columns) {
-            const a = row*(columns+1)+column;
-            const b = a+columns+1;
-            scene.indices.push(a,b,a+1,a+1,b,b+1);
-          }
-        }
-      }
-    } else if (world.place === 'station') {
+    if (world.place === 'station') {
       const {yaw,pitch} = world.site;
       for (const depth of [gateDepth,-2.65]) {
         const center = project([0,0,depth]);
@@ -1514,38 +1945,25 @@
     return scene;
   }
 
-  // Reproject the illustration through the dock camera once into a mesh.
-  // The near sills and desks then move more than the terrain or the sky.
+  // Orbital interiors retain depth behind their physical docking apertures.
   function buildVistaMesh(world, photo, aspect) {
     const scene = {vertices:[], indices:[]};
     const rows=24, columns=32;
     const artAspect = photo.naturalWidth/photo.naturalHeight;
     const cropX = Math.min(1,aspect/artAspect), cropY = Math.min(1,artAspect/aspect);
-    const wideCrop = ['garden','laboratory','highland'].includes(world.roomType) ? .64 :
-      world.place === 'settlement' ? .59 : .54;
+    const wideCrop = ['garden','laboratory'].includes(world.roomType) ? .64 : .54;
     const focal = vistaFocal();
-    const terrain = world.place === 'settlement';
-    const extend = (axis, overscan) => axis * (1.26 + overscan*axis**6);
+    const extend = axis => axis * (1.26 + .65*axis**6);
     for (let row=0;row<=rows;row++) {
       const rowPosition = 1-2*row/rows;
-      const y = extend(rowPosition,terrain ? (rowPosition < 0 ? 1.88 : .98) : .65);
+      const y = extend(rowPosition);
       const v = .5-y*.5*cropY;
       for (let column=0;column<=columns;column++) {
-        const x = extend(2*column/columns-1,terrain ? 1.48 : .65);
+        const x = extend(2*column/columns-1);
         const across = x*.5+.5, down = .5-y*.5;
         const u = (1-cropX)*wideCrop + across*cropX;
-        let depth;
-        if (terrain) {
-          const ridge = smooth(.22,.61,down+.065*Math.sin(across*7.2+1.8));
-          depth = mix(62,13.6,ridge);
-          depth = mix(depth,3.15,smooth(.64,1.025,down));
-          const jamb = (1-smooth(.04,.26,u))*smooth(.23,.64,down)*.69;
-          depth = mix(depth,3.35,jamb);
-        } else {
-          const glass = 1-smooth(.47,.93,Math.hypot((u-.63)*1.66,(v-.37)*1.55));
-          depth = mix(4.9,37.,glass);
-          depth = mix(depth,2.65,smooth(.57,1.06,down));
-        }
+        const glass = 1-smooth(.47,.93,Math.hypot((u-.63)*1.66,(v-.37)*1.55));
+        const depth = mix(mix(4.9,37.,glass),2.65,smooth(.57,1.06,down));
         scene.vertices.push(x*aspect*focal*depth,y*focal*depth,depth,u,v,x,y);
         if(row<rows && column<columns) {
           const a = row*(columns+1)+column, b = a+columns+1;
@@ -1558,20 +1976,13 @@
 
   function drawVista(arrival, photo, opacity) {
     if (!photo || opacity < .005) return;
-    const {world, approach, surface} = arrival;
+    const {world} = arrival;
     const aspect = viewWidth/viewHeight;
     const mesh = graphics.vistaMesh;
     if (graphics.vistaPhoto !== photo) {
       gl.activeTexture(gl.TEXTURE4);
       gl.bindTexture(gl.TEXTURE_2D, graphics.roomMap);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,photo);
-      const overview = graphics.overview ??= document.createElement('canvas');
-      overview.width = 112;
-      overview.height = Math.max(48,Math.round(112*photo.naturalHeight/photo.naturalWidth));
-      overview.getContext('2d').drawImage(photo,0,0,overview.width,overview.height);
-      gl.activeTexture(gl.TEXTURE5);
-      gl.bindTexture(gl.TEXTURE_2D, graphics.areaMap);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,overview);
       graphics.vistaPhoto = photo;
     }
     if (mesh.photo !== photo || mesh.aspect !== aspect) {
@@ -1582,10 +1993,9 @@
     const pipeline = graphics.vista, u = applyView(pipeline);
     gl.uniformMatrix3fv(u.siteBasis,false,world.site.basis);
     gl.uniform3fv(u.siteEye,relativeEye(world.site));
-    gl.uniform3fv(u.siteMist,world.site.mist);
-    gl.uniform3f(u.aperture,surface ? 0 : world.place === 'station' ? 1 : 2,gateDepth,
+    gl.uniform3f(u.aperture,world.place === 'station' ? 1 : 2,gateDepth,
       world.place === 'station' ? 3.02 : 3.12);
-    gl.uniform4f(u.vistaStyle,opacity,surface ? 1-smooth(.44,.81,approach) : 0,approach,arrival.height);
+    gl.uniform1f(u.vistaOpacity,opacity);
     gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vertexBuffer);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.indexBuffer);
     gl.enableVertexAttribArray(pipeline.position);
@@ -1601,8 +2011,7 @@
 
   function drawArrival(arrival, photo, speed) {
     const {world, approach, surface} = arrival;
-    const opacity = surface ? smooth(.47,.78,approach) : smooth(.065,.27,approach);
-    const structure = surface ? smooth(.33,.52,approach)*(1-smooth(.85,.97,approach)*(photo ? 1 : 0)) :
+    const structure = surface ? smooth(.29,.48,approach) :
       smooth(.035,.20,approach)*(1-smooth(.89,.985,approach));
     gl.depthMask(true);
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -1611,17 +2020,10 @@
     gl.disable(gl.CULL_FACE);
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
 
-    if (surface) {
-      if (structure > .004) drawArrivalStructure(world,structure);
-      // Terrain provides the surrounding banks. The surveyed relief fills in their detail.
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      drawVista(arrival,photo,opacity);
-    } else {
-      drawVista(arrival,photo,opacity);
-      if (structure > .004) drawArrivalStructure(world,structure);
-    }
+    if (photo) drawVista(arrival,photo,smooth(.065,.27,approach));
+    if (structure > .004) drawArrivalStructure(world,structure,surface && approach >= roomClearance);
 
-    const air = surface ? smooth(.055,.35,approach)*(1-smooth(.72,.93,approach)) : 0;
+    const air = surface ? smooth(.17,.36,approach)*(1-smooth(.53,.63,approach)) : 0;
     if (air > .003) {
       gl.disable(gl.DEPTH_TEST);
       gl.depthMask(false);
@@ -1634,23 +2036,50 @@
     }
   }
 
-  function drawArrivalStructure(world, strength) {
+  function drawArrivalStructure(world, strength, inside) {
     const mesh = graphics.siteMesh;
-    if (mesh.world !== world) {
-      fillMesh(mesh,buildSiteMesh(world));
+    const aspect = world.place === 'settlement' ? viewWidth/viewHeight : 0;
+    if (mesh.world !== world || mesh.aspect !== aspect) {
+      const scene = aspect ? buildValleyMesh(world,aspect) : buildSiteMesh(world);
+      fillMesh(mesh,scene);
       mesh.world = world;
+      mesh.aspect = aspect;
+      mesh.interiorStart = scene.interiorStart;
+      mesh.lamp = aspect ? sitePoint(world.site,1.17,1.75,6.17) : null;
     }
-    drawSceneryMesh(mesh,strength);
+    drawSceneryMesh(mesh,strength,mesh.lamp,inside ? mesh.interiorStart : 0);
+  }
+
+  function alignNotebook(arrival) {
+    if (!arrival?.surface || arrival.approach < notebookReveal) return;
+    const card = entries[arrival.stop].card;
+    const aspect = viewWidth/viewHeight;
+    const compact = aspect < .95;
+    // These are the ink margins in space.css, projected from the same paper plane.
+    const u = compact ? .10 : .114;
+    const v = viewHeight <= 700 && viewWidth <= 860 ? .26 : compact ? .29 : .27;
+    const point = notebookProjector(aspect)(u,v,paperHeight);
+    const relative = sitePoint(arrival.world.site,...point).map((coordinate,i)=>coordinate-eye[i]);
+    const dot = offset => relative[0]*basis[offset]+relative[1]*basis[offset+1]+relative[2]*basis[offset+2];
+    const depth = dot(6);
+    const x = (.5+.5*(dot(0)/depth+lens[0])/(lens[2]*aspect)-u)*viewWidth;
+    const y = (.5-.5*(dot(3)/depth+lens[1])/lens[2]-v)*viewHeight;
+    card.style.setProperty('--space-paper-x',x.toFixed(2)+'px');
+    card.style.setProperty('--space-paper-y',y.toFixed(2)+'px');
   }
 
   function paintSky(value, speed) {
     const [x, y, z] = eye;
     const {index, phase, cruise, style, arrival} = placeCamera(value, speed);
+    alignNotebook(arrival);
     if (projectCopy) photoFor(worlds[index+1].roomType);
     const photo = arrival ? photoFor(arrival.world.roomType) : null;
-    const daylight = arrival?.surface ? smooth(.28,.74,arrival.approach) : 0;
-    insideRoom = !!photo && arrival.approach >= .993;
-    if (photo && arrival.approach > .70) {
+    const daylight = arrival?.surface ? smooth(.32,.56,arrival.approach) : 0;
+    const room = arrival?.surface ? arrival.approach > .851 : photo && arrival.approach > .70;
+    insideRoom = !!room && arrival.approach >= .993;
+    const indoors = insideRoom || (arrival?.surface && arrival.approach >= roomClearance);
+    root.toggleAttribute('data-space-descent',daylight > .23);
+    if (room) {
       if (root.dataset.spaceRoom !== arrival.world.place) root.dataset.spaceRoom = arrival.world.place;
     } else if (root.hasAttribute('data-space-room')) {
       root.removeAttribute('data-space-room');
@@ -1661,11 +2090,11 @@
     trailTravel.set([trailDirection[0] * trailLength, trailDirection[1] * trailLength, trailDirection[2] * trailLength]);
     const planets = [], moons = [];
     // All bodies stay in world coordinates. The four neighboring stops span the visible range.
-    for (let i = index + 2; !insideRoom && i >= Math.max(0, index - 1); i--) {
+    for (let i = index + 2; !indoors && i >= Math.max(0, index - 1); i--) {
       const world = worlds[i];
       if (!world) continue;
       const depth = world.z - eye[2];
-      const ground = arrival?.surface && arrival.world === world ? smooth(.46,.69,arrival.approach) : 0;
+      const ground = arrival?.surface && arrival.world === world ? smooth(.29,.46,arrival.approach) : 0;
       const opacity = (1 - smooth(46, 110, depth)) * smooth(-15, -8, depth) * (1-ground);
       if (opacity < .001) continue;
       if (inView(world.x, world.y, world.z, world.radius * (world.kind === 3 ? 2.16 : 1.19))) {
@@ -1693,7 +2122,7 @@
     }
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     if (!root.hasAttribute('data-space-ready')) root.dataset.spaceReady = 'true';
-    if (insideRoom) {
+    if (indoors) {
       drawArrival(arrival,photo,speed);
       return;
     }
@@ -1713,7 +2142,7 @@
     gl.uniform1i(mesh.mode, 0);
     for (const planet of planets) drawSphere(planet, 0);
     for (const moon of moons) drawSphere(moon, 0);
-    drawScenery(index, phase);
+    if (daylight < .96) drawScenery(index, phase);
 
     gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
@@ -1761,6 +2190,7 @@
   function hideRoom() {
     insideRoom = false;
     root.removeAttribute('data-space-room');
+    root.removeAttribute('data-space-descent');
   }
 
   function inView(x, y, z, radius) {
@@ -1801,7 +2231,7 @@
       label.className = 'space-site-name';
       label.textContent = worlds[i].name;
       card.prepend(label);
-      if (roomSources[worlds[i].place]) {
+      if (worlds[i].site) {
         const surface = document.createElement('div');
         surface.className = 'space-transmission';
         surface.append(...card.children);
@@ -1846,7 +2276,7 @@
   function updateFlightStatus(value) {
     const nearest = Math.round(value);
     const arrival = arrivalAt(value);
-    flightStatus.hidden = !projectCopy || Math.abs(value - nearest) <= (arrival?.surface ? .068 : .126);
+    flightStatus.hidden = !projectCopy || (arrival?.surface ? arrival.approach >= .977 : Math.abs(value-nearest) <= .126);
     if (flightStatus.hidden) return;
     const lower = Math.floor(value);
     const forward = flightDirection > 0;
@@ -1854,10 +2284,19 @@
     const fraction = forward ? value - lower : lower + 1 - value;
     let stage = fraction < .23 ? '离开' + worlds[from].name :
       fraction < .69 ? flightPaths[worlds[lower + 1].path].cruise : arrivalLabels[worlds[to].place];
-    if (arrival?.surface && arrival.approach > .28) {
-      const descending = nearest === to;
-      stage = arrival.approach < .46 ? (descending ? '接近大气层' : '飞离大气层') :
-        arrival.approach < .77 ? '穿越云层' : (descending ? '沿地表进近' : '从地表上升');
+    if (arrival?.surface && arrival.approach > .16) {
+      const stages = [
+        [.32,'接近星球','回到轨道'],
+        [.44,'进入大气层','飞离大气层'],
+        [.55,'穿过云层','从云海升起'],
+        [.64,'俯瞰山谷','掠过山谷'],
+        [.79,'降向观测屋','飞离观测屋'],
+        [.86,'穿过侧窗','从侧窗起飞'],
+        [notebookFocus,'进入书房','转向窗外'],
+        [1,'看向桌上的笔记','抬头离开桌面']
+      ];
+      const shot = stages.find(([end]) => arrival.approach < end);
+      if (shot) stage = shot[arrival.stop === to ? 1 : 2];
     }
     const name = i => i < entries.length ? formatPosition(i + 1) : '备份';
     const leg = name(from) + ' → ' + name(to);
@@ -1870,7 +2309,9 @@
       entries.every(entry => entry.height <= viewHeight + 1);
     root.toggleAttribute('data-space-projection', projectCopy);
     const index = entries.length ? clamp(Math.round(value), 0, entries.length - 1) : -1;
-    const atStop = !projectCopy || Math.abs(value - index) < dockingMargin;
+    const arrival = projectCopy ? arrivalAt(value) : null;
+    const atNotebook = arrival?.surface && arrival.stop === index;
+    const atStop = !projectCopy || (atNotebook ? arrival.approach >= .985 : Math.abs(value-index) < dockingMargin);
     const card = atStop && value < entries.length - .5 ? entries[index]?.card ?? null : null;
     if (index !== currentIndex || card !== currentCard) {
       currentCard?.removeAttribute('aria-current');
@@ -1897,9 +2338,18 @@
         const {card: neighbor, anchor} = entries[i];
         // Compensate for document travel, then move the transmission within its own safe area.
         const travel = clamp(distance * 3.2, -.42, .42);
-        const opacity = 1 - smooth(.022, worlds[i]?.site ? .083 : .126, Math.abs(distance));
-        neighbor.style.setProperty('--space-x', (travel * (viewWidth <= 620 ? 20 : 55)).toFixed(1) + 'px');
-        neighbor.style.setProperty('--space-y', (scroll - anchor + travel * 94).toFixed(1) + 'px');
+        const notebook = worlds[i].place === 'settlement';
+        const notebookApproach = atNotebook && i === index ? arrival.approach : 0;
+        const opacity = notebook ? smooth(notebookReveal,.993,notebookApproach) :
+          1-smooth(.022, worlds[i]?.site ? .083 : .126, Math.abs(distance));
+        neighbor.toggleAttribute('data-space-notebook',notebook);
+        if (notebook) {
+          neighbor.style.setProperty('--space-x','0px');
+          neighbor.style.setProperty('--space-y',(scroll-anchor).toFixed(1)+'px');
+        } else {
+          neighbor.style.setProperty('--space-x', (travel * (viewWidth <= 620 ? 20 : 55)).toFixed(1) + 'px');
+          neighbor.style.setProperty('--space-y', (scroll - anchor + travel * 94).toFixed(1) + 'px');
+        }
         neighbor.style.setProperty('--space-copy-alpha', opacity.toFixed(3));
         neighbor.toggleAttribute('data-space-docked', neighbor === card);
         nearby.push(neighbor);
@@ -1920,7 +2370,10 @@
     card.style.removeProperty('--space-x');
     card.style.removeProperty('--space-y');
     card.style.removeProperty('--space-copy-alpha');
+    card.style.removeProperty('--space-paper-x');
+    card.style.removeProperty('--space-paper-y');
     card.removeAttribute('data-space-docked');
+    card.removeAttribute('data-space-notebook');
   }
 
   function clearNavigation() {
@@ -1958,9 +2411,10 @@
       const start = window.scrollY;
       if (!navigation) addEventListener('wheel', interruptFlightWithWheel, {passive: false});
       const distance = Math.abs(index - scrollProgress(start));
-      const surfaceFlight = worlds[index]?.place === 'settlement' || worlds[Math.round(progress)]?.place === 'settlement';
-      const duration = clamp((surfaceFlight ? 3520 : 2580) * distance ** .78, 360, 5200);
-      navigation = {start, elapsed: 0, stamp: 0, duration};
+      const landing = worlds[index]?.place === 'settlement';
+      const departing = worlds[Math.round(progress)]?.place === 'settlement';
+      const duration = clamp((landing ? 6380 : departing ? 4320 : 2580) * distance ** .78, 360, 6950);
+      navigation = {start, elapsed: 0, stamp: 0, duration, landing};
     }
     schedule();
   }
@@ -1985,7 +2439,8 @@
     navigation.elapsed += navigation.stamp ? Math.min(112, now - navigation.stamp) : 16;
     navigation.stamp = now;
     const t = motion.matches ? 1 : clamp(navigation.elapsed / navigation.duration);
-    window.scrollTo({top: mix(navigation.start, target, t), behavior: 'instant'});
+    const travel = navigation.landing ? t+.51*t*(1-t) : t;
+    window.scrollTo({top: mix(navigation.start, target, travel), behavior: 'instant'});
     if (t === 1) clearNavigation();
     else schedule();
   }

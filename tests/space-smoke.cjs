@@ -30,10 +30,11 @@ const root = path.resolve(__dirname, '..');
       const prototype = WebGLRenderingContext.prototype;
       const draw = prototype.drawArrays, texture = prototype.createTexture, bind = prototype.bindFramebuffer;
       const locate = prototype.getUniformLocation, uniform = prototype.uniform1f, vector = prototype.uniform3fv;
-      const four = prototype.uniform4f, image = prototype.texImage2D;
+      const four = prototype.uniform4f, image = prototype.texImage2D, matrix = prototype.uniformMatrix3fv;
       const elements = prototype.drawElements, use = prototype.useProgram;
       const journeys = new WeakSet(), cameras = new WeakSet(), timers = new WeakSet(), scenery = new WeakSet();
       const trails = new WeakSet(), viewpoints = new WeakSet(), vistas = new WeakSet(), entries = new WeakSet();
+      const viewBasis = new WeakSet();
       let currentProgram;
       prototype.drawArrays = function(...args) {
         if (!testGraphics.framebuffer) testGraphics.draws++;
@@ -63,12 +64,14 @@ const root = path.resolve(__dirname, '..');
         if (name === 'trailTravel' && location) trails.add(location);
         if (name === 'siteEye' && location) viewpoints.add(location);
         if (name === 'entry' && location) entries.add(location);
+        if (name === 'viewBasis' && location) viewBasis.add(location);
         if (name === 'roomMap' && location) vistas.add(program);
         return location;
       };
       prototype.uniform1f = function(location, value) {
         if (journeys.has(location)) {
           testGraphics.journey = value;
+          testGraphics.vistaTriangles = 0;
           if (value > .15 && value < .86) testGraphics.cruiseFrames++;
         }
         if (timers.has(location)) testGraphics.ambience = value;
@@ -86,6 +89,10 @@ const root = path.resolve(__dirname, '..');
       prototype.uniform4f = function(location, x, y, z, w) {
         if (entries.has(location)) testGraphics.air = [testGraphics.journey,x,z];
         return four.call(this,location,x,y,z,w);
+      };
+      prototype.uniformMatrix3fv = function(location, transpose, value) {
+        if (viewBasis.has(location)) testGraphics.gaze = value[7];
+        return matrix.call(this,location,transpose,value);
       };
     });
     const url = `http://127.0.0.1:${server.address().port}`;
@@ -245,26 +252,45 @@ const root = path.resolve(__dirname, '..');
       assert.ok(await page.locator(`[data-course-id=${id}] .space-transmission .link`).isVisible());
     }
     await assertRoom(1,'old-2','station');
-    await seek(1.53);
-    await page.waitForFunction(() => testGraphics.journey > 1.51 && testGraphics.journey < 1.55);
-    assert.equal(await page.locator('#space-flight-stage').textContent(), '沿行星弧面下降');
-    assert.ok(await page.evaluate(() => testGraphics.eye[1] > 21), 'the surface approach comes in from high altitude');
-    await seek(1.70);
-    await page.waitForFunction(() => Math.abs(testGraphics.air[0] - 1.70) < .003);
-    assert.ok(await page.evaluate(() => testGraphics.air[2] > 7.5), 'the approach is initially above the atmospheric shell');
-    await seek(1.81);
-    await page.waitForFunction(() => Math.abs(testGraphics.air[0] - 1.81) < .003);
+    const airAt = async phase => {
+      await seek(phase);
+      await page.waitForFunction(value => Math.abs(testGraphics.air[0] - value) < .002,phase);
+    };
+    await airAt(1.556);
+    assert.equal(await page.locator('#space-flight-stage').textContent(), '进入大气层');
+    assert.ok(await page.evaluate(() => testGraphics.air[2] > 9.4), 'the approach is initially above the atmospheric shell');
+    await airAt(1.642);
     const betweenDecks = await page.evaluate(() => testGraphics.air[2]);
-    assert.ok(betweenDecks < 5.8 && betweenDecks > 2.9, 'the camera crosses the upper cloud deck in three-dimensional space');
-    assert.equal(await page.locator('#space-flight-stage').textContent(), '穿越云层');
-    await seek(1.89);
-    await page.waitForFunction(() => Math.abs(testGraphics.air[0] - 1.89) < .003);
-    assert.ok(await page.evaluate(() => testGraphics.air[2] < 2.9 && testGraphics.air[2] > 0), 'the viewport reaches the valley below the lower deck');
-    await seek(1.81);
-    await page.waitForFunction(() => Math.abs(testGraphics.air[0] - 1.81) < .003);
+    assert.ok(betweenDecks < 7.0 && betweenDecks > 4.6, 'the camera crosses the upper cloud deck in three-dimensional space');
+    assert.equal(await page.locator('#space-flight-stage').textContent(), '穿过云层');
+    await airAt(1.73);
+    assert.ok(await page.evaluate(() => testGraphics.air[2] < 4.6 && testGraphics.air[2] > 0), 'the viewport reaches the valley below the lower deck');
+    assert.equal(await page.locator('#space-flight-stage').textContent(), '俯瞰山谷');
+    await airAt(1.642);
     assert.ok(Math.abs((await page.evaluate(() => testGraphics.air[2])) - betweenDecks) < .16,
       'the same atmosphere can be retraced in reverse');
-    await assertRoom(2,'old-3','settlement');
+    const note = page.locator('[data-course-id=old-3] .space-transmission');
+    for (const [position,stage] of [[1.82,'降向观测屋'],[1.898,'穿过侧窗'],[1.945,'进入书房']]) {
+      await seek(position);
+      await page.waitForFunction(value => Math.abs(testGraphics.journey-value) < .003,position);
+      assert.equal(await page.locator('#space-flight-stage').textContent(),stage);
+      assert.equal(await note.evaluate(surface=>getComputedStyle(surface).opacity),'0');
+      const triangles = stage === '进入书房' ? 1500 : 15000;
+      assert.ok(await page.evaluate(count => testGraphics.scenery > count && !testGraphics.vistaTriangles,triangles),
+        'the town, window and room are parts of the same modeled site');
+    }
+    const roomGaze = await page.evaluate(() => testGraphics.gaze);
+    await seek(2);
+    await waitAt(2);
+    assert.equal(await page.getAttribute('html','data-space-room'),'settlement');
+    assert.equal(await page.locator('#courses [aria-current=true]').getAttribute('data-course-id'),'old-3');
+    assert.ok(await page.evaluate(before => testGraphics.gaze < before-.24 && !testGraphics.vistaTriangles,roomGaze),
+      'the camera lowers its gaze to the physical notebook without drawing a backdrop');
+    assert.ok(await note.locator('.link').evaluate(link=>{
+      const rect=link.getBoundingClientRect();
+      return getComputedStyle(link.closest('.space-transmission')).opacity==='1' &&
+        link.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+    }), 'the notebook contains the usable course link');
     await seek(2.46);
     await page.waitForFunction(() => testGraphics.journey > 2.44 && testGraphics.journey < 2.48);
     assert.equal(await page.locator('#space-flight-stage').textContent(), '穿行碎石峡');

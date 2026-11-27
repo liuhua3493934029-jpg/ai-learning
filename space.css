@@ -42,7 +42,9 @@ html[data-theme=space] .space-sky::after{
   background:radial-gradient(ellipse at 4% 56%,#090c24e8 0,#0c0d288d 26%,transparent 62%),
     linear-gradient(0deg,#070921d1 0,transparent 23%),
     linear-gradient(180deg,#090b24ba 0,transparent 21%);
+  transition:opacity .26s ease;
 }
+html[data-theme=space][data-space-descent] .space-sky::after{opacity:.25}
 
 /* The instrument labels sit over the sky. The document underneath is the flight path. */
 html[data-theme=space] .site-header{
@@ -354,6 +356,53 @@ html[data-theme=space] .page-footer{display:none}
   html[data-theme=space] .card .meta{margin-top:10px}
   html[data-theme=space] .card .description{margin-top:7px}
 }
+@media(max-height:740px) and (max-width:620px){
+  html[data-theme=space] .card{padding:clamp(115px,29svh,214px) 0 calc(104px + env(safe-area-inset-bottom,0px))}
+}
+
+/* The WebGL pages carry real HTML ink so course actions stay readable and usable. */
+html[data-theme=space] .card[data-space-notebook]{position:relative}
+html[data-theme=space] .card[data-space-notebook] .space-transmission{
+  position:absolute;top:27svh;left:calc(11.4vw - var(--space-inset));width:34.8vw;margin:0;
+  transform:translate3d(var(--space-paper-x,0px),calc(var(--space-y,0px) + var(--space-paper-y,0px)),0);
+  --ink:#332537;--muted:#55414b;--space-ink:#63434c;--space-contrast:none;
+  color:var(--ink);text-shadow:none;
+}
+html[data-theme=space] .card[data-space-notebook] .space-transmission::before{display:none}
+html[data-theme=space] .card[data-space-notebook] .space-site-name{
+  font-size:10px;letter-spacing:.16em;margin:0 0 12px;
+}
+html[data-theme=space] .card[data-space-notebook] .card-top{margin-bottom:10px;gap:5px 9px}
+html[data-theme=space] .card[data-space-notebook] h3{
+  font-size:clamp(26px,min(3.7vw,5.7svh),55px);color:var(--ink);line-height:1.04;
+  word-break:normal;text-wrap:balance;
+}
+html[data-theme=space] .card[data-space-notebook] :is(.step,.meta,.note,.description,.platform,.badge,.link,.toggle){
+  color:var(--ink);
+}
+html[data-theme=space] .card[data-space-notebook] .platform{border-color:#63434c64}
+html[data-theme=space] .card[data-space-notebook] .meta{margin-top:12px}
+html[data-theme=space] .card[data-space-notebook] .description{margin-top:8px}
+html[data-theme=space] .card[data-space-notebook] .note{margin:7px 0 9px}
+html[data-theme=space] .card[data-space-notebook] .note svg{color:var(--space-ink)}
+html[data-theme=space] .card[data-space-notebook] .card-actions{border-color:#63434c58;gap:0 18px;padding-top:0}
+html[data-theme=space] .card[data-space-notebook] .link svg{border-color:#63434c7d;background:#9f5a5314;box-shadow:none}
+html[data-theme=space] .card[data-space-notebook] :is(.link,.toggle):hover{color:#793650}
+html[data-theme=space] .card[data-space-notebook] :focus-visible{outline-color:#793650}
+
+@media(max-aspect-ratio:19/20){
+  html[data-theme=space] .card[data-space-notebook] .space-transmission{
+    left:calc(10vw - var(--space-inset));top:29svh;width:77vw;
+  }
+  html[data-theme=space] .card[data-space-notebook] h3{font-size:clamp(26px,min(9.2vw,5svh),49px)}
+}
+@media(max-height:700px) and (max-width:860px){
+  html[data-theme=space] .card[data-space-notebook] .space-transmission{top:26svh}
+  html[data-theme=space] .card[data-space-notebook] h3{font-size:clamp(24px,min(8.3vw,4.4svh),38px)}
+  html[data-theme=space] .card[data-space-notebook] :is(.space-site-name,.card-top){margin-bottom:6px}
+  html[data-theme=space] .card[data-space-notebook] :is(.meta,.description){margin-top:6px}
+}
 @media(prefers-reduced-motion:reduce){
   html[data-theme=space][data-space-projection] .card > *{transform:none;opacity:1}
+  html[data-theme=space] .space-sky::after{transition:none}
 }
