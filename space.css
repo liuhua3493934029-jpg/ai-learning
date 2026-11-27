@@ -37,30 +37,6 @@ html[data-theme=space] .space-canvas{
   display:block;position:absolute;inset:0;width:100%;height:100%;opacity:0;
 }
 html[data-theme=space][data-space-ready=true] .space-canvas{opacity:1}
-.space-room:not([hidden]){
-  position:absolute;inset:0;overflow:hidden;isolation:isolate;pointer-events:none;
-  background:#0b1529;
-}
-.space-room img{
-  width:100%;height:100%;object-fit:cover;object-position:54% 51%;display:block;
-  transform:translate3d(var(--room-x,0),var(--room-y,0),0) scale(var(--room-scale,1.035));
-  filter:hue-rotate(var(--room-tone,0deg));
-}
-.space-room::after{
-  content:'';position:absolute;inset:0;
-  background:linear-gradient(90deg,#060e207b,transparent 62%),
-    linear-gradient(0deg,#040b19a6,transparent 51%);
-}
-html[data-space-room=settlement] .space-room img{object-position:59% 50%}
-.space-room:is([data-room-type=garden],[data-room-type=laboratory],[data-room-type=highland]) img{object-position:64% 50%}
-html[data-space-room=settlement] .space-room::after{
-  background:linear-gradient(90deg,#141019aa,transparent 64%),
-    linear-gradient(0deg,#100c16a6,transparent 46%);
-}
-html[data-space-room=cabin] .space-room::after{
-  background:linear-gradient(90deg,#080f217a,transparent 56%),
-    linear-gradient(0deg,#050c1aac,transparent 48%);
-}
 html[data-theme=space] .space-sky::after{
   content:'';position:absolute;inset:0;
   background:radial-gradient(ellipse at 4% 56%,#090c24e8 0,#0c0d288d 26%,transparent 62%),
@@ -343,9 +319,6 @@ html[data-theme=space] .page-footer{display:none}
   html[data-theme=space] .space-sky::after{
     background:radial-gradient(ellipse at 24% 76%,#080a24f4,#0b0d28a3 38%,transparent 67%),
       linear-gradient(0deg,#090c28e0,transparent 25%),linear-gradient(180deg,#090b27c9,transparent 17%);
-  }
-  .space-room::after,html[data-space-room=settlement] .space-room::after,html[data-space-room=cabin] .space-room::after{
-    background:linear-gradient(0deg,#070b18b8,transparent 60%),linear-gradient(180deg,#080c1d8a,transparent 19%);
   }
   html[data-theme=space] .progress-card{top:20px;right:calc(var(--space-inset) + 91px);gap:2px;width:34px}
   html[data-theme=space] .progress-top{display:none}
