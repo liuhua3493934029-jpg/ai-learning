@@ -33,12 +33,14 @@
   let entries = [], worlds = [], styledCards = [], currentCard = null, currentIndex = -1, requestedIndex = null;
   let navigation = null;
   let viewWidth = innerWidth, viewHeight = innerHeight, closingAnchor = 1, layoutDirty = true;
+  let viewDpr = globalThis.devicePixelRatio || 1;
   let progress = -1, frame = 0, graphicsFrame = 0, projectCopy = false;
   let flightDirection = 1;
   let gl, graphics;
   let contextLost = false, renderDirty = true, lastDraw = 0;
-  let quality = 1, flightQuality = 1, drawingFlight = false, steadyFrames = 0;
-  let profileFrame = 0, detailTimer = 0, profiled = false;
+  const flightScales = [1,.86,.74,.64,.55,.46,.38,.33];
+  let quality = 1, flightTier = 1, drawingFlight = false, detailTimer = 0;
+  let frameCost = 0, slowFrames = 0, steadyFrames = 0;
   let cameraProgress = -1, thrust = 0, ambience = 0, ambientTimer = 0, insideRoom = false;
   let pointerX = 0, pointerY = 0, lookX = 0, lookY = 0;
 
@@ -166,7 +168,20 @@
     uniform sampler2D nebulaMap;
     uniform vec3 cameraPosition, veilCenter, veilTint, skyMist;
     uniform float journey, cruise, ambience, daylight, storySky;
+    vec3 daySky() {
+      vec3 line=normalize(direction);
+      float horizon=line.y*.902-line.z*.426;
+      float afterglow=exp(-abs(horizon+.045)*5.3);
+      float sun=max(0.,dot(line,normalize(vec3(-.62,.31,.71))));
+      vec3 zenith=mix(mix(vec3(.28,.43,.70),skyMist,.32),vec3(.28,.51,.79),storySky);
+      vec3 horizonColor=mix(vec3(.81,.70,.78),vec3(.80,.84,.94),storySky);
+      return mix(zenith,horizonColor,afterglow*.86)+vec3(.16,.071,.040)*pow(sun,15.);
+    }
     void main() {
+      if (daylight >= .999) {
+        gl_FragColor=vec4(daySky(),1.);
+        return;
+      }
       vec2 drift=vec2(sin(ambience*.16),cos(ambience*.13)-1.)*.0045;
       vec3 ray=direction+vec3(drift-cameraPosition.xy*.00021,0.);
       vec2 uv=ray.xy/dot(abs(ray),vec3(1.));
@@ -180,20 +195,9 @@
         vec3 miss=offset-localRay*max(0.,depth);
         float bank=exp(-dot(miss,miss)*.013)*smoothstep(-4.,9.,depth);
         float folds=smoothstep(.09,.58,texture2D(nebulaMap,uv*.72+vec2(.68,.43)).b);
-        color+=cruise*(vec3(.032,.018,.061)*smoothstep(.19,.58,color.b)+veilTint*bank*(.08+.43*folds));
+        color+=cruise*(vec3(.020,.013,.043)*smoothstep(.19,.58,color.b)+veilTint*bank*(.048+.36*folds));
       }
-      if (daylight > .001) {
-        vec3 line=normalize(direction);
-        float horizon=line.y*.902-line.z*.426;
-        float afterglow=exp(-abs(horizon+.045)*4.6);
-        float sun=max(0.,dot(line,normalize(vec3(-.62,.31,.71))));
-        vec3 zenith=mix(vec3(.28,.43,.70),skyMist,.32);
-        zenith=mix(zenith,vec3(.32,.56,.85),storySky);
-        vec3 horizonColor=mix(vec3(.81,.70,.78),vec3(.89,.89,.98),storySky);
-        vec3 afternoon=mix(zenith,horizonColor,afterglow*.92);
-        afternoon+=vec3(.32,.12,.08)*pow(sun,13.);
-        color=mix(color,afternoon,daylight);
-      }
+      if (daylight > .001) color=mix(color,daySky(),daylight);
       gl_FragColor=vec4(color,1.);
     }`;
 
@@ -215,6 +219,7 @@
   const vistaFragment = `
     precision highp float;
     uniform sampler2D roomMap;
+    uniform vec4 roomTexels;
     uniform vec3 siteEye, aperture;
     uniform float vistaOpacity;
     varying vec2 artUv, edges;
@@ -229,7 +234,8 @@
       }
       float extent=max(abs(edges.x),abs(edges.y));
       float frame=1.-smoothstep(1.41,1.83,extent);
-      gl_FragColor=vec4(texture2D(roomMap,artUv).rgb,frame*vistaOpacity);
+      vec2 uv=clamp(artUv,0.,1.)*roomTexels.xy+roomTexels.zw;
+      gl_FragColor=vec4(texture2D(roomMap,uv).rgb,frame*vistaOpacity);
     }`;
 
   // Trace through a compact bank of rounded, overlapping puffs. The brief
@@ -266,13 +272,14 @@
         float optical=(far-near)*(.48+.79*body);
         vec3 normal=normalize((origin+line*near)/stretch+vec3(.0,.0001,0.));
         float lit=smoothstep(-.48,.84,dot(normal,sun));
-        vec3 color=mix(vec3(.76,.83,.95),vec3(1.,.99,.966),lit);
+        vec3 color=mix(vec3(.75,.82,.96),vec3(1.,.985,.945),lit);
         float inside=1.-smoothstep(.02,.82,length(origin)/puff.w);
         color=mix(color,vec3(.987,.992,1.),inside);
         float lightWeight=(1.-exp(-optical))*exp(-near*.18);
         tint+=color*lightWeight;
         totalLight+=lightWeight;
         totalDepth+=optical;
+        if (totalDepth>10.) break;
       }
       float cover=1.-exp(-totalDepth*(1.+entry.y*.065));
       if (cover < .002) discard;
@@ -302,19 +309,12 @@
 
   const sceneryFragment = `
     precision highp float;
-    uniform sampler2D noiseMap;
+    uniform sampler2D meadowMap;
     uniform float presence, ambience;
     uniform vec4 placeLight;
     varying vec3 face, surface, ray;
     varying vec4 pigment;
     varying float installation;
-    float relief(vec3 p) {
-      vec3 i=floor(p), f=fract(p);
-      f=f*f*(3.-2.*f);
-      vec2 lattice=i.xy+vec2(37.,17.)*i.z+f.xy+.5;
-      return mix(texture2D(noiseMap,lattice/256.).r,
-        texture2D(noiseMap,(lattice+vec2(37.,17.))/256.).r,f.z);
-    }
     void main() {
       float visibility=mix(presence,1.,installation);
       if (visibility < .008) discard;
@@ -326,58 +326,61 @@
       float grazing=pow(1.-facing,4.);
       float glint=max(0.,dot(n,normalize(light+view)));
       float kind=pigment.w;
+      vec2 grainUv=vec2(surface.x+surface.y*.76,surface.z-surface.y*.31);
       vec3 bounce=mix(vec3(.24,.36,.63),vec3(.64,.65,.79),.5+.5*n.y);
       vec3 color=pigment.rgb*(.50*bounce+.92*diffuse);
       if (kind > 24.5) {
-        float softLight=smoothstep(-.32,.88,dot(n,normalize(vec3(-.41,.84,-.37))));
-        color=mix(vec3(.79,.85,.96),vec3(1.,.992,.965),softLight)*pigment.rgb;
+        float softLight=smoothstep(-.43,.90,dot(n,vec3(-.41,.84,-.37)));
+        color=mix(vec3(.69,.78,.93),vec3(1.,.985,.948),softLight)*pigment.rgb;
       } else if (kind > 19.5) {
-        float glaze=relief(surface*11.);
+        float glaze=texture2D(meadowMap,grainUv*1.37).r;
         color=pigment.rgb*(.79+.13*diffuse+.12*glaze)+vec3(.075,.12,.20)*(grazing*.18+pow(glint,26.)*.28);
       } else if (kind > 18.5) {
-        float fiber=relief(surface*223.);
+        float fiber=texture2D(meadowMap,grainUv*13.).r;
         color=pigment.rgb*(.93+.09*diffuse+.018*fiber);
       } else if (kind > 17.5) {
-        float patina=relief(surface*vec3(9.2,59.,27.));
+        float patina=texture2D(meadowMap,grainUv*1.67).b;
         color=pigment.rgb*(.77+.26*diffuse+.074*patina)+bounce*.09*grazing;
         color+=vec3(.51,.38,.31)*pow(glint,28.)*.10;
-        color=mix(color,vec3(.79,.71,.83),smoothstep(6.,27.,length(ray))*.66);
+        color=mix(color,vec3(.69,.66,.79),smoothstep(9.,31.,length(ray))*.29);
       } else if (kind > 16.5) {
-        float wave=relief(surface*vec3(14.,3.,47.)+vec3(.28,0.,.39)*ambience);
+        float wave=texture2D(meadowMap,grainUv*vec2(.32,1.72)+vec2(.023,.061)*ambience).g;
         float ripples=smoothstep(.44,.76,wave)*.44;
         color=mix(pigment.rgb,vec3(.69,.73,.92),grazing*.63+ripples*.39);
         color+=vec3(.98,.78,.76)*(pow(glint,8.)*.25+ripples*.16);
       } else if (kind > 15.5) {
-        float strata=relief(surface*vec3(1.7,3.9,2.7));
-        float grass=relief(surface*26.);
-        color=pigment.rgb*(.73+.30*diffuse+.15*strata+.07*grass);
+        vec2 grain=texture2D(meadowMap,grainUv*.78).rb;
+        float strata=grain.y;
+        color=pigment.rgb*(.73+.30*diffuse+.14*strata+.13*grain.x);
         color+=vec3(.20,.10,.23)*smoothstep(.54,.74,strata)*.24;
-        color=mix(color,vec3(.73,.68,.82),smoothstep(5.5,28.,length(ray))*.79);
+        color=mix(color,vec3(.68,.66,.81),smoothstep(9.,36.,length(ray))*.36);
       } else if (kind > 6.5) {
-        float grain=relief(surface*.82);
+        float grain=texture2D(meadowMap,grainUv*.41).b;
         color=pigment.rgb*(.55+.52*diffuse+.22*grain)+bounce*.14;
         color+=vec3(.34,.48,.67)*(grazing*.22+pow(glint,21.)*.28);
       } else if (kind > 5.5) {
         color=pigment.rgb*(.58+.38*diffuse+.47*grazing)+bounce*.18;
       } else if (kind < .5) {
-        float strata=relief(surface*1.8);
-        float powder=relief(surface*6.9);
+        vec3 grain=texture2D(meadowMap,grainUv*.38).rgb;
+        float strata=grain.b;
+        float powder=grain.r;
         float shadow=smoothstep(.20,.58,strata);
-        float seam=pow(1.-abs(2.*relief(surface*vec3(1.15,2.4,.87))-1.),7.);
+        float seam=pow(1.-abs(2.*grain.g-1.),7.);
         color*=mix(vec3(.58,.59,.72),vec3(1.10,1.06,1.04),shadow)*(.83+.31*powder);
         color+=pigment.rgb*vec3(.39,.24,.20)*seam*diffuse;
         color+=vec3(.28,.24,.48)*grazing*(.23+diffuse*.41)+pow(glint,28.)*.041;
       } else if (kind > 3.5 && kind < 4.5) {
-        float strata=relief(surface*vec3(2.2,.64,1.36));
-        float frost=relief(surface*7.5);
+        vec2 grain=texture2D(meadowMap,grainUv*vec2(.41,.53)).rb;
+        float strata=grain.y;
+        float frost=grain.x;
         float vein=smoothstep(.52,.75,strata)*(.40+frost*.60);
         color*=.76+.46*frost;
         color+=mix(vec3(.065,.23,.33),vec3(.32,.33,.58),strata)*(grazing*.71+vein*.56);
         color+=vec3(.49,.72,.83)*pow(glint,38.)*.72;
       } else if (kind < 1.5) {
-        float brushed=relief(surface*vec3(8.5,2.2,13.));
+        float brushed=texture2D(meadowMap,grainUv*vec2(.31,2.2)).r;
         color*=.92+.16*brushed;
-        color+=bounce*(.08+.26*grazing)+pow(glint,52.)*.66+pow(glint,9.)*vec3(.13,.113,.10);
+        color+=bounce*(.091+.27*grazing)+pow(glint,62.)*.48+pow(glint,11.)*vec3(.14,.119,.10);
       } else if (kind < 2.5) {
         color=pigment.rgb*(1.25+.22*grazing+.105*sin(ambience*.8+surface.z*.32));
       } else if (kind < 3.5) {
@@ -389,7 +392,7 @@
         color+=pigment.rgb*vec3(.30,.15,.062)*falloff*placeLight.w;
       }
       float distanceHaze=smoothstep(38.,93.,length(ray));
-      color=mix(color,vec3(.19,.19,.38),distanceHaze*.30);
+      color=mix(color,vec3(.19,.19,.38),distanceHaze*.18);
       float opacity=kind > 20.5 && kind < 21.5 ? .59+grazing*.21 : 1.;
       gl_FragColor=vec4(color,opacity*visibility*(1.-distanceHaze*.88));
     }`;
@@ -403,27 +406,32 @@
     varying vec3 color, lighting;
     varying float shadow;
     ${projection}
+    mat2 hinge(float angle) { return mat2(cos(angle),sin(angle),-sin(angle),cos(angle)); }
     void main() {
       vec3 point=position, face=normal;
       float limb=paint.w;
       shadow=step(limb,-.5);
       if (limb > .5) {
-        bool arm=limb > 2.5;
-        float hinge=arm ? .743 : .43;
+        bool arm=limb > 2.5 && limb < 4.5;
+        float pivot=arm ? .754 : .455;
         float side=mod(limb,2.)*2.-1.;
-        float swing=sin(stride)*side*(arm ? -.41 : .49);
-        mat2 stepTurn=mat2(cos(swing),sin(swing),-sin(swing),cos(swing));
-        point.yz=stepTurn*(point.yz-vec2(hinge,0.))+vec2(hinge,0.);
+        if (limb > 4.5) {
+          mat2 knee=hinge(.47*max(0.,cos(stride)*side));
+          point.yz=knee*(point.yz-vec2(.257,0.))+vec2(.257,0.);
+          face.yz=knee*face.yz;
+        }
+        float swing=sin(stride)*side*(arm ? -.37 : .42);
+        mat2 stepTurn=hinge(swing);
+        point.yz=stepTurn*(point.yz-vec2(pivot,0.))+vec2(pivot,0.);
         face.yz=stepTurn*face.yz;
       }
-      point.y+=abs(sin(stride))*.026*(1.-shadow);
+      point.y+=(.010+.015*(1.-cos(stride*2.)))*(1.-shadow);
       gl_Position=project(viewPoint(walkerOrigin+walkerBasis*point-cameraPosition));
       lighting=normalize(walkerBasis*face);
       color=paint.rgb;
     }`;
 
-  // The town uses modeled trim and tile courses. Lighting those details per
-  // vertex keeps the ground sharp without a full-screen texture cost.
+  // Light the modeled detail at the vertices. Only near surfaces sample grain.
   const villageVertex = `
     attribute vec3 position, normal;
     attribute vec4 paint;
@@ -431,7 +439,8 @@
     uniform float ambience;
     uniform vec4 placeLight;
     varying vec3 color;
-    varying float wave;
+    varying vec4 material;
+    varying vec2 detail;
     ${projection}
     void main() {
       vec3 spot=position;
@@ -441,37 +450,59 @@
       float shade=dot(normal,vec3(-.41,.70,-.58));
       float diffuse=max(0.,shade);
       float distance=length(ray);
-      color=paint.rgb*(.78+.29*diffuse)+vec3(.045,.047,.065);
+      color=paint.rgb*mix(vec3(.71,.72,.80),vec3(1.09,1.03,.93),diffuse)+vec3(.028,.031,.045);
       if (kind > 24.5) {
-        float sun=smoothstep(-.32,.88,dot(normal,vec3(-.41,.84,-.37)));
-        color=paint.rgb*mix(vec3(.79,.85,.96),vec3(1.,.992,.965),sun);
+        float sun=smoothstep(-.48,.90,dot(normal,vec3(-.41,.84,-.37)));
+        float base=smoothstep(-.93,.20,normal.y);
+        color=paint.rgb*mix(vec3(.66,.75,.91),vec3(.997,.985,.948),sun)*(.92+.08*base);
       } else if (kind > 23.5) {
-        color=paint.rgb*(.89+.21*diffuse);
-        color=mix(color,vec3(.76,.76,.89),smoothstep(9.,33.,distance)*.36);
+        color=paint.rgb*mix(vec3(.71,.78,.86),vec3(1.07,1.025,.96),diffuse);
+        color=mix(color,vec3(.61,.63,.80),smoothstep(12.,44.,distance)*.25);
       } else if (kind > 22.5) {
-        color=mix(color,vec3(.82,.78,.93),smoothstep(10.,31.,distance)*.25);
+        color=mix(color,vec3(.73,.70,.83),smoothstep(13.,39.,distance)*.14);
       } else if (kind > 18.5) {
-        color=paint.rgb*(.935+.088*diffuse);
+        color=paint.rgb*(.96+.072*diffuse);
+      } else if (kind < 0.) {
+        color=paint.rgb;
       } else if (kind < 2.5) {
-        color=paint.rgb*(1.17+.077*sin(ambience*.80+spot.z*.32));
+        color=paint.rgb*(1.09+.053*sin(ambience*.80+spot.z*.32));
       }
       if (kind > 17.5 && kind < 23.5) {
         vec3 lamp=placeLight.xyz-spot;
         color+=paint.rgb*vec3(.19,.096,.044)*exp(-dot(lamp,lamp)*2.9)*placeLight.w;
       }
-      wave=kind==17. ? spot.z+spot.x*.32 : -4000.;
+      material=vec4(spot,kind);
+      detail=vec2(1.-smoothstep(8.,33.,distance),abs(normal.y));
       gl_Position=project(viewPoint(ray));
     }`;
 
   const villageFragment = `
     precision highp float;
     uniform float presence, ambience;
+    uniform sampler2D meadowMap;
     varying vec3 color;
-    varying float wave;
+    varying vec4 material;
+    varying vec2 detail;
     void main() {
-      float fleck=0.;
-      if (wave > -3999.) fleck=pow(.5+.5*sin(wave*49.+ambience*.65),6.)*.065;
-      gl_FragColor=vec4(color+vec3(fleck*.63,fleck*.9,fleck),presence);
+      float kind=material.w;
+      if (kind < 0.) {
+        gl_FragColor=vec4(color,presence*clamp(-1.-kind,0.,.32));
+        return;
+      }
+      vec3 lit=color;
+      if (detail.x > .01) {
+        vec2 xy=material.xz+material.y*vec2(.29,-.65)*(1.-detail.y);
+        if (kind == 17.) {
+          vec2 current=xy*vec2(.35,2.6)+vec2(ambience*.023,-ambience*.051);
+          float ripple=smoothstep(.43,.71,texture2D(meadowMap,current).g);
+          lit+=vec3(.062,.12,.13)*ripple*detail.x;
+        } else if (kind >= 18. && kind < 24.5) {
+          vec3 grain=texture2D(meadowMap,xy*(kind==19. ? 6.2 : 1.9)).rgb-.5;
+          float amount=kind==24. ? .24 : kind==19. ? .043 : .13;
+          lit*=1.+dot(grain,vec3(.43,.21,.55))*detail.x*amount;
+        }
+      }
+      gl_FragColor=vec4(lit,presence);
     }`;
 
   const walkerFragment = `
@@ -557,7 +588,7 @@
       float along=clamp(dot(uv,tail.xy)/max(dot(tail.xy,tail.xy),.0001),0.,1.);
       vec2 p=abs(uv-tail.xy*along)*tail.z;
       float r=dot(p,p);
-      float glow=exp(-r*5.5)*.21;
+      float glow=exp(-r*6.5)*.14;
       float core=exp(-r*19.);
       float flare=exp(-min(p.x,p.y)*43.-sqrt(r)*5.2)*.38;
       gl_FragColor=vec4(ink.rgb,(glow+core+flare)*ink.w*(1.-smoothstep(.55,1.,r))*(1.-along*.84));
@@ -602,8 +633,8 @@
       vec4 geo = texture2D(geologyMap, loc);
       float kind = style.x, terrain = map.r, cloud = 0., specWeight = .0;
       vec3 material;
-      vec2 bump = map.r-vec2(texture2D(surfaceMap,loc+vec2(.002,0.)).r,
-                            texture2D(surfaceMap,loc+vec2(0.,.002)).r);
+      vec2 bump = map.r-vec2(texture2D(surfaceMap,loc+vec2(.0018,0.)).r,
+                            texture2D(surfaceMap,loc+vec2(0.,.0018)).r);
       float latitude = abs(local.y);
       if (kind < .5) {
         float land = smoothstep(.478,.534,terrain);
@@ -614,8 +645,8 @@
         material = mix(mix(water,ground*(.62+map.g*.57),land),vec3(.69,.80,.90),snow);
         cloud = texture2D(surfaceMap,loc+vec2(.025+local.y*.019,-.013)).b;
         float cloudShadow = texture2D(surfaceMap,loc+vec2(.028+local.y*.019,-.007)).b;
-        material *= 1.-cloudShadow*.26;
-        material = mix(material,mix(vec3(.52,.68,.91),vec3(.99,.98,.97),smoothstep(.18,.79,cloud)),cloud*.83);
+        material *= 1.-cloudShadow*.32;
+        material = mix(material,mix(vec3(.43,.59,.83),vec3(.99,.98,.97),smoothstep(.22,.76,cloud)),cloud*.79);
         specWeight = (1.-land)*(1.-cloud)*.47;
       } else if (kind < 1.5) {
         float deposits = smoothstep(.34,.69,terrain*.73+map.g*.23);
@@ -656,7 +687,7 @@
       float reflection = max(dot(reflect(-light,normal),-ray),0.);
       float gloss = pow(reflection,48.)+.21*pow(reflection,12.);
       col += vec3(.77,.91,1.)*gloss*specWeight;
-      col += atmosphere(kind)*pow(1.-facing,3.4)*(.058+.37*terminator)*(kind < .5 ? 1. : .77);
+      col += atmosphere(kind)*pow(1.-facing,4.1)*(.042+.31*terminator)*(kind < .5 ? 1. : .77);
       if (kind > 2.5) {
         vec3 plane = ringPlane(style.w), hitPoint = n*radius;
         float distanceToRing = -dot(plane,hitPoint)/dot(plane,light);
@@ -677,7 +708,7 @@
         float height=length(center-ray*depth)/body.w-1.;
         if (height < 0.) discard;
         float sunlit=smoothstep(-.55,.82,dot(normalize(ray*depth-center),sun(style.w)));
-        float air=(exp(-height*68.)*.44+exp(-height*19.)*.14)*(.15+sunlit*.88);
+        float air=(exp(-height*83.)*.43+exp(-height*26.)*.073)*(.14+sunlit*.86);
         gl_FragColor=vec4(atmosphere(style.x)*air*style.z,1.);
         return;
       }
@@ -692,7 +723,7 @@
         return;
       }
       vec3 normal=normalize(surface);
-      float coverage=style.z*smoothstep(-.006,.071,dot(normal,-ray));
+      float coverage=style.z*smoothstep(-.004,.041,dot(normal,-ray));
       if (style.x < -.5) {
         vec4 rock=texture2D(surfaceMap,mapUv);
         float crater=texture2D(geologyMap,mapUv).r;
@@ -770,7 +801,7 @@
   }
 
   function ringGeometry() {
-    const vertices = [], indices = [], segments = 108;
+    const vertices = [], indices = [], segments = 160;
     for (let i = 0; i <= segments; i++) {
       const angle = i / segments * Math.PI * 2;
       const x = Math.cos(angle), z = Math.sin(angle);
@@ -842,7 +873,7 @@
   function asteroid(scene, center, radius, random, icy = false, tint) {
     const frame = modelFrame(center, random() * 6.3, random() * 2 - 1, radius);
     const phase = random() * 7;
-    const rows = radius > 2 ? 19 : 8, columns = radius > 2 ? 30 : 14;
+    const rows = radius > 2 ? 24 : 8, columns = radius > 2 ? 36 : 14;
     const points = [], normals = [], triangles = [], shades = [];
     for (let i = 0; i <= rows; i++) {
       const elevation = (i / rows - .5) * Math.PI;
@@ -851,8 +882,9 @@
         const x = Math.cos(elevation) * Math.cos(angle), y = Math.sin(elevation), z = Math.cos(elevation) * Math.sin(angle);
         const basin = (x + .44) ** 2 + (y - .32) ** 2 + (z + .84) ** 2;
         const crater = -.21 * Math.exp(-basin * 10) + .12 * Math.exp(-((basin - .20) ** 2) * 76);
+        const ridge = radius > 2 ? .019*Math.sin((x-z)*19+y*7+phase)*Math.sin(y*24+x*15+phase) : 0;
         const bump = 1 + .16 * Math.sin(x * 4.5 + z * 2 + phase) * Math.cos(y * 5.7 + z * 3 + phase) +
-          .062 * Math.cos(x * 13.5 - y * 8.4 + phase) + crater;
+          .062 * Math.cos(x * 13.5 - y * 8.4 + phase) + ridge + crater;
         points.push(frame([x * bump * (icy ? .84 : 1.16), y * bump * (icy ? 1.30 : .84), z * bump * .86]));
         normals.push([0,0,0]);
         shades.push(.92 + Math.sin(x * 4.5 - y * 2 + phase) * .075 + .042 * Math.cos(z * 10 + y * 12));
@@ -889,7 +921,7 @@
     const profile = [[-.54,-depth*.59],[-.74,-depth*.27],[-.74,depth*.31],[-.47,depth*.63],
       [.02,depth*.50],[.09,-depth*.38],[-.19,-depth*.63]];
     const point = (angle, [offset,z]) => [(radius + offset)*Math.cos(angle),(radius + offset)*Math.sin(angle),z];
-    const segments = 64;
+    const segments = 80;
     for (let i=0; i<segments; i++) {
       const a = i * Math.PI * 2 / segments, b = (i+1) * Math.PI * 2 / segments;
       for (let side=0; side<profile.length; side++) {
@@ -902,12 +934,16 @@
         point(b-.008,[edge+.045,z]),point(b-.008,[edge,z])
       ], tint,material);
       stripe(-.28,-depth*.647,recess,5);
-      if (i % 8 > 1) stripe(-.46,-depth*.651,accent,2);
-      if (i % 16 === 0) {
+      if (i % 10 > 2) stripe(-.46,-depth*.651,accent,2);
+      if (i % 20 === 0) {
         const c=Math.cos(a), s=Math.sin(a);
         const arm=([x,y,z])=>frame([x*c-y*s,x*s+y*c,z]);
         box(scene,arm,[radius+.14,0,0],[.91,.73,depth*1.95],skin);
         box(scene,arm,[radius+.52,0,0],[.065,.39,depth*1.96],accent,2);
+        for (const edge of [-1,1]) {
+          box(scene,arm,[radius+.30,edge*.219,-depth*.984],[.28,.067,.025],recess,5);
+          box(scene,arm,[radius+.25,edge*.219,-depth*1.003],[.085,.043,.017],ceramic);
+        }
       }
     }
   }
@@ -945,18 +981,34 @@
   function courierHull(scene, center, yaw, roll, scale) {
     const frame = modelFrame(center,yaw,roll,scale);
     const sections = [[-4.8,1.05,.58],[-3.7,1.63,.83],[-1.0,1.46,.81],[1.56,1.12,.59],[3.66,.72,.32],[5.4,.18,.11]];
-    const segments = 24;
-    const point = ([z,w,h],angle) => [Math.cos(angle)*w,Math.sin(angle)*h,z];
+    const segments = 32;
+    const point = ([z,w,h],angle,clearance=0) => [Math.cos(angle)*(w+clearance),Math.sin(angle)*(h+clearance),z];
     for(let j=0;j<sections.length-1;j++) {
       for(let i=0;i<segments;i++) {
         const a=i*Math.PI*2/segments,b=(i+1)*Math.PI*2/segments;
-        const glass = j>1 && i>=3 && i<9;
-        const tint = glass ? [.16,.35,.48] : i<12 ? [.64,.68,.74] : [.29,.34,.43];
+        const glass = j>1 && i>=4 && i<12;
+        const tint = glass ? [.13,.31,.46] : i<16 ? [.68,.69,.73] : [.28,.33,.42];
         facet(scene,frame,[point(sections[j],a),point(sections[j],b),point(sections[j+1],b),point(sections[j+1],a)],tint,glass?3:1);
+        if (i%4===0) {
+          facet(scene,frame,[point(sections[j],a-.021,.012),point(sections[j],a+.021,.012),
+            point(sections[j+1],a+.021,.012),point(sections[j+1],a-.021,.012)],metals.dark,5);
+        }
+        if (j===1 && (i%16===2 || i%16===13)) {
+          const at=mix(sections[j][0],sections[j+1][0],.41);
+          const sill=[at,1.566,.838];
+          const top=[at+.57,1.53,.834];
+          facet(scene,frame,[point(sill,a-.068),point(sill,b+.038),point(top,b+.038),point(top,a-.068)],metals.dark,5);
+          facet(scene,frame,[point(sill,a-.039,.017),point(sill,b+.007,.017),point(top,b+.007,.009),
+            point(top,a-.039,.009)],metals.cyan,2);
+        }
       }
     }
     for(const side of [-1,1]) {
       facet(scene,frame,[[side*1.12,-.15,1.39],[side*3.83,-.21,-3.05],[side*2.92,-.31,-4.25],[side*.89,-.38,-3.96]],metals.hull,1);
+      facet(scene,frame,[[side*1.12,-.15,1.39],[side*3.83,-.21,-3.05],[side*3.79,-.31,-3.07],
+        [side*1.12,-.28,1.29]],metals.dark,1);
+      facet(scene,frame,[[side*3.83,-.21,-3.05],[side*2.92,-.31,-4.25],[side*2.93,-.37,-4.19],
+        [side*3.79,-.31,-3.07]],metals.hull,1);
       box(scene,frame,[side*1.12,-.33,-4.71],[.44,.25,.22],metals.cyan,2);
     }
   }
@@ -1060,7 +1112,50 @@
     return {buffer: upload(gl.ARRAY_BUFFER, new Float32Array(stars)), count: stars.length / 8};
   }
 
-  const mapSizes = {surfaceMap: 1024, geologyMap: 512, nebulaMap: 1024};
+  function filterDetailTexture() {
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    const anisotropy = graphics.anisotropy;
+    if (anisotropy) gl.texParameterf(gl.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,graphics.textureDetail);
+  }
+
+  function bakeMeadowTexture() {
+    const size = 128;
+    const pixels = new Uint8Array(size*size*4);
+    const random = randomGenerator(0x6db7c1fa);
+    const field=(columns,rows)=>{
+      const knots=Float32Array.from({length:columns*rows},()=>random()-.5);
+      const grid=(x,y)=>knots[(y%rows)*columns+x%columns];
+      return (u,v)=>{
+        const x=Math.floor(u*columns), y=Math.floor(v*rows);
+        const a=smooth(0,1,u*columns-x), b=smooth(0,1,v*rows-y);
+        return mix(mix(grid(x,y),grid(x+1,y),a),mix(grid(x,y+1),grid(x+1,y+1),a),b);
+      };
+    };
+    const mottling=field(6,7), flecks=field(19,23), current=field(3,21);
+    for (let y=0;y<size;y++) {
+      const v = y/size;
+      for (let x=0;x<size;x++) {
+        const u = x/size;
+        const grain = random()-.5;
+        const offset = (y*size+x)*4;
+        const fine=flecks(u,v), coarse=mottling(u,v), ripple=current(u,v);
+        pixels[offset] = 128+grain*159+fine*74;
+        pixels[offset+1] = 128+ripple*142+fine*54;
+        pixels[offset+2] = 128+coarse*161+fine*84;
+        pixels[offset+3] = 255;
+      }
+    }
+    const texture = gl.createTexture();
+    graphics.textures.push(texture);
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  }
+
   function bakeMaps() {
     const bake = pipeline(vertex, bakeFragment, ['noiseMap', 'mode']);
     gl.useProgram(bake.program);
@@ -1069,21 +1164,23 @@
     const framebuffer = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     try {
-      Object.values(mapSizes).forEach((size, index) => {
+      [[2048,1024],[1024,512],[1024,1024]].forEach(([width,height], index) => {
         const texture = gl.createTexture();
         graphics.textures.push(texture);
         gl.activeTexture(gl.TEXTURE1 + index);
         gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size / 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, index < 2 ? gl.REPEAT : gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
         if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw Error('Unable to bake sky textures');
-        gl.viewport(0, 0, size, size / 2);
+        gl.viewport(0, 0, width, height);
         gl.uniform1f(bake.uniforms.mode, index);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,null,0);
+        if (index<2) filterDetailTexture();
       });
     } finally {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1099,14 +1196,30 @@
     gl.vertexAttribPointer(pipeline.position, 2, gl.FLOAT, false, 0, 0);
   }
 
+  function preferMultisampling() {
+    const probe = document.createElement('canvas').getContext('webgl',{
+      antialias:false,depth:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:true
+    });
+    if (!probe) return false;
+    const debug = probe.getExtension('WEBGL_debug_renderer_info');
+    const driver = debug && probe.getParameter(debug.UNMASKED_RENDERER_WEBGL);
+    probe.getExtension('WEBGL_lose_context')?.loseContext();
+    return !/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(driver || '');
+  }
+
   function initGraphics() {
     try {
       // Keep the settled room visible when the animation loop parks indoors.
-      gl = canvas.getContext('webgl', {
-        alpha:false, antialias:false, depth:true, powerPreference:'low-power', preserveDrawingBuffer:true
+      gl ??= canvas.getContext('webgl',{
+        alpha:false,depth:true,powerPreference:'low-power',preserveDrawingBuffer:true,antialias:preferMultisampling()
       });
       if (!gl) throw Error('WebGL unavailable');
-      graphics = {buffers: [], programs: [], textures: []};
+      const multisampled=gl.getContextAttributes().antialias;
+      const anisotropy = multisampled ? gl.getExtension('EXT_texture_filter_anisotropic') : null;
+      graphics = {buffers:[],programs:[],textures:[],anisotropy,multisampled,
+        textureDetail:anisotropy ? Math.min(4,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1,
+        viewportLimit:gl.getParameter(gl.MAX_VIEWPORT_DIMS)};
+      flightTier = multisampled ? 1 : 3;
       graphics.quad = upload(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]));
       const random = randomGenerator(0x6a09e667);
       const pixels = new Uint8Array(256 * 256);
@@ -1121,6 +1234,7 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
       bakeMaps();
+      bakeMeadowTexture();
 
       const common = ['viewBasis', 'lens', 'aspect', 'cameraPosition'];
       graphics.sky = pipeline(skyVertex, skyFragment, [...common, 'journey', 'cruise', 'nebulaMap',
@@ -1129,19 +1243,19 @@
       graphics.mesh.uv = gl.getAttribLocation(graphics.mesh.program, 'texcoord');
       graphics.spark = pipeline(starsVertex, starsFragment, [...common, 'closeDust', 'pixelScale', 'flight', 'trailTravel', 'starVisibility']);
       graphics.spark.color = gl.getAttribLocation(graphics.spark.program, 'color');
-      graphics.scenery = pipeline(sceneryVertex, sceneryFragment, [...common, 'ambience', 'presence', 'noiseMap', 'placeLight']);
+      graphics.scenery = pipeline(sceneryVertex,sceneryFragment,[...common,'ambience','presence','meadowMap','placeLight']);
       graphics.scenery.normal = gl.getAttribLocation(graphics.scenery.program, 'normal');
       graphics.scenery.paint = gl.getAttribLocation(graphics.scenery.program, 'paint');
-      graphics.village = pipeline(villageVertex, villageFragment,[...common, 'ambience', 'presence', 'placeLight']);
+      graphics.village = pipeline(villageVertex, villageFragment,[...common,'ambience','presence','placeLight','meadowMap']);
       graphics.village.normal = gl.getAttribLocation(graphics.village.program,'normal');
       graphics.village.paint = gl.getAttribLocation(graphics.village.program,'paint');
       graphics.walker = pipeline(walkerVertex, walkerFragment, [...common, 'walkerBasis', 'walkerOrigin', 'stride']);
       graphics.walker.normal = gl.getAttribLocation(graphics.walker.program, 'normal');
       graphics.walker.paint = gl.getAttribLocation(graphics.walker.program, 'paint');
       graphics.routeMesh = {...geometry([], []), index: -1};
-      graphics.siteMesh = {...geometry([], []), world: null};
+      graphics.siteMeshes = [];
       graphics.vista = pipeline(vistaVertex, vistaFragment, [...common, 'siteEye', 'siteBasis',
-        'roomMap', 'aperture', 'vistaOpacity']);
+        'roomMap', 'roomTexels', 'aperture', 'vistaOpacity']);
       graphics.vista.uv = gl.getAttribLocation(graphics.vista.program, 'texcoord');
       graphics.vista.matte = gl.getAttribLocation(graphics.vista.program, 'matte');
       graphics.vistaMesh = {...geometry([], []), type: '', aspect: 0};
@@ -1154,7 +1268,8 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      graphics.sphere = sphereGeometry(82, 46);
+      graphics.sphere = sphereGeometry(104, 60);
+      graphics.mediumSphere = sphereGeometry(64, 37);
       graphics.smallSphere = sphereGeometry(42, 25);
       graphics.ring = ringGeometry();
       graphics.stars = starGeometry(false);
@@ -1165,7 +1280,9 @@
       gl.uniform1i(graphics.mesh.uniforms.surfaceMap, 1);
       gl.uniform1i(graphics.mesh.uniforms.geologyMap, 2);
       gl.useProgram(graphics.scenery.program);
-      gl.uniform1i(graphics.scenery.uniforms.noiseMap, 0);
+      gl.uniform1i(graphics.scenery.uniforms.meadowMap,5);
+      gl.useProgram(graphics.village.program);
+      gl.uniform1i(graphics.village.uniforms.meadowMap,5);
       gl.useProgram(graphics.vista.program);
       gl.uniform1i(graphics.vista.uniforms.roomMap, 4);
       gl.useProgram(graphics.entry.program);
@@ -1185,11 +1302,16 @@
     }
   }
 
+  function nativeScale() {
+    const pixelBudget = viewWidth < 600 ? 1420000 : 2250000;
+    const [maxWidth,maxHeight] = graphics.viewportLimit;
+    return Math.min(viewDpr,2,maxWidth/viewWidth,maxHeight/viewHeight,
+      Math.sqrt(pixelBudget/(viewWidth*viewHeight)));
+  }
+
   function resizeCanvas() {
     if (!gl || contextLost) return;
-    const pixelBudget = viewWidth < 600 ? 425000 : 930000;
-    const ratio = Math.min(devicePixelRatio || 1, 1.45, 1280 / viewWidth,
-      Math.sqrt(pixelBudget / (viewWidth * viewHeight))) * quality;
+    const ratio = nativeScale() * quality;
     const width = Math.max(1, Math.round(viewWidth * ratio));
     const height = Math.max(1, Math.round(viewHeight * ratio));
     if (canvas.width !== width || canvas.height !== height) {
@@ -1197,6 +1319,7 @@
       canvas.height = height;
     }
     gl.viewport(0, 0, width, height);
+    graphics.reducedWorld = null;
     renderDirty = true;
   }
 
@@ -1610,7 +1733,7 @@
     gl.enableVertexAttribArray(pipeline.color);
     gl.vertexAttribPointer(pipeline.color, 4, gl.FLOAT, false, 32, 16);
     gl.uniform1i(uniforms.closeDust, dust ? 1 : 0);
-    gl.uniform1f(uniforms.pixelScale, clamp(canvas.height / 690, .55, 1.28));
+    gl.uniform1f(uniforms.pixelScale,clamp(viewHeight/690,.55,1.28)*canvas.height/viewHeight);
     gl.uniform1f(uniforms.flight, cruise);
     gl.uniform1f(uniforms.starVisibility,visibility);
     gl.uniform3fv(uniforms.trailTravel, trailTravel);
@@ -1633,8 +1756,10 @@
 
   function drawSphere(world, mode) {
     const u = graphics.mesh.uniforms;
-    const distant = Math.hypot(world.x - eye[0], world.y - eye[1], world.z - eye[2]) > world.radius * 4.9;
-    const geometry = mode === 2 ? graphics.ring : distant || quality < .60 ? graphics.smallSphere : graphics.sphere;
+    const distance = Math.hypot(world.x-eye[0],world.y-eye[1],world.z-eye[2]);
+    const diameter = world.radius*canvas.height/(Math.max(world.radius,distance)*lens[2]);
+    const geometry = mode === 2 ? graphics.ring : diameter < 180 ? graphics.smallSphere :
+      diameter < 460 ? graphics.mediumSphere : graphics.sphere;
     bindGeometry(geometry);
     gl.uniform4f(u.body, world.x, world.y, world.z, world.radius);
     const turn = ambience * (world.kind === -1 ? .012 : world.kind === 3 ? .027 : .019);
@@ -1643,19 +1768,29 @@
   }
 
   function fillMesh(mesh, scene) {
+    const indices = new Uint16Array(scene.indices.length);
+    mesh.sections = null;
+    if (scene.sections) {
+      mesh.sections = scene.sections.map(({start,vertex},i) => ({start,vertex,end:scene.sections[i+1]?.start ?? indices.length}));
+      for (const {start,end,vertex} of mesh.sections) {
+        for (let i=start;i<end;i++) indices[i] = scene.indices[i]-vertex;
+      }
+    } else {
+      indices.set(scene.indices);
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vertexBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(scene.vertices), gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(scene.indices), gl.STATIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
     mesh.count = scene.indices.length;
   }
 
-  function bindPaintedMesh(pipeline,mesh) {
+  function bindPaintedMesh(pipeline,mesh,vertex=0) {
     gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vertexBuffer);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.indexBuffer);
     for (const [slot,size,offset] of [[pipeline.position,3,0],[pipeline.normal,3,12],[pipeline.paint,4,24]]) {
       gl.enableVertexAttribArray(slot);
-      gl.vertexAttribPointer(slot,size,gl.FLOAT,false,40,offset);
+      gl.vertexAttribPointer(slot,size,gl.FLOAT,false,40,vertex*40+offset);
     }
   }
 
@@ -1675,8 +1810,17 @@
     }
     gl.disable(gl.CULL_FACE);
     gl.disableVertexAttribArray(graphics.mesh.uv);
-    bindPaintedMesh(pipeline,mesh);
-    gl.drawElements(gl.TRIANGLES, mesh.count-start, gl.UNSIGNED_SHORT, start*Uint16Array.BYTES_PER_ELEMENT);
+    const drawRange=(first,end,vertex)=>{
+      bindPaintedMesh(pipeline,mesh,vertex);
+      gl.drawElements(gl.TRIANGLES,end-first,gl.UNSIGNED_SHORT,first*Uint16Array.BYTES_PER_ELEMENT);
+    };
+    if (mesh.sections) {
+      for (const section of mesh.sections) {
+        if (section.end>start) drawRange(Math.max(start,section.start),section.end,section.vertex);
+      }
+    } else {
+      drawRange(start,mesh.count,0);
+    }
     unbindPaintedMesh(pipeline);
   }
 
@@ -1721,8 +1865,8 @@
       return ground+6.6*mesa;
     }
     if (world.roomType === 'settlement') {
-      const hill=Math.hypot((x-castleSite[0])/12.6,(z-castleSite[1])/11.4);
-      return ground+4.2*(1-smooth(.25,1.1,hill));
+      const hill=Math.hypot((x-castleSite[0])/14.2,(z-castleSite[1])/11.8);
+      return ground+4.2*(1-smooth(.52,1.1,hill));
     }
     return ground;
   }
@@ -1778,10 +1922,11 @@
         const ridge = smooth(-.45,10.5,y);
         const frost = smooth(7,16,y)*(1-smooth(.26,1.6,Math.hypot(dx,dz)));
         const grass = .5+.5*Math.sin(x*.45+z*.18)*Math.cos(z*.34-x*.35);
-        const meadow = story ? [.43+.13*grass,.62+.125*grass,.45+.12*grass] :
+        const field = .5+.5*Math.sin(x*.22-z*.13+grass*.9)*Math.cos(z*.23+x*.08);
+        const meadow = story ? [.33+.19*field+.047*grass,.51+.19*field+.06*grass,.38+.13*(1-field)+.042*grass] :
           world.roomType === 'wisteria' ? [.64+.09*grass,.47+.12*grass,.58+.12*grass] :
           hue < .4 ? [.38+.11*grass,.58+.10*grass,.51+.10*grass] : [.53+.13*grass,.52+.09*grass,.62+.12*grass];
-        const rock = [.39,.43,.64];
+        const rock = story ? [.37+.08*field,.43+.06*field,.55+.06*grass] : [.39,.43,.64];
         const snow = [.81,.73,.87];
         scene.vertices.push(...frame([x,y,z]));
         for (let i=0;i<3;i++) scene.vertices.push((dx*m[i]+m[i+3]+dz*m[i+6])/length);
@@ -1800,8 +1945,17 @@
       return;
     }
     const stream = (z, side) => [riverAt(z,hue)+side*(3.35+.56*Math.sin(z*.23)), -2.03, z];
-    for (let z=-32;z<76;z+=.9) {
-      facet(scene,frame,[stream(z,-1),stream(z+.9,-1),stream(z+.9,1),stream(z,1)],[.30,.57,.70],17);
+    const riverSpans=story ? [[-1,[.42,.68,.64]],[-.70,[.33,.59,.64]],[-.24,[.26,.51,.63]],
+      [.43,[.29,.56,.65]],[1,[.40,.65,.63]]] : [[-1,[.30,.57,.70]],[1,[.30,.57,.70]]];
+    const riverBase=scene.vertices.length/10, riverWidth=riverSpans.length;
+    for (let row=0;row<=120;row++) {
+      riverSpans.forEach(([bank,tint],column)=>{
+        scene.vertices.push(...frame(stream(-32+row*.9,bank)),m[3],m[4],m[5],...tint,17);
+        if (column<riverWidth-1 && row<120) {
+          const a=riverBase+row*riverWidth+column,b=a+riverWidth;
+          scene.indices.push(a,b,a+1,a+1,b,b+1);
+        }
+      });
     }
     const lane = z => -4.44+.65*Math.sin((z-5)*.46);
     const paving = (z,side) => {
@@ -1810,7 +1964,7 @@
     };
     for (let z=-6;z<38;z+=.6) {
       facet(scene,frame,[paving(z,-.85),paving(z+.6,-.85),paving(z+.6,.85),paving(z,.85)],
-        story?[.80,.72,.61]:[.70,.62,.68],18);
+        story?[.77,.65,.52]:[.70,.62,.68],18);
     }
     const bridgeStart=story ? riverAt(15.9,hue)-4.4 : 10.3;
     for (let i=0;i<11;i++) {
@@ -1833,6 +1987,27 @@
         box(scene,frame,[x,y+.43,z+.65],[.09,.85,.093],[.34,.24,.36],18);
         box(scene,frame,[x,y+.87,z+.65],[.17,.124,.17],[.97,.71,.50],2);
       }
+      const random=randomGenerator(world.seed+0x7adf24);
+      for (let i=0;i<106;i++) {
+        const z=-1+random()*32;
+        const bank=riverAt(z,hue)+(i%2 ? -1 : 1)*(3.85+random()*5.0);
+        const x=i<57 ? bank : lane(z)+(i%2 ? -1 : 1)*(1.01+random()*1.61);
+        const y=height(x,z);
+        if (y < -2.02) continue;
+        const size=.11+random()*.16;
+        const leaf=i%3===0 ? [.43,.64,.42] : [.28,.49,.37];
+        for (let j=0;j<4;j++) {
+          const a=random()*Math.PI*2, dx=Math.cos(a)*size, dz=Math.sin(a)*size;
+          facet(scene,frame,[[x+dz*.24,y+.012,z-dx*.24],[x-dz*.24,y+.012,z+dx*.24],
+            [x+dx,y+size*(1+random()*.6),z+dz]],leaf,23);
+        }
+      }
+      for (let i=0;i<52;i++) {
+        const z=-.5+i*.47, x=lane(z)+(i%2===0?-.79:.79);
+        const y=height(x,z)+.10, w=.05+random()*.083;
+        ellipsoid(scene,frame,[x,y,z],[w,.035,w*(.82+random()*.73)],
+          i%3===0?[.72,.61,.52]:[.61,.55,.48],23,6,3);
+      }
     }
   }
 
@@ -1841,6 +2016,24 @@
   const copper = [.63,.36,.39];
   const roofBlue = [.23,.36,.50];
   const warmGlass = [1.,.70,.38];
+
+  function groundShadow(scene,world,frame,x,z,width,depth,strength) {
+    const start=scene.vertices.length/10, sides=14;
+    const tint=[.18,.25,.26], up=world.site.basis.slice(3,6);
+    for (const [r,opacity] of [[.018,1],[.66,.61],[1,0]]) {
+      for (let i=0;i<sides;i++) {
+        const a=i*Math.PI*2/sides;
+        const u=x+(Math.cos(a)+.37)*width*r, v=z+(Math.sin(a)+.16)*depth*r;
+        scene.vertices.push(...frame([u,villageGround(world,u,v)+.049,v]),...up,...tint,-1-strength*opacity);
+      }
+    }
+    for (let ring=0;ring<2;ring++) {
+      for (let i=0;i<sides;i++) {
+        const a=start+ring*sides+i, b=start+ring*sides+(i+1)%sides;
+        scene.indices.push(a,a+sides,b,b,a+sides,b+sides);
+      }
+    }
+  }
 
   function turnedProfile(scene, frame, center, profile, tint, kind=18, sides=14) {
     const [x,y,z] = center;
@@ -1886,7 +2079,7 @@
       if (index===2) scene.entryCloudEnd=scene.indices.length;
       const local=modelFrame([x,y,z],world.hue*.45+index*.19,0,scale);
       for (const [a,b,c,w,h,d] of puffs) {
-        ellipsoid(scene,p=>frame(local(p)),[a,b,c],[w,h,d],[1,.997,.996],25,index<2?18:15,index<2?11:9);
+        ellipsoid(scene,p=>frame(local(p)),[a,b,c],[w,h,d],[1,.997,.996],25,index<2?24:19,index<2?15:12);
       }
     }
   }
@@ -2033,23 +2226,41 @@
   function gabledRoof(scene, frame, width, depth, eave, rise, tint) {
     const x = width*.5, z = depth*.5;
     const gable = side => [[-x,eave,side*z],[x,eave,side*z],[0,eave+rise,side*z]];
+    const rows=Math.max(5,Math.ceil(x/.38)), columns=Math.ceil((depth+.26)/.56);
+    const edge=z+.13, step=2*edge/columns;
     for (const side of [-1,1]) {
-      facet(scene,frame,gable(side),sandstone,23);
-      const slope = (distance,edge) => [side*x*distance,eave+rise*(1-distance),edge*(z+.13)];
-      for (let course=0;course<6;course++) {
-        const a = course/6, b = (course+1)/6;
-        const color = tint.map(value=>value*(.86+((course*3+2)%7)*.042));
-        const tiles = [slope(a,-1),slope(b,-1),slope(b,1),slope(a,1)];
-        facet(scene,frame,side>0 ? tiles : tiles.reverse(),color,23);
-        for (const edge of [-1,1]) {
-          const at = slope((a+b)*.5,edge);
-          box(scene,frame,at,[x/6+.035,.09,.095],tint.map(value=>value*.70),23);
+      facet(scene,frame,side>0?gable(side):gable(side).reverse(),sandstone,23);
+      const slope=(u,v,lift=0)=>[side*x*u,eave+rise*(1-u)+.07*Math.sin(u*Math.PI)+lift,v];
+      const course=(a,b,c,d,near,far,color)=>{
+        const points=[slope(a,c,near),slope(a,d,near),slope(b,d,far),slope(b,c,far)];
+        facet(scene,frame,side>0?points:points.reverse(),color,23);
+      };
+      for (let row=0;row<rows;row++) {
+        const a=row/rows, b=(row+1)/rows;
+        course(a,b,-edge,edge,0,0,tint.map(v=>v*.72));
+        for (let column=-1;column<columns;column++) {
+          const v=-edge+(column+(row%2)*.5)*step;
+          const left=Math.max(-edge,v+.009), right=Math.min(edge,v+step-.009);
+          if (right<=left) continue;
+          const color=tint.map(t=>t*(.91+((row*13+(column+1)*7)%9)*.023));
+          course(a,b-.008,left,right,.011,.039,color);
+        }
+        for (const v of [-edge,edge]) {
+          const trim=[slope(a,v,.03),slope(b,v,.03),slope(b,v,-.086),slope(a,v,-.086)];
+          facet(scene,frame,v>0?trim:trim.reverse(),tint.map(t=>t*.77),23);
         }
       }
+      const rimX=side*(x+.028);
+      box(scene,frame,[rimX,eave-.055,0],[.093,.112,depth+.29],tint.map(v=>v*.73),23);
     }
-    box(scene,frame,[0,eave+rise+.042,0],[.16,.13,depth+.34],tint.map(value=>value*1.18),18);
-    box(scene,frame,[x*.54,eave+rise*.57,z*.49],[.35,rise*.63,.38],sandstone,18);
-    box(scene,frame,[x*.54,eave+rise*.885,z*.49],[.48,.11,.50],valleyWood,18);
+    box(scene,frame,[0,eave+rise+.048,0],[.174,.127,depth+.34],tint.map(v=>v*1.13),23);
+    const chimney=[x*.54,z*.49], ch=eave+rise*.885;
+    box(scene,frame,[chimney[0],eave+rise*.57,chimney[1]],[.35,rise*.63,.38],sandstone,23);
+    for (const height of [ch-.24,ch-.12]) {
+      box(scene,frame,[chimney[0],height,chimney[1]],[.362,.021,.394],[.55,.38,.35],23);
+    }
+    box(scene,frame,[chimney[0],ch,chimney[1]],[.49,.10,.486],valleyWood,23);
+    box(scene,frame,[chimney[0],ch+.061,chimney[1]],[.32,.042,.30],tint,23);
   }
 
   function archedPanel(scene,frame,x,y,z,width,height,tint,border=valleyWood) {
@@ -2086,6 +2297,7 @@
       box(scene,frame,[side*(w-.11),eave*.51,-d-.024],[.116,eave-.20,.067],valleyWood,23);
       rafter(scene,frame,[side*w,eave,-d-.17],[0,eave+rise,-d-.17],.13,whitewash);
       rafter(scene,frame,[side*w*.89,eave-.32,-d-.036],[side*w*.55,eave-.09,-d-.036],.07,valleyWood);
+      rafter(scene,frame,[side*w*.17,eave+.13,-d-.168],[side*w*.57,eave+rise*.43,-d-.168],.086,whitewash);
       archedPanel(scene,frame,side*w*.54,.74,-d-.055,.53,.65,warmGlass,roof);
       box(scene,frame,[side*w*.54,.70,-d-.096],[.65,.106,.26],whitewash,23);
     }
@@ -2097,30 +2309,53 @@
       box(scene,frame,[side*(w+.077),1.19,d*.08],[.027,.54,.51],warmGlass,2);
       box(scene,frame,[side*(w+.10),1.19,d*.08],[.033,.54,.053],whitewash,23);
       box(scene,frame,[side*(w+.11),.80,d*.08],[.24,.1,.89],whitewash,23);
+      for (const z of [d*.08-.39,d*.08+.39]) {
+        box(scene,frame,[side*(w+.056),1.20,z],[.076,.65,.15],roof,23);
+        for (const y of [1.02,1.37]) box(scene,frame,[side*(w+.101),y,z],[.029,.035,.154],whitewash,23);
+      }
+      box(scene,frame,[side*(w+.012),.40,0],[.081,.059,depth+.045],wall.map(v=>v*.77),23);
     }
+    box(scene,frame,[.14,.717,-d-.099],[.047,.047,.047],[.92,.64,.31],23);
   }
 
   function buildCastle(scene,world,frame) {
     const [x,z]=castleSite;
     const up=villageGround(world,x,z)-.51;
     const castle=([a,y,b])=>frame([x+a,up+y,z+b]);
-    const cream=[.94,.82,.72], shade=[.71,.65,.74], gold=[.97,.72,.36];
-    const violet=[.37,.39,.66], blue=[.24,.45,.65];
+    const cream=[.95,.82,.67], shade=[.71,.60,.67], gold=[.98,.72,.37];
+    const violet=[.36,.35,.61], blue=[.25,.43,.63];
     box(scene,castle,[0,-.63,0],[13.25,1.83,9.5],shade,23);
+    for (const side of [-1,1]) {
+      for (let i=0;i<9;i++) {
+        const a=-6.58+i*1.46, b=a+1.46, end=side*4.725;
+        const base=u=>villageGround(world,x+u,z+end)-up-.15;
+        facet(scene,castle,[[a,-1.46,end],[b,-1.46,end],[b,base(b),end],[a,base(a),end]],shade,23);
+      }
+    }
     box(scene,castle,[0,1.29,0],[11.94,2.65,8.32],cream,23);
     box(scene,castle,[0,2.59,0],[12.22,.21,8.57],shade,23);
+    box(scene,castle,[0,2.73,0],[12.28,.066,8.63],cream,23);
     box(scene,castle,[0,4.27,1.12],[6.52,3.79,5.55],cream,23);
     box(scene,castle,[0,6.22,1.12],[6.79,.24,5.73],gold,23);
     gabledRoof(scene,p=>castle([p[0],p[1],p[2]+1.12]),6.92,5.85,6.31,2.10,violet);
+    const crest=(a,r,y=6.98)=>[Math.cos(a)*r,y+Math.sin(a)*r,-1.826];
+    for (let i=0;i<20;i++) {
+      const a=i*Math.PI/10,b=(i+1)*Math.PI/10;
+      facet(scene,castle,[crest(a,.40),crest(b,.40),[0,6.98,-1.826]],i%5<2?[.69,.42,.54]:warmGlass,23);
+      facet(scene,castle,[crest(a,.52),crest(b,.52),crest(b,.39),crest(a,.39)],gold,23);
+    }
     for(let i=0;i<12;i++) {
       const post=-5.61+i*1.02;
       box(scene,castle,[post,2.92,-4.20],[.46,.59,.49],cream,23);
       box(scene,castle,[post,2.92,4.20],[.46,.59,.49],cream,23);
+      box(scene,castle,[post,3.23,-4.20],[.52,.073,.54],shade,23);
     }
     for (const side of [-1,1]) {
       archedPanel(scene,castle,side*3.03,.53,-4.19,.66,1.26,[.91,.59,.32],shade);
       archedPanel(scene,castle,side*1.48,3.91,-1.667,.84,1.89,[1.,.65,.32],shade);
       box(scene,castle,[side*1.13,.84,-4.23],[.31,2.20,.39],shade,23);
+      box(scene,castle,[side*3.22,4.52,-1.505],[.17,2.91,.49],shade,23);
+      box(scene,castle,[side*3.22,5.91,-1.505],[.23,.13,.54],gold,23);
       for (let i=0;i<4;i++) {
         const t=i/3*Math.PI;
         box(scene,castle,[side*.89*Math.cos(t),1.94+.59*Math.sin(t),-4.29],[.25,.19,.23],cream,23);
@@ -2140,10 +2375,20 @@
       [-4.62,2.82,1.08,6.32,2.60],[4.62,2.66,1.05,5.99,2.81], [.22,2.41,1.25,8.1,3.17]
     ]) {
       const spot=[tx,0,tz];
-      turnedProfile(scene,castle,spot,[[r*1.14,.05],[r*1.11,.37],[r,.62],[r*.94,h-.38],[r*1.13,h-.21],[r*1.14,h]],cream,23,22);
-      turnedProfile(scene,castle,spot,[[r*1.15,h-.011],[r*1.19,h+.13],[r*.88,h+cone*.34],[r*.65,h+cone*.66],
-        [r*.28,h+cone*.87],[.02,h+cone]],tx<0?violet:blue,23,22);
-      archedPanel(scene,castle,tx,h-1.75,tz-r*.94-.032,r*.59,1.16,warmGlass,shade);
+      const towerRoof=tx<0?violet:blue;
+      turnedProfile(scene,castle,spot,[[r*1.14,.05],[r*1.11,.37],[r,.62],[r*.94,h-.38],[r*1.13,h-.21],[r*1.14,h]],cream,23,28);
+      const profile=[[r*1.15,h-.011],[r*1.19,h+.13],[r*.88,h+cone*.34],[r*.65,h+cone*.66],
+        [r*.28,h+cone*.87],[.02,h+cone]];
+      turnedProfile(scene,castle,spot,profile,towerRoof,23,28);
+      for (const [radius,y] of profile.slice(1,-1)) {
+        turnedProfile(scene,castle,spot,[[radius+.018,y-.03],[radius+.040,y+.004],[radius-.003,y+.036]],
+          towerRoof.map(v=>v*1.13),23,28);
+      }
+      turnedProfile(scene,castle,spot,[[r*1.14,h-.155],[r*1.17,h-.112],[r*1.15,h-.05]],gold,23,28);
+      for (const turn of [-.81,.18,1.25]) {
+        const side=modelFrame([tx,0,tz],turn);
+        archedPanel(scene,p=>castle(side(p)),0,h-1.78,-r*.96-.013,r*.50,1.17,warmGlass,shade);
+      }
       box(scene,castle,[tx,h+cone+.21,tz],[.047,.66,.049],gold,23);
       ellipsoid(scene,castle,[tx,h+cone+.54,tz],[.10,.10,.10],gold,23,9,6);
       facet(scene,castle,[[tx+.024,h+cone+.45,tz],[tx+.024,h+cone+.054,tz],[tx+.91,h+cone+.27,tz+.31]],
@@ -2156,9 +2401,13 @@
       [-3.5,24.2],[-13.3,25.9],[-17.9,19.7],[20.7,18.5],[22.7,24.7],[1.9,-2],[23.3,6.1]];
     const walls=[[.77,.83,.68],[.93,.68,.48],[.90,.75,.72],[.69,.73,.88],[.87,.79,.56]];
     const roofs=[[.73,.35,.31],[.28,.45,.60],[.55,.39,.66],[.41,.58,.53]];
+    groundShadow(scene,world,frame,castleSite[0],castleSite[1],8.7,6.0,.30);
+    groundShadow(scene,world,frame,.15,7.04,4.3,4.1,.28);
     cottages.forEach(([x,z],i)=>{
       const y=villageGround(world,x,z);
-      const place=modelFrame([x,y-.085,z],Math.sin(i*2.13)*.32,0,.82+(i*7%9)*.055);
+      const scale=.82+(i*7%9)*.055;
+      const place=modelFrame([x,y-.085,z],Math.sin(i*2.13)*.32,0,scale);
+      groundShadow(scene,world,frame,x,z,2.18*scale,1.91*scale,.24);
       valleyHouse(scene,p=>frame(place(p)),2.53+(i*3%5)*.235,2.20+(i*7%6)*.15,
         walls[(i+world.seed)%walls.length],roofs[i%roofs.length],i);
     });
@@ -2176,9 +2425,10 @@
       const z=bank===2 ? 35+random()*14 : -1+random()*35;
       const y=villageGround(world,x,z), h=1.06+random()*2.19;
       const color=leaves[i%leaves.length];
+      groundShadow(scene,world,frame,x+.24,z,.61*h,.44*h,.18);
       turnedProfile(scene,frame,[x,y,z],[[.18,0],[.125,.24],[.080,h*.64]],valleyWood,23,8);
-      ellipsoid(scene,frame,[x,y+h*.73,z],[h*.33,h*.41,h*.30],color,23,10,7);
-      if (i%3!==0) ellipsoid(scene,frame,[x+h*.19,y+h*.61,z-.16],[h*.24,h*.29,h*.23],color.map(c=>c*1.11),23,9,6);
+      ellipsoid(scene,frame,[x,y+h*.73,z],[h*.33,h*.41,h*.30],color,23,12,8);
+      if (i%3!==0) ellipsoid(scene,frame,[x+h*.19,y+h*.61,z-.16],[h*.24,h*.29,h*.23],color.map(c=>c*1.11),23,10,7);
     }
     buildCastle(scene,world,frame);
     buildObservatoryGarden(scene,world,frame);
@@ -2216,18 +2466,29 @@
     [-5.44,13.3,.24,2.13,1.32,1.07], [-.23,15.85,2.62,.30,3.88,1.02],
     [-10.05,15.53,2.22,-.64,.18,1.10], [4.26,23.28,1.36,2.65,4.9,.96]
   ];
+  const walkSamples=48;
+  const walkDistances=walks.map(([, ,dx,dz])=>{
+    const distances=[0], step=Math.PI*2/walkSamples, radius=Math.hypot(dx,dz);
+    for (let i=0;i<walkSamples;i++) {
+      const a=(i+.5)*step;
+      distances.push(distances[i]+step*Math.hypot(radius*Math.cos(a),.29*Math.sin(a)));
+    }
+    return distances;
+  });
   const walkerBasis = new Float32Array(9);
 
   function walkerMesh(coat,hat,skin) {
     const scene={vertices:[],indices:[]}, local=p=>p;
-    const round=(at,radii,tint,limb=0)=>ellipsoid(scene,local,at,radii,tint,limb,8,6);
-    const dark=[.24,.24,.35], linen=[.94,.82,.62];
-    round([0,.035,0],[.30,.012,.235],[.23,.28,.26],-1);
+    const round=(at,radii,tint,limb=0)=>ellipsoid(scene,local,at,radii,tint,limb,10,7);
+    const dark=[.22,.23,.32], linen=[.94,.82,.62];
+    round([0,-.057,0],[.30,.011,.235],[.22,.28,.24],-1);
     for (const side of [-1,1]) {
       const leg=side<0 ? 1 : 2, arm=side<0 ? 3 : 4;
-      round([side*.113,.294,-.018],[.082,.190,.082],dark,leg);
-      round([side*.113,.093,.041],[.091,.078,.143],dark,leg);
+      round([side*.113,.346,-.013],[.086,.136,.088],dark,leg);
+      round([side*.113,.178,-.017],[.069,.133,.072],dark,leg+4);
+      round([side*.113,.078,.046],[.091,.072,.142],[.35,.24,.24],leg+4);
       round([side*.232,.635,-.011],[.083,.182,.082],coat,arm);
+      round([side*.237,.509,-.006],[.074,.056,.077],linen,arm);
       round([side*.234,.474,-.001],[.066,.073,.067],skin,arm);
     }
     round([0,.625,-.024],[.246,.318,.164],coat);
@@ -2236,7 +2497,12 @@
     round([0,1.048,.014],[.168,.186,.154],skin);
     round([0,1.173,.006],[.197,.106,.184],hat);
     turnedProfile(scene,local,[0,1.169,.014],[[.19,-.011],[.213,.004],[.172,.046]],hat,0,16);
-    for (const side of [-1,1]) round([side*.056,1.06,.157],[.019,.018,.016],dark);
+    turnedProfile(scene,local,[0,1.169,.014],[[.194,.030],[.193,.057]],linen,0,14);
+    round([0,1.024,.165],[.029,.035,.032],skin);
+    for (const side of [-1,1]) {
+      round([side*.056,1.06,.157],[.019,.018,.016],dark);
+      round([side*.144,1.035,.027],[.041,.056,.036],skin);
+    }
     for (const y of [.652,.728]) round([0,y,.136],[.028,.028,.018],linen);
     return geometry(scene.vertices,scene.indices);
   }
@@ -2269,7 +2535,11 @@
       bindPaintedMesh(pipeline,model);
       gl.uniformMatrix3fv(u.walkerBasis,false,walkerBasis);
       gl.uniform3fv(u.walkerOrigin,origin);
-      gl.uniform1f(u.stride,ambience*4.89+index*1.85);
+      const traveled=angle/(Math.PI*2), cycle=Math.floor(traveled);
+      const sample=(traveled-cycle)*walkSamples, step=Math.floor(sample);
+      const path=walkDistances[index];
+      const distance=cycle*path[walkSamples]+mix(path[step],path[step+1],sample-step);
+      gl.uniform1f(u.stride,distance*Math.PI/(.39*size)+index*.75);
       gl.drawElements(gl.TRIANGLES,model.count,gl.UNSIGNED_SHORT,0);
     }
     unbindPaintedMesh(pipeline);
@@ -2315,6 +2585,7 @@
     for (const z of [windowA,windowB]) {
       piece([west-.067,.98,z],[.35,2.17,.108],cream);
       piece([west-.17,.98,z+(z<center ? -.22 : .22)],[.095,1.95,.31],[.29,.49,.54]);
+      piece([west-.222,1.97,z+(z<center ? -.22 : .22)],[.052,.075,.32],valleyWood);
       for(let i=0;i<7;i++) piece([west-.223,.20+i*.235,z+(z<center ? -.22 : .22)],
         [.039,.037,.24],[.43,.65,.64]);
     }
@@ -2351,8 +2622,11 @@
     for (const z of [8.76,10.09]) piece([2.83,-.12,z],[.077,2.19,.086],tealWood);
     for (let i=0;i<14;i++) {
       const row = Math.floor(i/5), slot = i%5;
-      piece([2.54,-.88+row*.64,8.90+slot*.21],[.36,.28+(i%3)*.055,.15],
+      const y=-.88+row*.64, z=8.90+slot*.21, height=.28+(i%3)*.055;
+      piece([2.54,y,z],[.36,height,.15],
         [[.65,.36,.40],[.47,.62,.64],[.71,.57,.44],[.56,.47,.62]][i%4]);
+      piece([2.347,y,z],[.032,height+.017,.142],i%4===0?copper:tealWood);
+      for (const edge of [-1,1]) piece([2.324,y+edge*(height*.5-.043),z],[.016,.017,.128],sandstone);
     }
     for (const z of [south+.19,north-.19,8.72,5.82]) {
       piece([east-.17,.61,z],[.11,3.28,.068],[.51,.35,.34]);
@@ -2369,6 +2643,7 @@
     }
     piece([.48,-1.345,6.15],[3.57,.047,3.75],[.49,.31,.43]);
     for (const z of [4.42,7.88]) piece([.48,-1.318,z],[3.39,.017,.038],[.73,.50,.58]);
+    for (const x of [-1.12,2.08]) piece([x,-1.318,6.15],[.037,.017,3.48],[.73,.50,.58]);
   }
 
   const carrierPlanes = {
@@ -2407,6 +2682,7 @@
     const [minZ,maxZ] = [Math.min(...edges(2))-.22,Math.max(...edges(2))+.24];
     const deskX=(minX+maxX)*.5, deskZ=(minZ+maxZ)*.5;
     box(scene,frame,[deskX,-.322,deskZ],[maxX-minX,.092,maxZ-minZ],[.57,.34,.24],18);
+    box(scene,frame,[deskX,-.285,deskZ],[maxX-minX-.034,.026,maxZ-minZ-.034],[.67,.42,.29],18);
     box(scene,frame,[deskX,-.432,deskZ],[maxX-minX-.11,.15,maxZ-minZ-.10],[.41,.235,.21],18);
     for (const x of [minX+.12,maxX-.14]) {
       for (const z of [minZ+.13,maxZ-.13]) {
@@ -2613,8 +2889,12 @@
     buildCloudDeck(scene,world,frame);
     buildValleyGround(scene,world,frame);
     if (world.carrier==='notebook') {
+      // Each part fits a 16-bit index range, including on WebGL 1 phones.
+      const part=()=>({start:scene.indices.length,vertex:scene.vertices.length/10});
+      scene.sections=[{start:0,vertex:0},part()];
       buildVillage(scene,world,frame);
       scene.interiorStart = scene.indices.length;
+      scene.sections.push(part());
       buildObservatory(scene,frame);
       buildNotebook(scene,world,frame,aspect);
     } else {
@@ -2668,7 +2948,7 @@
   // Orbital interiors retain depth behind their physical docking apertures.
   function buildVistaMesh(world, photo, aspect) {
     const scene = {vertices:[], indices:[]};
-    const rows=24, columns=32;
+    const rows=32, columns=44;
     const artAspect = photo.naturalWidth/photo.naturalHeight;
     const cropX = Math.min(1,aspect/artAspect), cropY = Math.min(1,artAspect/aspect);
     const wideCrop = ['garden','laboratory'].includes(world.roomType) ? .64 : .54;
@@ -2694,17 +2974,35 @@
     return scene;
   }
 
+  function uploadVista(photo) {
+    // Pad to power-of-two dimensions for mipmaps without resampling the artwork.
+    const buffer = graphics.roomUpload ??= document.createElement('canvas');
+    const {naturalWidth:width,naturalHeight:height} = photo;
+    const paddedWidth = 2**Math.ceil(Math.log2(width));
+    const paddedHeight = 2**Math.ceil(Math.log2(height));
+    buffer.width = paddedWidth;
+    buffer.height = paddedHeight;
+    const ctx = buffer.getContext('2d',{alpha:false});
+    ctx.drawImage(photo,0,0);
+    const right = paddedWidth-width, bottom = paddedHeight-height;
+    if (right) ctx.drawImage(photo,width-1,0,1,height,width,0,right,height);
+    if (bottom) ctx.drawImage(photo,0,height-1,width,1,0,height,width,bottom);
+    if (right && bottom) ctx.drawImage(photo,width-1,height-1,1,1,width,height,right,bottom);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D,graphics.roomMap);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,buffer);
+    filterDetailTexture();
+    graphics.roomTexels = [(width-1)/paddedWidth,(height-1)/paddedHeight,.5/paddedWidth,.5/paddedHeight];
+    graphics.vistaPhoto = photo;
+    buffer.width = buffer.height = 1;
+  }
+
   function drawVista(arrival, photo, opacity) {
     if (!photo || opacity < .005) return;
     const {world} = arrival;
     const aspect = viewWidth/viewHeight;
     const mesh = graphics.vistaMesh;
-    if (graphics.vistaPhoto !== photo) {
-      gl.activeTexture(gl.TEXTURE4);
-      gl.bindTexture(gl.TEXTURE_2D, graphics.roomMap);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,photo);
-      graphics.vistaPhoto = photo;
-    }
+    if (graphics.vistaPhoto !== photo) uploadVista(photo);
     if (mesh.photo !== photo || mesh.aspect !== aspect) {
       fillMesh(mesh,buildVistaMesh(world,photo,aspect));
       mesh.photo = photo;
@@ -2713,6 +3011,7 @@
     const pipeline = graphics.vista, u = applyView(pipeline);
     gl.uniformMatrix3fv(u.siteBasis,false,world.site.basis);
     gl.uniform3fv(u.siteEye,relativeEye(world.site));
+    gl.uniform4fv(u.roomTexels,graphics.roomTexels);
     gl.uniform3f(u.aperture,world.place === 'station' ? 1 : 2,gateDepth,
       world.place === 'station' ? 3.02 : 3.12);
     gl.uniform1f(u.vistaOpacity,opacity);
@@ -2729,11 +3028,11 @@
     gl.disableVertexAttribArray(pipeline.matte);
   }
 
-  function drawArrival(arrival, photo, speed) {
+  function drawArrival(arrival, photo, speed, cleanDepth = false) {
     const {world, approach, surface} = arrival;
     const structure = surface ? smooth(.467,.527,approach) : smooth(.035,.20,approach);
     gl.depthMask(true);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
+    if (!cleanDepth) gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
@@ -2753,14 +3052,31 @@
       gl.uniformMatrix3fv(u.cloudBasis,false,world.site.basis);
       gl.uniform3fv(u.cloudEye,relativeEye(world.site));
       gl.uniform4f(u.entry,air,speed,arrival.height,ambience);
-      gl.drawArrays(gl.TRIANGLES,0,6);
+      if (air > .001 && entryCloudInView(world.site)) gl.drawArrays(gl.TRIANGLES,0,6);
     }
   }
 
+  function entryCloudInView(site) {
+    // Bound the stretched puffs and their drift. Clouds over the valley have
+    // their own geometry, so the fullscreen ray pass can end once we clear this bank.
+    for (let i=0;i<entryPuffs.length;i+=4) {
+      const center=sitePoint(site,entryPuffs[i],entryPuffs[i+1],entryPuffs[i+2]);
+      const radius=(entryPuffs[i+3]*1.38+.17)*site.scale;
+      if (inView(...center,radius)) return true;
+    }
+    return false;
+  }
+
   function drawArrivalStructure({world,approach}, strength) {
-    const mesh = graphics.siteMesh;
     const aspect = viewWidth/viewHeight;
-    if (mesh.world !== world || mesh.aspect !== aspect) {
+    const cache = graphics.siteMeshes;
+    const cached = cache.findIndex(mesh=>mesh.world===world && mesh.aspect===aspect);
+    let mesh;
+    if (cached>=0) {
+      [mesh] = cache.splice(cached,1);
+    } else {
+      // Keep recent stops ready for reversals without retaining the whole route.
+      mesh = cache.length===3 ? cache.shift() : geometry([],[]);
       const scene = world.landing ? buildValleyMesh(world,aspect) : buildSiteMesh(world,aspect);
       fillMesh(mesh,scene);
       mesh.world = world;
@@ -2769,6 +3085,7 @@
       mesh.entryCloudEnd = scene.entryCloudEnd ?? 0;
       mesh.lamp = world.carrier==='notebook' ? sitePoint(world.site,1.17,1.75,6.17) : null;
     }
+    cache.push(mesh);
     const notebook=world.carrier==='notebook';
     const inside=notebook && approach>=roomClearance;
     const first=inside ? mesh.interiorStart : approach>=.625 ? mesh.entryCloudEnd : 0;
@@ -2779,9 +3096,9 @@
     return world.landing ? notebookReveal : .83;
   }
 
-  function alignCarrier(arrival) {
+  function alignCarrier(arrival, scroll) {
     if (!arrival || arrival.approach < carrierReveal(arrival.world)) return;
-    const card = entries[arrival.stop].card;
+    const {card,anchor,left} = entries[arrival.stop];
     const aspect = viewWidth/viewHeight;
     const compact = aspect < .95;
     // These are the ink margins in space.css, projected from the same paper plane.
@@ -2791,23 +3108,24 @@
     const relative = sitePoint(arrival.world.site,...point).map((coordinate,i)=>coordinate-eye[i]);
     const dot = offset => relative[0]*basis[offset]+relative[1]*basis[offset+1]+relative[2]*basis[offset+2];
     const depth = dot(6);
-    const x = (.5+.5*(dot(0)/depth+lens[0])/(lens[2]*aspect)-u)*viewWidth;
-    const y = (.5-.5*(dot(3)/depth+lens[1])/lens[2]-v)*viewHeight;
-    card.style.setProperty('--space-ink-x',x.toFixed(2)+'px');
-    card.style.setProperty('--space-ink-y',y.toFixed(2)+'px');
+    const x = (.5+.5*(dot(0)/depth+lens[0])/(lens[2]*aspect))*viewWidth;
+    const y = (.5-.5*(dot(3)/depth+lens[1])/lens[2])*viewHeight;
+    const snap = value => Math.round(value*viewDpr)/viewDpr;
+    card.style.setProperty('--space-ink-x',(snap(x)-left).toFixed(3)+'px');
+    card.style.setProperty('--space-ink-y',(snap(y)+scroll-anchor).toFixed(3)+'px');
   }
 
-  function paintSky(value, speed) {
+  function paintSky(value, speed, scroll) {
     const [x, y, z] = eye;
     const {index, phase, cruise, style, arrival} = placeCamera(value, speed);
-    alignCarrier(arrival);
+    alignCarrier(arrival,scroll);
     if (projectCopy) photoFor(worlds[index+1].roomType);
     const photo = arrival ? photoFor(arrival.world.roomType) : null;
     const daylight = arrival?.surface ? smooth(.426,.537,arrival.approach) : 0;
     const room = arrival && arrival.approach > (arrival.surface ? .922 : .70);
     const study = arrival?.world.carrier==='notebook';
     insideRoom = (study || !!photo) && arrival.approach >= .993;
-    const indoors = insideRoom || (study && arrival.approach >= roomClearance);
+    const localSky = daylight >= .999 || insideRoom || (study && arrival.approach >= roomClearance);
     root.toggleAttribute('data-space-descent',daylight > .23);
     root.toggleAttribute('data-space-cloud',!!arrival?.surface && arrival.approach>=.393 && arrival.approach<.556);
     if (room) {
@@ -2821,12 +3139,12 @@
     trailTravel.set([trailDirection[0] * trailLength, trailDirection[1] * trailLength, trailDirection[2] * trailLength]);
     const planets = [], moons = [];
     // All bodies stay in world coordinates. The four neighboring stops span the visible range.
-    for (let i = index + 2; !indoors && i >= Math.max(0, index - 1); i--) {
+    for (let i = index + 2; !localSky && i >= Math.max(0, index - 1); i--) {
       const world = worlds[i];
       if (!world) continue;
       const depth = world.z - eye[2];
       const ground = arrival?.surface && arrival.world === world ? smooth(.448,.519,arrival.approach) : 0;
-      const opacity = (1 - smooth(46, 110, depth)) * smooth(-15, -8, depth) * (1-ground);
+      const opacity = (1-smooth(46,110,depth))*smooth(-15,-8,depth)*(1-ground)*(1-smooth(.64,.99,daylight));
       if (opacity < .001) continue;
       if (inView(world.x, world.y, world.z, world.radius * (world.kind === 3 ? 2.16 : 1.19))) {
         planets.push({...world, opacity});
@@ -2848,14 +3166,14 @@
     gl.uniform1f(uniforms.daylight,daylight);
     gl.uniform1f(uniforms.storySky,study ? 1 : 0);
     if (daylight > 0) gl.uniform3fv(uniforms.skyMist,arrival.world.site.mist);
-    if (cruise > .001) {
+    if (!localSky && cruise > .001) {
       gl.uniform3fv(uniforms.veilCenter, routeOffset(index, .62, 4, 2));
       gl.uniform3fv(uniforms.veilTint, style.tint);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     if (!root.hasAttribute('data-space-ready')) root.dataset.spaceReady = 'true';
-    if (indoors) {
-      drawArrival(arrival,photo,speed);
+    if (localSky) {
+      drawArrival(arrival,photo,speed,true);
       return;
     }
 
@@ -2933,17 +3251,19 @@
     const forward = dx * basis[6] + dy * basis[7] + dz * basis[8];
     if (forward + radius <= 0) return false;
     const horizontal = lens[2] * viewWidth / viewHeight;
-    return Math.abs(side + lens[0] * forward) < horizontal * Math.max(forward, 0) + radius * (1 + horizontal + lens[0]) &&
-      Math.abs(up + lens[1] * forward) < lens[2] * Math.max(forward, 0) + radius * (1 + lens[2] + lens[1]);
+    return Math.abs(side + lens[0] * forward) < horizontal * Math.max(forward, 0) + radius * (1 + horizontal + Math.abs(lens[0])) &&
+      Math.abs(up + lens[1] * forward) < lens[2] * Math.max(forward, 0) + radius * (1 + lens[2] + Math.abs(lens[1]));
   }
 
   const formatPosition = number => String(number).padStart(2, '0');
   function measureLayout() {
     const width = innerWidth;
     const height = innerHeight;
-    const resized = width !== viewWidth || height !== viewHeight;
+    const density = devicePixelRatio || 1;
+    const resized = width!==viewWidth || height!==viewHeight || density!==viewDpr;
     viewWidth = width;
     viewHeight = height;
+    viewDpr = density;
     const scroll = window.scrollY;
     const focused = document.activeElement;
     const cards = [...courseRoot.querySelectorAll('[data-course-id]')];
@@ -2973,7 +3293,7 @@
     });
     entries = cards.map(card => {
       const rect = card.getBoundingClientRect();
-      return {card, id: card.dataset.courseId, anchor: scroll + rect.top, height: rect.height};
+      return {card, id:card.dataset.courseId, anchor:scroll+rect.top, height:rect.height, left:rect.left};
     });
     closingAnchor = scroll + backup.getBoundingClientRect().top;
     resumeLink.hidden = document.getElementById('continue-link').hidden;
@@ -3071,12 +3391,11 @@
     if (projectCopy) {
       const lower = Math.max(0, Math.floor(value));
       for (let i = lower; i < Math.min(entries.length, lower + 2); i++) {
-        const {card: neighbor, anchor} = entries[i];
+        const {card: neighbor} = entries[i];
         const world = worlds[i];
         const approach = atCarrier && i === index ? arrival.approach : 0;
         const opacity = smooth(carrierReveal(world),world.landing ? .994 : .90,approach);
         if (neighbor.dataset.spaceCarrier !== world.carrier) neighbor.dataset.spaceCarrier = world.carrier;
-        neighbor.style.setProperty('--space-y',(scroll-anchor).toFixed(1)+'px');
         neighbor.style.setProperty('--space-copy-alpha', opacity.toFixed(3));
         neighbor.toggleAttribute('data-space-docked', neighbor === card);
         nearby.push(neighbor);
@@ -3094,7 +3413,6 @@
   }
 
   function clearCard(card) {
-    card.style.removeProperty('--space-y');
     card.style.removeProperty('--space-copy-alpha');
     card.style.removeProperty('--space-ink-x');
     card.style.removeProperty('--space-ink-y');
@@ -3216,6 +3534,7 @@
     updateCourseState(cameraProgress, scroll);
     queueGraphics();
     if (!gl || contextLost || worlds.length < 2) return;
+    if (reduce && graphics.reducedWorld === worlds[0]) return;
 
     const weight = 1 - Math.exp(-elapsed / 57);
     lookX = reduce ? 0 : mix(lookX, pointerX, weight);
@@ -3227,23 +3546,23 @@
       return;
     }
     if (inMotion) {
-      if (drawingFlight && elapsed < 23) {
-        steadyFrames++;
-        if (steadyFrames >= 24) {
-          flightQuality = Math.min(1, flightQuality + .055);
+      if (drawingFlight) {
+        frameCost = frameCost ? mix(frameCost,elapsed,.25) : elapsed;
+        slowFrames = frameCost > 38 ? slowFrames+1 : 0;
+        steadyFrames = frameCost < 27 ? steadyFrames+1 : 0;
+        if (slowFrames >= 3 && flightTier < flightScales.length-1) {
+          flightTier++;
+          slowFrames = 0;
+        } else if (steadyFrames >= 14 && flightTier > 0) {
+          flightTier--;
           steadyFrames = 0;
         }
-      } else {
-        if (drawingFlight && elapsed > 45) flightQuality = Math.max(.39, flightQuality * Math.sqrt(32 / elapsed));
-        steadyFrames = 0;
       }
-      const site=projectCopy ? arrivalAt(cameraProgress) : null;
-      let detailFloor=0;
-      if (site?.world.carrier==='notebook') {
-        if (site.approach>=.522) detailFloor=viewWidth<600 ? .79 : .59;
-        else if (site.approach>=.388 && site.approach<.436) detailFloor=viewWidth<600 ? .69 : .54;
-      }
-      useQuality(Math.max(detailFloor,flightQuality));
+      const arrival = arrivalAt(cameraProgress);
+      const closeSurface = arrival?.surface && arrival.approach >= .526;
+      const mobile = viewWidth < 600;
+      const minimum = closeSurface ? (mobile ? .82 : .57) : (mobile ? .61 : .47);
+      useQuality(Math.max(Math.min(1,minimum/nativeScale()),flightScales[flightTier]));
       clearTimeout(detailTimer);
       detailTimer = setTimeout(() => {
         drawingFlight = false;
@@ -3255,19 +3574,11 @@
       }, 170);
     }
     drawingFlight = inMotion;
-    const started = performance.now();
     if (!reduce) ambience += Math.min(elapsed, 145) / 1000;
-    paintSky(reduce ? 0 : cameraProgress, thrust);
+    paintSky(reduce ? 0 : cameraProgress,thrust,scroll);
+    graphics.reducedWorld = reduce ? worlds[0] : null;
     renderDirty = false;
     lastDraw = now;
-    if (!profiled && !profileFrame) {
-      profileFrame = requestAnimationFrame(() => {
-        profileFrame = 0;
-        profiled = true;
-        const interval = performance.now() - started;
-        flightQuality = clamp(Math.sqrt(34 / Math.max(34, interval)), .39, 1);
-      });
-    }
     if (looking || settling) schedule();
     else scheduleAmbience();
   }
@@ -3280,7 +3591,7 @@
         renderDirty = true;
         schedule();
       }
-    }, Math.max(64, Math.round(40 / flightQuality)));
+    }, Math.max(64,Math.round(40/flightScales[flightTier])));
   }
 
   function useQuality(value) {
@@ -3302,15 +3613,15 @@
   function pause() {
     cancelAnimationFrame(frame);
     cancelAnimationFrame(graphicsFrame);
-    cancelAnimationFrame(profileFrame);
     clearTimeout(detailTimer);
     clearTimeout(ambientTimer);
     clearNavigation();
     requestedIndex = null;
-    frame = graphicsFrame = profileFrame = lastDraw = ambientTimer = 0;
+    frame = graphicsFrame = lastDraw = ambientTimer = 0;
     cameraProgress = -1;
     thrust = 0;
-    steadyFrames = 0;
+    flightTier = graphics?.multisampled ? 1 : 3;
+    frameCost = slowFrames = steadyFrames = 0;
     drawingFlight = false;
   }
 
@@ -3455,6 +3766,11 @@
     observer.observe(document.querySelector('.site-header'));
   }
   motion.addEventListener('change', () => {
+    clearTimeout(detailTimer);
+    clearTimeout(ambientTimer);
+    detailTimer = ambientTimer = 0;
+    drawingFlight = false;
+    useQuality(1);
     renderDirty = true;
     schedule();
   });
@@ -3473,7 +3789,6 @@
   canvas.addEventListener('webglcontextrestored', () => {
     gl = graphics = null;
     contextLost = false;
-    profiled = false;
     quality = 1;
     schedule();
   });

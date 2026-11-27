@@ -30,7 +30,8 @@ const root = path.resolve(__dirname, '..');
       const prototype = WebGLRenderingContext.prototype;
       const draw = prototype.drawArrays, texture = prototype.createTexture, bind = prototype.bindFramebuffer;
       const locate = prototype.getUniformLocation, uniform = prototype.uniform1f, vector = prototype.uniform3fv;
-      const four = prototype.uniform4f, image = prototype.texImage2D, matrix = prototype.uniformMatrix3fv;
+      const four = prototype.uniform4f, matrix = prototype.uniformMatrix3fv;
+      const paintImage = CanvasRenderingContext2D.prototype.drawImage;
       const elements = prototype.drawElements, use = prototype.useProgram;
       const journeys = new WeakSet(), cameras = new WeakSet(), timers = new WeakSet(), scenery = new WeakSet();
       const trails = new WeakSet(), viewpoints = new WeakSet(), vistas = new WeakSet(), entries = new WeakSet();
@@ -41,7 +42,7 @@ const root = path.resolve(__dirname, '..');
         return draw.apply(this, args);
       };
       prototype.drawElements = function(...args) {
-        if (scenery.has(currentProgram)) testGraphics.scenery = args[1];
+        if (scenery.has(currentProgram)) testGraphics.scenery += args[1];
         if (vistas.has(currentProgram)) testGraphics.vistaTriangles = args[1] / 3;
         return elements.apply(this, args);
       };
@@ -50,9 +51,11 @@ const root = path.resolve(__dirname, '..');
         return use.call(this, program);
       };
       prototype.createTexture = function(...args) { testGraphics.textures++; return texture.apply(this, args); };
-      prototype.texImage2D = function(...args) {
-        if (args.at(-1) instanceof HTMLImageElement) testGraphics.arrivalTexture = args.at(-1).src;
-        return image.apply(this,args);
+      CanvasRenderingContext2D.prototype.drawImage = function(source,...args) {
+        if (source instanceof HTMLImageElement && source.src.includes('/space-assets/')) {
+          testGraphics.arrivalTexture = source.src;
+        }
+        return paintImage.call(this,source,...args);
       };
       prototype.bindFramebuffer = function(target, value) { testGraphics.framebuffer = value; return bind.call(this, target, value); };
       prototype.getUniformLocation = function(program, name) {
@@ -72,6 +75,7 @@ const root = path.resolve(__dirname, '..');
       prototype.uniform1f = function(location, value) {
         if (journeys.has(location)) {
           testGraphics.journey = value;
+          testGraphics.scenery = 0;
           testGraphics.vistaTriangles = 0;
           testGraphics.walkers = [];
           if (value > .15 && value < .86) testGraphics.cruiseFrames++;
@@ -323,7 +327,8 @@ const root = path.resolve(__dirname, '..');
       'the camera lowers its gaze to the physical notebook without drawing a backdrop');
     assert.ok(await note.locator('.link').evaluate(link=>{
       const rect=link.getBoundingClientRect();
-      return getComputedStyle(link.closest('.space-transmission')).opacity==='1' &&
+      const paper = getComputedStyle(link.closest('.space-transmission'));
+      return paper.opacity==='1' && paper.transform==='none' &&
         link.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
     }), 'the notebook contains the usable course link');
     await page.waitForTimeout(320);
@@ -331,7 +336,7 @@ const root = path.resolve(__dirname, '..');
       const gl=canvas.getContext('webgl'), sample=new Uint8Array(4);
       gl.readPixels(Math.floor(gl.drawingBufferWidth*.23),Math.floor(gl.drawingBufferHeight*.44),
         1,1,gl.RGBA,gl.UNSIGNED_BYTE,sample);
-      return sample[0]>100 && sample[1]>100;
+      return sample[0]>100 && sample[1]>100 && canvas.width===innerWidth && canvas.height===innerHeight;
     }), 'the parked notebook still has a readable page when drawing pauses');
     await seek(2.46);
     await page.waitForFunction(() => testGraphics.journey > 2.44 && testGraphics.journey < 2.48);

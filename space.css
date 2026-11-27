@@ -14,7 +14,7 @@ html[data-theme=space]{
   --paper:#101231;--card:#171a3a;--ink:#f8f5ff;--muted:#d0d5ef;--line:#b8c6ff51;
   --forest:#dfdfff;--sage:#242653;--accent:#c7caff;
   --space-inset:max(clamp(24px,5vw,76px),calc((100vw - 1340px)/2));
-  --space-contrast:0 2px 9px #07091b,0 0 25px #080b2cbc;
+  --space-contrast:0 1px 2px #080f24eb,0 0 5px #12172b8c;
   background:var(--paper);
 }
 html[data-theme=space] body{background:transparent}
@@ -39,7 +39,7 @@ html[data-theme=space] .space-canvas{
 html[data-theme=space][data-space-ready=true] .space-canvas{opacity:1}
 html[data-theme=space] .space-sky::after{
   content:'';position:absolute;inset:0;
-  background:radial-gradient(ellipse at 4% 56%,#090c24e8 0,#0c0d288d 26%,transparent 62%),
+  background:radial-gradient(ellipse at 4% 56%,#090c24cc 0,#0c0d285f 26%,transparent 62%),
     linear-gradient(0deg,#070921d1 0,transparent 23%),
     linear-gradient(180deg,#090b24ba 0,transparent 21%);
   transition:opacity .26s ease;
@@ -71,7 +71,7 @@ html[data-theme=space] .theme-switch button{
   position:relative;min-width:44px;min-height:44px;padding:0 8px;
   background:transparent;color:#d1d7f5;text-shadow:var(--space-contrast);
 }
-html[data-theme=space] .theme-switch button[aria-pressed=true]{color:#fff0fe;text-shadow:0 0 11px #e3c7ff}
+html[data-theme=space] .theme-switch button[aria-pressed=true]{color:#fff0fe;text-shadow:var(--space-contrast)}
 html[data-theme=space] .theme-switch button[aria-pressed=true]::after{
   content:'';position:absolute;bottom:6px;left:calc(50% - 2px);width:4px;height:4px;
   border-radius:50%;background:#fff0ff;box-shadow:0 0 7px 2px #b589ff;
@@ -238,7 +238,6 @@ html[data-theme=space] .toggle{
 html[data-theme=space] .toggle:hover{color:#ffd2ff}
 html[data-theme=space] .toggle.donebtn{color:#c5eadd;background:transparent}
 html[data-theme=space][data-space-projection] .card > *{
-  transform:translate3d(0,var(--space-y,0px),0);
   opacity:var(--space-copy-alpha,0);
 }
 html[data-theme=space][data-space-projection] .card:not([data-space-docked]) > *{pointer-events:none}
@@ -373,8 +372,8 @@ html[data-theme=space] .page-footer{display:none}
 /* Accessible course text follows the modeled page, slate or instrument. */
 html[data-theme=space] .card[data-space-carrier]{position:relative}
 html[data-theme=space] .card[data-space-carrier] .space-transmission{
-  position:absolute;top:27svh;left:calc(11.4vw - var(--space-inset));width:34.8vw;margin:0;
-  transform:translate3d(var(--space-ink-x,0px),calc(var(--space-y,0px) + var(--space-ink-y,0px)),0);
+  position:absolute;top:var(--space-ink-y,27svh);left:var(--space-ink-x,calc(11.4vw - var(--space-inset)));
+  width:34.8vw;margin:0;
   --ink:#332537;--muted:#55414b;--space-ink:#63434c;--space-contrast:none;
   color:var(--ink);text-shadow:none;
   --space-carrier-line:#63434c64;--space-carrier-hover:#793650;
@@ -384,7 +383,7 @@ html[data-theme=space] .card[data-space-carrier]:not([data-space-carrier=noteboo
   --space-carrier-line:#a8d4ed79;--space-carrier-hover:#fff3bd;
 }
 html[data-theme=space] .card:is([data-space-carrier=orbit],[data-space-carrier=relay],[data-space-carrier=station]) .space-transmission{
-  --space-contrast:0 1px 4px #030b20,0 0 14px #091226;
+  --space-contrast:0 1px 2px #030b20,0 0 4px #0912269e;
   text-shadow:var(--space-contrast);
 }
 html[data-theme=space] .card[data-space-carrier] .space-transmission::before{display:none}
@@ -411,17 +410,17 @@ html[data-theme=space] .card[data-space-carrier] :focus-visible{outline-color:va
 
 @media(max-aspect-ratio:19/20){
   html[data-theme=space] .card[data-space-carrier] .space-transmission{
-    left:calc(10vw - var(--space-inset));top:29svh;width:77vw;
+    left:var(--space-ink-x,calc(10vw - var(--space-inset)));top:var(--space-ink-y,29svh);width:77vw;
   }
   html[data-theme=space] .card[data-space-carrier] h3{font-size:clamp(26px,min(9.2vw,5svh),49px)}
 }
 @media(max-height:700px) and (max-width:860px){
-  html[data-theme=space] .card[data-space-carrier] .space-transmission{top:26svh}
+  html[data-theme=space] .card[data-space-carrier] .space-transmission{top:var(--space-ink-y,26svh)}
   html[data-theme=space] .card[data-space-carrier] h3{font-size:clamp(24px,min(8.3vw,4.4svh),38px)}
   html[data-theme=space] .card[data-space-carrier] :is(.space-site-name,.card-top){margin-bottom:6px}
   html[data-theme=space] .card[data-space-carrier] :is(.meta,.description){margin-top:6px}
 }
 @media(prefers-reduced-motion:reduce){
-  html[data-theme=space][data-space-projection] .card > *{transform:none;opacity:1}
+  html[data-theme=space][data-space-projection] .card > *{opacity:1}
   html[data-theme=space] .space-sky::after{transition:none}
 }
