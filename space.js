@@ -272,6 +272,55 @@
       gl_FragColor=vec4(light,opacity);
     }`;
 
+  // Trace a shallow volume in the valley's coordinates. The same cloud ridges
+  // seen from above pass the camera during the descent and thin out underneath.
+  const cloudSeaFragment = `
+    precision highp float;
+    varying vec3 direction;
+    uniform sampler2D noiseMap;
+    uniform vec3 cloudEye;
+    uniform vec2 cloudSea;
+
+    float noise(vec2 p) { return texture2D(noiseMap,(p+.5)/256.).r; }
+
+    void main() {
+      vec3 ray=normalize(direction);
+      float vertical=ray.y>=0. ? max(ray.y,.000001) : min(ray.y,-.000001);
+      float lower=(11.3-cloudEye.y)/vertical, upper=(20.2-cloudEye.y)/vertical;
+      float near=max(0.,min(lower,upper)), far=min(120.,max(lower,upper));
+      if (far<=near) discard;
+      vec2 wind=vec2(cloudSea.y*.033,-cloudSea.y*.019);
+      float offset=.24+.52*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+      vec3 light=vec3(0.);
+      float clear=1.;
+      for (int i=0;i<12;i++) {
+        float unit=float(i)/12.;
+        float next=(float(i)+1.)/12.;
+        float start=mix(near,far,unit*unit), end=mix(near,far,next*next);
+        vec3 point=cloudEye+ray*mix(start,end,offset);
+        vec2 field=(point.xz+vec2(.34,-.22)*(point.y-15.)+wind)*.122+vec2(8.23,12.61);
+        field+=vec2(.83*sin(field.y*1.13),.78*sin(field.x*.83));
+        float pillow=noise(field), ripples=noise(field*2.32+vec2(3.81,6.93));
+        float crown=15.02+4.79*smoothstep(.21,.81,pillow*.70+ripples*.30);
+        float base=11.5+2.1*noise(field*.46+vec2(13.6,8.3));
+        float density=(1.-smoothstep(crown-.98,crown+.19,point.y))*smoothstep(base,base+2.65,point.y);
+        density*=mix(.41,1.14,smoothstep(.18,.82,pillow));
+        if (density>.006) {
+          float sunward=noise(field+vec2(-.19,-.12));
+          float edge=smoothstep(-2.15,.25,point.y-crown);
+          float sun=clamp(.18+.63*edge+1.17*(pillow-sunward)+.24*ripples,0.,1.);
+          vec3 shade=mix(vec3(.66,.76,.91),vec3(1.,.995,.981),sun);
+          float cover=1.-exp(-1.57*density*min(end-start,3.8));
+          light+=clear*cover*shade;
+          clear*=1.-cover;
+        }
+        if (clear<.016) break;
+      }
+      float opacity=1.-clear;
+      float haze=1.-smoothstep(77.,120.,near);
+      gl_FragColor=vec4(light/max(.001,opacity),opacity*cloudSea.x*haze);
+    }`;
+
   const sceneryVertex = `
     attribute vec3 position, normal;
     attribute vec4 paint;
@@ -1245,6 +1294,7 @@
       graphics.vista.matte = gl.getAttribLocation(graphics.vista.program, 'matte');
       graphics.vistaMesh = {...geometry([], []), type: '', aspect: 0};
       graphics.entry = pipeline(entryVertex,entryFragment,[...common,'entry','cloudBasis','cloudEye']);
+      graphics.cloudSea = pipeline(entryVertex,cloudSeaFragment,[...common,'cloudSea','cloudBasis','cloudEye','noiseMap']);
       graphics.roomMap = gl.createTexture();
       graphics.textures.push(graphics.roomMap);
       gl.activeTexture(gl.TEXTURE4);
@@ -1261,6 +1311,8 @@
       graphics.dust = starGeometry(true);
       gl.useProgram(graphics.sky.program);
       gl.uniform1i(graphics.sky.uniforms.nebulaMap, 3);
+      gl.useProgram(graphics.cloudSea.program);
+      gl.uniform1i(graphics.cloudSea.uniforms.noiseMap,0);
       gl.useProgram(graphics.mesh.program);
       gl.uniform1i(graphics.mesh.uniforms.surfaceMap, 1);
       gl.uniform1i(graphics.mesh.uniforms.geologyMap, 2);
@@ -1329,32 +1381,56 @@
   const crownSceneStart = .842;
   const crownLands = .877;
   const crownSceneEnd = .890;
-  const throneFlightDuration = 12950;
+  const throneFlightDuration = 21600;
+  const keepApproach = .836;
+  const streetReturn = .926;
+  const streetDeparture = .964;
+  const cloudDescent = .619;
+  const cloudBreakout = .674;
+  const workshop = {x:4.6,z:19.1,yaw:1.05,depth:5.30,eye:.17};
   const studyReveal = .991;
   const notebookFocus = .962;
   const notebookReveal = .980;
   const paperHeight = -.202;
   const dockEye = [.13,1.83,7.29];
   const dockAim = [1,-.24,7.29];
-  // Dive into the river bend, climb to the keep, then bank back down
-  // through the western village lanes before entering the observatory.
-  const valleyTrack = [
+  const approachTrack = [
     [0,   [-18,72,-89],    [0,-4,2],       .76, -.03],
     [.17, [-16,54,-65],    [-2,-3,9],     .80, -.10],
     [.30, [-19,39,-44],    [-1,-11,10],   .82, -.07],
     [.40, [-22,31,-31],    [-3,-6,13],    .80, -.04],
     [.49, [-22,25,-23],    [-3,-2,15],    .76, -.01],
     [.543,[-19.83,21.05,-17.47],[-3,2.9,19.2],.79,.016],
-    [.56, [-19,20.4,-16],  [-3,1.8,17],   .74,  .02],
-    [.62, [-15.4,20.1,-12],[.7,-1.3,16.4],.67, .035],
-    [.705,[-11.7,19.2,-9], [1,-1.25,13.9],.64, .031],
-    [.732,[-2.1,11.6,-4.2],[13.6,-.9,7.8],   .69,.13],
-    [.755,[12.75,2.62,2.1],[15.9,-1.0,12.1], .70,.16],
-    [.773,[16.36,.10,9.75],[13.2,-.30,15.5], .67,-.17],
-    [.788,[13.50,.40,15.08],[7.3,.05,16.1],  .67,-.21],
-    [.801,[6.12,.59,15.81],[1.9,.47,18.75],  .68,-.13],
-    [.811,[2.66,1.04,19.55],[3.85,2.9,25.8], .71,.16],
-    [.820,[4.78,4.28,24.20],[7.0,7.56,31.58],.68,.16],
+    [panoramaStart,[-19,20.4,-16],[-3,1.8,17],.74,.02]
+  ];
+
+  function workshopPoint(depth) {
+    return [workshop.x+Math.sin(workshop.yaw)*depth,workshop.eye,workshop.z+Math.cos(workshop.yaw)*depth];
+  }
+
+  // Fly over and down through the cloud deck, then cross two lanes and the
+  // open workshop. Keep the two beats on either side of the coronation intact.
+  const valleyTrack = [
+    ...approachTrack.slice(0,-1),
+    [panoramaStart,[-19,20.4,-16],[-8,11,22],.74,.02],
+    [.592,[-18.4,20.21,-13.0],[-4,10.6,23],.72,.038],
+    [cloudDescent,[-16.9,19.7,-10.5],[-3,7.6,22],.69,.018],
+    [.646,[-15.8,16.2,-8.7],[-3,1.6,18.6],.68,-.036],
+    [cloudBreakout,[-15.4,12.45,-7.2],[-2.1,3.0,16.6],.75,-.02],
+    [.689,[-14.94,11.55,-6.40],[-3.4,2.3,15.9],.72,.009],
+    [.705,[-14.2,10.7,-5.4],[-6,.05,8.3],.69,.04],
+    [.720,[-10.8,5.9,-1.7],[-7.35,.44,5.6],.70,.06],
+    [.735,[-7.70,1.08,3.15],[-6.85,.42,8.1],.68,.014],
+    [.748,[-6.48,.66,8.2],[-5.23,.47,13.55],.67,-.058],
+    [.757,[-5.48,.43,12.35],[-1.9,.25,16.35],.68,-.10],
+    [.766,[-3.17,.29,15.33],workshopPoint(.5),.68,-.13],
+    [.776,workshopPoint(-4.65),workshopPoint(2),.71,-.02],
+    [.784,workshopPoint(-2.40),workshopPoint(3),.73,0],
+    [.794,workshopPoint(0),workshopPoint(4),.73,0],
+    [.804,workshopPoint(2.64),workshopPoint(5),.72,0],
+    [.809,workshopPoint(3.65),workshopPoint(7),.72,0],
+    [.814,[8.86,2.65,22.55],[8.26,6.8,27.8],.71,.12],
+    [.822,[8.11,7.61,26.72],[7.0,8.03,32.3],.68,.13],
     [.829,[6.30,8.02,28.51],[7.0,8.22,32.37],.65,.05],
     [.836,[6.95,8.07,30.70],[6.85,8.02,34.52],.64,.008],
     [crownSceneStart,[6.80,8.22,31.99],[6.75,8.03,34.58],.69,.005],
@@ -1365,13 +1441,14 @@
     [.907,[5.78,9.02,37.46],[5.38,8.94,41.41],.64,-.021],
     [.911,[5.22,8.90,39.23],[2.10,8.02,42.48],.67,-.11],
     [.917,[3.55,8.71,40.85],[-2.1,6.63,40.24],.70,-.23],
-    [.926,[-3.25,5.26,35.8],[-8.85,1.47,29.40],.71,-.20],
-    [.935,[-9.88,1.43,27.25],[-11.0,.21,20.18],.71,.12],
-    [.941,[-11.39,1.01,22.15],[-11.04,.08,16.67],.67,.17],
-    [.946,[-10.80,1.39,17.85],[-10.59,.33,12.79],.60,.108],
-    [.950,[-10.66,1.44,15.35],[-8.1,.11,11.22],.64,.14],
-    [.954,[-9.29,.56,13.66],[-5.29,.02,10.32],.68,.16],
-    [.957,[-6.73,.64,11.84],[-4.35,.59,8.51], .66,.11],
+    [streetReturn,[-3.25,5.26,35.8],[-8.85,1.47,29.40],.71,-.20],
+    [.935,[-9.88,1.48,26.4],[-11.0,-.42,20.05],.71,.10],
+    [.941,[-11.32,.66,23.75],[-9.93,-.48,19.71],.69,.04],
+    [.946,[-11.23,.61,22.48],[-11.3,-.42,19.73],.71,.025],
+    [.950,[-11.02,.60,21.3],[-11.31,-.25,17.8],.70,.052],
+    [.953,[-10.94,.66,19.20],[-10.64,.28,15.4],.70,.08],
+    [.957,[-10.51,.73,16.32],[-7.30,.42,12.20],.70,.15],
+    [.961,[-7.06,.70,11.95],[-4.46,.56,8.76],.67,.11],
     [.964,[-4.70,.94,8.57],[-1.62,1.41,6.73], .63,.052],
     [.971,[-3.48,1.44,7.44],[2.07,.93,7.30],  .61,-.007],
     [.978,[-2.05,1.49,7.29],[2.30,.71,7.31],  .59,0],
@@ -1386,31 +1463,39 @@
     const previous=villageGaze.at(-1)?.[1] ?? yaw;
     villageGaze.push([time,previous+angleDifference(yaw,previous),pitch]);
   }
-  const keepApproach = .836;
   const shuttleTrack = buildShuttleTrack(valleyTrack.filter(([time]) => time>=descentStart && time<=keepApproach));
-  const shuttlePace = [[0,0],[.10,.07],[.27,.246],[.36,.36],[.55,.60],[.70,.755],[.84,.89],[1,1]];
+  const returnTrack = buildShuttleTrack(valleyTrack.filter(([time]) => time>=streetReturn && time<=streetDeparture));
+  const approachProgress = approach => 1-landingSpan*(1-approach);
+  // Seconds for the default flight. Wheel and touch can still scrub the full route in either direction.
   const villageFlightTiming = [
-    [0,0],[.151,.500],[.195,.562],[.234,.615],[.250,.632],[.293,.665],[.321,.705],
-    [.390,.799],[.435,.829],[.493,.852],[.535,.873],[.576,.889],
-    [.602,.893],[.681,.916],[.715,.925],[.752,.935],
-    [.793,.946],[.840,.956],[.881,.966],[.922,.979],
-    [.965,.989],[1,1]
-  ];
+    [0,0],[1.95,.500],[2.53,.562],[3.03,.615],[3.24,.632],[3.80,.665],[4.14,.705],
+    ...[[4.77,.592],[5.33,cloudDescent],[6.12,.646],[6.83,cloudBreakout],[7.45,descentStart],
+      [8.34,.735],[9.24,.757],[10.0,.777],[10.49,.784],[11.46,.794],[12.39,.806],
+      [12.71,.812],[13.35,.830],[13.75,crownSceneStart],[14.77,crownLands],[15.24,crownSceneEnd],
+      [15.68,.909],[16.58,streetReturn],[17.19,.938],[17.80,.942],[18.48,.946],[19.0,.950],
+      [19.42,.954],[20.05,streetDeparture],[20.56,.978],[21.05,.990],[21.6,1]
+    ].map(([seconds,approach])=>[seconds,approachProgress(approach)])
+  ].map(([seconds,progress])=>[seconds*1000/throneFlightDuration,progress]);
   const villageShots = [
-    [.772,'俯冲河湾','沿河湾升空'],
-    [.805,'贴水飞越石桥','越过石桥'],
-    [.822,'掠街攀升','下降至河畔'],
+    [cloudDescent,'越过云海','飞回云海上方'],
+    [cloudBreakout,'俯冲穿云','穿云爬升'],
+    [descentStart,'高空俯瞰山谷','掠过山谷上空'],
+    [.732,'俯冲进镇','沿街升空'],
+    [.766,'低飞穿过街巷','折返街巷'],
+    [.784,'瞄准工坊窗户','退出工坊前窗'],
+    [.809,'穿过工坊并滚转','反向滚转穿过工坊'],
+    [.830,'出窗越过屋顶','降回工坊后窗'],
     [crownSceneStart,'飞入城堡','飞出城堡门廊'],
     [crownSceneEnd,'王座厅加冕','回到王座厅'],
     [.909,'从王座后方穿窗','从后窗飞入城堡'],
     [.932,'侧倾掠过城墙','沿山坡攀升'],
-    [.959,'穿梭小镇街巷','沿街飞回城堡'],
+    [.951,'让村民先过街','回看过街村民'],
+    [streetDeparture,'转入另一条街道','沿街飞回城堡'],
     [.974,'抬升至观测屋侧窗','降回街道'],
     [roomClearance,'穿过侧窗','退出侧窗'],
     [.992,'进入书房','转向窗边'],
     [1,'看向桌上的笔记','起身离开']
   ];
-  const approachTrack = valleyTrack.filter(frame=>frame[0]<=panoramaStart);
   const landings = {
     settlement:{ carrier:'notebook', track:valleyTrack, survey:'山谷' },
     highland:{ carrier:'chart', survey:'暮山台地', landmark:'瞭望台',
@@ -1729,6 +1814,11 @@
       previous=point;
     }
     const length = lengths.at(-1);
+    const start = frames[0][0], end = frames.at(-1)[0];
+    const pace = frames.map(([at],i)=>{
+      const index=knots[i]/step, lower=Math.min(Math.floor(index),resolution-1);
+      return [(at-start)/(end-start),mix(lengths[lower],lengths[lower+1],index-lower)/length];
+    });
     function pointAt(fraction) {
       const lengthAt=clamp(fraction)*length;
       let low=0, high=lengths.length-1;
@@ -1751,33 +1841,42 @@
       const lower=Math.min(Math.floor(progress),resolution-1);
       return directions[lower].map((angle,axis)=>mix(angle,directions[lower+1][axis],progress-lower));
     }
-    return {length, pointAt, headingAt};
+    return {start, end, pace, length, pointAt, headingAt};
   }
 
-  function shuttlePose(approach, trackVelocity) {
-    const span=keepApproach-descentStart;
-    const time=(approach-descentStart)/span;
-    const distanceAt=t=>t<=0 ? 0 : sampleTrack(shuttlePace,clamp(t))(frame=>frame[1]);
+  function shuttlePose(track, approach, trackVelocity, lead) {
+    const {start,end,pace,length,pointAt,headingAt}=track;
+    const span=end-start;
+    const time=(approach-start)/span;
+    const distanceAt=t=>t<=0 ? 0 : sampleTrack(pace,clamp(t))(frame=>frame[1]);
     const distance=distanceAt(time);
-    const {length,pointAt,headingAt}=shuttleTrack;
     const position=pointAt(distance);
     // Average headings across the upcoming arc. Averaging angles also avoids
     // collapsing the view direction when a tight bend nearly doubles back.
     let yaw=0, pitch=0;
-    const sightline=[-10,-5.5,-1,3.5,8,12.5,17];
+    const sightline=[-3,-1.5,0,1.5,3,4.5,6];
     for (const offset of sightline) {
-      const [lead,tilt]=headingAt(distance+offset/length);
-      yaw+=lead/sightline.length;
+      const [heading,tilt]=headingAt(distance+offset*lead/length);
+      yaw+=heading/sightline.length;
       pitch+=tilt/sightline.length;
     }
-    const [tangent]=headingAt(distance-1.5/length);
-    const [ahead]=headingAt(distance+3.4/length);
+    const [tangent]=headingAt(distance-1.0/length);
+    const [ahead]=headingAt(distance+2.65/length);
     const speed=Math.abs(trackVelocity)*length/span*(distanceAt(time+.004)-distanceAt(time-.004))/.008;
     const load=mix(.40,1,smooth(2,25,speed));
     const roll=-.255*Math.tanh((ahead-tangent)*2.3)*load;
-    const ease=t=>{t=clamp(t);return t**3*(10+t*(-15+6*t));};
-    const weight=ease((approach-descentStart)/.032)*ease((keepApproach-approach)/.023);
+    const weight=smoother((approach-start)/(span*.18))*smoother((end-approach)/(span*.16));
     return {position,yaw,pitch,roll,weight};
+  }
+
+  function smoother(value) {
+    const t=clamp(value);
+    return t**3*(10+t*(-15+6*t));
+  }
+
+  function crossingWalker(approach) {
+    const traveled=4.42*clamp((approach-.935)/.0145)+.64*smooth(.9495,.972,approach);
+    return {x:-8.65-traveled,z:19.98-.039*traveled,traveled,size:1.21};
   }
 
   const villageTravel = time => sampleTrack(villageFlightTiming,time)(frame=>frame[1]);
@@ -1793,7 +1892,8 @@
     return (lower+upper)*.5;
   }
 
-  function landingPose({site,landing}, approach, trackVelocity = 0) {
+  function landingPose(world, approach, trackVelocity = 0) {
+    const {site,landing}=world;
     const sample=sampleTrack(landing.track,approach);
     let eyeLocal=[0,1,2].map(i=>sample(frame=>frame[1][i]));
     let localRoll=sample(frame=>frame[4]);
@@ -1808,12 +1908,38 @@
       localYaw+=angleDifference(gaze(frame=>frame[1]),localYaw)*ease;
       localPitch=mix(localPitch,gaze(frame=>frame[2]),ease);
     }
-    if (landing.carrier==='notebook' && approach>descentStart && approach<keepApproach) {
-      const shuttle=shuttlePose(approach,trackVelocity);
+    const street = approach>streetReturn && approach<streetDeparture;
+    const inbound = approach>descentStart && approach<keepApproach;
+    if (landing.carrier==='notebook' && (inbound || street)) {
+      const shuttle=shuttlePose(inbound ? shuttleTrack : returnTrack,approach,trackVelocity,inbound ? 1.14 : .86);
       eyeLocal=eyeLocal.map((coordinate,i)=>mix(coordinate,shuttle.position[i],shuttle.weight));
-      localYaw+=angleDifference(shuttle.yaw,localYaw)*shuttle.weight*.93;
-      localPitch=mix(localPitch,shuttle.pitch,shuttle.weight*.64);
-      localRoll=mix(localRoll,shuttle.roll,shuttle.weight);
+      localYaw+=angleDifference(shuttle.yaw,localYaw)*shuttle.weight*.78;
+      localPitch=mix(localPitch,shuttle.pitch,shuttle.weight*.53);
+      localRoll=mix(localRoll,shuttle.roll,shuttle.weight*.78);
+    }
+    let crossingView=0;
+    if (landing.carrier==='notebook' && approach>=.769 && approach<.817) {
+      // The open walls are fixed in the scene. Measure the roll along their axis
+      // so it starts inside the front window and finishes beyond the rear one.
+      const depth=(eyeLocal[0]-workshop.x)*Math.sin(workshop.yaw)+(eyeLocal[2]-workshop.z)*Math.cos(workshop.yaw);
+      const facing=smooth(-5.8,-3.1,depth)*(1-smooth(3.45,5.25,depth));
+      localYaw+=angleDifference(workshop.yaw,localYaw)*facing;
+      localPitch=mix(localPitch,.021,facing);
+      const half=workshop.depth*.5;
+      const turn=smooth(-half+.35,half+.92,depth);
+      localRoll=mix(localRoll,0,facing)+turn*Math.PI*2;
+    }
+    if (landing.carrier==='notebook' && street) {
+      crossingView=smooth(.930,.936,approach)*(1-smooth(.9495,.953,approach));
+      if (crossingView>0) {
+        const person=crossingWalker(approach);
+        const waist=villageGround(world,person.x,person.z)+person.size*.68;
+        const offset=mix(-.65,.39,clamp((approach-.935)/.0145));
+        const [yaw,pitch]=cameraAngles(eyeLocal,[person.x+offset,waist,person.z]);
+        localYaw+=angleDifference(yaw,localYaw)*crossingView*.97;
+        localPitch=mix(localPitch,pitch,crossingView*.91);
+        localRoll*=1-.86*crossingView;
+      }
     }
     setView(localYaw,localPitch,localRoll,landingBasis);
     const m = site.basis;
@@ -1827,7 +1953,7 @@
     const ceremony=landing.carrier==='notebook' ? smooth(.833,.844,approach)*(1-smooth(.884,.897,approach)) : 0;
     // Keep both faces and the raised crown in the narrower portrait frame.
     const portraitWidth=.31*clamp((.83-aspect)/.36)*ceremony;
-    const focal = sample(frame=>frame[3])+vistaFocal()-.57+survey*.13+portraitWidth;
+    const focal = sample(frame=>frame[3])+vistaFocal()-.57+survey*.13+portraitWidth+crossingView*.14*clamp((.92-aspect)/.50);
     return {position:sitePoint(site,...eyeLocal),local:eyeLocal,yaw,pitch,roll,focal};
   }
 
@@ -2266,12 +2392,15 @@
   }
 
   function buildCloudDeck(scene, world, frame) {
+    const story=world.carrier==='notebook';
     const groups=[[-22.45,22.3,-11.0,1.04],[-11.24,23.42,-15.44,1.02],
       [-14.7,17.45,8.3,1.27],[-27.6,17.7,24,1.51],
       [27.8,16.95,20.1,1.52],[13.0,24.4,43.9,1.30],[-1.8,21.3,35.8,1.18]];
+    if (story) groups.push([-9.6,14.1,37.8,1.35],[21.4,15.0,40.7,1.48]);
     const puffs=[[-1.48,-.30,0,1.48,.76,1.00],[1.35,-.24,.15,1.52,.77,.97],
       [-.67,.28,-.13,1.37,1.07,1.09],[.16,.54,.14,1.38,1.34,1.26],[1.27,.19,-.05,1.18,1.02,1.03]];
     for (const [index,[x,y,z,scale]] of groups.entries()) {
+      if (story && index<2) continue;
       if (index===2) scene.entryCloudEnd=scene.indices.length;
       const local=modelFrame([x,y,z],world.hue*.45+index*.19,0,scale);
       for (const [a,b,c,w,h,d] of puffs) {
@@ -2681,7 +2810,7 @@
   }
 
   function buildVillage(scene, world, frame) {
-    const cottages=[[-11.9,2],[-12.1,11.1],[-13.6,17.6],[-8.4,17.2],[-7.0,24.8],[-.6,18],[4.75,12.5],
+    const cottages=[[-11.9,2],[-12.1,11.1],[-13.6,17.6],[-7.25,17.2],[-7.0,24.8],[-.6,21.5],[4.75,12.5],
       [-3.5,24.2],[-13.3,25.9],[-17.9,19.7],[20.7,18.5],[22.7,24.7],[1.9,-2],[23.3,6.1]];
     const walls=[[.77,.83,.68],[.93,.68,.48],[.90,.75,.72],[.69,.73,.88],[.87,.79,.56]];
     const roofs=[[.73,.35,.31],[.28,.45,.60],[.55,.39,.66],[.41,.58,.53]];
@@ -2696,7 +2825,7 @@
         walls[(i+world.seed)%walls.length],roofs[i%roofs.length],i);
     });
 
-    const tower = [-9.45,villageGround(world,-9.45,22.2),22.2];
+    const tower = [-7.65,villageGround(world,-7.65,22.5),22.5];
     turnedProfile(scene,frame,tower,[[.90,.02],[.99,.25],[.76,.38],[.72,2.85],[.88,3.03],[.88,3.16]],sandstone,23,16);
     turnedProfile(scene,frame,tower,[[.63,3.15],[.58,3.69]],warmGlass,2,16);
     turnedProfile(scene,frame,tower,[[.86,3.66],[.76,3.83],[.48,4.28],[.30,4.60],[.017,4.88]],copper,23,18);
@@ -2716,6 +2845,102 @@
     }
     buildCastle(scene,world,frame);
     buildObservatoryGarden(scene,world,frame);
+  }
+
+  function buildWorkshop(scene, world, frame) {
+    const {x,z,yaw,depth}=workshop;
+    const base=villageGround(world,x,z)-.065;
+    const transform=modelFrame([x,base,z],yaw);
+    const local=point=>frame(transform(point));
+    const wood=[.38,.233,.234], plaster=[.90,.70,.56], jade=[.37,.61,.56];
+    const cream=[.96,.84,.67], ceramic=[.46,.60,.78], red=[.71,.36,.42];
+    const width=4.42, eave=3.61, sill=1.11, head=3.20, opening=1.14;
+    const piece=(at,size,tint,kind=23)=>box(scene,local,at,size,tint,kind);
+    groundShadow(scene,world,frame,x,z,3.26,3.31,.27);
+    piece([0,-.03,0],[width+.24,.29,depth+.21],sandstone);
+    for (let i=0;i<11;i++) {
+      piece([(i-5)*.386,.117,0],[.374,.058,depth-.13],wood.map(value=>value*(1.39+(i%3)*.073)));
+    }
+    piece([0,eave-.08,0],[width,.14,depth],[.66,.48,.42]);
+    gabledRoof(scene,local,width+.31,depth+.25,eave,1.35,[.59,.29,.45]);
+    for (const side of [-1,1]) {
+      const wall=side*width*.5;
+      piece([wall,eave*.5,0],[.16,eave,depth],plaster);
+      piece([wall-side*.102,.26,0],[.07,.26,depth-.16],jade);
+      piece([wall-side*.12,3.25,0],[.10,.13,depth],wood);
+      const window=side*depth*.5;
+      for (const dir of [-1,1]) {
+        const edge=(width*.5+opening)*.5*dir;
+        piece([edge,eave*.5,window],[width*.5-opening,eave,.16],plaster);
+        piece([dir*(opening+.058),(sill+head)*.5,window],[.10,head-sill+.13,.30],jade);
+        piece([dir*(opening+.37),(sill+head)*.5,window+side*.155],[.38,head-sill-.12,.10],jade);
+        for (const y of [1.36,2.15,2.94]) {
+          piece([dir*(opening+.37),y,window+side*.216],[.385,.046,.025],cream);
+        }
+      }
+      piece([0,sill*.5,window],[opening*2,sill,.16],plaster);
+      piece([0,(head+eave)*.5,window],[opening*2,eave-head,.16],plaster);
+      piece([0,sill-.046,window],[opening*2+.24,.104,.42],cream);
+      piece([0,head+.063,window],[opening*2+.28,.126,.286],jade);
+      archedPanel(scene,local,0,eave+.15,window+side*.168,.75,.80,warmGlass,wood);
+      piece([0,3.46,side*2.07],[width,.16,.14],wood);
+    }
+    for (const z of [-1.73,-.76,.21,1.17]) piece([0,3.46,z],[width,.145,.136],wood);
+    // Furniture stays against the walls, leaving a wide flight corridor.
+    piece([-1.58,.86,-.62],[.83,.135,2.00],wood);
+    for (const z of [-1.47,.21]) piece([-1.58,.49,z],[.67,.71,.105],jade);
+    for (const [x,z,r,color] of [[-1.47,-1.32,.19,ceramic],[-1.69,-.93,.23,red],[-1.45,-.32,.16,cream]]) {
+      turnedProfile(scene,local,[x,.93,z],[[.46*r,0],[r,.14],[.75*r,.30],[.87*r,.34]],color,23,14);
+    }
+    piece([1.83,.70,.86],[.58,1.09,1.34],jade);
+    piece([1.77,1.31,.86],[.69,.094,1.53],wood);
+    for (const z of [.49,.84,1.15]) {
+      box(scene,local,[1.71,1.46,z],[.32,.22,.12],z>.8?cream:red,23);
+    }
+    for (const [x,z] of [[1.8,-1.54],[-1.82,1.34]]) {
+      piece([x,3.21,z],[.035,.39,.035],wood);
+      turnedProfile(scene,local,[x,2.88,z],[[.08,0],[.16,.05],[.16,.19],[.075,.27]],warmGlass,2,11);
+    }
+    piece([.06,.162,.22],[1.56,.037,2.49],red);
+    for (const x of [-.68,.68]) piece([x,.184,.22],[.049,.009,2.42],cream);
+  }
+
+  function buildStoryLanes(scene,world,frame) {
+    const height=(x,z)=>villageGround(world,x,z);
+    const sand=[.80,.68,.55];
+    villageRoad(scene,frame,height,[[-10.4,-10.2],[-8.45,-2.2],[-7.7,3.08],[-6.45,8.2],[-5.4,12.2],[-3.0,15.22],[-.35,16.48]],1.60,sand);
+    villageRoad(scene,frame,height,[[-13.9,25.4],[-11.35,24.8],[-11.1,21.84],[-10.96,19.8],[-11.0,16.03],[-8.75,13.58],[-5.7,10.48]],1.75,sand);
+    villageRoad(scene,frame,height,[[-13.8,19.78],[-11.1,19.90],[-8.2,20.0]],1.20,[.79,.71,.60]);
+    for (const [x,z,width,depth,yaw,tint,roof,variant] of [
+      [-4.64,3.01,2.5,2.92,-.12,[.83,.73,.83],[.53,.37,.65],3],
+      [-9.02,8.27,2.65,2.56,.19,[.88,.75,.55],[.67,.38,.36],2],
+      [9.15,26.40,2.64,2.48,-.27,[.82,.71,.64],[.38,.58,.58],4]
+    ]) {
+      const place=modelFrame([x,height(x,z)-.082,z],yaw);
+      groundShadow(scene,world,frame,x,z,1.91,1.79,.24);
+      valleyHouse(scene,point=>frame(place(point)),width,depth,tint,roof,variant);
+    }
+    for (const [x,z] of [[-6.32,1.02],[-8.08,5.30],[-4.55,10.12],[-12.45,21.64],[-10.25,14.60],[-6.31,13.05],[.25,17.95]]) {
+      const y=height(x,z);
+      turnedProfile(scene,frame,[x,y,z],[[.15,0],[.15,.12],[.061,.23],[.056,1.29],[.115,1.34]],valleyWood,23,8);
+      turnedProfile(scene,frame,[x,y+1.34,z],[[.12,0],[.13,.17],[.077,.24]],warmGlass,2,10);
+      box(scene,frame,[x,y+1.57,z],[.28,.064,.25],roofBlue,23);
+    }
+    for (const [x,z] of [[-9.08,11.65],[-4.24,12.2],[-12.55,20.65],[-8.83,20.78],[1.24,15.87],[5.75,22.53]]) {
+      const y=height(x,z);
+      ellipsoid(scene,frame,[x,y+.19,z],[.51,.24,.34],[.37,.56,.38],23,10,7);
+      for (let i=0;i<5;i++) {
+        const a=i*Math.PI*.8;
+        ellipsoid(scene,frame,[x+.34*Math.cos(a),y+.34+.045*(i%2),z+.24*Math.sin(a)],
+          [.095,.085,.083],i%2?[.88,.57,.63]:[.98,.77,.42],23,8,5);
+      }
+    }
+    const sign=[-6.50,height(-6.50,12.82),12.82];
+    box(scene,frame,[sign[0],sign[1]+.56,sign[2]],[.086,1.12,.091],valleyWood,23);
+    facet(scene,frame,[[sign[0]-.31,sign[1]+.73,sign[2]-.066],[sign[0]+.32,sign[1]+.73,sign[2]-.066],
+      [sign[0]+.51,sign[1]+.83,sign[2]-.066],[sign[0]+.32,sign[1]+.93,sign[2]-.066],
+      [sign[0]-.31,sign[1]+.93,sign[2]-.066]],[.62,.41,.28],23);
+    buildWorkshop(scene,world,frame);
   }
 
   function buildObservatoryGarden(scene,world,frame) {
@@ -2936,7 +3161,7 @@
     return geometry(scene.vertices,scene.indices);
   }
 
-  function drawVillageWalkers(world) {
+  function drawVillageWalkers(world, approach) {
     if (!graphics.people) graphics.people=[
       walkerMesh([.83,.32,.31],[.69,.48,.31],[.90,.67,.47]),
       walkerMesh([.22,.52,.59],[.43,.63,.44],[.76,.54,.42]),
@@ -2944,32 +3169,38 @@
     ];
     const pipeline=graphics.walker;
     const u=applyView(pipeline);
-    const basis=world.site.basis;
+    const m=world.site.basis;
+    const draw=(x,z,size,heading,stride,model)=>{
+      const origin=sitePoint(world.site,x,villageGround(world,x,z)+.106,z);
+      const scale=world.site.scale*size;
+      if (!inView(...origin,scale*1.4)) return;
+      const sy=Math.sin(heading), cy=Math.cos(heading);
+      for (let i=0;i<3;i++) {
+        walkerBasis[i]=(m[i]*cy-m[i+6]*sy)*scale;
+        walkerBasis[i+3]=m[i+3]*scale;
+        walkerBasis[i+6]=(m[i]*sy+m[i+6]*cy)*scale;
+      }
+      bindPaintedMesh(pipeline,model);
+      gl.uniformMatrix3fv(u.walkerBasis,false,walkerBasis);
+      gl.uniform3fv(u.walkerOrigin,origin);
+      gl.uniform1f(u.stride,stride);
+      gl.drawElements(gl.TRIANGLES,model.count,gl.UNSIGNED_SHORT,0);
+    };
+    if (approach>=streetReturn && approach<.975) {
+      const {x,z, size,traveled}=crossingWalker(approach);
+      draw(x,z,size,Math.atan2(-1,-.039),traveled*Math.PI/(.39*size),graphics.people[2]);
+    }
     for (const [index,[cx,cz,dx,dz,start,size]] of walks.entries()) {
       const angle=ambience*.265+start;
       const s=Math.sin(angle), c=Math.cos(angle), length=Math.hypot(dx,dz);
       const sx=-dz/length*.29, sz=dx/length*.29;
       const x=cx+dx*s+sx*c, z=cz+dz*s+sz*c;
-      const origin=sitePoint(world.site,x,villageGround(world,x,z)+.106,z);
-      const scale=world.site.scale*size;
-      if (!inView(...origin,scale*1.4)) continue;
       const heading=Math.atan2(dx*c-sx*s,dz*c-sz*s);
-      const sy=Math.sin(heading), cy=Math.cos(heading);
-      for (let i=0;i<3;i++) {
-        walkerBasis[i]=(basis[i]*cy-basis[i+6]*sy)*scale;
-        walkerBasis[i+3]=basis[i+3]*scale;
-        walkerBasis[i+6]=(basis[i]*sy+basis[i+6]*cy)*scale;
-      }
-      const model=graphics.people[index%graphics.people.length];
-      bindPaintedMesh(pipeline,model);
-      gl.uniformMatrix3fv(u.walkerBasis,false,walkerBasis);
-      gl.uniform3fv(u.walkerOrigin,origin);
       const traveled=angle/(Math.PI*2), cycle=Math.floor(traveled);
       const sample=(traveled-cycle)*walkSamples, step=Math.floor(sample);
       const path=walkDistances[index];
       const distance=cycle*path[walkSamples]+mix(path[step],path[step+1],sample-step);
-      gl.uniform1f(u.stride,distance*Math.PI/(.39*size)+index*.75);
-      gl.drawElements(gl.TRIANGLES,model.count,gl.UNSIGNED_SHORT,0);
+      draw(x,z,size,heading,distance*Math.PI/(.39*size)+index*.75,graphics.people[index%graphics.people.length]);
     }
     unbindPaintedMesh(pipeline);
   }
@@ -3322,6 +3553,8 @@
       const part=()=>({start:scene.indices.length,vertex:scene.vertices.length/10});
       scene.sections=[{start:0,vertex:0},part()];
       buildVillage(scene,world,frame);
+      scene.sections.push(part());
+      buildStoryLanes(scene,world,frame);
       scene.interiorStart = scene.indices.length;
       scene.sections.push(part());
       buildObservatory(scene,frame);
@@ -3466,14 +3699,14 @@
       air:atmosphereAt(height), daylight:smooth(.468,.545,approach),
       ground:smooth(.448,.519,approach), structure:smooth(.502,.545,approach)
     };
-    if (approach>=panoramaStart) return {air:0,daylight:1,ground:1,structure:1};
+    const structure = smooth(.607,.656,approach);
+    if (approach>=panoramaStart) return {air:0,daylight:1,ground:1,structure};
     // Begin extinction only after crossing the same shell drawn around the globe.
     // The lower edge of the cloud deck reveals the site on the other side.
     const altitude = height/(world.radius*(atmosphereShell-1));
     const air = (1-smooth(.875,1,altitude))*smooth(.757,.875,altitude);
     const daylight = 1-smooth(.79,.89,altitude);
     const ground = 1-smooth(.83,.905,altitude);
-    const structure = 1-smooth(.77,.88,altitude);
     return {air,daylight,ground,structure};
   }
 
@@ -3491,7 +3724,20 @@
     if (structure > .004) drawArrivalStructure(arrival,structure);
     if (world.carrier==='notebook' && approach>=.555 && approach<roomClearance) {
       if (approach>=.821 && approach<.914) drawCoronation(arrival);
-      else drawVillageWalkers(world);
+      else drawVillageWalkers(world, approach);
+    }
+
+    const clouds = world.carrier==='notebook' ?
+      smooth(.07,.72,arrival.daylight)*(1-smooth(.662,.700,approach)) : 0;
+    if (clouds>.001) {
+      gl.disable(gl.DEPTH_TEST);
+      gl.depthMask(false);
+      const u=applyView(graphics.cloudSea);
+      bindQuad(graphics.cloudSea);
+      gl.uniform2f(u.cloudSea,clouds,ambience);
+      gl.uniformMatrix3fv(u.cloudBasis,false,world.site.basis);
+      gl.uniform3fv(u.cloudEye,relativeEye(world.site));
+      gl.drawArrays(gl.TRIANGLES,0,6);
     }
 
     if (surface && approach > .24 && approach < .80) {
@@ -3570,7 +3816,8 @@
     insideRoom = (study || !!photo) && arrival.approach >= .993;
     const localSky = daylight >= .999 || insideRoom || (study && arrival.approach >= roomClearance);
     root.toggleAttribute('data-space-descent',!!arrival?.surface && (study ? !!(arrival.air || daylight) : arrival.approach>=.388));
-    root.toggleAttribute('data-space-cloud',!!arrival?.surface && arrival.approach<panoramaStart && arrival.air>.63);
+    root.toggleAttribute('data-space-cloud',!!arrival?.surface &&
+      ((arrival.approach<panoramaStart && arrival.air>.63) || (study && arrival.approach>=.517 && arrival.approach<.657)));
     if (room) {
       if (root.dataset.spaceRoom !== arrival.world.place) root.dataset.spaceRoom = arrival.world.place;
     } else if (root.hasAttribute('data-space-room')) {
@@ -3785,25 +4032,23 @@
     if (arrival?.surface && arrival.approach > .16) {
       const {carrier,survey,landmark,portal,room,focus} = arrival.world.landing;
       const story = carrier==='notebook';
-      const stages = [
+      const stages = story ? villageShots : [
         [.29,'接近星球','回到轨道'],
         [.370,'进入大气层','飞离大气层'],
         [.448,'大气渐亮','穿出外层大气'],
         [panoramaStart,'穿过云层','从云海升起'],
         [descentStart,'高空俯瞰'+survey,'掠过'+survey+'上空'],
-        ...(carrier==='notebook' ? villageShots : [
-          [.745,'锁定'+landmark,'离开'+landmark+'上空'],
-          [.887,'降向'+landmark,'飞离'+landmark],
-          [.922,portal,'退出'+landmark],
-          [notebookFocus,room,'转向外侧'],
-          [1,focus,'起身离开']
-        ])
+        [.745,'锁定'+landmark,'离开'+landmark+'上空'],
+        [.887,'降向'+landmark,'飞离'+landmark],
+        [.922,portal,'退出'+landmark],
+        [notebookFocus,room,'转向外侧'],
+        [1,focus,'起身离开']
       ];
       const shot = stages.find(([end]) => arrival.approach < end);
       if (shot) stage = shot[arrival.stop === to ? 1 : 2];
       if (story && arrival.approach<panoramaStart) {
         const inbound = arrival.stop===to;
-        if (arrival.daylight>0) stage = inbound ? '穿过云层' : '从云海升起';
+        if (arrival.daylight>0) stage = inbound ? '穿过外层大气' : '从云海升起';
         else if (arrival.air>.12) stage = inbound ? '大气渐亮' : '穿出外层大气';
         else if (arrival.air>0) stage = inbound ? '进入大气层' : '飞离大气层';
         else stage = inbound ? '接近星球' : '回到轨道';

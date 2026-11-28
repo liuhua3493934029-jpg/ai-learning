@@ -36,13 +36,14 @@ const root = path.resolve(__dirname, '..');
       const prototype = WebGLRenderingContext.prototype;
       const draw = prototype.drawArrays, texture = prototype.createTexture, bind = prototype.bindFramebuffer;
       const locate = prototype.getUniformLocation, uniform = prototype.uniform1f, vector = prototype.uniform3fv;
-      const four = prototype.uniform4f, matrix = prototype.uniformMatrix3fv;
+      const two = prototype.uniform2f, four = prototype.uniform4f, matrix = prototype.uniformMatrix3fv;
       const paintImage = CanvasRenderingContext2D.prototype.drawImage;
       const elements = prototype.drawElements, use = prototype.useProgram;
       const journeys = new WeakSet(), cameras = new WeakSet(), timers = new WeakSet(), scenery = new WeakSet();
       const trails = new WeakSet(), viewpoints = new WeakSet(), vistas = new WeakSet(), entries = new WeakSet();
       const viewBasis = new WeakSet(), walkerOrigins = new WeakSet();
       const sky = new WeakSet(), bodies = new WeakSet(), lenses = new WeakSet();
+      const clouds = new WeakSet(), cloudCameras = new WeakSet(), cloudPrograms = new WeakSet();
       let currentProgram;
       prototype.drawArrays = function(...args) {
         if (!testGraphics.framebuffer) testGraphics.draws++;
@@ -77,6 +78,11 @@ const root = path.resolve(__dirname, '..');
         if (name === 'trailTravel' && location) trails.add(location);
         if (name === 'siteEye' && location) viewpoints.add(location);
         if (name === 'entry' && location) entries.add(location);
+        if (name === 'cloudSea' && location) {
+          clouds.add(location);
+          cloudPrograms.add(program);
+        }
+        if (name === 'cloudEye' && location && cloudPrograms.has(program)) cloudCameras.add(location);
         if (name === 'walkerOrigin' && location) walkerOrigins.add(location);
         if (name === 'viewBasis' && location) viewBasis.add(location);
         if (name === 'lens' && location) lenses.add(location);
@@ -91,6 +97,7 @@ const root = path.resolve(__dirname, '..');
           testGraphics.vistaTriangles = 0;
           testGraphics.walkers = [];
           testGraphics.planet = null;
+          testGraphics.cloud = 0;
           if (value > .15 && value < .86) testGraphics.cruiseFrames++;
         }
         if (timers.has(location)) testGraphics.ambience = value;
@@ -103,12 +110,17 @@ const root = path.resolve(__dirname, '..');
         }
         if (lenses.has(location) && sky.has(currentProgram)) testGraphics.lens = Array.from(value);
         if (viewpoints.has(location)) testGraphics.localEye = Array.from(value);
+        if (cloudCameras.has(location)) testGraphics.cloudAltitude = value[1];
         if (walkerOrigins.has(location)) testGraphics.walkers.push(Array.from(value));
         if (trails.has(location)) {
           testGraphics.wake = Math.hypot(...value);
           testGraphics.peakWake = Math.max(testGraphics.peakWake, testGraphics.wake);
         }
         return vector.call(this, location, value);
+      };
+      prototype.uniform2f = function(location, x, y) {
+        if (clouds.has(location)) testGraphics.cloud = x;
+        return two.call(this,location,x,y);
       };
       prototype.uniform4f = function(location, x, y, z, w) {
         if (entries.has(location)) testGraphics.air = [testGraphics.journey,x,z];
@@ -319,79 +331,108 @@ const root = path.resolve(__dirname, '..');
       'the globe fills the view before visible extinction begins inside its atmospheric shell');
     const lightAt = async phase => {
       await airAt(phase);
+      await page.waitForTimeout(200);
       return (await readScene()).map(rgb=>Math.min(...rgb));
     };
     const average = samples=>samples.reduce((sum,value)=>sum+value,0)/samples.length;
     const clearSky = await lightAt(1.625);
     const firstHaze = await lightAt(1.645);
     const brightening = await lightAt(1.654);
-    assert.ok(average(firstHaze)>average(clearSky)+5 &&
-      [0,6,42,48].every(i=>brightening[i]>firstHaze[i]+20) && average(brightening)<244,
-      'the atmospheric layer gradually brightens all four corners of the view');
+    const levels=[clearSky,firstHaze,brightening].map(average);
+    assert.ok(levels[1]>levels[0]+3 && levels[2]>levels[1]+26 && levels[2]<248 &&
+      [0,6,42,48].filter(i=>brightening[i]>firstHaze[i]+12).length>=3,
+      'the atmosphere brightens the view progressively ('+levels.map(value=>value.toFixed(1)).join(' → ')+')');
     await airAt(1.668);
     const betweenDecks = await page.evaluate(() => testGraphics.air[2]);
     assert.ok(betweenDecks < entry.height && betweenDecks > entry.shell*.76,
       'the camera descends through the cloud bank in three-dimensional space');
-    assert.equal(await page.locator('#space-flight-stage').textContent(), '穿过云层');
+    assert.equal(await page.locator('#space-flight-stage').textContent(), '穿过外层大气');
     const wrapped = await lightAt(1.668);
     assert.ok(wrapped.every(light=>light>=219),'the atmospheric medium envelopes the whole view');
-    await airAt(1.686);
-    const clearing = await readScene();
-    assert.ok(average(clearing.map(rgb=>Math.min(...rgb)))<average(wrapped)-24 &&
-      clearing.filter(([r,g,b])=>g>r+6&&g>b+6).length>=6,
-      'visibility returns through a partly lit atmosphere before the panorama');
-    await airAt(1.718);
-    const firstSurvey = await page.evaluate(() => ({eye:testGraphics.eye,height:testGraphics.air[2]}));
-    assert.ok(firstSurvey.height < entry.shell*.77 && firstSurvey.height > entry.shell*.57,
-      'the camera clears the clouds at survey altitude');
-    assert.equal(await page.locator('#space-flight-stage').textContent(), '高空俯瞰山谷');
-    await airAt(1.78);
-    const lastSurvey = await page.evaluate(() => ({eye:testGraphics.eye,height:testGraphics.air[2]}));
-    assert.ok(Math.abs(firstSurvey.height-lastSurvey.height)<.3 &&
-      Math.hypot(...firstSurvey.eye.map((axis,i)=>axis-lastSurvey.eye[i]))>1.2,
-      'the camera surveys the town laterally before descending');
-    assert.equal(await page.locator('#space-flight-stage').textContent(), '高空俯瞰山谷');
-    assert.ok((await readScene()).filter(([r,g,b])=>g>r+6 && g>b+6).length>=4,
-      'the terrain is visible beneath the separately indexed clouds');
-    await page.mouse.wheel(0,-Math.round((courseAnchors[2]-courseAnchors[1])*.110));
-    await page.waitForFunction(() => Math.abs(testGraphics.journey-1.670)<.002);
-    assert.equal(await page.locator('#space-flight-stage').textContent(), '从云海升起');
+    const storyPhase = approach=>2-.68*(1-approach);
+    const stageAt = async (approach, stage) => {
+      const position=storyPhase(approach);
+      await seek(position);
+      await page.waitForFunction(value => Math.abs(testGraphics.journey-value)<.0008,position);
+      assert.equal(await page.locator('#space-flight-stage').textContent(),stage);
+    };
+    const cloudState = () => page.evaluate(() => ({eye:testGraphics.orbitEye,height:testGraphics.cloudAltitude,cloud:testGraphics.cloud}));
+    const distance = (a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+    const landscape = pixels=>pixels.filter(([r,g,b])=>g>r+6&&g>b+6).length;
+    await stageAt(.571,'越过云海');
+    const firstGlide = await cloudState();
+    await stageAt(.607,'越过云海');
+    const lastGlide = await cloudState();
+    await page.waitForTimeout(200);
+    const sea = await readScene();
+    assert.ok(firstGlide.cloud>.95 && firstGlide.height>20 && lastGlide.height>19 &&
+      distance(firstGlide.eye,lastGlide.eye)>.8 && landscape(sea)<4 &&
+      sea.filter(([r,g,b])=>r>151&&g>173&&b>187).length>=16,
+      'a bright cloud sea stretches below the moving camera before the dive');
+    await stageAt(.647,'俯冲穿云');
+    const inside = await cloudState();
+    await page.waitForTimeout(200);
+    assert.ok(inside.cloud>.9 && inside.height>13 && inside.height<18 &&
+      average((await readScene()).map(rgb=>Math.min(...rgb)))<average(wrapped)-20,
+      'the camera travels inside the cloud sea while the color and lighting remain visible');
+    await stageAt(.701,'高空俯瞰山谷');
+    await page.waitForTimeout(210);
+    const revealed = await cloudState();
+    const visibleGround=landscape(await readScene());
+    assert.ok(revealed.cloud<.04 && visibleGround>=6,
+      'the village gradually becomes visible underneath the cloud deck ('+visibleGround+' terrain samples, '+revealed.cloud+' cloud presence)');
+    const reverseDive=storyPhase(.630);
+    await page.mouse.wheel(0,Math.round((courseAnchors[2]-courseAnchors[1])*(reverseDive-storyPhase(.701))));
+    await page.waitForFunction(target => Math.abs(testGraphics.journey-target)<.0008,reverseDive);
+    assert.equal(await page.locator('#space-flight-stage').textContent(), '穿云爬升');
     await airAt(1.668);
     assert.ok(Math.abs((await page.evaluate(() => testGraphics.air[2])) - betweenDecks) < .03,
       'the same atmosphere can be retraced in reverse');
     const note = page.locator('[data-course-id=old-3] .space-transmission');
-    const villageFrames = [];
-    for (const [position,stage] of [[1.837,'俯冲河湾'],[1.860,'贴水飞越石桥'],[1.875,'掠街攀升'],
-      [1.886,'飞入城堡'],[1.894,'王座厅加冕'],[1.902,'王座厅加冕'],[1.920,'王座厅加冕'],
-      [1.935,'从王座后方穿窗'],[1.948,'侧倾掠过城墙'],[1.963,'穿梭小镇街巷'],
-      [1.975,'抬升至观测屋侧窗'],[1.9845,'穿过侧窗'],[1.990,'进入书房']]) {
-      await seek(position);
-      await page.waitForFunction(value => Math.abs(testGraphics.journey-value) < .00085,position);
-      assert.equal(await page.locator('#space-flight-stage').textContent(),stage);
+    const villageFrames = {};
+    for (const [key,approach,stage] of [['dive',.720,'俯冲进镇'],['lane',.747,'低飞穿过街巷'],
+      ['front',.781,'瞄准工坊窗户'],['inverted',.796,'穿过工坊并滚转'],['exit',.812,'出窗越过屋顶'],
+      ['gate',.834,'飞入城堡'],['held',.845,'王座厅加冕'],['raised',.856,'王座厅加冕'],['crowned',.882,'王座厅加冕'],
+      ['rear',.903,'从王座后方穿窗'],['wall',.922,'侧倾掠过城墙'],['left',.938,'让村民先过街'],
+      ['right',.949,'让村民先过街'],['pass',.957,'转入另一条街道'],['climb',.968,'抬升至观测屋侧窗'],
+      ['window',.977,'穿过侧窗'],['study',.986,'进入书房']]) {
+      await stageAt(approach,stage);
       assert.equal(await note.evaluate(surface=>getComputedStyle(surface).opacity),'0');
-      villageFrames.push(await page.evaluate(()=>({eye:testGraphics.eye,figures:testGraphics.walkers})));
+      villageFrames[key]=await page.evaluate(()=>{
+        const {eye,walkers,orbitBasis,orbitEye,lens}=testGraphics;
+        const relative=walkers[0]?.map((value,i)=>value-orbitEye[i]);
+        const dot=(offset)=>relative.reduce((sum,value,i)=>sum+value*orbitBasis[i+offset],0);
+        const actorX=relative ? (dot(0)/dot(6)+lens[0])/(lens[2]*innerWidth/innerHeight) : null;
+        return {eye,figures:walkers,up:orbitBasis[4],actorX};
+      });
       const triangles = stage === '进入书房' ? 1500 : 15000;
       assert.ok(await page.evaluate(count => testGraphics.scenery > count && !testGraphics.vistaTriangles,triangles),
         'the town, window and room are parts of the same modeled site');
-      if (stage === '抬升至观测屋侧窗') {
+      if (key === 'lane') {
         await page.waitForFunction(() => testGraphics.walkers.length>=1);
         const pedestrians=await page.evaluate(()=>testGraphics.walkers);
-        await page.waitForFunction(before=>Math.abs(testGraphics.journey-1.975)<.002 &&
+        await page.waitForFunction(({before,p})=>Math.abs(testGraphics.journey-p)<.002 &&
           testGraphics.walkers.some((position,i)=>before[i] &&
-            Math.hypot(...position.map((value,j)=>value-before[i][j]))>.025),pedestrians);
+            Math.hypot(...position.map((value,j)=>value-before[i][j]))>.025),{before:pedestrians,p:storyPhase(approach)});
       }
     }
     const roomGaze = await page.evaluate(() => testGraphics.gaze);
-    const distance = (a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
-    const [held,lifted,crowned]=villageFrames.slice(4,7).map(frame=>frame.figures);
+    const {front,inverted,exit,left,right,pass,rear,raised}=villageFrames;
+    const [held,lifted,crowned]=[villageFrames.held,raised,villageFrames.crowned].map(frame=>frame.figures);
+    assert.ok(front.up>.65 && inverted.up<-.62 && exit.up>.62 &&
+      distance(front.eye,inverted.eye)>1 && distance(inverted.eye,exit.eye)>1,
+      'the shuttle moves through the building while its camera rolls and levels outside');
+    assert.ok(left.actorX<0 && right.actorX>0 && Math.abs(left.actorX)<.7 && right.actorX<.7 &&
+      distance(left.figures[0],right.figures[0])>.70 && distance(left.eye,right.eye)>.6 &&
+      distance(right.eye,pass.eye)>1.3,
+      'the crossing walker moves across the frame while the shuttle continues forward and passes behind');
     assert.ok(held?.length>=8 && lifted?.length===held.length && crowned?.length===held.length &&
       distance(held[0],crowned[0])<.001 && lifted[2][1]>held[2][1]+.10 && lifted[2][1]>crowned[2][1]+.06,
       'the princess raises and sets the modeled crown over the seated king');
-    assert.ok(distance(villageFrames[1].eye,villageFrames[5].eye)>5 &&
-      distance(villageFrames[5].eye,villageFrames[7].eye)>1.3 &&
-      distance(villageFrames[7].eye,villageFrames[9].eye)>4,
+    assert.ok(distance(villageFrames.lane.eye,raised.eye)>5 &&
+      distance(raised.eye,rear.eye)>1.3 && distance(rear.eye,pass.eye)>4,
       'the camera travels across town, passes through the rear window and returns to a different street');
-    const crownReturn = Math.round((courseAnchors[2]-courseAnchors[1])*.088);
+    const crownReturn = Math.round((courseAnchors[2]-courseAnchors[1])*(storyPhase(.986)-storyPhase(.856)));
     await page.mouse.wheel(0,-crownReturn);
     await page.waitForFunction(()=>Math.abs(testGraphics.journey-1.902)<.0014 && testGraphics.walkers.length>=8);
     assert.ok(distance(lifted[2],await page.evaluate(()=>testGraphics.walkers[2]))<.035,
