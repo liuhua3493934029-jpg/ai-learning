@@ -20,6 +20,7 @@
   const choices = [...document.querySelectorAll('[data-theme-choice]')];
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const preference = 'ai_learning_visual_theme';
+  const atmosphereShell = 1.19;
   const worldByCourse = new Map(courses.map((course, index) => [course.id, index + 1]));
   const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
   const mix = (a, b, weight) => a + (b - a) * weight;
@@ -41,7 +42,7 @@
   const flightScales = [1,.86,.74,.64,.55,.46,.38,.33];
   let quality = 1, flightTier = 1, drawingFlight = false, detailTimer = 0;
   let frameCost = 0, slowFrames = 0, steadyFrames = 0;
-  let cameraProgress = -1, thrust = 0, ambience = 0, ambientTimer = 0, insideRoom = false;
+  let cameraProgress = -1, cameraVelocity = 0, thrust = 0, ambience = 0, ambientTimer = 0, insideRoom = false;
   let pointerX = 0, pointerY = 0, lookX = 0, lookY = 0;
 
   const vertex = `
@@ -522,7 +523,7 @@
         float c=cos(style.y), s=sin(style.y);
         surface=vec3(c*p.x-s*p.z,p.y,s*p.x+c*p.z)*body.w;
       }
-      if (mode==1) surface*=1.19;
+      if (mode==1) surface*=${atmosphereShell};
       if (mode==2) {
         vec3 normal=ringPlane(style.w);
         vec3 first=normalize(vec3(normal.y,-normal.x,0.));
@@ -1385,9 +1386,12 @@
     const previous=villageGaze.at(-1)?.[1] ?? yaw;
     villageGaze.push([time,previous+angleDifference(yaw,previous),pitch]);
   }
+  const keepApproach = .836;
+  const shuttleTrack = buildShuttleTrack(valleyTrack.filter(([time]) => time>=descentStart && time<=keepApproach));
+  const shuttlePace = [[0,0],[.10,.07],[.27,.246],[.36,.36],[.55,.60],[.70,.755],[.84,.89],[1,1]];
   const villageFlightTiming = [
-    [0,0],[.151,.500],[.210,.584],[.270,.676],[.309,.705],
-    [.388,.799],[.437,.826],[.491,.852],[.535,.873],[.576,.889],
+    [0,0],[.151,.500],[.195,.562],[.234,.615],[.250,.632],[.293,.665],[.321,.705],
+    [.390,.799],[.435,.829],[.493,.852],[.535,.873],[.576,.889],
     [.602,.893],[.681,.916],[.715,.925],[.752,.935],
     [.793,.946],[.840,.956],[.881,.966],[.922,.979],
     [.965,.989],[1,1]
@@ -1617,6 +1621,14 @@
     return site.origin.map((coordinate, i) => coordinate+site.scale*(x*m[i]+y*m[i+3]+z*m[i+6]));
   }
 
+  function valleyOrbitalPoint(world, local) {
+    const m = world.site.basis;
+    // The detailed valley is a magnified tangent patch. Keep its viewing rays
+    // aligned with the orbital camera by scaling the eye about the same patch.
+    const x = local[0] * .076, y = world.radius + .12 + local[1] * .076, z = local[2] * .076;
+    return [world.x,world.y,world.z].map((center,i) => center+x*m[i]+y*m[i+3]+z*m[i+6]);
+  }
+
   function relativeEye(site) {
     const [x,y,z] = eye.map((coordinate,i) => coordinate-site.origin[i]);
     const m = site.basis;
@@ -1635,6 +1647,13 @@
       if (approach > 0) return {world, stop, approach, surface};
     }
     return null;
+  }
+
+  function onNotebookLeg(value) {
+    const index = Math.floor(value);
+    const phase = value-index;
+    return (worlds[index+1]?.carrier==='notebook' && phase>.16) ||
+      (worlds[index]?.carrier==='notebook' && phase<takeoffSpan);
   }
 
   function vistaFocal() {
@@ -1670,6 +1689,97 @@
     };
   }
 
+  function buildShuttleTrack(frames) {
+    const points = frames.map(frame=>frame[1]);
+    const distance = (a,b) => Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+    const spans = points.slice(1).map((point,i)=>distance(points[i],point));
+    const knots = [0];
+    spans.forEach(span=>knots.push(knots.at(-1)+span));
+    const last = points.length-1;
+    // Natural cubic through the flight waypoints. Matching second derivatives
+    // keeps the turn radius continuous when the shuttle passes a waypoint.
+    const bends = [0,1,2].map(axis=>{
+      const upper=[0], second=[0];
+      for (let i=1;i<last;i++) {
+        const before=spans[i-1], after=spans[i];
+        const divisor=2*(before+after)-before*upper[i-1];
+        const change=(points[i+1][axis]-points[i][axis])/after-(points[i][axis]-points[i-1][axis])/before;
+        upper[i]=after/divisor;
+        second[i]=(6*change-before*second[i-1])/divisor;
+      }
+      second[last]=0;
+      for (let i=last-1;i>0;i--) second[i]-=upper[i]*second[i+1];
+      return second;
+    });
+    function atKnot(value) {
+      let i=0;
+      while (i<last-1 && value>knots[i+1]) i++;
+      const span=spans[i], t=(value-knots[i])/span, u=1-t;
+      return points[i].map((coordinate,axis)=>mix(coordinate,points[i+1][axis],t)+span**2/6*
+        ((u**3-u)*bends[axis][i]+(t**3-t)*bends[axis][i+1]));
+    }
+    // Drive by actual arc length so changing direction doesn't change speed.
+    const resolution = 256;
+    const step = knots[last]/resolution;
+    const lengths = [0];
+    let previous = points[0];
+    for (let i=1;i<=resolution;i++) {
+      const point=atKnot(i*step);
+      lengths.push(lengths.at(-1)+distance(previous,point));
+      previous=point;
+    }
+    const length = lengths.at(-1);
+    function pointAt(fraction) {
+      const lengthAt=clamp(fraction)*length;
+      let low=0, high=lengths.length-1;
+      while (high-low>1) {
+        const middle=(high+low)>>1;
+        if (lengths[middle]<lengthAt) low=middle;
+        else high=middle;
+      }
+      return atKnot(step*(low+(lengthAt-lengths[low])/(lengths[high]-lengths[low])));
+    }
+    const directions = [];
+    for (let i=0;i<=resolution;i++) {
+      const fraction=i/resolution;
+      const [yaw,pitch]=cameraAngles(pointAt(fraction-1.5/length),pointAt(fraction+1.5/length));
+      const previous=directions.at(-1)?.[0] ?? yaw;
+      directions.push([previous+angleDifference(yaw,previous),pitch]);
+    }
+    function headingAt(fraction) {
+      const progress=clamp(fraction)*resolution;
+      const lower=Math.min(Math.floor(progress),resolution-1);
+      return directions[lower].map((angle,axis)=>mix(angle,directions[lower+1][axis],progress-lower));
+    }
+    return {length, pointAt, headingAt};
+  }
+
+  function shuttlePose(approach, trackVelocity) {
+    const span=keepApproach-descentStart;
+    const time=(approach-descentStart)/span;
+    const distanceAt=t=>t<=0 ? 0 : sampleTrack(shuttlePace,clamp(t))(frame=>frame[1]);
+    const distance=distanceAt(time);
+    const {length,pointAt,headingAt}=shuttleTrack;
+    const position=pointAt(distance);
+    // Average headings across the upcoming arc. Averaging angles also avoids
+    // collapsing the view direction when a tight bend nearly doubles back.
+    let yaw=0, pitch=0;
+    const sightline=[-10,-5.5,-1,3.5,8,12.5,17];
+    for (const offset of sightline) {
+      const [lead,tilt]=headingAt(distance+offset/length);
+      yaw+=lead/sightline.length;
+      pitch+=tilt/sightline.length;
+    }
+    const [tangent]=headingAt(distance-1.5/length);
+    const [ahead]=headingAt(distance+3.4/length);
+    const speed=Math.abs(trackVelocity)*length/span*(distanceAt(time+.004)-distanceAt(time-.004))/.008;
+    const load=mix(.40,1,smooth(2,25,speed));
+    const roll=-.255*Math.tanh((ahead-tangent)*2.3)*load;
+    const ease=t=>{t=clamp(t);return t**3*(10+t*(-15+6*t));};
+    const weight=ease((approach-descentStart)/.032)*ease((keepApproach-approach)/.023);
+    return {position,yaw,pitch,roll,weight};
+  }
+
   const villageTravel = time => sampleTrack(villageFlightTiming,time)(frame=>frame[1]);
 
   function villageFlightTime(distance) {
@@ -1683,9 +1793,10 @@
     return (lower+upper)*.5;
   }
 
-  function landingPose({site,landing}, approach) {
+  function landingPose({site,landing}, approach, trackVelocity = 0) {
     const sample=sampleTrack(landing.track,approach);
-    const eyeLocal=[0,1,2].map(i=>sample(frame=>frame[1][i]));
+    let eyeLocal=[0,1,2].map(i=>sample(frame=>frame[1][i]));
+    let localRoll=sample(frame=>frame[4]);
     const aimLocal=[0,1,2].map(i=>sample(frame=>frame[2][i]));
     // A portrait frame sweeps across the village first, then rejoins the same window approach.
     const survey = viewWidth/viewHeight < .95 ? smooth(.43,.56,approach)*(1-smooth(.65,.745,approach)) : 0;
@@ -1697,7 +1808,14 @@
       localYaw+=angleDifference(gaze(frame=>frame[1]),localYaw)*ease;
       localPitch=mix(localPitch,gaze(frame=>frame[2]),ease);
     }
-    setView(localYaw,localPitch,sample(frame=>frame[4]),landingBasis);
+    if (landing.carrier==='notebook' && approach>descentStart && approach<keepApproach) {
+      const shuttle=shuttlePose(approach,trackVelocity);
+      eyeLocal=eyeLocal.map((coordinate,i)=>mix(coordinate,shuttle.position[i],shuttle.weight));
+      localYaw+=angleDifference(shuttle.yaw,localYaw)*shuttle.weight*.93;
+      localPitch=mix(localPitch,shuttle.pitch,shuttle.weight*.64);
+      localRoll=mix(localRoll,shuttle.roll,shuttle.weight);
+    }
+    setView(localYaw,localPitch,localRoll,landingBasis);
     const m = site.basis;
     const direction = offset => [0,1,2].map(i =>
       landingBasis[offset]*m[i]+landingBasis[offset+1]*m[i+3]+landingBasis[offset+2]*m[i+6]);
@@ -1710,7 +1828,7 @@
     // Keep both faces and the raised crown in the narrower portrait frame.
     const portraitWidth=.31*clamp((.83-aspect)/.36)*ceremony;
     const focal = sample(frame=>frame[3])+vistaFocal()-.57+survey*.13+portraitWidth;
-    return {position:sitePoint(site,...eyeLocal),yaw,pitch,roll,focal};
+    return {position:sitePoint(site,...eyeLocal),local:eyeLocal,yaw,pitch,roll,focal};
   }
 
   function placeCamera(value, velocity) {
@@ -1751,7 +1869,8 @@
       const remaining = 1-approach;
       const berth = destination.site;
       const turn = Math.sin(approach*Math.PI);
-      const dock = surface ? landingPose(destination,approach) : {
+      const span = value<=arrival.stop ? landingSpan : takeoffSpan;
+      const dock = surface ? landingPose(destination,approach,cameraVelocity/span) : {
         position:sitePoint(berth,localFlyIn[destination.place]*remaining**1.55,
           (destination.place === 'orbit' ? 2.3 : .38)*remaining**1.35,-23*remaining**1.67),
         yaw:berth.yaw+.13*turn, pitch:berth.pitch-.07*turn, roll:.10*turn*remaining,
@@ -1764,7 +1883,22 @@
       roll = mix(roll,dock.roll,blended);
       focal = mix(focal,dock.focal,blended);
       lookStrength = 1-smooth(.68,surface ? notebookFocus : .875,approach);
-      arrival.height = Math.hypot(eye[0]-destination.x, eye[1]-destination.y, eye[2]-destination.z)-destination.radius;
+      const center = [destination.x,destination.y,destination.z];
+      let sceneEye = eye;
+      if (destination.carrier==='notebook') {
+        const orbital = valleyOrbitalPoint(destination,dock.local);
+        sceneEye = [pose.x,pose.y,pose.z].map((coordinate,i) => mix(coordinate,orbital[i],blended));
+        if (approach<panoramaStart) {
+          arrival.orbitEye = sceneEye;
+          const [planetYaw,planetPitch] = cameraAngles(sceneEye,center);
+          const framing = smooth(.14,.34,approach)*(1-smooth(.471,.548,approach));
+          yaw += angleDifference(planetYaw,yaw)*framing;
+          pitch = mix(pitch,planetPitch,framing);
+          focal *= 1-.24*framing*smooth(1.65,2.6,aspect);
+        }
+      }
+      arrival.height = Math.hypot(...center.map((coordinate,i)=>sceneEye[i]-coordinate))-destination.radius;
+      if (surface) Object.assign(arrival,surfaceWeather(arrival));
     }
     setView(yaw + lookX * .034 * lookStrength, pitch + lookY * .027 * lookStrength, roll);
     lens.set([
@@ -3327,9 +3461,25 @@
     return (1-smooth(11.95,16.35,altitude))*smooth(9.27,10.85,altitude);
   }
 
+  function surfaceWeather({world,approach,height}) {
+    if (world.carrier!=='notebook') return {
+      air:atmosphereAt(height), daylight:smooth(.468,.545,approach),
+      ground:smooth(.448,.519,approach), structure:smooth(.502,.545,approach)
+    };
+    if (approach>=panoramaStart) return {air:0,daylight:1,ground:1,structure:1};
+    // Begin extinction only after crossing the same shell drawn around the globe.
+    // The lower edge of the cloud deck reveals the site on the other side.
+    const altitude = height/(world.radius*(atmosphereShell-1));
+    const air = (1-smooth(.875,1,altitude))*smooth(.757,.875,altitude);
+    const daylight = 1-smooth(.79,.89,altitude);
+    const ground = 1-smooth(.83,.905,altitude);
+    const structure = 1-smooth(.77,.88,altitude);
+    return {air,daylight,ground,structure};
+  }
+
   function drawArrival(arrival, photo, speed, cleanDepth = false) {
     const {world, approach, surface} = arrival;
-    const structure = surface ? smooth(.502,.545,approach) : smooth(.035,.20,approach);
+    const structure = surface ? arrival.structure : smooth(.035,.20,approach);
     gl.depthMask(true);
     if (!cleanDepth) gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
@@ -3346,7 +3496,7 @@
 
     if (surface && approach > .24 && approach < .80) {
       const u = applyView(graphics.entry);
-      const air = atmosphereAt(arrival.height);
+      const air = arrival.air;
       gl.uniform4f(u.entry,air,speed,arrival.height,ambience);
       if (air>.001) {
         gl.disable(gl.DEPTH_TEST);
@@ -3410,16 +3560,17 @@
   function paintSky(value, speed, scroll) {
     const [x, y, z] = eye;
     const {index, phase, cruise, style, arrival} = placeCamera(value, speed);
+    if (!motion.matches) updateFlightStatus(value,arrival);
     alignCarrier(arrival,scroll);
     if (projectCopy) photoFor(worlds[index+1].roomType);
     const photo = arrival ? photoFor(arrival.world.roomType) : null;
-    const daylight = arrival?.surface ? smooth(.468,.545,arrival.approach) : 0;
+    const daylight = arrival?.daylight ?? 0;
     const room = arrival && arrival.approach > (arrival.surface ? .922 : .70);
     const study = arrival?.world.carrier==='notebook';
     insideRoom = (study || !!photo) && arrival.approach >= .993;
     const localSky = daylight >= .999 || insideRoom || (study && arrival.approach >= roomClearance);
-    root.toggleAttribute('data-space-descent',!!arrival?.surface && arrival.approach>=.388);
-    root.toggleAttribute('data-space-cloud',!!arrival?.surface && arrival.approach<panoramaStart && atmosphereAt(arrival.height)>.63);
+    root.toggleAttribute('data-space-descent',!!arrival?.surface && (study ? !!(arrival.air || daylight) : arrival.approach>=.388));
+    root.toggleAttribute('data-space-cloud',!!arrival?.surface && arrival.approach<panoramaStart && arrival.air>.63);
     if (room) {
       if (root.dataset.spaceRoom !== arrival.world.place) root.dataset.spaceRoom = arrival.world.place;
     } else if (root.hasAttribute('data-space-room')) {
@@ -3429,16 +3580,18 @@
     if (distance > .001) trailDirection.set([(eye[0] - x) / distance, (eye[1] - y) / distance, (eye[2] - z) / distance]);
     const trailLength = speed * cruise * 6.1;
     trailTravel.set([trailDirection[0] * trailLength, trailDirection[1] * trailLength, trailDirection[2] * trailLength]);
+    const detailEye = arrival?.orbitEye && !localSky ? eye.slice() : null;
+    if (detailEye) eye.set(arrival.orbitEye);
     const planets = [], moons = [];
     // All bodies stay in world coordinates. The four neighboring stops span the visible range.
     for (let i = index + 2; !localSky && i >= Math.max(0, index - 1); i--) {
       const world = worlds[i];
       if (!world) continue;
       const depth = world.z - eye[2];
-      const ground = arrival?.surface && arrival.world === world ? smooth(.448,.519,arrival.approach) : 0;
+      const ground = arrival?.world === world ? arrival.ground ?? 0 : 0;
       const opacity = (1-smooth(46,110,depth))*smooth(-15,-8,depth)*(1-ground)*(1-smooth(.64,.99,daylight));
       if (opacity < .001) continue;
-      if (inView(world.x, world.y, world.z, world.radius * (world.kind === 3 ? 2.16 : 1.19))) {
+      if (inView(world.x, world.y, world.z, world.radius * (world.kind === 3 ? 2.16 : atmosphereShell))) {
         planets.push({...world, opacity});
       }
       const [x, y, z, radius] = world.moon;
@@ -3502,6 +3655,7 @@
     gl.disable(gl.CULL_FACE);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     if (daylight < .71) drawSparks(true, cruise, 1-smooth(.11,.71,daylight));
+    if (detailEye) eye.set(detailEye);
     if (arrival?.approach > .035) drawArrival(arrival,photo,speed);
   }
 
@@ -3618,9 +3772,8 @@
     return step > 0 ? Math.ceil(progress) : Math.floor(progress);
   }
 
-  function updateFlightStatus(value) {
+  function updateFlightStatus(value, arrival) {
     const nearest = Math.round(value);
-    const arrival = arrivalAt(value);
     flightStatus.hidden = !projectCopy || (arrival ? arrival.approach >= (arrival.world.carrier==='notebook' ? .996 : arrival.surface ? .989 : .87) : Math.abs(value-nearest) <= .126);
     if (flightStatus.hidden) return;
     const lower = Math.floor(value);
@@ -3631,6 +3784,7 @@
       fraction < .69 ? flightPaths[worlds[lower + 1].path].cruise : arrivalLabels[worlds[to].place];
     if (arrival?.surface && arrival.approach > .16) {
       const {carrier,survey,landmark,portal,room,focus} = arrival.world.landing;
+      const story = carrier==='notebook';
       const stages = [
         [.29,'接近星球','回到轨道'],
         [.370,'进入大气层','飞离大气层'],
@@ -3647,6 +3801,13 @@
       ];
       const shot = stages.find(([end]) => arrival.approach < end);
       if (shot) stage = shot[arrival.stop === to ? 1 : 2];
+      if (story && arrival.approach<panoramaStart) {
+        const inbound = arrival.stop===to;
+        if (arrival.daylight>0) stage = inbound ? '穿过云层' : '从云海升起';
+        else if (arrival.air>.12) stage = inbound ? '大气渐亮' : '穿出外层大气';
+        else if (arrival.air>0) stage = inbound ? '进入大气层' : '飞离大气层';
+        else stage = inbound ? '接近星球' : '回到轨道';
+      }
     } else if (arrival && arrival.stop===to && arrival.approach>.57) {
       stage=boardingLabels[arrival.world.place];
     }
@@ -3680,7 +3841,6 @@
     if (courseSlider.getAttribute('aria-valuetext') !== sliderLabel) courseSlider.setAttribute('aria-valuetext', sliderLabel);
     setDisabled(previousCourse, courseInDirection(-1) < 0);
     setDisabled(nextCourse, courseInDirection(1) >= entries.length);
-    updateFlightStatus(value);
 
     const nearby = [];
     if (projectCopy) {
@@ -3744,6 +3904,7 @@
     if (immediate || motion.matches || contextLost) {
       clearNavigation();
       cameraProgress = -1;
+      cameraVelocity = 0;
       thrust = 0;
       window.scrollTo({top: entry.anchor, behavior: 'instant'});
     } else {
@@ -3825,17 +3986,37 @@
     const targetThrust = rate / (rate + .87);
     thrust = natural ? mix(thrust, targetThrust, 1 - Math.exp(-elapsed / (targetThrust > thrust ? 35 : 110))) : 0;
     if (thrust < .009 && !targetThrust) thrust = 0;
-    // Soften a sharp wheel impulse while keeping new scroll and reversals in control.
     const remaining = value - oldCamera;
-    const response = 1 - Math.exp(-Math.min(elapsed, 66) / mix(52, 32, thrust));
-    cameraProgress = natural && Math.abs(remaining) > .00065 ?
-      oldCamera + clamp(remaining * response, -.18, .18) : value;
+    const seconds = Math.min(elapsed,66)/1000;
+    if (natural && projectCopy && !navigation && (onNotebookLeg(value) || onNotebookLeg(oldCamera))) {
+      // Solve the damped motion for this frame. A new target can brake and
+      // reverse the shuttle immediately while preserving its current velocity.
+      const stiffness = mix(23,34,thrust);
+      const offset = -clamp(remaining,-.26,.26);
+      const impulse = cameraVelocity+stiffness*offset;
+      const decay = Math.exp(-stiffness*seconds);
+      cameraProgress = oldCamera-offset+(offset+impulse*seconds)*decay;
+      cameraVelocity = (cameraVelocity-stiffness*impulse*seconds)*decay;
+      if (Math.abs(cameraProgress-value)<.00045 && Math.abs(cameraVelocity)<.009) {
+        cameraProgress = value;
+        cameraVelocity = 0;
+      }
+    } else {
+      const response = 1-Math.exp(-1000*seconds/mix(52,32,thrust));
+      cameraProgress = natural && Math.abs(remaining)>.00065 ? oldCamera+clamp(remaining*response,-.18,.18) : value;
+      cameraVelocity = natural ? (cameraProgress-oldCamera)/seconds : 0;
+    }
+    if (cameraProgress<0 || cameraProgress>entries.length) {
+      cameraProgress = clamp(cameraProgress,0,entries.length);
+      cameraVelocity = 0;
+    }
     if (!routeChanged && oldCamera >= 0 && Math.abs(cameraProgress - oldCamera) > .0004) {
       flightDirection = Math.sign(cameraProgress - oldCamera);
     }
     const settling = cameraProgress !== value || thrust !== 0;
     updateCourseState(cameraProgress, scroll);
     queueGraphics();
+    if (!gl || contextLost || worlds.length < 2 || reduce) updateFlightStatus(cameraProgress,null);
     if (!gl || contextLost || worlds.length < 2) return;
     if (reduce && graphics.reducedWorld === worlds[0]) return;
 
@@ -3922,6 +4103,7 @@
     requestedIndex = null;
     frame = graphicsFrame = lastDraw = ambientTimer = 0;
     cameraProgress = -1;
+    cameraVelocity = 0;
     thrust = 0;
     flightTier = graphics?.multisampled ? 1 : 3;
     frameCost = slowFrames = steadyFrames = 0;
