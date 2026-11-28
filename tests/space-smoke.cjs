@@ -276,13 +276,22 @@ const root = path.resolve(__dirname, '..');
     assert.equal(await page.locator('#space-flight-stage').textContent(), '进入大气层');
     assert.ok(await page.evaluate(() => testGraphics.air[2] > 17 && testGraphics.air[1] === 0),
       'the planet is visible before any nearby cloud is drawn');
+    const whiteAt = async phase => {
+      await airAt(phase);
+      return (await readScene()).filter(rgb=>Math.min(...rgb)>=215).length;
+    };
+    const firstPuffs = await whiteAt(1.574);
+    const fillingView = await whiteAt(1.606);
+    assert.ok(firstPuffs>0 && firstPuffs<19 && fillingView>firstPuffs+10 && fillingView<46,
+      `separate clouds progressively cover more of the frame (${firstPuffs}, ${fillingView} of 49)`);
     await airAt(1.638);
     const betweenDecks = await page.evaluate(() => testGraphics.air[2]);
     assert.ok(betweenDecks < 12.4 && betweenDecks > 9.0, 'the camera descends through the cloud bank in three-dimensional space');
     assert.equal(await page.locator('#space-flight-stage').textContent(), '穿过云层');
-    await airAt(1.644);
-    assert.ok((await readScene()).every(rgb=>Math.min(...rgb)>=215),
+    assert.equal(await whiteAt(1.644),49,
       'cloud covers the whole view while the camera is inside the bank');
+    const trailingCloud = await whiteAt(1.686);
+    assert.ok(trailingCloud>0 && trailingCloud<38,`the valley opens between the trailing puffs (${trailingCloud} of 49)`);
     await airAt(1.718);
     const firstSurvey = await page.evaluate(() => ({eye:testGraphics.eye,height:testGraphics.air[2]}));
     assert.ok(firstSurvey.height < 9 && firstSurvey.height > 7, 'the camera clears the clouds at survey altitude');
@@ -302,23 +311,34 @@ const root = path.resolve(__dirname, '..');
     assert.ok(Math.abs((await page.evaluate(() => testGraphics.air[2])) - betweenDecks) < .16,
       'the same atmosphere can be retraced in reverse');
     const note = page.locator('[data-course-id=old-3] .space-transmission');
-    for (const [position,stage] of [[1.812,'锁定观测屋'],[1.854,'降向观测屋'],[1.934,'穿过侧窗'],[1.963,'进入书房']]) {
+    const villageEyes = [];
+    for (const [position,stage] of [[1.823,'降向河湾'],[1.884,'沿河掠过石桥'],[1.916,'穿行小镇街巷'],
+      [1.934,'锁定观测屋'],[1.949,'抬升至侧窗'],[1.964,'穿过侧窗'],[1.976,'进入书房']]) {
       await seek(position);
       await page.waitForFunction(value => Math.abs(testGraphics.journey-value) < .003,position);
       assert.equal(await page.locator('#space-flight-stage').textContent(),stage);
       assert.equal(await note.evaluate(surface=>getComputedStyle(surface).opacity),'0');
+      villageEyes.push(await page.evaluate(()=>testGraphics.eye));
       const triangles = stage === '进入书房' ? 1500 : 15000;
       assert.ok(await page.evaluate(count => testGraphics.scenery > count && !testGraphics.vistaTriangles,triangles),
         'the town, window and room are parts of the same modeled site');
-      if (stage === '降向观测屋') {
+      if (stage === '穿行小镇街巷') {
         await page.waitForFunction(() => testGraphics.walkers.length>=2);
         const pedestrians=await page.evaluate(()=>testGraphics.walkers);
-        await page.waitForFunction(before=>Math.abs(testGraphics.journey-1.854)<.002 &&
+        await page.waitForFunction(before=>Math.abs(testGraphics.journey-1.916)<.002 &&
           testGraphics.walkers.some((position,i)=>before[i] &&
             Math.hypot(...position.map((value,j)=>value-before[i][j]))>.025),pedestrians);
       }
     }
     const roomGaze = await page.evaluate(() => testGraphics.gaze);
+    const distance = (a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+    assert.ok(distance(villageEyes[1],villageEyes[2])>4,
+      'the bridge crossing and the street use separated camera positions');
+    const streetReturn = Math.round((courseAnchors[2]-courseAnchors[1])*.060);
+    await page.mouse.wheel(0,-streetReturn);
+    await page.waitForFunction(()=>Math.abs(testGraphics.journey-1.916)<.002);
+    assert.ok(distance(villageEyes[2],await page.evaluate(()=>testGraphics.eye))<.36,
+      'reverse scrolling returns to the same part of the street');
     await seek(2);
     await waitAt(2);
     assert.equal(await page.getAttribute('html','data-space-room'),'settlement');

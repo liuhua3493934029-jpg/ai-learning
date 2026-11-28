@@ -238,29 +238,48 @@
       gl_FragColor=vec4(texture2D(roomMap,uv).rgb,frame*vistaOpacity);
     }`;
 
-  // Trace through a compact bank of rounded, overlapping puffs. The brief
-  // whiteout comes from cloud depth in every direction around the camera.
+  const cloudStretch = [1.38,.94,1.14];
+  const entryPuffs = new Float32Array([
+    -20.84,30.7,-29.5,1.36, -21.91,30.35,-29.10,.94, -19.93,31.11,-29.48,.99,
+    -15.72,29.2,-27.8,1.35, -14.77,29.05,-27.15,.99, -16.15,29.98,-27.45,.90,
+    -24.65,28.06,-26.55,2.55, -18.70,28.42,-25.50,2.55,
+    -22.18,25.08,-22.62,4.28, -25.90,24.00,-22.4,2.68,
+    -17.70,24.72,-21.70,2.58, -21.23,22.72,-20.67,3.01,
+    -21.90,21.6,-13.64,1.64, -15.23,20.5,-14.75,1.76
+  ]);
+  const leadingPuffs = 6;
+  const visiblePuffs = new Float32Array(entryPuffs.length);
+  const entryVertex = `
+    attribute vec2 position;
+    uniform mat3 cloudBasis;
+    varying vec3 direction;
+    ${projection}
+    void main() {
+      vec3 ray=viewBasis*vec3(position*vec2(aspect,1.)*lens.z-lens.xy,1.);
+      direction=vec3(dot(ray,cloudBasis[0]),dot(ray,cloudBasis[1]),dot(ray,cloudBasis[2]));
+      gl_Position=vec4(position,0.,1.);
+    }`;
+
+  // Accumulate density along the visible path through each rounded cloud.
+  // Grazing rays see the thin edges before the bank surrounds the camera.
   const entryFragment = `
     precision highp float;
     varying vec3 direction;
-    uniform mat3 cloudBasis;
-    uniform vec3 cloudEye;
-    uniform vec4 puffs[8], entry;
+    uniform vec4 puffs[${entryPuffs.length/4}], entry;
+    uniform mediump int puffCount;
 
     void main() {
-      if (entry.x < .003) discard;
-      vec3 view=normalize(direction);
-      vec3 ray=vec3(dot(view,cloudBasis[0]),dot(view,cloudBasis[1]),dot(view,cloudBasis[2]));
-      vec3 stretch=vec3(1.38,1.,1.24);
+      vec3 ray=normalize(direction);
+      vec3 stretch=vec3(${cloudStretch.join(',')});
       vec3 line=ray/stretch;
       float a=dot(line,line);
       float totalDepth=0., totalLight=0.;
       vec3 tint=vec3(0.);
-      vec3 wind=vec3(.12*sin(entry.w*.12),.10*sin(entry.w*.17),0.);
       vec3 sun=normalize(vec3(-.34,.81,-.48));
-      for (int i=0;i<8;i++) {
+      for (int i=0;i<${entryPuffs.length/4};i++) {
+        if (i>=puffCount) break;
         vec4 puff=puffs[i];
-        vec3 origin=(cloudEye-puff.xyz-wind)/stretch;
+        vec3 origin=puff.xyz;
         float along=dot(origin,line)/a;
         float radius2=puff.w*puff.w;
         float miss2=dot(origin,origin)-along*along*a;
@@ -269,12 +288,17 @@
         float near=max(0.,-along-span), far=-along+span;
         if (far <= near) continue;
         float body=sqrt(clamp(1.-miss2/radius2,0.,1.));
-        float optical=(far-near)*(.48+.79*body);
+        float distanceFalloff=mix(.37,1.,1.-smoothstep(1.,14.,near));
+        float density=body*(.31+.80*body)*entry.x*smoothstep(.15,.62,entry.x);
+        if (puff.w<0.) {
+          // The isolated tufts have a definite sunlit edge and leave open sky between them.
+          density=(.69+1.34*smoothstep(.24,.67,body))*smoothstep(.02,.38,body)*smoothstep(.026,.37,entry.x);
+          distanceFalloff=max(.64,distanceFalloff);
+        }
+        float optical=(far-near)*density*distanceFalloff;
         vec3 normal=normalize((origin+line*near)/stretch+vec3(.0,.0001,0.));
         float lit=smoothstep(-.48,.84,dot(normal,sun));
-        vec3 color=mix(vec3(.75,.82,.96),vec3(1.,.985,.945),lit);
-        float inside=1.-smoothstep(.02,.82,length(origin)/puff.w);
-        color=mix(color,vec3(.987,.992,1.),inside);
+        vec3 color=mix(vec3(.805,.870,.971),vec3(.998,.984,.950),lit);
         float lightWeight=(1.-exp(-optical))*exp(-near*.18);
         tint+=color*lightWeight;
         totalLight+=lightWeight;
@@ -283,9 +307,11 @@
       }
       float cover=1.-exp(-totalDepth*(1.+entry.y*.065));
       if (cover < .002) discard;
-      // Deeper light has scattered enough to lose its individual shadows.
-      vec3 color=mix(tint/max(.0001,totalLight),vec3(.986,.991,1.),smoothstep(4.0,9.0,totalDepth)*.90);
-      gl_FragColor=vec4(color,smoothstep(.0,.998,cover)*entry.x);
+      float light=smoothstep(-.52,.87,dot(ray,sun));
+      vec3 interior=mix(vec3(.935,.962,1.),vec3(1.,.989,.968),light);
+      float scatter=smoothstep(.72,5.6,totalDepth)*.83;
+      vec3 color=mix(tint/max(.0001,totalLight),interior,scatter);
+      gl_FragColor=vec4(color,cover);
     }`;
 
   const sceneryVertex = `
@@ -1259,7 +1285,7 @@
       graphics.vista.uv = gl.getAttribLocation(graphics.vista.program, 'texcoord');
       graphics.vista.matte = gl.getAttribLocation(graphics.vista.program, 'matte');
       graphics.vistaMesh = {...geometry([], []), type: '', aspect: 0};
-      graphics.entry = pipeline(skyVertex, entryFragment, [...common, 'entry', 'cloudBasis', 'cloudEye', 'puffs[0]']);
+      graphics.entry = pipeline(entryVertex,entryFragment,[...common,'entry','cloudBasis','puffs[0]','puffCount']);
       graphics.roomMap = gl.createTexture();
       graphics.textures.push(graphics.roomMap);
       gl.activeTexture(gl.TEXTURE4);
@@ -1285,8 +1311,6 @@
       gl.uniform1i(graphics.village.uniforms.meadowMap,5);
       gl.useProgram(graphics.vista.program);
       gl.uniform1i(graphics.vista.uniforms.roomMap, 4);
-      gl.useProgram(graphics.entry.program);
-      gl.uniform4fv(graphics.entry.uniforms['puffs[0]'], entryPuffs);
       root.dataset.renderer = 'webgl';
       resizeCanvas();
     } catch (error) {
@@ -1340,22 +1364,16 @@
   const dockingMargin = .064;
   const landingSpan = .68;
   const takeoffSpan = .31;
-  const entryPuffs = new Float32Array([
-    -21.5,25.7,-23.3,4.86, -26.0,27.2,-24.7,3.00,
-    -17.5,25.9,-22.6,2.98, -21.5,29.0,-21.5,2.85,
-    -25.7,24.2,-19.6,2.65, -28.8,27.7,-27.7,2.18,
-    -16.3,28.9,-29.5,1.88, -21.64,23.3,-21.2,3.45
-  ]);
   const panoramaStart = .56;
   const descentStart = .705;
-  const roomClearance = .931;
+  const roomClearance = .955;
   const notebookFocus = .962;
   const notebookReveal = .980;
   const paperHeight = -.202;
   const dockEye = [.13,1.83,7.29];
   const dockAim = [1,-.24,7.29];
-  // One track through the same coordinates in either direction. The last turn
-  // clears the sill horizontally before the camera tilts down toward the desk.
+  // The last leg runs along the river, over the bridge and down the lane.
+  // Lift in front of the house and clear its sill before looking at the desk.
   const valleyTrack = [
     [0,   [-18,72,-89],    [0,-4,2],       .76, -.03],
     [.17, [-16,54,-65],    [-2,-3,9],     .80, -.10],
@@ -1366,14 +1384,42 @@
     [.56, [-19,20.4,-16],  [-3,1.8,17],   .74,  .02],
     [.62, [-15.4,20.1,-12],[.7,-1.3,16.4],.67, .035],
     [.705,[-11.7,19.2,-9], [1,-1.25,13.9],.64, .031],
-    [.745,[-10.4,16.2,-6.6],[.1,1,7.31],  .65,  .03],
-    [.796,[-8.7,7.4,-.9],  [-1,1.25,6.95],.69, .045],
-    [.843,[-7,3.04,4.75],  [-2.1,1.15,7.13],.66,.025],
-    [.883,[-4.6,1.34,7.17],[-.1,1.11,7.27],.63,-.01],
-    [.908,[-2.75,1.26,7.24],[1.8,.78,7.25],.61, 0],
-    [.945,[-.98,1.27,7.29],[2.3,.48,7.36], .59, 0],
-    [.973,[-.27,1.62,7.30],[1.51,-.21,7.33],.57,0],
+    [.742,[-2.8,12.3,-5.7],[9,-.20,13.9],  .68, .064],
+    [.776,[9.50,4.25,1.20],[11.70,-1.05,13.5],.69,.043],
+    [.805,[16.05,.82,10.7],[11.4,-.88,16.2],.66,-.052],
+    [.831,[12.12,.30,15.55],[2.95,-.64,15.47],.65,-.059],
+    [.856,[4.50,.23,15.95],[-4.80,-.85,12.38],.65,-.021],
+    [.877,[-2.40,.27,15.50],[-4.21,-.54,11.0],.68,.053],
+    [.899,[-5.45,.43,11.30],[-3.58,.54,7.29],.64,.058],
+    [.917,[-4.82,.98,8.33],[-1.32,1.29,6.05],.63,.021],
+    [.935,[-3.52,1.46,7.45],[2.30,.90,7.28],.61,-.005],
+    [.949,[-2.08,1.48,7.29],[2.30,.75,7.30],.59,0],
+    [.965,[-.71,1.47,7.29],[1.85,.08,7.30],.58,0],
+    [.980,[-.15,1.74,7.29],[1.37,-.24,7.29],.57,0],
     [1,    dockEye,         dockAim,        .57,0]
+  ];
+  // Unwrap the heading across south, then ease the gaze independently of the turns.
+  const villageGaze = [];
+  for (const [time,position,target] of valleyTrack) {
+    const [yaw,pitch]=cameraAngles(position,target);
+    const previous=villageGaze.at(-1)?.[1] ?? yaw;
+    villageGaze.push([time,previous+angleDifference(yaw,previous),pitch]);
+  }
+  const villageFlightTiming = [
+    [0,0],[.242,.497],[.323,.584],[.407,.676],[.450,.705],
+    [.556,.799],[.608,.835],[.662,.868],[.708,.887],
+    [.754,.902],[.802,.919],[.850,.934],[.893,.946],
+    [.934,.963],[.971,.983],[1,1]
+  ];
+  const villageShots = [
+    [.790,'降向河湾','从河湾升起'],
+    [.854,'沿河掠过石桥','飞越石桥'],
+    [.895,'穿行小镇街巷','沿街飞回河畔'],
+    [.915,'锁定观测屋','离开观测屋'],
+    [.943,'抬升至侧窗','降回街道'],
+    [roomClearance,'穿过侧窗','退出侧窗'],
+    [.976,'进入书房','转向窗边'],
+    [1,'看向桌上的笔记','起身离开']
   ];
   const approachTrack = valleyTrack.filter(frame=>frame[0]<=panoramaStart);
   const landings = {
@@ -1618,15 +1664,19 @@
     return [Math.atan2(x,z),Math.atan2(y,Math.hypot(x,z))];
   }
 
-  function landingPose({site,landing}, approach) {
-    const track = landing.track;
-    const end = track.findIndex(frame => frame[0] >= approach && frame[0] > 0);
+  function angleDifference(to,from) {
+    return Math.atan2(Math.sin(to-from),Math.cos(to-from));
+  }
+
+  function sampleTrack(track, position) {
+    const end = track.findIndex(frame => frame[0] >= position && frame[0] > 0);
     const before = track[Math.max(0,end-2)], start = track[end-1];
     const next = track[end], after = track[Math.min(end+1,track.length-1)];
     const duration = next[0]-start[0];
-    const t = (approach-start[0])/duration;
+    const t = (position-start[0])/duration;
     // Time-weighted Hermite tangents join the shots without stopping at each waypoint.
-    const sample = (a,b,c,d) => {
+    return field => {
+      const a=field(before), b=field(start), c=field(next), d=field(after);
       const velocity = (left,right) => left*right > 0 ?
         Math.sign(left)*Math.min(Math.abs(left),Math.abs(right))*duration : 0;
       const middle = (c-b)/duration;
@@ -1634,13 +1684,36 @@
       const endSpeed = next === after ? 0 : velocity(middle,(d-c)/(after[0]-next[0]));
       return mix(b,c,t*t*(3-2*t)) + t*(1-t)*(startSpeed*(1-t)-endSpeed*t);
     };
-    const eyeLocal = start[1].map((_,i) => sample(before[1][i],start[1][i],next[1][i],after[1][i]));
-    const aimLocal = start[2].map((_,i) => sample(before[2][i],start[2][i],next[2][i],after[2][i]));
+  }
+
+  const villageTravel = time => sampleTrack(villageFlightTiming,time)(frame=>frame[1]);
+
+  function villageFlightTime(distance) {
+    if (distance<=0) return 0;
+    let lower=0, upper=1;
+    for (let i=0;i<12;i++) {
+      const time=(lower+upper)*.5;
+      if (villageTravel(time)<distance) lower=time;
+      else upper=time;
+    }
+    return (lower+upper)*.5;
+  }
+
+  function landingPose({site,landing}, approach) {
+    const sample=sampleTrack(landing.track,approach);
+    const eyeLocal=[0,1,2].map(i=>sample(frame=>frame[1][i]));
+    const aimLocal=[0,1,2].map(i=>sample(frame=>frame[2][i]));
     // A portrait frame sweeps across the village first, then rejoins the same window approach.
     const survey = viewWidth/viewHeight < .95 ? smooth(.43,.56,approach)*(1-smooth(.65,.745,approach)) : 0;
     if (landing.carrier === 'notebook') aimLocal[0] -= survey*4.4;
-    const [localYaw,localPitch] = cameraAngles(eyeLocal,aimLocal);
-    setView(localYaw,localPitch,sample(before[4],start[4],next[4],after[4]),landingBasis);
+    let [localYaw,localPitch] = cameraAngles(eyeLocal,aimLocal);
+    if (landing.carrier==='notebook' && approach>descentStart) {
+      const gaze=sampleTrack(villageGaze,approach);
+      const ease=smooth(descentStart,.765,approach);
+      localYaw+=angleDifference(gaze(frame=>frame[1]),localYaw)*ease;
+      localPitch=mix(localPitch,gaze(frame=>frame[2]),ease);
+    }
+    setView(localYaw,localPitch,sample(frame=>frame[4]),landingBasis);
     const m = site.basis;
     const direction = offset => [0,1,2].map(i =>
       landingBasis[offset]*m[i]+landingBasis[offset+1]*m[i+3]+landingBasis[offset+2]*m[i+6]);
@@ -1648,7 +1721,7 @@
     const yaw = Math.atan2(fx,fz), pitch = Math.atan2(fy,Math.hypot(fx,fz));
     const roll = Math.atan2(Math.cos(pitch)*ry-Math.sin(pitch)*(Math.sin(yaw)*rx+Math.cos(yaw)*rz),
       Math.cos(yaw)*rx-Math.sin(yaw)*rz);
-    const focal = sample(before[3],start[3],next[3],after[3])+vistaFocal()-.57+survey*.13;
+    const focal = sample(frame=>frame[3])+vistaFocal()-.57+survey*.13;
     return {position:sitePoint(site,...eyeLocal),yaw,pitch,roll,focal};
   }
 
@@ -1967,11 +2040,12 @@
         story?[.77,.65,.52]:[.70,.62,.68],18);
     }
     const bridgeStart=story ? riverAt(15.9,hue)-4.4 : 10.3;
+    const spacing=story?.86:.69, plank=story?.865:.71;
     for (let i=0;i<11;i++) {
-      const x = bridgeStart+i*(story?.86:.69), z = 15.9;
-      box(scene,frame,[x,-1.46+.25*Math.sin(i/10*Math.PI),z],[.71,.31,1.75],[.57,.48,.55],18);
+      const x = bridgeStart+i*spacing, z = 15.9;
+      box(scene,frame,[x,-1.46+.25*Math.sin(i/10*Math.PI),z],[plank,.31,1.75],[.57,.48,.55],18);
       for (const side of [-1,1]) {
-        box(scene,frame,[x,-1.03+.25*Math.sin(i/10*Math.PI),z+side*.83],[.71,.052,.055],[.67,.60,.64],18);
+        box(scene,frame,[x,-1.03+.25*Math.sin(i/10*Math.PI),z+side*.83],[plank,.052,.055],[.67,.60,.64],18);
         if (i%2 === 0) box(scene,frame,[x,-1.19+.25*Math.sin(i/10*Math.PI),z+side*.83],
           [.075,.44,.075],[.61,.54,.61],18);
       }
@@ -3030,7 +3104,7 @@
 
   function drawArrival(arrival, photo, speed, cleanDepth = false) {
     const {world, approach, surface} = arrival;
-    const structure = surface ? smooth(.467,.527,approach) : smooth(.035,.20,approach);
+    const structure = surface ? smooth(.477,.538,approach) : smooth(.035,.20,approach);
     gl.depthMask(true);
     if (!cleanDepth) gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
@@ -3043,28 +3117,38 @@
     if (world.carrier==='notebook' && approach>=.555 && approach<roomClearance) drawVillageWalkers(world);
 
     if (surface && approach > .24 && approach < .80) {
-      const air = smooth(.388,.411,approach)*(1-smooth(.559,.64,approach)) *
-        (1-smooth(15.5,17.0,arrival.height));
-      gl.disable(gl.DEPTH_TEST);
-      gl.depthMask(false);
       const u = applyView(graphics.entry);
-      bindQuad(graphics.entry);
-      gl.uniformMatrix3fv(u.cloudBasis,false,world.site.basis);
-      gl.uniform3fv(u.cloudEye,relativeEye(world.site));
+      const air = smooth(.326,.466,approach)*(1-smooth(.511,.584,approach)) *
+        (1-smooth(16.5,17.35,arrival.height));
       gl.uniform4f(u.entry,air,speed,arrival.height,ambience);
-      if (air > .001 && entryCloudInView(world.site)) gl.drawArrays(gl.TRIANGLES,0,6);
+      const count = air>.001 ? collectEntryPuffs(world.site) : 0;
+      if (count) {
+        gl.disable(gl.DEPTH_TEST);
+        gl.depthMask(false);
+        bindQuad(graphics.entry);
+        gl.uniformMatrix3fv(u.cloudBasis,false,world.site.basis);
+        gl.uniform4fv(u['puffs[0]'],visiblePuffs.subarray(0,count*4));
+        gl.uniform1i(u.puffCount,count);
+        gl.drawArrays(gl.TRIANGLES,0,6);
+      }
     }
   }
 
-  function entryCloudInView(site) {
-    // Bound the stretched puffs and their drift. Clouds over the valley have
-    // their own geometry, so the fullscreen ray pass can end once we clear this bank.
+  function collectEntryPuffs(site) {
+    // Cull each cloud before tracing the remaining ones. The pass stops once
+    // the camera clears the bank, while the separate valley clouds stay visible.
+    const local=relativeEye(site);
+    const windX=.12*Math.sin(ambience*.12), windY=.10*Math.sin(ambience*.17);
+    let count=0;
     for (let i=0;i<entryPuffs.length;i+=4) {
-      const center=sitePoint(site,entryPuffs[i],entryPuffs[i+1],entryPuffs[i+2]);
-      const radius=(entryPuffs[i+3]*1.38+.17)*site.scale;
-      if (inView(...center,radius)) return true;
+      const x=entryPuffs[i]+windX, y=entryPuffs[i+1]+windY, z=entryPuffs[i+2];
+      const radius=entryPuffs[i+3];
+      if (!inView(...sitePoint(site,x,y,z),radius*cloudStretch[0]*site.scale)) continue;
+      visiblePuffs.set([(local[0]-x)/cloudStretch[0],(local[1]-y)/cloudStretch[1],
+        (local[2]-z)/cloudStretch[2],i<leadingPuffs*4 ? -radius : radius],count*4);
+      count++;
     }
-    return false;
+    return count;
   }
 
   function drawArrivalStructure({world,approach}, strength) {
@@ -3121,13 +3205,13 @@
     alignCarrier(arrival,scroll);
     if (projectCopy) photoFor(worlds[index+1].roomType);
     const photo = arrival ? photoFor(arrival.world.roomType) : null;
-    const daylight = arrival?.surface ? smooth(.426,.537,arrival.approach) : 0;
+    const daylight = arrival?.surface ? smooth(.449,.546,arrival.approach) : 0;
     const room = arrival && arrival.approach > (arrival.surface ? .922 : .70);
     const study = arrival?.world.carrier==='notebook';
     insideRoom = (study || !!photo) && arrival.approach >= .993;
     const localSky = daylight >= .999 || insideRoom || (study && arrival.approach >= roomClearance);
-    root.toggleAttribute('data-space-descent',daylight > .23);
-    root.toggleAttribute('data-space-cloud',!!arrival?.surface && arrival.approach>=.393 && arrival.approach<.556);
+    root.toggleAttribute('data-space-descent',!!arrival?.surface && arrival.approach>=.388);
+    root.toggleAttribute('data-space-cloud',!!arrival?.surface && arrival.approach>=.449 && arrival.approach<.534);
     if (room) {
       if (root.dataset.spaceRoom !== arrival.world.place) root.dataset.spaceRoom = arrival.world.place;
     } else if (root.hasAttribute('data-space-room')) {
@@ -3338,17 +3422,20 @@
     let stage = fraction < .23 ? '离开' + worlds[from].name :
       fraction < .69 ? flightPaths[worlds[lower + 1].path].cruise : arrivalLabels[worlds[to].place];
     if (arrival?.surface && arrival.approach > .16) {
-      const {survey,landmark,portal,room,focus} = arrival.world.landing;
+      const {carrier,survey,landmark,portal,room,focus} = arrival.world.landing;
       const stages = [
         [.29,'接近星球','回到轨道'],
-        [.39,'进入大气层','飞离大气层'],
+        [.370,'进入大气层','飞离大气层'],
+        [.448,'掠过零散白云','穿出外层白云'],
         [panoramaStart,'穿过云层','从云海升起'],
         [descentStart,'高空俯瞰'+survey,'掠过'+survey+'上空'],
-        [.745,'锁定'+landmark,'离开'+landmark+'上空'],
-        [.887,'降向'+landmark,'飞离'+landmark],
-        [.922,portal,'退出'+landmark],
-        [notebookFocus,room,'转向外侧'],
-        [1,focus,'起身离开']
+        ...(carrier==='notebook' ? villageShots : [
+          [.745,'锁定'+landmark,'离开'+landmark+'上空'],
+          [.887,'降向'+landmark,'飞离'+landmark],
+          [.922,portal,'退出'+landmark],
+          [notebookFocus,room,'转向外侧'],
+          [1,focus,'起身离开']
+        ])
       ];
       const shot = stages.find(([end]) => arrival.approach < end);
       if (shot) stage = shot[arrival.stop === to ? 1 : 2];
@@ -3454,11 +3541,18 @@
     } else {
       const start = window.scrollY;
       if (!navigation) addEventListener('wheel', interruptFlightWithWheel, {passive: false});
-      const distance = Math.abs(index - scrollProgress(start));
+      const position = scrollProgress(start);
+      const distance = Math.abs(index-position);
       const landing = worlds[index]?.place === 'settlement';
       const departing = worlds[Math.round(progress)]?.place === 'settlement';
-      const duration = clamp((landing ? 7280 : departing ? 4500 : 2580) * distance ** .78, 360, 7850);
-      navigation = {start, elapsed: 0, stamp: 0, duration, landing};
+      const origin=entries[index-1]?.anchor;
+      const sameLeg=origin!==undefined && start>=origin-1 && position<index;
+      const village=worlds[index]?.carrier==='notebook' && sameLeg ? {
+        origin,time:villageFlightTime(position-index+1)
+      } : null;
+      const paced=village ? 7650*(1-village.time) : (landing ? 7280 : departing ? 4500 : 2580)*distance**.78;
+      const duration=clamp(paced,360,7850);
+      navigation = {start,elapsed:0,stamp:0,duration,landing,village};
     }
     schedule();
   }
@@ -3486,8 +3580,9 @@
     // Reserve part of the automatic flight for the survey. Native gestures still
     // run directly along the route, including when they interrupt this pacing.
     const surveyTime = smooth(.57,.75,t)-smooth(.79,.97,t);
-    const travel = navigation.landing ? t+.51*t*(1-t)-.040*surveyTime : t;
-    window.scrollTo({top: mix(navigation.start, target, travel), behavior: 'instant'});
+    const {village,start,landing}=navigation;
+    const travel = village ? villageTravel(mix(village.time,1,t)) : landing ? t+.51*t*(1-t)-.040*surveyTime : t;
+    window.scrollTo({top:mix(village?.origin ?? start,target,travel),behavior:'instant'});
     if (t === 1) clearNavigation();
     else schedule();
   }
