@@ -276,22 +276,26 @@ const root = path.resolve(__dirname, '..');
     assert.equal(await page.locator('#space-flight-stage').textContent(), '进入大气层');
     assert.ok(await page.evaluate(() => testGraphics.air[2] > 17 && testGraphics.air[1] === 0),
       'the planet is visible before any nearby cloud is drawn');
-    const whiteAt = async phase => {
+    const lightAt = async phase => {
       await airAt(phase);
-      return (await readScene()).filter(rgb=>Math.min(...rgb)>=215).length;
+      return (await readScene()).map(rgb=>Math.min(...rgb));
     };
-    const firstPuffs = await whiteAt(1.574);
-    const fillingView = await whiteAt(1.606);
-    assert.ok(firstPuffs>0 && firstPuffs<19 && fillingView>firstPuffs+10 && fillingView<46,
-      `separate clouds progressively cover more of the frame (${firstPuffs}, ${fillingView} of 49)`);
+    const average = samples=>samples.reduce((sum,value)=>sum+value,0)/samples.length;
+    const clearSky = await lightAt(1.545);
+    const firstHaze = await lightAt(1.580);
+    const brightening = await lightAt(1.606);
+    assert.ok([0,6,42,48].every(i=>firstHaze[i]>clearSky[i]+20) &&
+      average(brightening)>average(firstHaze)+30 && average(brightening)<244,
+      'the atmospheric layer gradually brightens all four corners of the view');
     await airAt(1.638);
     const betweenDecks = await page.evaluate(() => testGraphics.air[2]);
     assert.ok(betweenDecks < 12.4 && betweenDecks > 9.0, 'the camera descends through the cloud bank in three-dimensional space');
     assert.equal(await page.locator('#space-flight-stage').textContent(), '穿过云层');
-    assert.equal(await whiteAt(1.644),49,
-      'cloud covers the whole view while the camera is inside the bank');
-    const trailingCloud = await whiteAt(1.686);
-    assert.ok(trailingCloud>0 && trailingCloud<38,`the valley opens between the trailing puffs (${trailingCloud} of 49)`);
+    const wrapped = await lightAt(1.644);
+    assert.ok(wrapped.every(light=>light>=219),'the atmospheric medium envelopes the whole view');
+    const clearing = await lightAt(1.674);
+    assert.ok(average(clearing)<average(wrapped)-24 && average(clearing)>average(clearSky)+38,
+      'visibility returns through a partly lit atmosphere before the panorama');
     await airAt(1.718);
     const firstSurvey = await page.evaluate(() => ({eye:testGraphics.eye,height:testGraphics.air[2]}));
     assert.ok(firstSurvey.height < 9 && firstSurvey.height > 7, 'the camera clears the clouds at survey altitude');
@@ -311,34 +315,42 @@ const root = path.resolve(__dirname, '..');
     assert.ok(Math.abs((await page.evaluate(() => testGraphics.air[2])) - betweenDecks) < .16,
       'the same atmosphere can be retraced in reverse');
     const note = page.locator('[data-course-id=old-3] .space-transmission');
-    const villageEyes = [];
-    for (const [position,stage] of [[1.823,'降向河湾'],[1.884,'沿河掠过石桥'],[1.916,'穿行小镇街巷'],
-      [1.934,'锁定观测屋'],[1.949,'抬升至侧窗'],[1.964,'穿过侧窗'],[1.976,'进入书房']]) {
+    const villageFrames = [];
+    for (const [position,stage] of [[1.837,'俯冲河湾'],[1.860,'贴水飞越石桥'],[1.875,'掠街攀升'],
+      [1.886,'飞入城堡'],[1.894,'王座厅加冕'],[1.902,'王座厅加冕'],[1.920,'王座厅加冕'],
+      [1.935,'从王座后方穿窗'],[1.948,'侧倾掠过城墙'],[1.963,'穿梭小镇街巷'],
+      [1.975,'抬升至观测屋侧窗'],[1.9845,'穿过侧窗'],[1.990,'进入书房']]) {
       await seek(position);
-      await page.waitForFunction(value => Math.abs(testGraphics.journey-value) < .003,position);
+      await page.waitForFunction(value => Math.abs(testGraphics.journey-value) < .00085,position);
       assert.equal(await page.locator('#space-flight-stage').textContent(),stage);
       assert.equal(await note.evaluate(surface=>getComputedStyle(surface).opacity),'0');
-      villageEyes.push(await page.evaluate(()=>testGraphics.eye));
+      villageFrames.push(await page.evaluate(()=>({eye:testGraphics.eye,figures:testGraphics.walkers})));
       const triangles = stage === '进入书房' ? 1500 : 15000;
       assert.ok(await page.evaluate(count => testGraphics.scenery > count && !testGraphics.vistaTriangles,triangles),
         'the town, window and room are parts of the same modeled site');
-      if (stage === '穿行小镇街巷') {
-        await page.waitForFunction(() => testGraphics.walkers.length>=2);
+      if (stage === '抬升至观测屋侧窗') {
+        await page.waitForFunction(() => testGraphics.walkers.length>=1);
         const pedestrians=await page.evaluate(()=>testGraphics.walkers);
-        await page.waitForFunction(before=>Math.abs(testGraphics.journey-1.916)<.002 &&
+        await page.waitForFunction(before=>Math.abs(testGraphics.journey-1.975)<.002 &&
           testGraphics.walkers.some((position,i)=>before[i] &&
             Math.hypot(...position.map((value,j)=>value-before[i][j]))>.025),pedestrians);
       }
     }
     const roomGaze = await page.evaluate(() => testGraphics.gaze);
     const distance = (a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
-    assert.ok(distance(villageEyes[1],villageEyes[2])>4,
-      'the bridge crossing and the street use separated camera positions');
-    const streetReturn = Math.round((courseAnchors[2]-courseAnchors[1])*.060);
-    await page.mouse.wheel(0,-streetReturn);
-    await page.waitForFunction(()=>Math.abs(testGraphics.journey-1.916)<.002);
-    assert.ok(distance(villageEyes[2],await page.evaluate(()=>testGraphics.eye))<.36,
-      'reverse scrolling returns to the same part of the street');
+    const [held,lifted,crowned]=villageFrames.slice(4,7).map(frame=>frame.figures);
+    assert.ok(held?.length>=8 && lifted?.length===held.length && crowned?.length===held.length &&
+      distance(held[0],crowned[0])<.001 && lifted[2][1]>held[2][1]+.10 && lifted[2][1]>crowned[2][1]+.06,
+      'the princess raises and sets the modeled crown over the seated king');
+    assert.ok(distance(villageFrames[1].eye,villageFrames[5].eye)>5 &&
+      distance(villageFrames[5].eye,villageFrames[7].eye)>1.3 &&
+      distance(villageFrames[7].eye,villageFrames[9].eye)>4,
+      'the camera travels across town, passes through the rear window and returns to a different street');
+    const crownReturn = Math.round((courseAnchors[2]-courseAnchors[1])*.088);
+    await page.mouse.wheel(0,-crownReturn);
+    await page.waitForFunction(()=>Math.abs(testGraphics.journey-1.902)<.0014 && testGraphics.walkers.length>=8);
+    assert.ok(distance(lifted[2],await page.evaluate(()=>testGraphics.walkers[2]))<.035,
+      'reverse scrolling retraces the same crown pose');
     await seek(2);
     await waitAt(2);
     assert.equal(await page.getAttribute('html','data-space-room'),'settlement');

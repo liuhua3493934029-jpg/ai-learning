@@ -238,17 +238,6 @@
       gl_FragColor=vec4(texture2D(roomMap,uv).rgb,frame*vistaOpacity);
     }`;
 
-  const cloudStretch = [1.38,.94,1.14];
-  const entryPuffs = new Float32Array([
-    -20.84,30.7,-29.5,1.36, -21.91,30.35,-29.10,.94, -19.93,31.11,-29.48,.99,
-    -15.72,29.2,-27.8,1.35, -14.77,29.05,-27.15,.99, -16.15,29.98,-27.45,.90,
-    -24.65,28.06,-26.55,2.55, -18.70,28.42,-25.50,2.55,
-    -22.18,25.08,-22.62,4.28, -25.90,24.00,-22.4,2.68,
-    -17.70,24.72,-21.70,2.58, -21.23,22.72,-20.67,3.01,
-    -21.90,21.6,-13.64,1.64, -15.23,20.5,-14.75,1.76
-  ]);
-  const leadingPuffs = 6;
-  const visiblePuffs = new Float32Array(entryPuffs.length);
   const entryVertex = `
     attribute vec2 position;
     uniform mat3 cloudBasis;
@@ -260,58 +249,26 @@
       gl_Position=vec4(position,0.,1.);
     }`;
 
-  // Accumulate density along the visible path through each rounded cloud.
-  // Grazing rays see the thin edges before the bank surrounds the camera.
+  // The atmosphere is a continuous layer around the camera. At a grazing
+  // angle light travels farther through it, so the horizon brightens first.
   const entryFragment = `
     precision highp float;
     varying vec3 direction;
-    uniform vec4 puffs[${entryPuffs.length/4}], entry;
-    uniform mediump int puffCount;
+    uniform vec3 cloudEye;
+    uniform vec4 entry;
 
     void main() {
       vec3 ray=normalize(direction);
-      vec3 stretch=vec3(${cloudStretch.join(',')});
-      vec3 line=ray/stretch;
-      float a=dot(line,line);
-      float totalDepth=0., totalLight=0.;
-      vec3 tint=vec3(0.);
-      vec3 sun=normalize(vec3(-.34,.81,-.48));
-      for (int i=0;i<${entryPuffs.length/4};i++) {
-        if (i>=puffCount) break;
-        vec4 puff=puffs[i];
-        vec3 origin=puff.xyz;
-        float along=dot(origin,line)/a;
-        float radius2=puff.w*puff.w;
-        float miss2=dot(origin,origin)-along*along*a;
-        if (miss2 >= radius2) continue;
-        float span=sqrt(max(0.,(radius2-miss2)/a));
-        float near=max(0.,-along-span), far=-along+span;
-        if (far <= near) continue;
-        float body=sqrt(clamp(1.-miss2/radius2,0.,1.));
-        float distanceFalloff=mix(.37,1.,1.-smoothstep(1.,14.,near));
-        float density=body*(.31+.80*body)*entry.x*smoothstep(.15,.62,entry.x);
-        if (puff.w<0.) {
-          // The isolated tufts have a definite sunlit edge and leave open sky between them.
-          density=(.69+1.34*smoothstep(.24,.67,body))*smoothstep(.02,.38,body)*smoothstep(.026,.37,entry.x);
-          distanceFalloff=max(.64,distanceFalloff);
-        }
-        float optical=(far-near)*density*distanceFalloff;
-        vec3 normal=normalize((origin+line*near)/stretch+vec3(.0,.0001,0.));
-        float lit=smoothstep(-.48,.84,dot(normal,sun));
-        vec3 color=mix(vec3(.805,.870,.971),vec3(.998,.984,.950),lit);
-        float lightWeight=(1.-exp(-optical))*exp(-near*.18);
-        tint+=color*lightWeight;
-        totalLight+=lightWeight;
-        totalDepth+=optical;
-        if (totalDepth>10.) break;
-      }
-      float cover=1.-exp(-totalDepth*(1.+entry.y*.065));
-      if (cover < .002) discard;
-      float light=smoothstep(-.52,.87,dot(ray,sun));
-      vec3 interior=mix(vec3(.935,.962,1.),vec3(1.,.989,.968),light);
-      float scatter=smoothstep(.72,5.6,totalDepth)*.83;
-      vec3 color=mix(tint/max(.0001,totalLight),interior,scatter);
-      gl_FragColor=vec4(color,cover);
+      float horizon=1.-smoothstep(.09,.86,abs(ray.y));
+      vec2 flow=cloudEye.xz*vec2(.076,.062)+ray.xz*vec2(2.2,1.65);
+      float layers=sin(flow.x+flow.y*.79+ray.y*3.2)*sin(flow.y*1.22-ray.y*3.4);
+      float distance=smoothstep(.0,.9,entry.x);
+      float extinction=entry.x*(.16+5.0*entry.x*entry.x);
+      float path=mix(.86,1.18,horizon)+layers*mix(.03,.106,distance);
+      float opacity=1.-exp(-extinction*path*(1.+entry.y*.033));
+      vec3 frost=mix(vec3(.795,.873,.985),vec3(.987,.994,1.),distance);
+      vec3 light=frost+vec3(.022,.013,.001)*(horizon+.24*layers);
+      gl_FragColor=vec4(light,opacity);
     }`;
 
   const sceneryVertex = `
@@ -453,7 +410,8 @@
       }
       point.y+=(.010+.015*(1.-cos(stride*2.)))*(1.-shadow);
       gl_Position=project(viewPoint(walkerOrigin+walkerBasis*point-cameraPosition));
-      lighting=normalize(walkerBasis*face);
+      vec3 lengths=vec3(dot(walkerBasis[0],walkerBasis[0]),dot(walkerBasis[1],walkerBasis[1]),dot(walkerBasis[2],walkerBasis[2]));
+      lighting=normalize(walkerBasis*(face/lengths));
       color=paint.rgb;
     }`;
 
@@ -1285,7 +1243,7 @@
       graphics.vista.uv = gl.getAttribLocation(graphics.vista.program, 'texcoord');
       graphics.vista.matte = gl.getAttribLocation(graphics.vista.program, 'matte');
       graphics.vistaMesh = {...geometry([], []), type: '', aspect: 0};
-      graphics.entry = pipeline(entryVertex,entryFragment,[...common,'entry','cloudBasis','puffs[0]','puffCount']);
+      graphics.entry = pipeline(entryVertex,entryFragment,[...common,'entry','cloudBasis','cloudEye']);
       graphics.roomMap = gl.createTexture();
       graphics.textures.push(graphics.roomMap);
       gl.activeTexture(gl.TEXTURE4);
@@ -1366,14 +1324,19 @@
   const takeoffSpan = .31;
   const panoramaStart = .56;
   const descentStart = .705;
-  const roomClearance = .955;
+  const roomClearance = .980;
+  const crownSceneStart = .842;
+  const crownLands = .877;
+  const crownSceneEnd = .890;
+  const throneFlightDuration = 12950;
+  const studyReveal = .991;
   const notebookFocus = .962;
   const notebookReveal = .980;
   const paperHeight = -.202;
   const dockEye = [.13,1.83,7.29];
   const dockAim = [1,-.24,7.29];
-  // The last leg runs along the river, over the bridge and down the lane.
-  // Lift in front of the house and clear its sill before looking at the desk.
+  // Dive into the river bend, climb to the keep, then bank back down
+  // through the western village lanes before entering the observatory.
   const valleyTrack = [
     [0,   [-18,72,-89],    [0,-4,2],       .76, -.03],
     [.17, [-16,54,-65],    [-2,-3,9],     .80, -.10],
@@ -1384,18 +1347,35 @@
     [.56, [-19,20.4,-16],  [-3,1.8,17],   .74,  .02],
     [.62, [-15.4,20.1,-12],[.7,-1.3,16.4],.67, .035],
     [.705,[-11.7,19.2,-9], [1,-1.25,13.9],.64, .031],
-    [.742,[-2.8,12.3,-5.7],[9,-.20,13.9],  .68, .064],
-    [.776,[9.50,4.25,1.20],[11.70,-1.05,13.5],.69,.043],
-    [.805,[16.05,.82,10.7],[11.4,-.88,16.2],.66,-.052],
-    [.831,[12.12,.30,15.55],[2.95,-.64,15.47],.65,-.059],
-    [.856,[4.50,.23,15.95],[-4.80,-.85,12.38],.65,-.021],
-    [.877,[-2.40,.27,15.50],[-4.21,-.54,11.0],.68,.053],
-    [.899,[-5.45,.43,11.30],[-3.58,.54,7.29],.64,.058],
-    [.917,[-4.82,.98,8.33],[-1.32,1.29,6.05],.63,.021],
-    [.935,[-3.52,1.46,7.45],[2.30,.90,7.28],.61,-.005],
-    [.949,[-2.08,1.48,7.29],[2.30,.75,7.30],.59,0],
-    [.965,[-.71,1.47,7.29],[1.85,.08,7.30],.58,0],
-    [.980,[-.15,1.74,7.29],[1.37,-.24,7.29],.57,0],
+    [.732,[-2.1,11.6,-4.2],[13.6,-.9,7.8],   .69,.13],
+    [.755,[12.75,2.62,2.1],[15.9,-1.0,12.1], .70,.16],
+    [.773,[16.36,.10,9.75],[13.2,-.30,15.5], .67,-.17],
+    [.788,[13.50,.40,15.08],[7.3,.05,16.1],  .67,-.21],
+    [.801,[6.12,.59,15.81],[1.9,.47,18.75],  .68,-.13],
+    [.811,[2.66,1.04,19.55],[3.85,2.9,25.8], .71,.16],
+    [.820,[4.78,4.28,24.20],[7.0,7.56,31.58],.68,.16],
+    [.829,[6.30,8.02,28.51],[7.0,8.22,32.37],.65,.05],
+    [.836,[6.95,8.07,30.70],[6.85,8.02,34.52],.64,.008],
+    [crownSceneStart,[6.80,8.22,31.99],[6.75,8.03,34.58],.69,.005],
+    [.857,[6.73,8.24,32.10],[6.69,8.06,34.56],.68,.006],
+    [.877,[6.66,8.31,32.29],[6.62,8.13,34.59],.67,.007],
+    [crownSceneEnd,[6.57,8.70,32.74],[6.16,8.90,35.95],.65,.025],
+    [.900,[5.80,9.05,35.28],[5.71,8.97,38.65],.63,.011],
+    [.907,[5.78,9.02,37.46],[5.38,8.94,41.41],.64,-.021],
+    [.911,[5.22,8.90,39.23],[2.10,8.02,42.48],.67,-.11],
+    [.917,[3.55,8.71,40.85],[-2.1,6.63,40.24],.70,-.23],
+    [.926,[-3.25,5.26,35.8],[-8.85,1.47,29.40],.71,-.20],
+    [.935,[-9.88,1.43,27.25],[-11.0,.21,20.18],.71,.12],
+    [.941,[-11.39,1.01,22.15],[-11.04,.08,16.67],.67,.17],
+    [.946,[-10.80,1.39,17.85],[-10.59,.33,12.79],.60,.108],
+    [.950,[-10.66,1.44,15.35],[-8.1,.11,11.22],.64,.14],
+    [.954,[-9.29,.56,13.66],[-5.29,.02,10.32],.68,.16],
+    [.957,[-6.73,.64,11.84],[-4.35,.59,8.51], .66,.11],
+    [.964,[-4.70,.94,8.57],[-1.62,1.41,6.73], .63,.052],
+    [.971,[-3.48,1.44,7.44],[2.07,.93,7.30],  .61,-.007],
+    [.978,[-2.05,1.49,7.29],[2.30,.71,7.31],  .59,0],
+    [.986,[-.76,1.46,7.29],[1.86,.12,7.30],   .58,0],
+    [.993,[-.18,1.70,7.29],[1.50,-.24,7.29],  .57,0],
     [1,    dockEye,         dockAim,        .57,0]
   ];
   // Unwrap the heading across south, then ease the gaze independently of the turns.
@@ -1406,25 +1386,29 @@
     villageGaze.push([time,previous+angleDifference(yaw,previous),pitch]);
   }
   const villageFlightTiming = [
-    [0,0],[.242,.497],[.323,.584],[.407,.676],[.450,.705],
-    [.556,.799],[.608,.835],[.662,.868],[.708,.887],
-    [.754,.902],[.802,.919],[.850,.934],[.893,.946],
-    [.934,.963],[.971,.983],[1,1]
+    [0,0],[.151,.500],[.210,.584],[.270,.676],[.309,.705],
+    [.388,.799],[.437,.826],[.491,.852],[.535,.873],[.576,.889],
+    [.602,.893],[.681,.916],[.715,.925],[.752,.935],
+    [.793,.946],[.840,.956],[.881,.966],[.922,.979],
+    [.965,.989],[1,1]
   ];
   const villageShots = [
-    [.790,'降向河湾','从河湾升起'],
-    [.854,'沿河掠过石桥','飞越石桥'],
-    [.895,'穿行小镇街巷','沿街飞回河畔'],
-    [.915,'锁定观测屋','离开观测屋'],
-    [.943,'抬升至侧窗','降回街道'],
+    [.772,'俯冲河湾','沿河湾升空'],
+    [.805,'贴水飞越石桥','越过石桥'],
+    [.822,'掠街攀升','下降至河畔'],
+    [crownSceneStart,'飞入城堡','飞出城堡门廊'],
+    [crownSceneEnd,'王座厅加冕','回到王座厅'],
+    [.909,'从王座后方穿窗','从后窗飞入城堡'],
+    [.932,'侧倾掠过城墙','沿山坡攀升'],
+    [.959,'穿梭小镇街巷','沿街飞回城堡'],
+    [.974,'抬升至观测屋侧窗','降回街道'],
     [roomClearance,'穿过侧窗','退出侧窗'],
-    [.976,'进入书房','转向窗边'],
+    [.992,'进入书房','转向窗边'],
     [1,'看向桌上的笔记','起身离开']
   ];
   const approachTrack = valleyTrack.filter(frame=>frame[0]<=panoramaStart);
   const landings = {
-    settlement:{ carrier:'notebook', track:valleyTrack, survey:'山谷', landmark:'观测屋',
-      portal:'穿过侧窗', room:'进入书房', focus:'看向桌上的笔记' },
+    settlement:{ carrier:'notebook', track:valleyTrack, survey:'山谷' },
     highland:{ carrier:'chart', survey:'暮山台地', landmark:'瞭望台',
       portal:'飞过露台拱门', room:'抵达观星台', focus:'俯看星图台', track:[
         ...approachTrack,
@@ -1721,7 +1705,11 @@
     const yaw = Math.atan2(fx,fz), pitch = Math.atan2(fy,Math.hypot(fx,fz));
     const roll = Math.atan2(Math.cos(pitch)*ry-Math.sin(pitch)*(Math.sin(yaw)*rx+Math.cos(yaw)*rz),
       Math.cos(yaw)*rx-Math.sin(yaw)*rz);
-    const focal = sample(frame=>frame[3])+vistaFocal()-.57+survey*.13;
+    const aspect=viewWidth/viewHeight;
+    const ceremony=landing.carrier==='notebook' ? smooth(.833,.844,approach)*(1-smooth(.884,.897,approach)) : 0;
+    // Keep both faces and the raised crown in the narrower portrait frame.
+    const portraitWidth=.31*clamp((.83-aspect)/.36)*ceremony;
+    const focal = sample(frame=>frame[3])+vistaFocal()-.57+survey*.13+portraitWidth;
     return {position:sitePoint(site,...eyeLocal),yaw,pitch,roll,focal};
   }
 
@@ -2392,11 +2380,99 @@
     box(scene,frame,[.14,.717,-d-.099],[.047,.047,.047],[.92,.64,.31],23);
   }
 
+  const castleCream=[.95,.82,.67], castleGold=[.98,.72,.37];
+  const throneSeat=[-1.58,2.85,1.34];
+  const princessStand=[-.24,2.77,1.28];
+
+  function castleFrame(world, frame) {
+    const [x,z]=castleSite;
+    const up=villageGround(world,x,z)-.51;
+    return ([a,y,b])=>frame([x+a,up+y,z+b]);
+  }
+
+  function keepWall(scene, frame, z, {x,half,sill,spring,rise}) {
+    const low=2.74, high=6.17, w=3.26, depth=.25;
+    const left=x-half, right=x+half;
+    for (const [a,b] of [[-w,left],[right,w]]) {
+      box(scene,frame,[(a+b)*.5,(low+high)*.5,z],[b-a,high-low,depth],castleCream,23);
+    }
+    box(scene,frame,[x,(sill+low)*.5,z],[half*2,sill-low,depth],castleCream,23);
+    const rim=(angle,inset=0)=>[x+(half+inset)*Math.cos(angle),spring+(rise+inset)*Math.sin(angle)];
+    for (let i=0;i<22;i++) {
+      const a=i*Math.PI/22,b=(i+1)*Math.PI/22;
+      const [ax,ay]=rim(a), [bx,by]=rim(b);
+      for (const side of [-1,1]) {
+        const face=z+side*depth*.5;
+        facet(scene,frame,[[ax,ay,face],[bx,by,face],[bx,high,face],[ax,high,face]],castleCream,23);
+        const [ox,oy]=rim(a,.13), [px,py]=rim(b,.13);
+        const edge=face+side*.029;
+        facet(scene,frame,[[ax,ay,edge],[bx,by,edge],[px,py,edge],[ox,oy,edge]],
+          i%4===2 ? castleGold : [.86,.70,.51],23);
+      }
+      facet(scene,frame,[[ax,ay,z-depth*.5],[ax,ay,z+depth*.5],[bx,by,z+depth*.5],[bx,by,z-depth*.5]],
+        [.73,.58,.40],23);
+    }
+    for (const side of [-1,1]) {
+      box(scene,frame,[x+side*(half+.072),(spring+sill)*.5,z],[.144,spring-sill,depth+.066],
+        [.86,.70,.51],23);
+    }
+    box(scene,frame,[x,sill-.057,z],[half*2+.29,.115,depth+.21],[.89,.73,.51],23);
+  }
+
+  function buildThroneHall(scene, frame) {
+    const cream=castleCream, gold=castleGold;
+    const stone=[.61,.49,.62], wood=[.33,.19,.25], velvet=[.42,.097,.214];
+    const carpet=[.53,.15,.26], indigo=[.25,.28,.53], pale=[.90,.78,.66];
+    const piece=(position,size,color,kind=23)=>box(scene,frame,position,size,color,kind);
+    // Both apertures are holes in the keep walls. The same floor, ceiling and
+    // window trim are visible on approach, during the ceremony and on exit.
+    keepWall(scene,frame,-1.655,{x:-.48,half:1.41,sill:2.82,spring:4.96,rise:1.08});
+    keepWall(scene,frame,3.895,{x:-1.76,half:1.17,sill:3.69,spring:5.27,rise:.79});
+    for (const side of [-1,1]) {
+      piece([side*3.17,4.455,1.12],[.24,3.43,5.53],cream);
+      piece([side*3.01,2.98,1.12],[.10,.37,5.49],stone);
+      piece([side*3.01,5.77,1.12],[.105,.12,5.49],gold);
+      for (const z of [-1.13,.67,2.62]) {
+        turnedProfile(scene,frame,[side*2.97,2.76,z],[[.145,0],[.165,.13],[.095,.24],[.089,2.76],
+          [.133,2.94],[.168,3.09]],pale,23,11);
+        const wall=([x,y,a])=>frame([side*(3.01-a),y,z+x]);
+        if (z!==.67) {
+          piece([side*2.90,4.46,z],[.08,.064,.77],gold);
+          facet(scene,wall,[[-.31,4.42,.03],[.32,4.42,.03],[.29,3.58,.062],[0,3.69,.094],
+            [-.29,3.57,.062]],indigo,23);
+          facet(scene,wall,[[0,4.20,.044],[.112,4.05,.052],[0,3.91,.061],[-.112,4.05,.052]],gold,23);
+        }
+        piece([side*2.82,4.38,z+.47],[.11,.24,.106],wood);
+        ellipsoid(scene,frame,[side*2.74,4.58,z+.47],[.067,.125,.066],[1,.80,.51],2,9,6);
+      }
+    }
+    piece([-.48,2.763,1.03],[2.44,.059,5.38],carpet);
+    for (const side of [-1,1]) piece([-.48+side*1.15,2.798,1.03],[.034,.008,5.34],gold);
+    for (let i=0;i<7;i++) {
+      const z=-1.32+.80*i;
+      for (const side of [-1,1]) piece([side*2.22,2.763,z],[1.51,.053,.771],i%2?stone:pale);
+      if (i%2===0) piece([0,6.07,z],[6.40,.13,.148],wood);
+    }
+    piece([0,6.13,1.12],[6.36,.14,5.49],[.52,.37,.43]);
+    const [x,y,z]=throneSeat;
+    turnedProfile(scene,frame,[x,2.791,z],[[.89,0],[.93,.026],[.86,.076], [.77,.086]],gold,23,32);
+    piece([x,y+.42,z],[.90,.16,.70],wood);
+    piece([x,y+.53,z],[.81,.14,.62],velvet);
+    box(scene,frame,[x,y+.93,z+.325],[.93,.93,.125],gold,23);
+    piece([x,y+.94,z+.238],[.70,.79,.15],velvet);
+    turnedProfile(scene,frame,[x,y+1.36,z+.326],[[.14,0],[.18,.065],[.09,.15],[.016,.20]],gold,23,15);
+    for (const side of [-1,1]) {
+      piece([x+side*.409,y+.19,z-.14],[.095,.38,.12],wood);
+      piece([x+side*.42,y+.683,z-.061],[.12,.14,.63],gold);
+      turnedProfile(scene,frame,[x+side*.43,y+1.30,z+.318],[[.047,0],[.09,.065],[.063,.129],[.025,.18]],gold,23,13);
+    }
+  }
+
   function buildCastle(scene,world,frame) {
     const [x,z]=castleSite;
     const up=villageGround(world,x,z)-.51;
-    const castle=([a,y,b])=>frame([x+a,up+y,z+b]);
-    const cream=[.95,.82,.67], shade=[.71,.60,.67], gold=[.98,.72,.37];
+    const castle=castleFrame(world,frame);
+    const cream=castleCream, shade=[.71,.60,.67], gold=castleGold;
     const violet=[.36,.35,.61], blue=[.25,.43,.63];
     box(scene,castle,[0,-.63,0],[13.25,1.83,9.5],shade,23);
     for (const side of [-1,1]) {
@@ -2409,7 +2485,7 @@
     box(scene,castle,[0,1.29,0],[11.94,2.65,8.32],cream,23);
     box(scene,castle,[0,2.59,0],[12.22,.21,8.57],shade,23);
     box(scene,castle,[0,2.73,0],[12.28,.066,8.63],cream,23);
-    box(scene,castle,[0,4.27,1.12],[6.52,3.79,5.55],cream,23);
+    buildThroneHall(scene,castle);
     box(scene,castle,[0,6.22,1.12],[6.79,.24,5.73],gold,23);
     gabledRoof(scene,p=>castle([p[0],p[1],p[2]+1.12]),6.92,5.85,6.31,2.10,violet);
     const crest=(a,r,y=6.98)=>[Math.cos(a)*r,y+Math.sin(a)*r,-1.826];
@@ -2426,7 +2502,7 @@
     }
     for (const side of [-1,1]) {
       archedPanel(scene,castle,side*3.03,.53,-4.19,.66,1.26,[.91,.59,.32],shade);
-      archedPanel(scene,castle,side*1.48,3.91,-1.667,.84,1.89,[1.,.65,.32],shade);
+      archedPanel(scene,castle,side*2.48,3.91,-1.793,.68,1.72,[1.,.65,.32],shade);
       box(scene,castle,[side*1.13,.84,-4.23],[.31,2.20,.39],shade,23);
       box(scene,castle,[side*3.22,4.52,-1.505],[.17,2.91,.49],shade,23);
       box(scene,castle,[side*3.22,5.91,-1.505],[.23,.13,.54],gold,23);
@@ -2446,7 +2522,7 @@
     }
     for (const [tx,tz,r,h,cone] of [
       [-5.56,-3.72,1.20,4.95,2.64],[5.56,-3.72,1.20,4.78,2.58],
-      [-4.62,2.82,1.08,6.32,2.60],[4.62,2.66,1.05,5.99,2.81], [.22,2.41,1.25,8.1,3.17]
+      [-4.62,2.82,1.08,6.32,2.60],[4.62,2.66,1.05,5.99,2.81], [.72,4.11,1.25,8.1,3.17]
     ]) {
       const spot=[tx,0,tz];
       const towerRoof=tx<0?violet:blue;
@@ -2550,6 +2626,151 @@
     return distances;
   });
   const walkerBasis = new Float32Array(9);
+
+  const royalJade=[.19,.58,.59], royalSilk=[.39,.69,.69], royalSkin=[.98,.72,.58];
+
+  function royalMesh(build) {
+    const scene={vertices:[],indices:[]}, local=p=>p;
+    const round=(at,radii,tint,columns=12,rows=8)=>ellipsoid(scene,local,at,radii,tint,0,columns,rows);
+    build(scene,local,round);
+    return geometry(scene.vertices,scene.indices);
+  }
+
+  function buildRoyalCast() {
+    const scarlet=[.68,.19,.31], fur=[.96,.87,.72], gold=[1.,.74,.28];
+    const walnut=[.34,.20,.19], hair=[.43,.265,.17], dark=[.20,.14,.21];
+    const kingSkin=[.89,.61,.47];
+    const king=royalMesh((scene,local,round)=>{
+      round([0,.78,.014],[.348,.342,.221],scarlet);
+      round([0,1.045,.023],[.362,.162,.238],fur);
+      round([0,.76,.217],[.085,.110,.043],gold);
+      for (const s of [-1,1]) {
+        round([s*.176,.52,.202],[.167,.123,.309],scarlet);
+        round([s*.174,.266,.409],[.11,.223,.122],walnut);
+        round([s*.172,.082,.477],[.12,.074,.176],walnut);
+        round([s*.324,.785,.035],[.123,.208,.106],scarlet);
+        round([s*.295,.646,.257],[.107,.091,.153],scarlet);
+        round([s*.278,.624,.392],[.089,.061,.084],kingSkin);
+        round([s*.310,.651,.317],[.097,.068,.044],fur);
+      }
+      for (let i=0;i<5;i++) round([-.245+i*.12,1.04,.209],[.024,.029,.019],walnut,7,5);
+    });
+    const head=royalMesh((scene,local,round)=>{
+      round([0,.079,0],[.240,.254,.216],kingSkin,16,11);
+      round([0,.137,-.084],[.241,.217,.163],fur);
+      round([0,-.071,.088],[.214,.173,.169],fur);
+      round([0,-.073,.220],[.057,.029,.017],walnut);
+      round([0,.081,.211],[.058,.064,.072],kingSkin);
+      for (const s of [-1,1]) {
+        round([s*.212,.054,.012],[.046,.075,.060],kingSkin);
+        round([s*.078,.122,.203],[.043,.012,.014],dark);
+        round([s*.081,.158,.199],[.046,.016,.014],fur);
+        round([s*.075,.001,.219],[.105,.043,.037],fur);
+      }
+    });
+    const princess=royalMesh((scene,local,round)=>{
+      turnedProfile(scene,local,[0,0,0],[[.424,.027],[.482,.088],[.425,.30],[.330,.56],
+        [.228,.77],[.185,.91]],royalJade,0,28);
+      turnedProfile(scene,local,[0,0,0],[[.478,.085],[.483,.110],[.469,.148]],gold,0,28);
+      round([0,1.123,0],[.221,.271,.157],royalJade);
+      round([0,.930,.139],[.215,.057,.056],royalSilk);
+      round([0,1.272,.112],[.186,.065,.081],fur);
+      round([0,1.203,.164],[.049,.049,.026],gold);
+      round([0,1.357,.005],[.084,.158,.075],royalSkin);
+      round([0,1.599,.029],[.187,.213,.168],royalSkin,16,10);
+      round([0,1.694,-.047],[.204,.154,.176],hair);
+      round([0,1.532,-.135],[.193,.173,.085],hair);
+      for (let i=0;i<5;i++) round([.132,1.516-i*.084,-.146+i*.005],
+        [.069-i*.007,.069-i*.003,.059],hair);
+      for (const s of [-1,1]) {
+        round([s*.166,1.566,.020],[.048,.064,.053],royalSkin);
+        round([s*.067,1.599,.176],[.025,.016,.014],dark);
+        round([s*.170,1.511,.071],[.027,.041,.027],gold);
+      }
+      round([0,1.565,.186],[.027,.025,.026],royalSkin);
+      round([0,1.514,.169],[.038,.010,.014],scarlet);
+      for (const [x,y] of [[-.105,1.801],[0,1.854],[.105,1.801]]) {
+        facet(scene,local,[[x-.055,1.743,.111],[x+.055,1.743,.111],[x,y,.114]],gold,0);
+      }
+      round([0,1.824,.122],[.024,.023,.023],royalJade,9,6);
+    });
+    const crown=royalMesh((scene,local,round)=>{
+      turnedProfile(scene,local,[0,0,0],[[.238,.006],[.256,.026],[.264,.110],[.273,.127]],gold,0,32);
+      turnedProfile(scene,local,[0,0,0],[[.232,.014],[.245,.112],[.273,.127]],castleGold,0,32);
+      const point=(r,t,y)=>[r*Math.cos(t),y,r*Math.sin(t)];
+      for (let i=0;i<8;i++) {
+        const t=(i+.5)*Math.PI/4, high=i%2 ? .24 : .30;
+        const a=point(.273,t-.337,.119), b=point(.273,t+.337,.119);
+        const raised=point(.282,t,high);
+        facet(scene,local,[a,b,raised],gold,0);
+        facet(scene,local,[a,raised,point(.252,t,high-.032)],castleGold,0);
+        round(raised,[.036,.036,.036],i%2?[1,.84,.37]:[.99,.93,.60],8,5);
+        round(point(.267,t,.079),[.038,.035,.038],i%2?[.75,.21,.37]:royalJade,8,6);
+      }
+    });
+    const joint=color=>royalMesh((scene,local,round)=>round([0,0,0],[1,1,1],color,10,7));
+    return {king,head,princess,crown,sleeve:joint(royalJade),forearm:joint(royalSilk),hand:joint(royalSkin),cuff:joint(fur)};
+  }
+
+  function drawCoronation({world,approach}) {
+    const cast=graphics.royalCast ??= buildRoyalCast();
+    const pipeline=graphics.walker, uniform=applyView(pipeline);
+    const site=world.site, frame=castleFrame(world,p=>sitePoint(site,...p));
+    gl.uniform1f(uniform.stride,0);
+    const draw=(mesh,origin,axes)=>{
+      for (let col=0;col<3;col++) {
+        const [x,y,z]=axes[col];
+        for (let axis=0;axis<3;axis++) {
+          walkerBasis[col*3+axis]=site.scale*(site.basis[axis]*x+site.basis[axis+3]*y+site.basis[axis+6]*z);
+        }
+      }
+      bindPaintedMesh(pipeline,mesh);
+      gl.uniformMatrix3fv(uniform.walkerBasis,false,walkerBasis);
+      gl.uniform3fv(uniform.walkerOrigin,frame(origin));
+      gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
+    };
+    const rotate=(mesh,position,yaw,pitch=0)=>{
+      const transform=modelFrame([0,0,0],yaw,0,1,pitch);
+      draw(mesh,position,[[1,0,0],[0,1,0],[0,0,1]].map(transform));
+    };
+    const limb=(mesh,from,to,radius)=>{
+      const line=to.map((v,i)=>v-from[i]);
+      const length=Math.hypot(...line), up=line.map(v=>v/length);
+      const across=Math.hypot(up[0],up[2]);
+      const right=across>.001?[up[2]/across,0,-up[0]/across]:[1,0,0];
+      const away=faceNormal([0,0,0],right,up);
+      draw(mesh,from.map((v,i)=>(v+to[i])*.5),[right.map(v=>v*radius),
+        up.map(v=>v*(length*.5+radius*.62)),away.map(v=>v*radius)]);
+    };
+    const kingYaw=Math.PI-.13;
+    const kingHead=modelFrame(throneSeat,kingYaw)([0,1.259,.103]);
+    const lift=smooth(crownSceneStart,.856,approach);
+    const place=smooth(.856,crownLands,approach);
+    const release=smooth(crownLands,crownSceneEnd,approach);
+    const bow=-.13-.22*smooth(crownSceneStart-.004,.862,approach);
+    const seated=modelFrame(kingHead,kingYaw,0,1,bow)([0,.274,-.038]);
+    const carried=[-.855,4.184,1.07], raised=[-1.50,4.70,1.29];
+    const crownAt=carried.map((v,i)=>mix(mix(v,raised[i],lift),seated[i],place));
+    rotate(cast.king,throneSeat,kingYaw);
+    rotate(cast.head,kingHead,kingYaw,bow);
+    rotate(cast.crown,crownAt,kingYaw,mix(.075,bow,place));
+    const lean=-.085*lift*(1-release), princessYaw=-2.28;
+    const princess=modelFrame(princessStand,princessYaw,0,1,lean);
+    rotate(cast.princess,princessStand,princessYaw,lean);
+    for (const side of [-1,1]) {
+      const shoulder=princess([side*.207,1.295,.025]);
+      const rest=princess([side*.255,.990,.215]);
+      const grip=[crownAt[0]+.058,crownAt[1]+.034,crownAt[2]+side*.242].map((v,i)=>mix(v,rest[i],release));
+      const elbow=[mix(shoulder[0],grip[0],.45)+.043,mix(shoulder[1],grip[1],.55)-.196,
+        mix(shoulder[2],grip[2],.55)+side*.086];
+      const cuff=elbow.map((v,i)=>mix(v,grip[i],.84));
+      limb(cast.sleeve,shoulder,elbow,.112);
+      limb(cast.forearm,elbow,cuff,.071);
+      limb(cast.cuff,cuff,grip,.063);
+      draw(cast.hand,grip,[[.082,0,0],[0,.065,0],[0,0,.077]]);
+    }
+    unbindPaintedMesh(pipeline);
+  }
 
   function walkerMesh(coat,hat,skin) {
     const scene={vertices:[],indices:[]}, local=p=>p;
@@ -3102,9 +3323,13 @@
     gl.disableVertexAttribArray(pipeline.matte);
   }
 
+  function atmosphereAt(altitude) {
+    return (1-smooth(11.95,16.35,altitude))*smooth(9.27,10.85,altitude);
+  }
+
   function drawArrival(arrival, photo, speed, cleanDepth = false) {
     const {world, approach, surface} = arrival;
-    const structure = surface ? smooth(.477,.538,approach) : smooth(.035,.20,approach);
+    const structure = surface ? smooth(.502,.545,approach) : smooth(.035,.20,approach);
     gl.depthMask(true);
     if (!cleanDepth) gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
@@ -3114,41 +3339,24 @@
 
     if (photo) drawVista(arrival,photo,smooth(.065,.27,approach));
     if (structure > .004) drawArrivalStructure(arrival,structure);
-    if (world.carrier==='notebook' && approach>=.555 && approach<roomClearance) drawVillageWalkers(world);
+    if (world.carrier==='notebook' && approach>=.555 && approach<roomClearance) {
+      if (approach>=.821 && approach<.914) drawCoronation(arrival);
+      else drawVillageWalkers(world);
+    }
 
     if (surface && approach > .24 && approach < .80) {
       const u = applyView(graphics.entry);
-      const air = smooth(.326,.466,approach)*(1-smooth(.511,.584,approach)) *
-        (1-smooth(16.5,17.35,arrival.height));
+      const air = atmosphereAt(arrival.height);
       gl.uniform4f(u.entry,air,speed,arrival.height,ambience);
-      const count = air>.001 ? collectEntryPuffs(world.site) : 0;
-      if (count) {
+      if (air>.001) {
         gl.disable(gl.DEPTH_TEST);
         gl.depthMask(false);
         bindQuad(graphics.entry);
         gl.uniformMatrix3fv(u.cloudBasis,false,world.site.basis);
-        gl.uniform4fv(u['puffs[0]'],visiblePuffs.subarray(0,count*4));
-        gl.uniform1i(u.puffCount,count);
+        gl.uniform3fv(u.cloudEye,relativeEye(world.site));
         gl.drawArrays(gl.TRIANGLES,0,6);
       }
     }
-  }
-
-  function collectEntryPuffs(site) {
-    // Cull each cloud before tracing the remaining ones. The pass stops once
-    // the camera clears the bank, while the separate valley clouds stay visible.
-    const local=relativeEye(site);
-    const windX=.12*Math.sin(ambience*.12), windY=.10*Math.sin(ambience*.17);
-    let count=0;
-    for (let i=0;i<entryPuffs.length;i+=4) {
-      const x=entryPuffs[i]+windX, y=entryPuffs[i+1]+windY, z=entryPuffs[i+2];
-      const radius=entryPuffs[i+3];
-      if (!inView(...sitePoint(site,x,y,z),radius*cloudStretch[0]*site.scale)) continue;
-      visiblePuffs.set([(local[0]-x)/cloudStretch[0],(local[1]-y)/cloudStretch[1],
-        (local[2]-z)/cloudStretch[2],i<leadingPuffs*4 ? -radius : radius],count*4);
-      count++;
-    }
-    return count;
   }
 
   function drawArrivalStructure({world,approach}, strength) {
@@ -3177,7 +3385,7 @@
   }
 
   function carrierReveal(world) {
-    return world.landing ? notebookReveal : .83;
+    return world.carrier==='notebook' ? studyReveal : world.landing ? notebookReveal : .83;
   }
 
   function alignCarrier(arrival, scroll) {
@@ -3205,13 +3413,13 @@
     alignCarrier(arrival,scroll);
     if (projectCopy) photoFor(worlds[index+1].roomType);
     const photo = arrival ? photoFor(arrival.world.roomType) : null;
-    const daylight = arrival?.surface ? smooth(.449,.546,arrival.approach) : 0;
+    const daylight = arrival?.surface ? smooth(.468,.545,arrival.approach) : 0;
     const room = arrival && arrival.approach > (arrival.surface ? .922 : .70);
     const study = arrival?.world.carrier==='notebook';
     insideRoom = (study || !!photo) && arrival.approach >= .993;
     const localSky = daylight >= .999 || insideRoom || (study && arrival.approach >= roomClearance);
     root.toggleAttribute('data-space-descent',!!arrival?.surface && arrival.approach>=.388);
-    root.toggleAttribute('data-space-cloud',!!arrival?.surface && arrival.approach>=.449 && arrival.approach<.534);
+    root.toggleAttribute('data-space-cloud',!!arrival?.surface && arrival.approach<panoramaStart && atmosphereAt(arrival.height)>.63);
     if (room) {
       if (root.dataset.spaceRoom !== arrival.world.place) root.dataset.spaceRoom = arrival.world.place;
     } else if (root.hasAttribute('data-space-room')) {
@@ -3413,7 +3621,7 @@
   function updateFlightStatus(value) {
     const nearest = Math.round(value);
     const arrival = arrivalAt(value);
-    flightStatus.hidden = !projectCopy || (arrival ? arrival.approach >= (arrival.surface ? .989 : .87) : Math.abs(value-nearest) <= .126);
+    flightStatus.hidden = !projectCopy || (arrival ? arrival.approach >= (arrival.world.carrier==='notebook' ? .996 : arrival.surface ? .989 : .87) : Math.abs(value-nearest) <= .126);
     if (flightStatus.hidden) return;
     const lower = Math.floor(value);
     const forward = flightDirection > 0;
@@ -3426,7 +3634,7 @@
       const stages = [
         [.29,'接近星球','回到轨道'],
         [.370,'进入大气层','飞离大气层'],
-        [.448,'掠过零散白云','穿出外层白云'],
+        [.448,'大气渐亮','穿出外层大气'],
         [panoramaStart,'穿过云层','从云海升起'],
         [descentStart,'高空俯瞰'+survey,'掠过'+survey+'上空'],
         ...(carrier==='notebook' ? villageShots : [
@@ -3455,7 +3663,7 @@
     const index = entries.length ? clamp(Math.round(value), 0, entries.length - 1) : -1;
     const arrival = projectCopy ? arrivalAt(value) : null;
     const atCarrier = arrival?.stop === index;
-    const atStop = !projectCopy || (atCarrier && arrival.approach >= (arrival.surface ? .990 : .918));
+    const atStop = !projectCopy || (atCarrier && arrival.approach >= (arrival.world.carrier==='notebook' ? .997 : arrival.surface ? .990 : .918));
     const card = atStop && value < entries.length - .5 ? entries[index]?.card ?? null : null;
     if (index !== currentIndex || card !== currentCard) {
       currentCard?.removeAttribute('aria-current');
@@ -3481,7 +3689,7 @@
         const {card: neighbor} = entries[i];
         const world = worlds[i];
         const approach = atCarrier && i === index ? arrival.approach : 0;
-        const opacity = smooth(carrierReveal(world),world.landing ? .994 : .90,approach);
+        const opacity = smooth(carrierReveal(world),world.carrier==='notebook' ? .999 : world.landing ? .994 : .90,approach);
         if (neighbor.dataset.spaceCarrier !== world.carrier) neighbor.dataset.spaceCarrier = world.carrier;
         neighbor.style.setProperty('--space-copy-alpha', opacity.toFixed(3));
         neighbor.toggleAttribute('data-space-docked', neighbor === card);
@@ -3547,11 +3755,11 @@
       const departing = worlds[Math.round(progress)]?.place === 'settlement';
       const origin=entries[index-1]?.anchor;
       const sameLeg=origin!==undefined && start>=origin-1 && position<index;
-      const village=worlds[index]?.carrier==='notebook' && sameLeg ? {
+      const village=projectCopy && worlds[index]?.carrier==='notebook' && sameLeg ? {
         origin,time:villageFlightTime(position-index+1)
       } : null;
-      const paced=village ? 7650*(1-village.time) : (landing ? 7280 : departing ? 4500 : 2580)*distance**.78;
-      const duration=clamp(paced,360,7850);
+      const paced=village ? throneFlightDuration*(1-village.time) : (landing ? 7280 : departing ? 4500 : 2580)*distance**.78;
+      const duration=clamp(paced,360,village ? throneFlightDuration : 7850);
       navigation = {start,elapsed:0,stamp:0,duration,landing,village};
     }
     schedule();
