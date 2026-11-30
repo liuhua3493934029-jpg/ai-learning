@@ -2,7 +2,7 @@
 const pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 (async()=>{
  const root=path.join(__dirname,'..'),engine=process.env.BROWSER||'chromium',out=process.env.FORM_REVIEW_DIR,records=[],errors=[];
- const assets=new Set(['index.html','space.css','space.js','terrain.css','terrain.js','weft.css','weft.js','form.css','form.js','form-performance.css','form-performance.js','form-renderer.js','form-render-worker.js']);
+ const assets=new Set(['index.html','space.css','space.js', 'space-worlds.js','terrain.css','terrain.js','weft.css','weft.js','form.css','form.js','form-performance.css','form-performance.js','form-renderer.js','form-render-worker.js']);
  const server=http.createServer((q,r)=>{const n=new URL(q.url,'http://local').pathname.slice(1)||'index.html';if(!assets.has(n)){r.writeHead(404);return r.end();}r.setHeader('Content-Type',n.endsWith('.js')?'application/javascript':n.endsWith('.css')?'text/css':'text/html;charset=utf-8');r.end(fs.readFileSync(path.join(root,n)));});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
  try{

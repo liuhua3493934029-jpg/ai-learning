@@ -7,7 +7,7 @@ const http = require('node:http');
 const root = path.join(__dirname, '..');
 const themes = ['classic', 'space', 'terrain', 'weft', 'form'];
 const colors = ['#f6f6f0', '#080d17', '#e4e4da', '#e7e8e1', '#f3f0e8'];
-const assets = new Set(['index.html', 'space.css', 'space.js', 'terrain.css', 'terrain.js', 'weft.css', 'weft.js', 'form.css', 'form.js', 'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js']);
+const assets = new Set(['index.html', 'space.css', 'space.js', 'space-worlds.js', 'terrain.css', 'terrain.js', 'weft.css', 'weft.js', 'form.css', 'form.js', 'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js']);
 for (const file of fs.readdirSync(path.join(root, 'space-assets'))) assets.add('space-assets/' + file);
 
 (async () => {

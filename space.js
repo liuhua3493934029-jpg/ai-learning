@@ -1,6 +1,7 @@
 /* Space: course scrolling steers a camera through the learning route. */
 (() => {
   'use strict';
+  const kingdomSound = document.getElementById('space-kingdom-audio');
   const root = document.documentElement;
   const canvas = document.getElementById('space-canvas');
   const library = document.getElementById('learning-library');
@@ -44,6 +45,7 @@
   let frameCost = 0, slowFrames = 0, steadyFrames = 0;
   let cameraProgress = -1, cameraVelocity = 0, thrust = 0, ambience = 0, ambientTimer = 0, insideRoom = false;
   let pointerX = 0, pointerY = 0, lookX = 0, lookY = 0;
+  let worldSequence;
 
   const vertex = `
     attribute vec2 position;
@@ -163,6 +165,25 @@
       gl_Position=vec4(position,0.,1.);
     }`;
 
+  const kingdomSkyVertex = `
+    attribute vec2 position;
+    varying vec3 tint;
+    uniform float skyDepth;
+    ${projection}
+    void main() {
+      vec3 line=normalize(viewBasis*vec3(position*vec2(aspect,1.)*lens.z-lens.xy,1.));
+      float horizon=line.y*.902-line.z*.426;
+      float afterglow=exp(-abs(horizon+.045)*5.3);
+      float sun=max(0.,dot(line,vec3(-.6241,.3121,.7148)));
+      tint=mix(vec3(.21,.56,.84),vec3(.83,.91,.97),afterglow*.86)+vec3(.16,.071,.040)*pow(sun,15.);
+      gl_Position=vec4(position,skyDepth,1.);
+    }`;
+  const kingdomSkyFragment = `
+    precision mediump float;
+    varying vec3 tint;
+    void main(){gl_FragColor=vec4(tint,1.);}
+  `;
+
   const skyFragment = `
     precision highp float;
     varying vec3 direction;
@@ -174,8 +195,8 @@
       float horizon=line.y*.902-line.z*.426;
       float afterglow=exp(-abs(horizon+.045)*5.3);
       float sun=max(0.,dot(line,normalize(vec3(-.62,.31,.71))));
-      vec3 zenith=mix(mix(vec3(.28,.43,.70),skyMist,.32),vec3(.28,.51,.79),storySky);
-      vec3 horizonColor=mix(vec3(.81,.70,.78),vec3(.80,.84,.94),storySky);
+      vec3 zenith=mix(mix(vec3(.28,.43,.70),skyMist,.32),vec3(.21,.56,.84),storySky);
+      vec3 horizonColor=mix(vec3(.81,.70,.78),vec3(.83,.91,.97),storySky);
       return mix(zenith,horizonColor,afterglow*.86)+vec3(.16,.071,.040)*pow(sun,15.);
     }
     void main() {
@@ -435,33 +456,11 @@
     attribute vec4 paint;
     uniform mat3 walkerBasis;
     uniform vec3 walkerOrigin, cameraPosition;
-    uniform float stride;
     varying vec3 color, lighting;
-    varying float shadow;
     ${projection}
-    mat2 hinge(float angle) { return mat2(cos(angle),sin(angle),-sin(angle),cos(angle)); }
     void main() {
-      vec3 point=position, face=normal;
-      float limb=paint.w;
-      shadow=step(limb,-.5);
-      if (limb > .5) {
-        bool arm=limb > 2.5 && limb < 4.5;
-        float pivot=arm ? .754 : .455;
-        float side=mod(limb,2.)*2.-1.;
-        if (limb > 4.5) {
-          mat2 knee=hinge(.47*max(0.,cos(stride)*side));
-          point.yz=knee*(point.yz-vec2(.257,0.))+vec2(.257,0.);
-          face.yz=knee*face.yz;
-        }
-        float swing=sin(stride)*side*(arm ? -.37 : .42);
-        mat2 stepTurn=hinge(swing);
-        point.yz=stepTurn*(point.yz-vec2(pivot,0.))+vec2(pivot,0.);
-        face.yz=stepTurn*face.yz;
-      }
-      point.y+=(.010+.015*(1.-cos(stride*2.)))*(1.-shadow);
-      gl_Position=project(viewPoint(walkerOrigin+walkerBasis*point-cameraPosition));
-      vec3 lengths=vec3(dot(walkerBasis[0],walkerBasis[0]),dot(walkerBasis[1],walkerBasis[1]),dot(walkerBasis[2],walkerBasis[2]));
-      lighting=normalize(walkerBasis*(face/lengths));
+      gl_Position=project(viewPoint(walkerOrigin+walkerBasis*position-cameraPosition));
+      lighting=normalize(walkerBasis*normal);
       color=paint.rgb;
     }`;
 
@@ -542,10 +541,9 @@
   const walkerFragment = `
     precision mediump float;
     varying vec3 color, lighting;
-    varying float shadow;
     void main() {
       float sun=max(0.,dot(normalize(lighting),normalize(vec3(-.39,.80,-.47))));
-      gl_FragColor=vec4(color*(.71+.32*sun)+vec3(.062,.054,.073),1.-shadow*.72);
+      gl_FragColor=vec4(color*(.71+.32*sun)+vec3(.062,.054,.073),1.);
     }`;
 
   const ringPlane = `
@@ -1283,7 +1281,7 @@
       graphics.village = pipeline(villageVertex, villageFragment,[...common,'ambience','presence','placeLight','meadowMap']);
       graphics.village.normal = gl.getAttribLocation(graphics.village.program,'normal');
       graphics.village.paint = gl.getAttribLocation(graphics.village.program,'paint');
-      graphics.walker = pipeline(walkerVertex, walkerFragment, [...common, 'walkerBasis', 'walkerOrigin', 'stride']);
+      graphics.walker = pipeline(walkerVertex, walkerFragment, [...common, 'walkerBasis', 'walkerOrigin']);
       graphics.walker.normal = gl.getAttribLocation(graphics.walker.program, 'normal');
       graphics.walker.paint = gl.getAttribLocation(graphics.walker.program, 'paint');
       graphics.routeMesh = {...geometry([], []), index: -1};
@@ -1381,7 +1379,9 @@
   const crownSceneStart = .842;
   const crownLands = .877;
   const crownSceneEnd = .890;
-  const throneFlightDuration = 21600;
+  const throneFlightDuration = 23100;
+  const keepSight = .814;
+  const keepEntry = .832;
   const keepApproach = .836;
   const streetReturn = .926;
   const streetDeparture = .964;
@@ -1404,8 +1404,9 @@
     [panoramaStart,[-19,20.4,-16],[-3,1.8,17],.74,.02]
   ];
 
-  function workshopPoint(depth) {
-    return [workshop.x+Math.sin(workshop.yaw)*depth,workshop.eye,workshop.z+Math.cos(workshop.yaw)*depth];
+  function workshopPoint(depth, side=0, rise=0) {
+    const sin=Math.sin(workshop.yaw), cos=Math.cos(workshop.yaw);
+    return [workshop.x+sin*depth+cos*side,workshop.eye+rise,workshop.z+cos*depth-sin*side];
   }
 
   // Fly over and down through the cloud deck, then cross two lanes and the
@@ -1423,15 +1424,18 @@
     [.735,[-7.70,1.08,3.15],[-6.85,.42,8.1],.68,.014],
     [.748,[-6.48,.66,8.2],[-5.23,.47,13.55],.67,-.058],
     [.757,[-5.48,.43,12.35],[-1.9,.25,16.35],.68,-.10],
-    [.766,[-3.17,.29,15.33],workshopPoint(.5),.68,-.13],
-    [.776,workshopPoint(-4.65),workshopPoint(2),.71,-.02],
-    [.784,workshopPoint(-2.40),workshopPoint(3),.73,0],
-    [.794,workshopPoint(0),workshopPoint(4),.73,0],
-    [.804,workshopPoint(2.64),workshopPoint(5),.72,0],
-    [.809,workshopPoint(3.65),workshopPoint(7),.72,0],
-    [.814,[8.86,2.65,22.55],[8.26,6.8,27.8],.71,.12],
-    [.822,[8.11,7.61,26.72],[7.0,8.03,32.3],.68,.13],
-    [.829,[6.30,8.02,28.51],[7.0,8.22,32.37],.65,.05],
+    [.766,[-3.17,.29,15.33],workshopPoint(-2.65,-.23),.68,-.13],
+    [.772,workshopPoint(-6.25,-1.58,.19),workshopPoint(-2.65,-.28,.09),.70,-.09],
+    [.778,workshopPoint(-4.26,-1.41,.16),workshopPoint(-.65,.33,.15),.72,0],
+    [.784,workshopPoint(-2.65,-.46,.06),workshopPoint(.76,.58,.18),.73,0],
+    [.791,workshopPoint(-.96,.55,.05),workshopPoint(2.45,.33,.32),.72,0],
+    [.798,workshopPoint(.95,.69,.29),workshopPoint(3.65,-.25,.77),.72,0],
+    [.804,workshopPoint(2.65,.08,.48),workshopPoint(5.5,-1.02,1.6),.72,0],
+    [.810,workshopPoint(4.20,-.66,1.10),[7.7,6.8,29.2],.73,.055],
+    [keepSight,[8.45,3.01,23.17],[7.65,10.00,33.3],.76,.11],
+    [.820,[8.95,4.96,24.62],[7.55,9.83,33.65],.76,.13],
+    [.826,[8.28,6.78,26.49],[7.55,9.22,33.3],.74,.10],
+    [keepEntry,[6.69,7.92,28.81],[7.02,8.22,32.92],.65,.045],
     [.836,[6.95,8.07,30.70],[6.85,8.02,34.52],.64,.008],
     [crownSceneStart,[6.80,8.22,31.99],[6.75,8.03,34.58],.69,.005],
     [.857,[6.73,8.24,32.10],[6.69,8.06,34.56],.68,.006],
@@ -1470,10 +1474,11 @@
   const villageFlightTiming = [
     [0,0],[1.95,.500],[2.53,.562],[3.03,.615],[3.24,.632],[3.80,.665],[4.14,.705],
     ...[[4.77,.592],[5.33,cloudDescent],[6.12,.646],[6.83,cloudBreakout],[7.45,descentStart],
-      [8.34,.735],[9.24,.757],[10.0,.777],[10.49,.784],[11.46,.794],[12.39,.806],
-      [12.71,.812],[13.35,.830],[13.75,crownSceneStart],[14.77,crownLands],[15.24,crownSceneEnd],
-      [15.68,.909],[16.58,streetReturn],[17.19,.938],[17.80,.942],[18.48,.946],[19.0,.950],
-      [19.42,.954],[20.05,streetDeparture],[20.56,.978],[21.05,.990],[21.6,1]
+      [8.34,.735],[9.24,.757],[10.0,.777],[10.49,.784],[11.46,.794],[12.28,.804],
+      [12.66,.810],[12.99,keepSight],[14.42,keepEntry],[14.86,.836],[15.25,crownSceneStart],
+      [16.27,crownLands],[16.74,crownSceneEnd],[17.18,.909],[18.08,streetReturn],
+      [18.69,.938],[19.30,.942],[19.98,.946],[20.50,.950],
+      [20.92,.954],[21.55,streetDeparture],[22.06,.978],[22.55,.990],[23.10,1]
     ].map(([seconds,approach])=>[seconds,approachProgress(approach)])
   ].map(([seconds,progress])=>[seconds*1000/throneFlightDuration,progress]);
   const villageShots = [
@@ -1482,9 +1487,10 @@
     [descentStart,'高空俯瞰山谷','掠过山谷上空'],
     [.732,'俯冲进镇','沿街升空'],
     [.766,'低飞穿过街巷','折返街巷'],
-    [.784,'瞄准工坊窗户','退出工坊前窗'],
-    [.809,'穿过工坊并滚转','反向滚转穿过工坊'],
-    [.830,'出窗越过屋顶','降回工坊后窗'],
+    [.774,'斜切工坊窗户','从工坊折返街巷'],
+    [.806,'穿过工坊并滚转','反向滚转穿过工坊'],
+    [keepSight,'出窗越过屋顶','降回工坊后窗'],
+    [keepEntry,'掠过屋顶锁定城堡','沿屋顶飞回工坊'],
     [crownSceneStart,'飞入城堡','飞出城堡门廊'],
     [crownSceneEnd,'王座厅加冕','回到王座厅'],
     [.909,'从王座后方穿窗','从后窗飞入城堡'],
@@ -1540,7 +1546,7 @@
     'old-1':      ['orbit',      'limb',   '晨昏观测点',   0, .05],
     'old-2':      ['station',    'coil',   '棱镜轨道站',   0, .20],
     'old-3':      ['settlement', 'dive',   '雾海小镇',     2, .66],
-    'old-5':      ['cabin',      'trench', '曙光号驾驶舱', 1, .88],
+    'old-5':      ['cabin',      'trench', '未知囚室入口', 1, .88],
     'old-6':      ['relay',      'sail',   '弦光档案信标', 2, .47],
     'new-spec':   ['orbit',      'limb',   '琥珀环观测区', 3, .94],
     'old-11':     ['station',    'rise',   '远望环廊',     2, .60,'garden'],
@@ -1918,16 +1924,21 @@
       localRoll=mix(localRoll,shuttle.roll,shuttle.weight*.78);
     }
     let crossingView=0;
-    if (landing.carrier==='notebook' && approach>=.769 && approach<.817) {
-      // The open walls are fixed in the scene. Measure the roll along their axis
-      // so it starts inside the front window and finishes beyond the rear one.
+    if (landing.carrier==='notebook' && approach>=.769 && approach<.820) {
+      // Start the barrel roll on the approach and finish just past the rear wall.
       const depth=(eyeLocal[0]-workshop.x)*Math.sin(workshop.yaw)+(eyeLocal[2]-workshop.z)*Math.cos(workshop.yaw);
-      const facing=smooth(-5.8,-3.1,depth)*(1-smooth(3.45,5.25,depth));
-      localYaw+=angleDifference(workshop.yaw,localYaw)*facing;
-      localPitch=mix(localPitch,.021,facing);
       const half=workshop.depth*.5;
-      const turn=smooth(-half+.35,half+.92,depth);
-      localRoll=mix(localRoll,0,facing)+turn*Math.PI*2;
+      const barrel=smooth(-6.2,-5.5,depth)*(1-smooth(half+.80,half+2.0,depth));
+      const aim=sampleTrack(villageGaze,approach);
+      localYaw+=angleDifference(aim(frame=>frame[1]),localYaw)*barrel*.68;
+      localPitch=mix(localPitch,aim(frame=>frame[2]),barrel*.63);
+      localRoll=localRoll*(1-barrel)+smooth(-half-2.85,half+.80,depth)*Math.PI*2;
+    }
+    if (landing.carrier==='notebook' && approach>keepSight && approach<keepApproach) {
+      const lock=smooth(keepSight,keepSight+.004,approach)*(1-smooth(keepEntry,keepApproach,approach));
+      const aim=sampleTrack(villageGaze,approach);
+      localYaw+=angleDifference(aim(frame=>frame[1]),localYaw)*lock;
+      localPitch=mix(localPitch,aim(frame=>frame[2]),lock);
     }
     if (landing.carrier==='notebook' && street) {
       crossingView=smooth(.930,.936,approach)*(1-smooth(.9495,.953,approach));
@@ -1953,7 +1964,11 @@
     const ceremony=landing.carrier==='notebook' ? smooth(.833,.844,approach)*(1-smooth(.884,.897,approach)) : 0;
     // Keep both faces and the raised crown in the narrower portrait frame.
     const portraitWidth=.31*clamp((.83-aspect)/.36)*ceremony;
-    const focal = sample(frame=>frame[3])+vistaFocal()-.57+survey*.13+portraitWidth+crossingView*.14*clamp((.92-aspect)/.50);
+    const wideCastle=landing.carrier==='notebook' ?
+      smooth(.807,keepSight+.001,approach)*(1-smooth(.824,keepApproach,approach)) : 0;
+    const castleFrameWidth=wideCastle*(.29+.31*clamp((1-aspect)/.54));
+    const focal = sample(frame=>frame[3])+vistaFocal()-.57+survey*.13+portraitWidth+castleFrameWidth+
+      crossingView*.14*clamp((.92-aspect)/.50);
     return {position:sitePoint(site,...eyeLocal),local:eyeLocal,yaw,pitch,roll,focal};
   }
 
@@ -2645,7 +2660,6 @@
 
   const castleCream=[.95,.82,.67], castleGold=[.98,.72,.37];
   const throneSeat=[-1.58,2.85,1.34];
-  const princessStand=[-.24,2.77,1.28];
 
   function castleFrame(world, frame) {
     const [x,z]=castleSite;
@@ -2656,17 +2670,18 @@
   function keepWall(scene, frame, z, {x,half,sill,spring,rise}) {
     const low=2.74, high=6.17, w=3.26, depth=.25;
     const left=x-half, right=x+half;
+    const limestone=scene.kingdomBake?27:23;
     for (const [a,b] of [[-w,left],[right,w]]) {
-      box(scene,frame,[(a+b)*.5,(low+high)*.5,z],[b-a,high-low,depth],castleCream,23);
+      box(scene,frame,[(a+b)*.5,(low+high)*.5,z],[b-a,high-low,depth],castleCream,limestone);
     }
-    box(scene,frame,[x,(sill+low)*.5,z],[half*2,sill-low,depth],castleCream,23);
+    box(scene,frame,[x,(sill+low)*.5,z],[half*2,sill-low,depth],castleCream,limestone);
     const rim=(angle,inset=0)=>[x+(half+inset)*Math.cos(angle),spring+(rise+inset)*Math.sin(angle)];
     for (let i=0;i<22;i++) {
       const a=i*Math.PI/22,b=(i+1)*Math.PI/22;
       const [ax,ay]=rim(a), [bx,by]=rim(b);
       for (const side of [-1,1]) {
         const face=z+side*depth*.5;
-        facet(scene,frame,[[ax,ay,face],[bx,by,face],[bx,high,face],[ax,high,face]],castleCream,23);
+        facet(scene,frame,[[ax,ay,face],[bx,by,face],[bx,high,face],[ax,high,face]],castleCream,limestone);
         const [ox,oy]=rim(a,.13), [px,py]=rim(b,.13);
         const edge=face+side*.029;
         facet(scene,frame,[[ax,ay,edge],[bx,by,edge],[px,py,edge],[ox,oy,edge]],
@@ -2684,9 +2699,9 @@
 
   function buildThroneHall(scene, frame) {
     const cream=castleCream, gold=castleGold;
-    const stone=[.61,.49,.62], wood=[.33,.19,.25], velvet=[.42,.097,.214];
-    const carpet=[.53,.15,.26], indigo=[.25,.28,.53], pale=[.90,.78,.66];
-    const piece=(position,size,color,kind=23)=>box(scene,frame,position,size,color,kind);
+    const stone=[.63,.67,.77], wood=[.40,.26,.38], velvet=[.55,.126,.244];
+    const carpet=[.63,.20,.35], indigo=[.34,.40,.66], pale=[.96,.88,.69];
+    const piece=(position,size,color,kind=scene.kingdomBake?(color===cream?27:23):23)=>box(scene,frame,position,size,color,kind);
     // Both apertures are holes in the keep walls. The same floor, ceiling and
     // window trim are visible on approach, during the ceremony and on exit.
     keepWall(scene,frame,-1.655,{x:-.48,half:1.41,sill:2.82,spring:4.96,rise:1.08});
@@ -2736,8 +2751,9 @@
     const up=villageGround(world,x,z)-.51;
     const castle=castleFrame(world,frame);
     const cream=castleCream, shade=[.71,.60,.67], gold=castleGold;
-    const violet=[.36,.35,.61], blue=[.25,.43,.63];
-    box(scene,castle,[0,-.63,0],[13.25,1.83,9.5],shade,23);
+    const violet=[.365,.43,.68], blue=[.29,.54,.74];
+    const stone=scene.kingdomBake?27:23;
+    box(scene,castle,[0,-.63,0],[13.25,1.83,9.5],shade,stone);
     for (const side of [-1,1]) {
       for (let i=0;i<9;i++) {
         const a=-6.58+i*1.46, b=a+1.46, end=side*4.725;
@@ -2745,10 +2761,10 @@
         facet(scene,castle,[[a,-1.46,end],[b,-1.46,end],[b,base(b),end],[a,base(a),end]],shade,23);
       }
     }
-    box(scene,castle,[0,1.29,0],[11.94,2.65,8.32],cream,23);
-    box(scene,castle,[0,2.59,0],[12.22,.21,8.57],shade,23);
-    box(scene,castle,[0,2.73,0],[12.28,.066,8.63],cream,23);
-    buildThroneHall(scene,castle);
+    box(scene,castle,[0,1.29,0],[11.94,2.65,8.32],cream,stone);
+    box(scene,castle,[0,2.59,0],[12.22,.21,8.57],shade,stone);
+    box(scene,castle,[0,2.73,0],[12.28,.066,8.63],cream,stone);
+    if (!scene.kingdomBake) buildThroneHall(scene,castle);
     box(scene,castle,[0,6.22,1.12],[6.79,.24,5.73],gold,23);
     gabledRoof(scene,p=>castle([p[0],p[1],p[2]+1.12]),6.92,5.85,6.31,2.10,violet);
     const crest=(a,r,y=6.98)=>[Math.cos(a)*r,y+Math.sin(a)*r,-1.826];
@@ -2774,7 +2790,7 @@
         box(scene,castle,[side*.89*Math.cos(t),1.94+.59*Math.sin(t),-4.29],[.25,.19,.23],cream,23);
       }
     }
-    archedPanel(scene,castle,0,0,-4.23,1.99,2.48,[.46,.31,.31],shade);
+    if (!scene.kingdomBake) archedPanel(scene,castle,0,0,-4.23,1.99,2.48,[.46,.31,.31],shade);
     const stepBase=villageGround(world,x,z-castleStepsEnd)-up+.10;
     for (let i=0;i<=10;i++) {
       const front=mix(4.54,castleStepsEnd,i/10);
@@ -2852,17 +2868,17 @@
     const base=villageGround(world,x,z)-.065;
     const transform=modelFrame([x,base,z],yaw);
     const local=point=>frame(transform(point));
-    const wood=[.38,.233,.234], plaster=[.90,.70,.56], jade=[.37,.61,.56];
+    const wood=[.43,.263,.238], plaster=[.97,.81,.59], jade=[.29,.62,.65];
     const cream=[.96,.84,.67], ceramic=[.46,.60,.78], red=[.71,.36,.42];
     const width=4.42, eave=3.61, sill=1.11, head=3.20, opening=1.14;
-    const piece=(at,size,tint,kind=23)=>box(scene,local,at,size,tint,kind);
+    const piece=(at,size,tint,kind=scene.kingdomBake ? (tint===plaster?26:tint===sandstone?27:28) : 23)=>box(scene,local,at,size,tint,kind);
     groundShadow(scene,world,frame,x,z,3.26,3.31,.27);
     piece([0,-.03,0],[width+.24,.29,depth+.21],sandstone);
     for (let i=0;i<11;i++) {
       piece([(i-5)*.386,.117,0],[.374,.058,depth-.13],wood.map(value=>value*(1.39+(i%3)*.073)));
     }
     piece([0,eave-.08,0],[width,.14,depth],[.66,.48,.42]);
-    gabledRoof(scene,local,width+.31,depth+.25,eave,1.35,[.59,.29,.45]);
+    if (!scene.kingdomBake) gabledRoof(scene,local,width+.31,depth+.25,eave,1.35,[.59,.29,.45]);
     for (const side of [-1,1]) {
       const wall=side*width*.5;
       piece([wall,eave*.5,0],[.16,eave,depth],plaster);
@@ -2986,209 +3002,69 @@
   });
   const walkerBasis = new Float32Array(9);
 
-  const royalJade=[.19,.58,.59], royalSilk=[.39,.69,.69], royalSkin=[.98,.72,.58];
-
-  function royalMesh(build) {
+  function coronationCrown() {
     const scene={vertices:[],indices:[]}, local=p=>p;
-    const round=(at,radii,tint,columns=12,rows=8)=>ellipsoid(scene,local,at,radii,tint,0,columns,rows);
-    build(scene,local,round);
+    const gold=[1,.76,.24];
+    turnedProfile(scene,local,[0,0,0],[[.102,0],[.115,.014],[.122,.046],[.126,.057]],gold,0,24);
+    const point=(r,t,y)=>[r*Math.cos(t),y,r*Math.sin(t)];
+    for (let i=0;i<8;i++) {
+      const t=(i+.5)*Math.PI/4, high=i%2?.099:.132;
+      const a=point(.126,t-.337,.048), b=point(.126,t+.337,.048);
+      const tip=point(.130,t,high);
+      facet(scene,local,[a,b,tip],gold,0);
+      facet(scene,local,[a,tip,point(.116,t,high-.014)],castleGold,0);
+      ellipsoid(scene,local,tip,[.014,.014,.014],[1,.92,.58],0,6,5);
+      ellipsoid(scene,local,point(.124,t,.037),[.016,.014,.016],i%2?[.72,.17,.32]:[.19,.58,.59],0,6,5);
+    }
     return geometry(scene.vertices,scene.indices);
   }
 
-  function buildRoyalCast() {
-    const scarlet=[.68,.19,.31], fur=[.96,.87,.72], gold=[1.,.74,.28];
-    const walnut=[.34,.20,.19], hair=[.43,.265,.17], dark=[.20,.14,.21];
-    const kingSkin=[.89,.61,.47];
-    const king=royalMesh((scene,local,round)=>{
-      round([0,.78,.014],[.348,.342,.221],scarlet);
-      round([0,1.045,.023],[.362,.162,.238],fur);
-      round([0,.76,.217],[.085,.110,.043],gold);
-      for (const s of [-1,1]) {
-        round([s*.176,.52,.202],[.167,.123,.309],scarlet);
-        round([s*.174,.266,.409],[.11,.223,.122],walnut);
-        round([s*.172,.082,.477],[.12,.074,.176],walnut);
-        round([s*.324,.785,.035],[.123,.208,.106],scarlet);
-        round([s*.295,.646,.257],[.107,.091,.153],scarlet);
-        round([s*.278,.624,.392],[.089,.061,.084],kingSkin);
-        round([s*.310,.651,.317],[.097,.068,.044],fur);
-      }
-      for (let i=0;i<5;i++) round([-.245+i*.12,1.04,.209],[.024,.029,.019],walnut,7,5);
-    });
-    const head=royalMesh((scene,local,round)=>{
-      round([0,.079,0],[.240,.254,.216],kingSkin,16,11);
-      round([0,.137,-.084],[.241,.217,.163],fur);
-      round([0,-.071,.088],[.214,.173,.169],fur);
-      round([0,-.073,.220],[.057,.029,.017],walnut);
-      round([0,.081,.211],[.058,.064,.072],kingSkin);
-      for (const s of [-1,1]) {
-        round([s*.212,.054,.012],[.046,.075,.060],kingSkin);
-        round([s*.078,.122,.203],[.043,.012,.014],dark);
-        round([s*.081,.158,.199],[.046,.016,.014],fur);
-        round([s*.075,.001,.219],[.105,.043,.037],fur);
-      }
-    });
-    const princess=royalMesh((scene,local,round)=>{
-      turnedProfile(scene,local,[0,0,0],[[.424,.027],[.482,.088],[.425,.30],[.330,.56],
-        [.228,.77],[.185,.91]],royalJade,0,28);
-      turnedProfile(scene,local,[0,0,0],[[.478,.085],[.483,.110],[.469,.148]],gold,0,28);
-      round([0,1.123,0],[.221,.271,.157],royalJade);
-      round([0,.930,.139],[.215,.057,.056],royalSilk);
-      round([0,1.272,.112],[.186,.065,.081],fur);
-      round([0,1.203,.164],[.049,.049,.026],gold);
-      round([0,1.357,.005],[.084,.158,.075],royalSkin);
-      round([0,1.599,.029],[.187,.213,.168],royalSkin,16,10);
-      round([0,1.694,-.047],[.204,.154,.176],hair);
-      round([0,1.532,-.135],[.193,.173,.085],hair);
-      for (let i=0;i<5;i++) round([.132,1.516-i*.084,-.146+i*.005],
-        [.069-i*.007,.069-i*.003,.059],hair);
-      for (const s of [-1,1]) {
-        round([s*.166,1.566,.020],[.048,.064,.053],royalSkin);
-        round([s*.067,1.599,.176],[.025,.016,.014],dark);
-        round([s*.170,1.511,.071],[.027,.041,.027],gold);
-      }
-      round([0,1.565,.186],[.027,.025,.026],royalSkin);
-      round([0,1.514,.169],[.038,.010,.014],scarlet);
-      for (const [x,y] of [[-.105,1.801],[0,1.854],[.105,1.801]]) {
-        facet(scene,local,[[x-.055,1.743,.111],[x+.055,1.743,.111],[x,y,.114]],gold,0);
-      }
-      round([0,1.824,.122],[.024,.023,.023],royalJade,9,6);
-    });
-    const crown=royalMesh((scene,local,round)=>{
-      turnedProfile(scene,local,[0,0,0],[[.238,.006],[.256,.026],[.264,.110],[.273,.127]],gold,0,32);
-      turnedProfile(scene,local,[0,0,0],[[.232,.014],[.245,.112],[.273,.127]],castleGold,0,32);
-      const point=(r,t,y)=>[r*Math.cos(t),y,r*Math.sin(t)];
-      for (let i=0;i<8;i++) {
-        const t=(i+.5)*Math.PI/4, high=i%2 ? .24 : .30;
-        const a=point(.273,t-.337,.119), b=point(.273,t+.337,.119);
-        const raised=point(.282,t,high);
-        facet(scene,local,[a,b,raised],gold,0);
-        facet(scene,local,[a,raised,point(.252,t,high-.032)],castleGold,0);
-        round(raised,[.036,.036,.036],i%2?[1,.84,.37]:[.99,.93,.60],8,5);
-        round(point(.267,t,.079),[.038,.035,.038],i%2?[.75,.21,.37]:royalJade,8,6);
-      }
-    });
-    const joint=color=>royalMesh((scene,local,round)=>round([0,0,0],[1,1,1],color,10,7));
-    return {king,head,princess,crown,sleeve:joint(royalJade),forearm:joint(royalSilk),hand:joint(royalSkin),cuff:joint(fur)};
+  function actorBasis(site,yaw,pitch=0,scale=1) {
+    const transform=modelFrame([0,0,0],yaw,0,scale,pitch);
+    for (let col=0;col<3;col++) {
+      const [x,y,z]=transform([+(col===0),+(col===1),+(col===2)]);
+      for (let i=0;i<3;i++) walkerBasis[col*3+i]=site.scale*(site.basis[i]*x+site.basis[i+3]*y+site.basis[i+6]*z);
+    }
+    return walkerBasis;
   }
 
   function drawCoronation({world,approach}) {
-    const cast=graphics.royalCast ??= buildRoyalCast();
-    const pipeline=graphics.walker, uniform=applyView(pipeline);
-    const site=world.site, frame=castleFrame(world,p=>sitePoint(site,...p));
-    gl.uniform1f(uniform.stride,0);
-    const draw=(mesh,origin,axes)=>{
-      for (let col=0;col<3;col++) {
-        const [x,y,z]=axes[col];
-        for (let axis=0;axis<3;axis++) {
-          walkerBasis[col*3+axis]=site.scale*(site.basis[axis]*x+site.basis[axis+3]*y+site.basis[axis+6]*z);
-        }
-      }
-      bindPaintedMesh(pipeline,mesh);
-      gl.uniformMatrix3fv(uniform.walkerBasis,false,walkerBasis);
-      gl.uniform3fv(uniform.walkerOrigin,frame(origin));
-      gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
-    };
-    const rotate=(mesh,position,yaw,pitch=0)=>{
-      const transform=modelFrame([0,0,0],yaw,0,1,pitch);
-      draw(mesh,position,[[1,0,0],[0,1,0],[0,0,1]].map(transform));
-    };
-    const limb=(mesh,from,to,radius)=>{
-      const line=to.map((v,i)=>v-from[i]);
-      const length=Math.hypot(...line), up=line.map(v=>v/length);
-      const across=Math.hypot(up[0],up[2]);
-      const right=across>.001?[up[2]/across,0,-up[0]/across]:[1,0,0];
-      const away=faceNormal([0,0,0],right,up);
-      draw(mesh,from.map((v,i)=>(v+to[i])*.5),[right.map(v=>v*radius),
-        up.map(v=>v*(length*.5+radius*.62)),away.map(v=>v*radius)]);
-    };
-    const kingYaw=Math.PI-.13;
-    const kingHead=modelFrame(throneSeat,kingYaw)([0,1.259,.103]);
-    const lift=smooth(crownSceneStart,.856,approach);
-    const place=smooth(.856,crownLands,approach);
-    const release=smooth(crownLands,crownSceneEnd,approach);
-    const bow=-.13-.22*smooth(crownSceneStart-.004,.862,approach);
-    const seated=modelFrame(kingHead,kingYaw,0,1,bow)([0,.274,-.038]);
-    const carried=[-.855,4.184,1.07], raised=[-1.50,4.70,1.29];
-    const crownAt=carried.map((v,i)=>mix(mix(v,raised[i],lift),seated[i],place));
-    rotate(cast.king,throneSeat,kingYaw);
-    rotate(cast.head,kingHead,kingYaw,bow);
-    rotate(cast.crown,crownAt,kingYaw,mix(.075,bow,place));
-    const lean=-.085*lift*(1-release), princessYaw=-2.28;
-    const princess=modelFrame(princessStand,princessYaw,0,1,lean);
-    rotate(cast.princess,princessStand,princessYaw,lean);
-    for (const side of [-1,1]) {
-      const shoulder=princess([side*.207,1.295,.025]);
-      const rest=princess([side*.255,.990,.215]);
-      const grip=[crownAt[0]+.058,crownAt[1]+.034,crownAt[2]+side*.242].map((v,i)=>mix(v,rest[i],release));
-      const elbow=[mix(shoulder[0],grip[0],.45)+.043,mix(shoulder[1],grip[1],.55)-.196,
-        mix(shoulder[2],grip[2],.55)+side*.086];
-      const cuff=elbow.map((v,i)=>mix(v,grip[i],.84));
-      limb(cast.sleeve,shoulder,elbow,.112);
-      limb(cast.forearm,elbow,cuff,.071);
-      limb(cast.cuff,cuff,grip,.063);
-      draw(cast.hand,grip,[[.082,0,0],[0,.065,0],[0,0,.077]]);
-    }
+    const kingdom=graphics.kingdom, cast=kingdom?.cast;
+    if (!cast) return;
+    const {site}=world, frame=castleFrame(world,p=>sitePoint(site,...p));
+    // Release the crown at the existing narrative cue, including when reversing.
+    const phase=approach<=.856 ? .38*clamp((approach-crownSceneStart)/(.856-crownSceneStart)) :
+      approach<=crownLands ? mix(.38,.72,clamp((approach-.856)/(crownLands-.856))) :
+      mix(.72,1,clamp((approach-crownLands)/(crownSceneEnd-crownLands)));
+    const step=phase*(cast.props.length-1), i=Math.floor(step), t=step-i;
+    const [crown,pitch,princess]=cast.props[i];
+    const [nextCrown,nextPitch,nextPrincess]=cast.props[Math.min(i+1,cast.props.length-1)];
+    kingdom.drawPose('king',phase,frame(cast.kingOrigin),actorBasis(site,cast.kingYaw));
+    kingdom.drawPose('princess',phase,frame(princess.map((v,j)=>mix(v,nextPrincess[j],t))),actorBasis(site,cast.princessYaw));
+    const mesh=graphics.crown ??= coronationCrown();
+    const pipeline=graphics.walker, u=applyView(pipeline);
+    bindPaintedMesh(pipeline,mesh);
+    gl.uniform3fv(u.walkerOrigin,frame(crown.map((v,j)=>mix(v,nextCrown[j],t))));
+    gl.uniformMatrix3fv(u.walkerBasis,false,actorBasis(site,cast.kingYaw,mix(pitch,nextPitch,t)));
+    gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
     unbindPaintedMesh(pipeline);
   }
 
-  function walkerMesh(coat,hat,skin) {
-    const scene={vertices:[],indices:[]}, local=p=>p;
-    const round=(at,radii,tint,limb=0)=>ellipsoid(scene,local,at,radii,tint,limb,10,7);
-    const dark=[.22,.23,.32], linen=[.94,.82,.62];
-    round([0,-.057,0],[.30,.011,.235],[.22,.28,.24],-1);
-    for (const side of [-1,1]) {
-      const leg=side<0 ? 1 : 2, arm=side<0 ? 3 : 4;
-      round([side*.113,.346,-.013],[.086,.136,.088],dark,leg);
-      round([side*.113,.178,-.017],[.069,.133,.072],dark,leg+4);
-      round([side*.113,.078,.046],[.091,.072,.142],[.35,.24,.24],leg+4);
-      round([side*.232,.635,-.011],[.083,.182,.082],coat,arm);
-      round([side*.237,.509,-.006],[.074,.056,.077],linen,arm);
-      round([side*.234,.474,-.001],[.066,.073,.067],skin,arm);
-    }
-    round([0,.625,-.024],[.246,.318,.164],coat);
-    round([0,.855,.004],[.177,.066,.151],linen);
-    round([0,.858,.119],[.078,.10,.048],linen);
-    round([0,1.048,.014],[.168,.186,.154],skin);
-    round([0,1.173,.006],[.197,.106,.184],hat);
-    turnedProfile(scene,local,[0,1.169,.014],[[.19,-.011],[.213,.004],[.172,.046]],hat,0,16);
-    turnedProfile(scene,local,[0,1.169,.014],[[.194,.030],[.193,.057]],linen,0,14);
-    round([0,1.024,.165],[.029,.035,.032],skin);
-    for (const side of [-1,1]) {
-      round([side*.056,1.06,.157],[.019,.018,.016],dark);
-      round([side*.144,1.035,.027],[.041,.056,.036],skin);
-    }
-    for (const y of [.652,.728]) round([0,y,.136],[.028,.028,.018],linen);
-    return geometry(scene.vertices,scene.indices);
-  }
-
   function drawVillageWalkers(world, approach) {
-    if (!graphics.people) graphics.people=[
-      walkerMesh([.83,.32,.31],[.69,.48,.31],[.90,.67,.47]),
-      walkerMesh([.22,.52,.59],[.43,.63,.44],[.76,.54,.42]),
-      walkerMesh([.59,.43,.74],[.87,.64,.27],[.96,.73,.57])
-    ];
-    const pipeline=graphics.walker;
-    const u=applyView(pipeline);
-    const m=world.site.basis;
-    const draw=(x,z,size,heading,stride,model)=>{
-      const origin=sitePoint(world.site,x,villageGround(world,x,z)+.106,z);
+    const kingdom=graphics.kingdom;
+    if (!kingdom?.cast) return;
+    const eye=relativeEye(world.site);
+    const draw=(x,z,size,heading,stride,principal=false)=>{
+      if (!principal && Math.hypot(x-eye[0],z-eye[2],eye[1]*.68)>9.4) return;
+      const origin=sitePoint(world.site,x,villageGround(world,x,z)+.035,z);
       const scale=world.site.scale*size;
-      if (!inView(...origin,scale*1.4)) return;
-      const sy=Math.sin(heading), cy=Math.cos(heading);
-      for (let i=0;i<3;i++) {
-        walkerBasis[i]=(m[i]*cy-m[i+6]*sy)*scale;
-        walkerBasis[i+3]=m[i+3]*scale;
-        walkerBasis[i+6]=(m[i]*sy+m[i+6]*cy)*scale;
-      }
-      bindPaintedMesh(pipeline,model);
-      gl.uniformMatrix3fv(u.walkerBasis,false,walkerBasis);
-      gl.uniform3fv(u.walkerOrigin,origin);
-      gl.uniform1f(u.stride,stride);
-      gl.drawElements(gl.TRIANGLES,model.count,gl.UNSIGNED_SHORT,0);
+      if (!kingdomInView(...origin,scale*1.4)) return;
+      const turn=stride/(Math.PI*2);
+      kingdom.drawPose('walker',turn-Math.floor(turn),origin,actorBasis(world.site,heading,0,size*.70));
     };
     if (approach>=streetReturn && approach<.975) {
       const {x,z, size,traveled}=crossingWalker(approach);
-      draw(x,z,size,Math.atan2(-1,-.039),traveled*Math.PI/(.39*size),graphics.people[2]);
+      draw(x,z,size,Math.atan2(-1,-.039),traveled*Math.PI/(.39*size),true);
     }
     for (const [index,[cx,cz,dx,dz,start,size]] of walks.entries()) {
       const angle=ambience*.265+start;
@@ -3200,16 +3076,15 @@
       const sample=(traveled-cycle)*walkSamples, step=Math.floor(sample);
       const path=walkDistances[index];
       const distance=cycle*path[walkSamples]+mix(path[step],path[step+1],sample-step);
-      draw(x,z,size,heading,distance*Math.PI/(.39*size)+index*.75,graphics.people[index%graphics.people.length]);
+      draw(x,z,size,heading,distance*Math.PI/(.39*size)+index*.75);
     }
-    unbindPaintedMesh(pipeline);
   }
 
   function buildObservatory(scene, frame) {
-    const warmPlaster = [.85,.66,.48];
-    const tealWood = [.35,.63,.57];
+    const warmPlaster = [.94,.75,.53];
+    const tealWood = [.39,.63,.48];
     const cream=[.93,.79,.57];
-    const piece = (center,size,tint,kind=23) => box(scene,frame,center,size,tint,kind);
+    const piece = (center,size,tint,kind=scene.kingdomBake?(tint===warmPlaster?26:tint===sandstone?27:28):23) => box(scene,frame,center,size,tint,kind);
     const west = -2.35, east = 3.2, south = 4.1, north = 10.5;
     const center = (south+north)*.5;
     const width = east-west, depth = north-south;
@@ -3271,16 +3146,17 @@
         i%3===0 ? [.73,.42,.59] : [.54,.64,.50],18,6);
     }
     const roofFrame = ([x,y,z])=>frame([x+(west+east)*.5,y,z+center]);
-    gabledRoof(scene,roofFrame,width+.53,depth+.49,2.54,1.78,[.74,.37,.34]);
-    for (const edge of [-1,1]) {
+    if (!scene.kingdomBake) gabledRoof(scene,roofFrame,width+.53,depth+.49,2.54,1.78,[.74,.37,.34]);
+    if (!scene.kingdomBake) for (const edge of [-1,1]) {
       rafter(scene,roofFrame,[edge*(width+.49)*.5,2.55,-depth*.5-.32],[0,4.32,-depth*.5-.32],.15,cream);
     }
+    if (scene.kingdomBake) piece([.425,2.535,center],[width-.04,.082,depth-.10],[.48,.35,.35],28);
     for (const z of [4.3,5.86,8.78,10.28]) piece([.43,2.49,z],[width,.15,.15],valleyWood);
 
     // Furnishings give the eye an intermediate room view before looking down.
-    for (const y of [-1.09,-.44,.21,.86]) piece([2.40,y,9.42],[1.30,.072,1.37],valleyWood);
-    for (const z of [8.76,10.09]) piece([2.83,-.12,z],[.077,2.19,.086],tealWood);
-    for (let i=0;i<14;i++) {
+    if (!scene.kingdomBake) for (const y of [-1.09,-.44,.21,.86]) piece([2.40,y,9.42],[1.30,.072,1.37],valleyWood);
+    if (!scene.kingdomBake) for (const z of [8.76,10.09]) piece([2.83,-.12,z],[.077,2.19,.086],tealWood);
+    if (!scene.kingdomBake) for (let i=0;i<14;i++) {
       const row = Math.floor(i/5), slot = i%5;
       const y=-.88+row*.64, z=8.90+slot*.21, height=.28+(i%3)*.055;
       piece([2.54,y,z],[.36,height,.15],
@@ -3342,7 +3218,7 @@
     const [minZ,maxZ] = [Math.min(...edges(2))-.22,Math.max(...edges(2))+.24];
     const deskX=(minX+maxX)*.5, deskZ=(minZ+maxZ)*.5;
     box(scene,frame,[deskX,-.322,deskZ],[maxX-minX,.092,maxZ-minZ],[.57,.34,.24],18);
-    box(scene,frame,[deskX,-.285,deskZ],[maxX-minX-.034,.026,maxZ-minZ-.034],[.67,.42,.29],18);
+    box(scene,frame,[deskX,-.285,deskZ],[maxX-minX-.034,.026,maxZ-minZ-.034],[.61,.36,.25],18);
     box(scene,frame,[deskX,-.432,deskZ],[maxX-minX-.11,.15,maxZ-minZ-.10],[.41,.235,.21],18);
     for (const x of [minX+.12,maxX-.14]) {
       for (const z of [minZ+.13,maxZ-.13]) {
@@ -3378,6 +3254,29 @@
     });
     const marker = point(seam+.045,bottom+.032,paper-.039);
     box(scene,frame,marker,[.12,.017,.047],[.58,.29,.43],19);
+    if (scene.warmStudy) {
+      const patch=(y,corners,center,opacity)=>{
+        const base=scene.vertices.length/10;
+        const gold=[1,.853,.498], m=world.site.basis;
+        for (const [scale,weight] of [[.06,opacity],[.69,opacity*.62],[1,0]]) {
+          for (const [x,z] of corners) {
+            const location=frame([mix(center[0],x,scale),y,mix(center[1],z,scale)]);
+            scene.vertices.push(...location,m[3],m[4],m[5],...gold,-1-weight);
+          }
+        }
+        for (let k=0;k<8;k++) {
+          const next=Math.floor(k/4)*4+(k+1)%4;
+          scene.indices.push(base+k,base+next,base+k+4,base+next,base+next+4,base+k+4);
+        }
+      };
+      const w=maxX-minX,d=maxZ-minZ;
+      const at=(x,z)=>[minX+x*w,minZ+z*d];
+      patch(-.270,[at(.04,.72),at(.18,.94),at(.91,.57),at(.69,.30)],at(.46,.61),.52);
+      const [a,b,c,dst]=quad(left+.025,top+.013,seam-.020,bottom-.005,paper);
+      const tone=(x,z)=>[mix(mix(a[0],dst[0],x),mix(b[0],c[0],x),z),
+        mix(mix(a[2],dst[2],x),mix(b[2],c[2],x),z)];
+      patch(paper+.0028,[tone(.03,.07),tone(.62,.10),tone(.91,.39),tone(.07,.44)],tone(.47,.23),.32);
+    }
     const cup = point(left+.04,top-.062,-.27);
     turnedProfile(scene,frame,cup,[[.10,0],[.115,.042],[.144,.18],[.148,.196],[.13,.196],[.124,.169]],
       [.47,.56,.59],18,20);
@@ -3710,7 +3609,7 @@
     return {air,daylight,ground,structure};
   }
 
-  function drawArrival(arrival, photo, speed, cleanDepth = false) {
+  function drawArrival(arrival, photo, speed, cleanDepth = false, backdrop=null) {
     const {world, approach, surface} = arrival;
     const structure = surface ? arrival.structure : smooth(.035,.20,approach);
     gl.depthMask(true);
@@ -3721,13 +3620,21 @@
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
 
     if (photo) drawVista(arrival,photo,smooth(.065,.27,approach));
-    if (structure > .004) drawArrivalStructure(arrival,structure);
-    if (world.carrier==='notebook' && approach>=.555 && approach<roomClearance) {
+    const kingdom=world.carrier==='notebook' && graphics.kingdom;
+    const styled=kingdom?.ready && kingdom.draw(world,approach,arrival.daylight,structure,
+      relativeEye(world.site),ambience,flightTier>=4,backdrop);
+    if (backdrop && !styled) backdrop();
+    if (structure > .004) {
+      if (styled) {
+        if (approach>.915) drawStudyBook(world);
+      } else drawArrivalStructure(arrival,structure);
+    }
+    if (world.carrier==='notebook' && approach>=.669 && approach<roomClearance) {
       if (approach>=.821 && approach<.914) drawCoronation(arrival);
       else drawVillageWalkers(world, approach);
     }
 
-    const clouds = world.carrier==='notebook' ?
+    const clouds = world.carrier==='notebook' && !styled ?
       smooth(.07,.72,arrival.daylight)*(1-smooth(.662,.700,approach)) : 0;
     if (clouds>.001) {
       gl.disable(gl.DEPTH_TEST);
@@ -3753,6 +3660,19 @@
         gl.drawArrays(gl.TRIANGLES,0,6);
       }
     }
+  }
+
+  function drawStudyBook(world) {
+    const aspect=viewWidth/viewHeight;
+    if (graphics.study?.aspect!==aspect) {
+      const frame=point=>sitePoint(world.site,...point);
+      const scene={vertices:[],indices:[],warmStudy:true};
+      buildNotebook(scene,world,frame,aspect);
+      const mesh=graphics.study ??= geometry([],[]);
+      fillMesh(mesh,scene);
+      mesh.aspect=aspect;
+    }
+    drawSceneryMesh(graphics.study,1,null,0,graphics.village);
   }
 
   function drawArrivalStructure({world,approach}, strength) {
@@ -3784,6 +3704,23 @@
     return world.carrier==='notebook' ? studyReveal : world.landing ? notebookReveal : .83;
   }
 
+  function dockedBook() {
+    if (!active || !currentCard?.matches('[data-space-carrier="notebook"][data-space-docked]')) return null;
+    const world=worlds[currentIndex];
+    const aspect=viewWidth/viewHeight, compact=aspect<.95;
+    const project=carrierProjector(world,aspect);
+    const top=compact?.205:.209, bottom=compact?.893:.878;
+    const edge=u=>[top,bottom].map(v=>{
+      const point=sitePoint(world.site,...project(u,v)).map((axis,i)=>axis-eye[i]);
+      const dot=offset=>point.reduce((total,axis,i)=>total+axis*basis[i+offset],0);
+      const depth=dot(6);
+      return [.5+.5*(dot(0)/depth+lens[0])/(lens[2]*aspect),.5-.5*(dot(3)/depth+lens[1])/lens[2]];
+    });
+    return {id:currentCard.dataset.courseId,sheet:{
+      left:edge(compact?.040:.070),hinge:edge(compact?.947:.494),right:edge(compact?1.62:.914)
+    }};
+  }
+
   function alignCarrier(arrival, scroll) {
     if (!arrival || arrival.approach < carrierReveal(arrival.world)) return;
     const {card,anchor,left} = entries[arrival.stop];
@@ -3803,9 +3740,203 @@
     card.style.setProperty('--space-ink-y',(snap(y)+scroll-anchor).toFixed(3)+'px');
   }
 
+  function createFlightSound(AudioContext) {
+    const context=new AudioContext();
+    const output=context.createGain();
+    output.gain.value=0;
+    output.connect(context.destination);
+    const noise=context.createBuffer(1,context.sampleRate*3,context.sampleRate);
+    const samples=noise.getChannelData(0);
+    for (let i=0;i<samples.length;i++) samples[i]=(Math.random()*2-1)*Math.min(1,i/320,(samples.length-i)/320);
+    function layer(type,frequency) {
+      const source=context.createBufferSource(), filter=context.createBiquadFilter();
+      const pan=context.createStereoPanner(), gain=context.createGain();
+      source.buffer=noise; source.loop=true;
+      filter.type=type; filter.frequency.value=frequency;
+      gain.gain.value=0;
+      source.connect(filter).connect(gain).connect(pan).connect(output);
+      source.start();
+      return {filter, pan, gain:gain.gain};
+    }
+    const wind=layer('lowpass',460), river=layer('bandpass',1130), airscrew=layer('bandpass',93);
+    const room=layer('lowpass',280);
+    const reflections=context.createDelay(.5), echo=context.createGain();
+    reflections.delayTime.value=.23; echo.gain.value=.19;
+    reflections.connect(echo).connect(output);
+    const approachSound={approach:0,birdTime:0,tick:-Infinity};
+    let outputTimer=0;
+    let wanted=false;
+    function tone(frequency,end,duration,volume,pan,inside=false) {
+      const start=context.currentTime, voice=context.createOscillator();
+      const level=context.createGain(), position=context.createStereoPanner();
+      position.pan.value=pan;
+      voice.frequency.setValueAtTime(frequency,start);
+      voice.frequency.exponentialRampToValueAtTime(end,start+duration*.59);
+      level.gain.setValueAtTime(.00001,start);
+      level.gain.exponentialRampToValueAtTime(volume,start+duration*.19);
+      level.gain.exponentialRampToValueAtTime(.00001,start+duration);
+      voice.connect(level).connect(position).connect(output);
+      if (inside) position.connect(reflections);
+      voice.start(); voice.stop(start+duration);
+    }
+    const set=(parameter,value,seconds=.17)=>parameter.setTargetAtTime(value,context.currentTime,seconds);
+    return {
+      setEnabled(enabled) {
+        if (wanted===enabled) return;
+        wanted=enabled;
+        clearTimeout(outputTimer);
+        if (enabled) context.resume().catch(()=>{});
+        set(output.gain,enabled?2.92:0,.044);
+        if (!enabled) outputTimer=setTimeout(()=>context.suspend().catch(()=>{}),210);
+      },
+      update(arrival,speed) {
+        if (!wanted || context.state!=='running') return;
+        const now=context.currentTime;
+        if (arrival && now-approachSound.tick<.035) return;
+        approachSound.tick=now;
+        const p=arrival?.world.carrier==='notebook' ? arrival.approach : 0;
+        const outside=smooth(.475,.581,p)*(1-smooth(.965,.992,p));
+        const hall=smooth(.833,.847,p)*(1-smooth(.891,.910,p));
+        const pressure=clamp(Math.abs(speed)*.72);
+        const nearAir=outside*(1-.86*hall);
+        set(wind.gain,nearAir*(.032+.107*pressure+.021*smooth(.57,.63,p)*(1-smooth(.63,.71,p))));
+        set(wind.filter.frequency,255+pressure*870+130*smooth(.65,.73,p));
+        set(airscrew.gain,nearAir*(.011+.079*pressure));
+        set(airscrew.filter.frequency,58+pressure*126);
+        const resting=smooth(.967,.992,p);
+        set(room.gain,hall*.045+resting*.015);
+        let water=0, waterPan=0;
+        if (nearAir>.01 && p>.64) {
+          const [x,y,z]=relativeEye(arrival.world.site);
+          const delta=riverAt(z,arrival.world.hue)-x;
+          water=Math.exp(-Math.hypot(delta,(y+1.58)*1.65)/6.6);
+          const source=sitePoint(arrival.world.site,x+delta,y,z);
+          waterPan=clamp((source[0]-eye[0])*basis[0]+(source[1]-eye[1])*basis[1]+
+            (source[2]-eye[2])*basis[2],-1,1);
+        }
+        set(river.gain,nearAir*water*.104);
+        set(river.pan.pan,waterPan);
+        if (p>.676 && p<.815 && now>approachSound.birdTime && Math.abs(p-approachSound.approach)>.00004) {
+          tone(1960,2720,.29,.013,-.57);
+          approachSound.birdTime=now+1.75;
+        }
+        if (approachSound.approach > .806 && approachSound.approach < .845 && p>=.845 && p<.866) {
+          tone(392,386,1.42,.029,.17,true);
+          tone(592,581,.96,.014,.22,true);
+        }
+        approachSound.approach=p;
+      }
+    };
+  }
+
+  let flightSound;
+  const soundPreference='ai_learning_space_muted';
+  let kingdomMuted=false;
+  try { kingdomMuted=localStorage.getItem(soundPreference)==='true'; } catch { /* Current session still works. */ }
+  function updateKingdomMute() {
+    if (!kingdomSound) return;
+    const enabled=Boolean(flightSound)&&!kingdomMuted;
+    const label=enabled?'静音':'开启童话航线声音';
+    kingdomSound.setAttribute('aria-pressed',String(enabled));
+    kingdomSound.setAttribute('aria-label',label);
+    kingdomSound.title=label;
+    flightSound?.setEnabled(enabled && active && !document.hidden && !worldSequence?.active);
+  }
+  addEventListener('spaceaudiochange',event=>{
+    kingdomMuted=event.detail;
+    updateKingdomMute();
+  });
+  kingdomSound?.addEventListener('click',()=>{
+    const Context=window.AudioContext || window.webkitAudioContext;
+    if (!Context) return;
+    kingdomMuted=Boolean(flightSound)&&!kingdomMuted;
+    flightSound ??= createFlightSound(Context);
+    try { localStorage.setItem(soundPreference,String(kingdomMuted)); } catch { /* Current session still works. */ }
+    dispatchEvent(new CustomEvent('spaceaudiochange',{detail:kingdomMuted}));
+    renderDirty=true;
+    schedule();
+  });
+
+  function releaseKingdomMeshes() {
+    if (!graphics) return;
+    const meshes=[graphics.crown,graphics.study];
+    const removed=new Set();
+    for (const mesh of meshes) {
+      if (!mesh) continue;
+      for (const buffer of [mesh.vertexBuffer,mesh.indexBuffer]) {
+        if (removed.has(buffer)) continue;
+        removed.add(buffer);
+        gl.deleteBuffer(buffer);
+      }
+    }
+    if (removed.size) graphics.buffers=graphics.buffers.filter(buffer=>!removed.has(buffer));
+    graphics.crown=graphics.study=null;
+  }
+
+  let kingdomModule;
+  function warmKingdom() {
+    const onReady=()=>{releaseKingdomMeshes();renderDirty=true;schedule();};
+    if (graphics.kingdom) {
+      graphics.kingdom.resume();
+      graphics.kingdom.warm(onReady);
+      return;
+    }
+    if (graphics.kingdomLoading) return;
+    const target=graphics;
+    target.kingdomLoading=true;
+    const file='space-worlds/kingdom.js';
+    const local=new URL(file+'?v=full-cast-3',document.baseURI).href;
+    kingdomModule ??= import(globalThis.spaceEmbeddedAssets?.[file] ?? local).catch(error=>{
+      kingdomModule=null;
+      throw error;
+    });
+    kingdomModule.then(({spaceKingdom})=>{
+      if (target!==graphics || !gl) return;
+      graphics.kingdom=spaceKingdom.create(gl,{
+        pipeline,applyView,projection,entryVertex,bindQuad,sitePoint,inView:kingdomInView,frustum:kingdomFrustum
+      });
+      if (active && !worldSequence?.active && !motion.matches && onNotebookLeg(cameraProgress)) {
+        graphics.kingdom.warm(onReady);
+      }
+    }).catch(error=>{
+      target.kingdomLoading=false;
+      console.warn('童话王国素材加载失败：',error.message);
+    });
+  }
+
+  function drawKingdomSky() {
+    if (!graphics.daylightGrid) {
+      // The gradient varies slowly in screen space, including near the horizon.
+      const vertices=[], columns=24, rows=18;
+      for (let y=0;y<rows;y++) for (let x=0;x<columns;x++) {
+        const a=x*2/columns-1,b=(x+1)*2/columns-1,c=y*2/rows-1,d=(y+1)*2/rows-1;
+        vertices.push(a,c,b,c,b,d,a,c,b,d,a,d);
+      }
+      graphics.daylightGrid={
+        render:pipeline(kingdomSkyVertex,kingdomSkyFragment,['viewBasis','lens','aspect','skyDepth']),
+        vertex:upload(gl.ARRAY_BUFFER,new Float32Array(vertices)),count:vertices.length/2
+      };
+    }
+    const {render,vertex,count}=graphics.daylightGrid, u=applyView(render);
+    gl.uniform1f(u.skyDepth,.99995);
+    gl.bindBuffer(gl.ARRAY_BUFFER,vertex);
+    gl.enableVertexAttribArray(render.position);
+    gl.vertexAttribPointer(render.position,2,gl.FLOAT,false,0,0);
+    gl.drawArrays(gl.TRIANGLES,0,count);
+  }
+
   function paintSky(value, speed, scroll) {
+    if (value>=.79 && value<=2.08 && !motion.matches && worlds.some(world=>world.carrier==='notebook')) warmKingdom();
+    else if (value<.37 || value>2.45) {
+      if (graphics.kingdom?.ready) releaseKingdomMeshes();
+      graphics.kingdom?.release();
+    }
     const [x, y, z] = eye;
     const {index, phase, cruise, style, arrival} = placeCamera(value, speed);
+    const audible=!motion.matches && value>=.95 && value<=2.04;
+    if (kingdomSound && kingdomSound.hidden===audible) kingdomSound.hidden=!audible;
+    flightSound?.setEnabled(audible && !kingdomMuted);
+    flightSound?.update(arrival,speed);
     if (!motion.matches) updateFlightStatus(value,arrival);
     alignCarrier(arrival,scroll);
     if (projectCopy) photoFor(worlds[index+1].roomType);
@@ -3862,10 +3993,11 @@
       gl.uniform3fv(uniforms.veilCenter, routeOffset(index, .62, 4, 2));
       gl.uniform3fv(uniforms.veilTint, style.tint);
     }
-    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    const backdrop=daylight>=.999 && study && !photo && graphics.kingdom?.ready ? drawKingdomSky : null;
+    if (!backdrop) gl.drawArrays(gl.TRIANGLES,0,6);
     if (!root.hasAttribute('data-space-ready')) root.dataset.spaceReady = 'true';
     if (localSky) {
-      drawArrival(arrival,photo,speed,true);
+      drawArrival(arrival,photo,speed,true,backdrop);
       return;
     }
 
@@ -3948,6 +4080,32 @@
       Math.abs(up + lens[1] * forward) < lens[2] * Math.max(forward, 0) + radius * (1 + lens[2] + Math.abs(lens[1]));
   }
 
+  function kingdomFrustum(site,eye) {
+    const horizontal=lens[2]*viewWidth/viewHeight, vertical=lens[2];
+    const local=(x,y,z)=>[0,3,6].map(i=>x*site.basis[i]+y*site.basis[i+1]+z*site.basis[i+2]);
+    const normals=[[-.18/site.scale,0,0,1],
+      [0,1,0,horizontal+lens[0]],[0,-1,0,horizontal-lens[0]],
+      [0,0,1,vertical+lens[1]],[0,0,-1,vertical-lens[1]]];
+    const planes=normals.map(([offset,x,y,z])=>{
+      const normal=local(x*basis[0]+y*basis[3]+z*basis[6],
+        x*basis[1]+y*basis[4]+z*basis[7],x*basis[2]+y*basis[5]+z*basis[8]);
+      return [offset-normal[0]*eye[0]-normal[1]*eye[1]-normal[2]*eye[2],normal,normal.map(Math.abs)];
+    });
+    return (center,extent)=>planes.every(([offset,n,a])=>offset+
+      center[0]*n[0]+center[1]*n[1]+center[2]*n[2]+extent[0]*a[0]+extent[1]*a[1]+extent[2]*a[2]>0);
+  }
+
+  function kingdomInView(x,y,z,radius) {
+    const dx=x-eye[0],dy=y-eye[1],dz=z-eye[2];
+    const d=dx*basis[6]+dy*basis[7]+dz*basis[8];
+    if (d+radius<.18) return false;
+    const h=lens[2]*viewWidth/viewHeight, v=lens[2];
+    const px=dx*basis[0]+dy*basis[1]+dz*basis[2]+lens[0]*d;
+    const py=dx*basis[3]+dy*basis[4]+dz*basis[5]+lens[1]*d;
+    return Math.abs(px)<h*d+radius*Math.hypot(1,h+Math.abs(lens[0])) &&
+      Math.abs(py)<v*d+radius*Math.hypot(1,v+Math.abs(lens[1]));
+  }
+
   const formatPosition = number => String(number).padStart(2, '0');
   function measureLayout() {
     const width = innerWidth;
@@ -3983,6 +4141,7 @@
         surface.append(...card.children);
         card.append(surface);
       }
+      worldSequence?.mountEntry(card);
     });
     entries = cards.map(card => {
       const rect = card.getBoundingClientRect();
@@ -4027,8 +4186,9 @@
     const forward = flightDirection > 0;
     const from = lower + (forward ? 0 : 1), to = lower + (forward ? 1 : 0);
     const fraction = forward ? value - lower : lower + 1 - value;
+    const cellEntry = entries[to]?.id==='old-5' ? '接近未知囚室入口' : null;
     let stage = fraction < .23 ? '离开' + worlds[from].name :
-      fraction < .69 ? flightPaths[worlds[lower + 1].path].cruise : arrivalLabels[worlds[to].place];
+      fraction < .69 ? flightPaths[worlds[lower + 1].path].cruise : cellEntry ?? arrivalLabels[worlds[to].place];
     if (arrival?.surface && arrival.approach > .16) {
       const {carrier,survey,landmark,portal,room,focus} = arrival.world.landing;
       const story = carrier==='notebook';
@@ -4054,7 +4214,7 @@
         else stage = inbound ? '接近星球' : '回到轨道';
       }
     } else if (arrival && arrival.stop===to && arrival.approach>.57) {
-      stage=boardingLabels[arrival.world.place];
+      stage=cellEntry ?? boardingLabels[arrival.world.place];
     }
     const name = i => i < entries.length ? formatPosition(i + 1) : '备份';
     const leg = name(from) + ' → ' + name(to);
@@ -4105,6 +4265,7 @@
       if (!nearby.includes(old)) clearCard(old);
     }
     styledCards = nearby;
+    worldSequence?.updateBook(card?.dataset.spaceCarrier==='notebook'?card.dataset.courseId:null,entries[index+1]?.id);
   }
 
   function setDisabled(button, disabled) {
@@ -4142,9 +4303,10 @@
     window.scrollBy({top: event.deltaY * unit, behavior: 'instant'});
   }
 
-  function goToCourse(index, immediate = false) {
+  function goToCourse(index, immediate = false, insideRoute = false) {
     const entry = entries[index];
     if (!entry) return;
+    if (!insideRoute && worldSequence?.open(entry.id,immediate)) return;
     requestedIndex = index;
     if (immediate || motion.matches || contextLost) {
       clearNavigation();
@@ -4203,7 +4365,7 @@
 
   function draw(now) {
     frame = 0;
-    if (!active || document.hidden) return;
+    if (!active || document.hidden || worldSequence?.active) return;
     const changed = layoutDirty;
     let routeChanged = false;
     if (changed) {
@@ -4290,7 +4452,13 @@
       const arrival = arrivalAt(cameraProgress);
       const closeSurface = arrival?.surface && arrival.approach >= .526;
       const mobile = viewWidth < 600;
-      const minimum = closeSurface ? (mobile ? .82 : .57) : (mobile ? .61 : .47);
+      const kingdom=arrival?.world.carrier==='notebook' && graphics.kingdom?.ready;
+      const softwareBudget=kingdom && !graphics.multisampled && flightTier>=5 && frameCost>39;
+      const detailShot=kingdom && (arrival.approach>.835 && arrival.approach<.891 || arrival.approach>.971);
+      // Reserve native resolution for the docked notebook. An inexpensive floor
+      // limits pixel work only while a slower renderer and a changing view need it.
+      const minimum=closeSurface ? (softwareBudget && !detailShot ? (mobile?.66:.45) : (mobile?.82:.57)) :
+        (mobile?.61:.47);
       useQuality(Math.max(Math.min(1,minimum/nativeScale()),flightScales[flightTier]));
       clearTimeout(detailTimer);
       detailTimer = setTimeout(() => {
@@ -4330,7 +4498,7 @@
   }
 
   function schedule() {
-    if (active && !frame && !document.hidden) frame = requestAnimationFrame(draw);
+    if (active && !frame && !document.hidden && !worldSequence?.active) frame = requestAnimationFrame(draw);
   }
 
   function invalidateLayout() {
@@ -4340,6 +4508,8 @@
   }
 
   function pause() {
+    flightSound?.update(null,0);
+    flightSound?.setEnabled(false);
     cancelAnimationFrame(frame);
     cancelAnimationFrame(graphicsFrame);
     clearTimeout(detailTimer);
@@ -4355,7 +4525,16 @@
     drawingFlight = false;
   }
 
+  function parkCanvas() {
+    graphics?.kingdom?.release();
+    releaseKingdomMeshes();
+    if (gl && (canvas.width>1 || canvas.height>1)) canvas.width=canvas.height=1;
+  }
+
   function releaseCourseState() {
+    graphics?.kingdom?.release();
+    releaseKingdomMeshes();
+    if (kingdomSound) kingdomSound.hidden=true;
     currentCard?.removeAttribute('aria-current');
     styledCards.forEach(clearCard);
     styledCards = [];
@@ -4373,6 +4552,7 @@
       if (surface) surface.replaceWith(...surface.children);
       card.removeAttribute('data-space-place');
       card.querySelector('.space-site-name')?.remove();
+      card.querySelector('.space-world-launch')?.remove();
     });
     pointerX = pointerY = lookX = lookY = 0;
   }
@@ -4451,6 +4631,7 @@
       try { localStorage.setItem(preference, theme); } catch { /* The current session still switches. */ }
     }
     if (active) {
+      graphics?.kingdom?.resume();
       useQuality(1);
       renderDirty = true;
       progress = -1;
@@ -4461,13 +4642,33 @@
     }
   }
 
+  if (typeof spaceWorlds!=='undefined') worldSequence=spaceWorlds.create({
+    mount:story, courses:courseRoot, active:()=>active, reduce:()=>motion.matches,
+    book:dockedBook,
+    card:id=>courseRoot.querySelector('[data-course-id="'+id+'"]'),
+    course:id=>courses.find(course=>course.id===id),
+    freeze:pause,
+    park:parkCanvas,
+    unpark:()=>{graphics?.kingdom?.resume();resizeCanvas();},
+    previous:()=>moveToCourse(-1),
+    hasCourse:id=>entries.some(entry=>entry.id===id),
+    adjacent:(id,step)=>entries[entries.findIndex(entry=>entry.id===id)+step]?.id,
+    leave:id=>{
+      if (layoutDirty) {layoutDirty=false;measureLayout();}
+      const index=entries.findIndex(entry=>entry.id===id);
+      goToCourse(index,true,true);
+      renderDirty=true;
+      schedule();
+    }
+  });
+
   choices.forEach(button => button.addEventListener('click', () => select(button.dataset.themeChoice)));
   previousCourse.addEventListener('click', () => moveToCourse(-1));
   nextCourse.addEventListener('click', () => moveToCourse(1));
   courseSlider.addEventListener('input', () => goToCourse(Number(courseSlider.value), true));
   resumeLink.addEventListener('click', resumeStudy);
   courseRoot.addEventListener('focusin', event => {
-    if (!active || !projectCopy || !event.target.matches(':focus-visible')) return;
+    if (!active || !projectCopy || worldSequence?.active || !event.target.matches(':focus-visible')) return;
     const card = event.target.closest('[data-course-id]');
     if (card && !card.hasAttribute('data-space-docked')) goToCourse(entries.findIndex(entry => entry.card === card), true);
   });

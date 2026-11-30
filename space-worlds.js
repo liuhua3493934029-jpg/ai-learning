@@ -1,0 +1,621 @@
+/* Fullscreen course worlds own their clock, inputs and reading surface. */
+const spaceWorlds = (() => {
+  const routes = {
+    'old-5': {from:'old-3', name:'未知囚室', scene:'cell', renderer:'space-worlds/cell.js?v=cell-perf-1'}
+  };
+  const flipEnd=1.40, pushStart=flipEnd+1.02, portalEnd=pushStart+1.56;
+  const scriptCache = new Map();
+  const asset = path => globalThis.spaceEmbeddedAssets?.[path.split('?')[0]] ?? path;
+  const clamp = (value, lo=0, hi=1) => Math.min(hi,Math.max(lo,value));
+  const smooth = (a,b,value) => {
+    const t=clamp((value-a)/(b-a));
+    return t*t*(3-2*t);
+  };
+  const point = (from,to,t) => from.map((v,i)=>v+(to[i]-v)*t);
+
+  function loadScript(path) {
+    if (!scriptCache.has(path)) {
+      scriptCache.set(path,new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        script.src=asset(path);
+        script.onload=resolve;
+        script.onerror=()=>reject(new Error('Cannot load '+path));
+        document.head.append(script);
+      }).catch(error=>{
+        scriptCache.delete(path);
+        throw error;
+      }));
+    }
+    return scriptCache.get(path);
+  }
+
+  function bookPortal(canvas, sheet) {
+    const context=canvas.getContext('2d');
+    let width, height, ratio, lastPose;
+    function paint(time) {
+      const resized=innerWidth!==width || innerHeight!==height || !ratio;
+      const pose=time>=flipEnd && time<=pushStart ? flipEnd : time;
+      if (!resized && pose===lastPose) return null;
+      if (resized) {
+        width=innerWidth;
+        height=innerHeight;
+        ratio=Math.min(devicePixelRatio||1,1.5);
+        canvas.width=Math.ceil(width*ratio);
+        canvas.height=Math.ceil(height*ratio);
+        context.setTransform(ratio,0,0,ratio,0,0);
+      }
+      lastPose=pose;
+      context.clearRect(0,0,width,height);
+      const angle=Math.PI*smooth(.08,flipEnd,time);
+      const zoom=1+10*smooth(pushStart,portalEnd,time);
+      const center=point(point(sheet.left[0],sheet.hinge[0],.5),point(sheet.left[1],sheet.hinge[1],.5),.5);
+      const pivot=point(center,[.5,.5],1-1/zoom);
+      const map=([x,y])=>[(pivot[0]+(x-center[0])*zoom)*width,(pivot[1]+(y-center[1])*zoom)*height];
+      const dark=angle>Math.PI*.499;
+      const edge=dark ? sheet.left : sheet.right;
+      const turn=Math.abs(Math.cos(angle)), rise=Math.sin(angle);
+      const vertex=(row,u)=>{
+        const origin=sheet.hinge[row];
+        const reach=Math.abs(edge[row][0]-origin[0]);
+        const curl=rise*Math.sin(u*Math.PI)*reach*.17;
+        const x=origin[0]+(edge[row][0]-origin[0])*turn*u-curl;
+        const y=origin[1]+(edge[row][1]-origin[1])*turn*u+(row ? 1 : -1)*rise*u*.091;
+        return map([x,y]);
+      };
+      const fill=vertices=>{
+        context.beginPath();
+        vertices.forEach(([x,y],i)=>i ? context.lineTo(x,y) : context.moveTo(x,y));
+        context.closePath();
+        context.fill();
+        context.stroke();
+      };
+      context.globalAlpha=smooth(.06,.22,time);
+      if (!dark) {
+        const shadow=map(sheet.hinge[1]);
+        const top=map(sheet.hinge[0]);
+        const shade=context.createLinearGradient(top[0]-width*.37,0,top[0]+2,0);
+        shade.addColorStop(0,'transparent');
+        shade.addColorStop(1,'rgba(40,23,23,'+(.28*rise)+')');
+        context.fillStyle=shade;
+        context.fillRect(top[0]-width*.37,top[1],width*.37,shadow[1]-top[1]);
+      }
+      for (let i=0;i<24;i++) {
+        const a=i/24,b=(i+1)/24;
+        const sheen=1-rise*(.19+.26*Math.sin(a*Math.PI));
+        const palette=dark ? [13,16,18] : [238,218,187];
+        context.fillStyle=context.strokeStyle='rgb('+palette.map(v=>Math.round(v*sheen)).join(',')+')';
+        context.lineWidth=.8;
+        fill([vertex(0,a),vertex(0,b),vertex(1,b),vertex(1,a)]);
+      }
+      if (!dark) return null;
+      const frame=[vertex(0,1),vertex(0,0),vertex(1,0),vertex(1,1)];
+      context.globalAlpha=1;
+      context.strokeStyle='rgba(227,196,151,.56)';
+      context.lineWidth=1.7*zoom;
+      context.beginPath();
+      frame.forEach(([x,y],i)=>i ? context.lineTo(x,y) : context.moveTo(x,y));
+      context.closePath();
+      context.stroke();
+      return {
+        clip:'polygon('+frame.map(([x,y])=>x.toFixed(2)+'px '+y.toFixed(2)+'px').join(',')+')',
+        zoom, center:[center[0]*width,center[1]*height], translation:[(pivot[0]-center[0])*width,(pivot[1]-center[1])*height]
+      };
+    }
+    return paint;
+  }
+
+  function create(config) {
+    const root=document.documentElement;
+    const dialog=document.createElement('dialog');
+    dialog.className='space-world';
+    dialog.setAttribute('aria-label','课程世界');
+    dialog.innerHTML=`
+      <canvas class="space-world-page" aria-hidden="true"></canvas>
+      <canvas class="space-world-picture" aria-hidden="true"></canvas>
+      <div class="space-world-vignette" aria-hidden="true"></div>
+      <header class="space-world-hud">
+        <button type="button" class="space-world-skip" aria-label="跳过剧情">ESC</button>
+        <span class="space-world-record" aria-label="录像中"></span>
+        <button type="button" class="space-world-sound" aria-pressed="false">开启声音</button>
+        <button type="button" class="space-world-replay" hidden>重看剧情</button>
+      </header>
+      <section class="space-world-phone" aria-label="手机课程" hidden>
+        <div class="space-world-lesson">
+          <h2 class="space-world-title" tabindex="-1"></h2>
+          <p class="space-world-source"></p>
+          <p class="space-world-summary"></p>
+          <p class="space-world-note"></p>
+        </div>
+        <div class="space-world-actions"></div>
+      </section>
+      <nav class="space-world-links" aria-label="切换课程" hidden>
+        <button type="button" data-turn="-1">上一页</button>
+        <button type="button" data-turn="1">下一课</button>
+      </nav>`;
+    document.body.append(dialog);
+    const page=dialog.querySelector('.space-world-page'), picture=dialog.querySelector('.space-world-picture');
+    const skip=dialog.querySelector('.space-world-skip'), soundButton=dialog.querySelector('.space-world-sound');
+    const replay=dialog.querySelector('.space-world-replay');
+    const phone=dialog.querySelector('.space-world-phone'), title=dialog.querySelector('.space-world-title');
+    const lesson=dialog.querySelector('.space-world-lesson');
+    const actions=dialog.querySelector('.space-world-actions'), links=dialog.querySelector('.space-world-links');
+    const nextPage=document.createElement('button');
+    nextPage.type='button';
+    nextPage.className='space-book-next';
+    nextPage.textContent='下一页';
+    nextPage.setAttribute('aria-label','翻到下一页');
+    nextPage.hidden=true;
+    config.mount.append(nextPage);
+
+    const libraries=new Map();
+    let state=null, frame=0, readerFrame=0, preparedBook=null, prewarmed=null, gesture=null, cancelClick=false;
+    let wheel=0, wheelAt=-Infinity, wheelHandled=false, audio;
+    let muted=false, authorized=false;
+    try { muted=localStorage.getItem('ai_learning_space_muted')==='true'; } catch { /* Session preference still works. */ }
+
+    function prepare(route) {
+      if (!libraries.has(route.scene)) {
+        libraries.set(route.scene,Promise.all([
+          loadScript('space-worlds/vendor/three-gltf.min.js'),
+          loadScript(route.renderer),
+          fetch(asset('space-world-assets/catalog.json?v=cell-perf-1')).then(response=>{
+            if (!response.ok) throw new Error('Cannot read world assets');
+            return response.json();
+          })
+        ]).then(([, , catalogue])=>spaceWorldScenes[route.scene].load(catalogue.worlds[route.scene],asset))
+          .catch(error=>{libraries.delete(route.scene);throw error;}));
+      }
+      return libraries.get(route.scene);
+    }
+
+    function refreshSound() {
+      const playing=authorized&&!muted;
+      soundButton.textContent=playing?'静音':'开启声音';
+      soundButton.setAttribute('aria-pressed',String(playing));
+    }
+
+    function syncSound() {
+      if (!state?.scene) return;
+      const phase=state.mode==='turning'?'page':state.mode==='playing'?'world':null;
+      const elapsed=phase==='world'?(performance.now()-state.playStart)/1000:0;
+      state.scene.sound(audio,!!phase&&authorized&&!muted&&!document.hidden,phase,elapsed);
+    }
+
+    function unlock(explicit=false) {
+      if (muted&&!explicit) return;
+      if (!navigator.userActivation?.isActive && !explicit) return;
+      const Context=window.AudioContext || window.webkitAudioContext;
+      if (!Context) return;
+      audio ??= new Context();
+      audio.resume().then(()=>{
+        authorized=audio.state==='running';
+        refreshSound();
+        syncSound();
+      }).catch(()=>{});
+    }
+
+    const phonePlacement={x:'left',y:'top',w:'width',h:'height',radius:'radius','selfie-x':'selfieX','selfie-size':'selfieSize'};
+    function placePhone(screen) {
+      for (const [key,prop] of Object.entries(phonePlacement)) {
+        if (screen[prop]!==state.phoneBounds?.[prop]) phone.style.setProperty('--world-phone-'+key,screen[prop]+'px');
+      }
+      state.phoneBounds=screen;
+      state.phonePlaced=true;
+      dialog.classList.remove('space-world-flat');
+    }
+
+    function resizePhone() {
+      if (!state?.scene || state.mode!=='reading') return;
+      try {
+        placePhone(state.scene.draw(state.scene.duration));
+      } catch {
+        state.scene.dispose();
+        state.scene=null;
+        for (const key of Object.keys(phonePlacement)) phone.style.removeProperty('--world-phone-'+key);
+        picture.style.opacity='0';
+        dialog.classList.add('space-world-flat');
+      }
+      replay.hidden=!state.scene;
+    }
+
+    function queuePhone() {
+      if (readerFrame || !state?.scene || state.mode!=='reading') return;
+      // Paint the accessible controls before asking WebGL for a sharper still.
+      readerFrame=requestAnimationFrame(()=>{
+        readerFrame=requestAnimationFrame(()=>{
+          readerFrame=0;
+          resizePhone();
+        });
+      });
+    }
+
+    function syncAction() {
+      if (!state) return;
+      const course=config.card(state.id);
+      const link=course?.querySelector('.link'), original=course?.querySelector('.toggle');
+      const old=actions.querySelector('.toggle');
+      if (original && old?.getAttribute('aria-pressed')===original.getAttribute('aria-pressed') &&
+          actions.querySelector('.link')) return;
+      const focused=old===document.activeElement;
+      actions.replaceChildren();
+      if (link) actions.append(link.cloneNode(true));
+      if (original) {
+        const toggle=original.cloneNode(true);
+        toggle.addEventListener('click',()=>config.card(state.id)?.querySelector('.toggle')?.click());
+        actions.append(toggle);
+        if (focused) toggle.focus({preventScroll:true});
+      }
+    }
+
+    function destination(step) {
+      if (!step) return state.origin.id;
+      if (step<0 && config.hasCourse(state.route.from)) return state.route.from;
+      return config.adjacent(state.id,step);
+    }
+
+    function read() {
+      if (!state || state.mode==='reading') return;
+      cancelAnimationFrame(frame);
+      frame=0;
+      state.mode='reading';
+      syncSound();
+      root.dataset.spaceWorld='reading';
+      dialog.dataset.beat='reading';
+      page.hidden=true;
+      picture.style.removeProperty('clip-path');
+      picture.style.opacity='1';
+      config.park();
+      dialog.classList.toggle('space-world-flat',!state.scene||!state.phonePlaced);
+      phone.hidden=links.hidden=false;
+      phone.inert=false;
+      phone.style.opacity='1';
+      lesson.scrollTop=0;
+      skip.textContent='返回航线';
+      skip.setAttribute('aria-label','返回航线');
+      soundButton.hidden=true;
+      replay.textContent=state.played?'重看剧情':'播放剧情';
+      replay.hidden=!state.scene;
+      syncAction();
+      for(const button of links.querySelectorAll('button')) {
+        button.disabled=!destination(Number(button.dataset.turn));
+      }
+      title.focus({preventScroll:true});
+      queuePhone();
+    }
+
+    function clearPageCamera() {
+      root.style.removeProperty('--space-page-scale');
+      root.style.removeProperty('--space-page-origin');
+      root.style.removeProperty('--space-page-move');
+    }
+
+    function close(step, navigate=true) {
+      if (!state) return;
+      const target=navigate ? destination(step) : null;
+      if (navigate && !target) return;
+      const {route,scene,pending,origin}=state;
+      cancelAnimationFrame(frame);
+      frame=0;
+      cancelAnimationFrame(readerFrame);
+      readerFrame=0;
+      scene?.dispose();
+      pending?.dispose();
+      dialog.close();
+      state=null;
+      delete root.dataset.spaceWorld;
+      clearPageCamera();
+      config.unpark();
+      if (target) config.leave(target);
+      let focus=target===route.from && !nextPage.hidden ? nextPage : origin.focus;
+      if (target===origin.id && focus?.matches('.space-world-launch') && !focus.isConnected) {
+        focus=config.card(target)?.querySelector('.space-world-launch');
+      }
+      if (focus instanceof HTMLElement &&
+          (!target || !focus.closest('.card') || target===origin.id) &&
+          (focus!==nextPage || target===route.from) &&
+          focus.getClientRects().length) focus.focus({preventScroll:true});
+    }
+
+    function draw(now) {
+      if (!state || state.mode==='reading') return;
+      state.start ??= now;
+      let pageTime=portalEnd;
+      if (state.sheet && state.mode==='turning') {
+        pageTime=(now-state.start)/1000;
+        if (pageTime>=flipEnd) {
+          state.holdStart ??= now;
+          if (state.scene && (now-state.holdStart)/1000>=pushStart-flipEnd) state.diveStart ??= now;
+          pageTime=state.diveStart===undefined?flipEnd:pushStart+(now-state.diveStart)/1000;
+          const beat=state.diveStart===undefined?'black-page':'page-dive';
+          if (dialog.dataset.beat!==beat) dialog.dataset.beat=beat;
+        }
+      }
+      if (pageTime<portalEnd) {
+        const portal=state.sheet(pageTime);
+        if (portal && pageTime>=pushStart) {
+          root.style.setProperty('--space-page-scale',portal.zoom);
+          root.style.setProperty('--space-page-origin',portal.center.map(v=>v+'px').join(' '));
+          root.style.setProperty('--space-page-move',portal.translation.map(v=>v+'px').join(','));
+          picture.style.clipPath=portal.clip;
+          picture.style.opacity=String(smooth(pushStart+.15,pushStart+1,pageTime));
+        }
+      } else if (state.scene) {
+        if (state.mode!=='playing') {
+          state.mode='playing';
+          root.dataset.spaceWorld='playing';
+          page.hidden=true;
+          picture.style.removeProperty('clip-path');
+          picture.style.opacity='1';
+          config.park();
+          state.playStart=performance.now();
+          syncSound();
+        }
+        const time=Math.max(0,(now-state.playStart)/1000);
+        const beat=state.scene.beat(time);
+        if (dialog.dataset.beat!==beat) dialog.dataset.beat=beat;
+        if (time>=state.scene.duration) {
+          read();
+          return;
+        }
+        const screen=state.scene.draw(time);
+        if (screen) {
+          placePhone(screen);
+          phone.hidden=false;
+          phone.style.opacity=String(smooth(state.scene.readerAt,state.scene.readerAt+.53,time));
+        }
+      }
+      frame=requestAnimationFrame(tick);
+    }
+
+    function tick(now) {
+      try { draw(now); }
+      catch {
+        if (!state) return;
+        state.scene?.dispose();
+        state.scene=null;
+        read();
+      }
+    }
+
+    function open(id, instant=false) {
+      const route=routes[id];
+      if (!route || !config.active()) return false;
+      if (state) return true;
+      const book=!instant&&!config.reduce()?config.book():null;
+      launch(id,route,book?.id===route.from?book:null);
+      return true;
+    }
+
+    function attachScene(session,scene,ready) {
+      session.pending=scene;
+      ready.then(()=>{
+        if (session!==state) return;
+        session.pending=null;
+        session.scene=scene;
+        if (session.mode==='reading') queuePhone();
+        else syncSound();
+      }).catch(()=>{
+        scene.dispose();
+        if (session!==state) return;
+        session.pending=null;
+        read();
+      });
+    }
+
+    function launch(id,route,book=null,play=!!book) {
+      const origin=state?.origin ?? {id:book?.id??id,focus:document.activeElement};
+      cancelAnimationFrame(readerFrame);
+      readerFrame=0;
+      const reused=state?.id===id?state.scene:null;
+      if (reused) reused.reset();
+      else state?.scene?.dispose();
+      state?.pending?.dispose();
+      if (!state) config.freeze();
+      const session={id,route,origin,played:play||state?.played,mode:book?'turning':'loading',
+        sheet:book?bookPortal(page,book.sheet):null};
+      state=session;
+      clearPageCamera();
+      phone.hidden=links.hidden=true;
+      phone.inert=true;
+      replay.hidden=true;
+      picture.style.removeProperty('clip-path');
+      for (const key of Object.keys(phonePlacement)) phone.style.removeProperty('--world-phone-'+key);
+      const course=config.course(id);
+      title.textContent=course.title;
+      phone.querySelector('.space-world-source').textContent=course.source;
+      phone.querySelector('.space-world-summary').textContent=course.desc;
+      phone.querySelector('.space-world-note').textContent=course.note;
+      syncAction();
+      page.hidden=!book;
+      skip.textContent='ESC';
+      skip.setAttribute('aria-label','跳过剧情');
+      soundButton.hidden=false;
+      picture.style.opacity='0';
+      delete dialog.dataset.beat;
+      dialog.classList.remove('space-world-flat');
+      dialog.toggleAttribute('data-space-direct-play',play&&!book);
+      dialog.setAttribute('aria-label',route.name);
+      root.dataset.spaceWorld=session.mode;
+      if (!dialog.open) dialog.showModal();
+      skip.focus({preventScroll:true});
+      refreshSound();
+      if (play) {
+        unlock();
+        frame=requestAnimationFrame(tick);
+      } else read();
+      if (reused) {
+        attachScene(session,reused,play?reused.prime(false):Promise.resolve());
+        return;
+      }
+      prepare(route).then(media=>{
+        if (session!==state) return;
+        const warm=prewarmed?.route===route?prewarmed:null;
+        if (warm) prewarmed=null;
+        const scene=warm?.scene??spaceWorldScenes[route.scene].create(picture,media);
+        attachScene(session,scene,warm?.ready??(session.mode==='reading'?Promise.resolve():scene.prime(!!book)));
+      }).catch(()=>{
+        if (session===state) read();
+      });
+    }
+
+    function mountEntry(card) {
+      const id=card.dataset.courseId;
+      const route=routes[id];
+      if (!route) return;
+      const button=document.createElement('button');
+      button.className='space-world-launch';
+      button.type='button';
+      button.textContent='播放剧情';
+      button.addEventListener('click',()=>{
+        if (!state && config.active()) launch(id,route,null,true);
+      });
+      card.querySelector('.card-actions').prepend(button);
+    }
+
+    function updateBook(from,next) {
+      const ready=from&&routes[next]?.from===from?next:null;
+      if (ready===preparedBook) return;
+      preparedBook=ready;
+      nextPage.hidden=!ready;
+      root.toggleAttribute('data-space-book-turn',!!ready);
+      prewarmed?.scene.dispose();
+      prewarmed=null;
+      if (ready) {
+        const route=routes[ready];
+        const preload=()=>prepare(route).then(media=>{
+          if (preparedBook!==ready || state || prewarmed) return;
+          const scene=spaceWorldScenes[route.scene].create(picture,media);
+          const pending={route,scene,ready:scene.prime(true)};
+          prewarmed=pending;
+          pending.ready.catch(()=>{
+            if (prewarmed!==pending) return;
+            prewarmed=null;
+            scene.dispose();
+          });
+        }).catch(()=>{});
+        if ('requestIdleCallback' in window) requestIdleCallback(preload,{timeout:550});
+        else setTimeout(preload,120);
+      }
+    }
+
+    function turnPage() {
+      if (preparedBook) open(preparedBook);
+    }
+
+    nextPage.addEventListener('click',turnPage);
+    skip.addEventListener('click',()=>state?.mode==='reading'?close(0):read());
+    replay.addEventListener('click',()=>{
+      if (state?.mode==='reading' && state.scene) launch(state.id,state.route,null,true);
+    });
+    dialog.addEventListener('cancel',event=>event.preventDefault());
+    soundButton.addEventListener('click',()=>{
+      muted=authorized&&!muted;
+      try { localStorage.setItem('ai_learning_space_muted',String(muted)); } catch { /* Session preference still works. */ }
+      if (!muted) unlock(true);
+      dispatchEvent(new CustomEvent('spaceaudiochange',{detail:muted}));
+      syncSound();
+      refreshSound();
+    });
+    addEventListener('spaceaudiochange',event=>{
+      muted=event.detail;
+      syncSound();
+      refreshSound();
+    });
+    links.addEventListener('click',event=>{
+      const button=event.target.closest('[data-turn]');
+      if (button) close(Number(button.dataset.turn));
+    });
+    new MutationObserver(syncAction).observe(config.courses,{childList:true});
+
+    addEventListener('keydown',event=>{
+      if (state) {
+        if (event.key==='Escape') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          if (!event.repeat) state.mode==='reading'?close(0):read();
+        } else if (state.mode!=='reading' && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key) && event.target===dialog) {
+          event.preventDefault();
+        }
+      } else if (preparedBook && event.key==='ArrowRight' && !event.target.closest('input,textarea')) {
+        event.preventDefault();
+        turnPage();
+      }
+    },true);
+    addEventListener('pointerdown',event=>{
+      cancelClick=false;
+      gesture=null;
+      const navigation=event.target.closest('input,textarea,.space-course-nav,.space-world-hud,.space-world-links,.space-book-next');
+      if (event.button!==0 || navigation || !(preparedBook&&!state || state?.mode==='reading')) return;
+      gesture={id:event.pointerId,x:event.clientX,y:event.clientY,time:event.timeStamp};
+    },true);
+    addEventListener('pointercancel',()=>{gesture=null;});
+    addEventListener('pointerup',event=>{
+      if (gesture?.id!==event.pointerId) return;
+      const dx=event.clientX-gesture.x, dy=event.clientY-gesture.y;
+      const horizontal=Math.abs(dx)>Math.max(39,innerWidth*.075) && Math.abs(dx)>Math.abs(dy)*1.35;
+      const quick=event.timeStamp-gesture.time<1600;
+      gesture=null;
+      if (!horizontal||!quick) return;
+      event.preventDefault();
+      cancelClick=true;
+      if (event.pointerType==='mouse') getSelection()?.removeAllRanges();
+      turn(dx<0?1:-1);
+    },true);
+    addEventListener('click',event=>{
+      if (!cancelClick || event.detail===0) return;
+      cancelClick=false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },true);
+    function turn(step) {
+      if (state?.mode==='reading') close(step);
+      else if (preparedBook && step>0) turnPage();
+      else if (preparedBook) config.previous();
+    }
+
+    addEventListener('wheel',event=>{
+      if (event.ctrlKey) return;
+      const reading=state?.mode==='reading';
+      const horizontal=event.shiftKey || Math.abs(event.deltaX)>1.35*Math.abs(event.deltaY);
+      if (event.timeStamp-wheelAt>320) {wheel=0;wheelHandled=false;}
+      if ((!state && !preparedBook && !(horizontal&&wheelHandled)) || (reading&&!horizontal)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!horizontal) return;
+      wheelAt=event.timeStamp;
+      if (wheelHandled || (state&&!reading)) return;
+      wheel+=(event.deltaX||event.deltaY)*(event.deltaMode===1?16:event.deltaMode===2?innerWidth:1);
+      if (Math.abs(wheel)>45) {
+        wheelHandled=true;
+        turn(Math.sign(wheel));
+      }
+    },{passive:false,capture:true});
+    addEventListener('resize',queuePhone,{passive:true});
+    document.addEventListener('visibilitychange',()=>{
+      if (!state || state.mode==='reading') return;
+      if (document.hidden) {
+        state.hiddenAt=performance.now();
+        state.scene?.sound(audio,false);
+        cancelAnimationFrame(frame);
+      } else if (state.hiddenAt!==undefined) {
+        const delay=performance.now()-state.hiddenAt;
+        for (const key of ['start','holdStart','diveStart','playStart']) {
+          if (state[key]!==undefined) state[key]+=delay;
+        }
+        delete state.hiddenAt;
+        syncSound();
+        frame=requestAnimationFrame(tick);
+      }
+    });
+    document.addEventListener('visualthemechange',event=>{
+      if (event.detail!=='space') {
+        close(0,false);
+        updateBook();
+      }
+    });
+    return {open,mountEntry,updateBook,get active(){return !!state;}};
+  }
+
+  return {create};
+})();
+const spaceWorldScenes = {};

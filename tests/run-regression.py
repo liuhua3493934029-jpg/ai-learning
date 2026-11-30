@@ -18,16 +18,19 @@ def main():
     root = Path(__file__).resolve().parent.parent
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
-    assets = ['index.html', 'space.css', 'space.js', 'terrain.css', 'terrain.js',
+    assets = ['index.html', 'space.css', 'space.js', 'space-worlds.js', 'terrain.css', 'terrain.js',
               'weft.css', 'weft.js', 'form.css', 'form.js', 'form-performance.css',
               'form-performance.js', 'form-renderer.js', 'form-render-worker.js']
     assets += sorted(file.relative_to(root).as_posix() for file in (root / 'space-assets').glob('*.webp'))
+    for directory in ['space-worlds', 'space-world-assets']:
+        assets += sorted(file.relative_to(root).as_posix() for file in (root / directory).rglob('*')
+                         if file.is_file() and file.suffix not in {'.md', '.txt'})
 
     def hashes():
         return {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in assets}
 
     initial = hashes()
-    published = [('chromium', name) for name in ['space-smoke', 'weft-smoke', 'interaction-smoke']]
+    published = [('chromium', name) for name in ['space-smoke', 'space-cell', 'weft-smoke', 'interaction-smoke']]
     matrix = [(engine, 'five-theme-integration') for engine in ['chromium', 'webkit']]
     form = [(engine, name) for name in [
         'form-route-framing', 'form-course-pace', 'form-course-keyboard',

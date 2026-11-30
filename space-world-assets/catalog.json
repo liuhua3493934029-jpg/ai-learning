@@ -1,0 +1,48 @@
+{
+  "worlds": {
+    "kingdom": {
+      "models": {"scene": "space-world-assets/kingdom/world.bin.gz", "cast": "space-world-assets/kingdom/cast.bin.gz"},
+      "textures": {"color": "space-world-assets/kingdom/atlas.webp"}
+    },
+    "cell": {
+      "cache": {
+        "lighting": "space-world-assets/cell/light-cache.bin.gz"
+      },
+      "models": {
+        "orc": "space-world-assets/cell/orc-stage.glb",
+        "bed": "space-world-assets/cell/iron-bed.glb",
+        "sink": "space-world-assets/cell/pedestal-basin.glb",
+        "toilet": "space-world-assets/cell/porcelain-toilet.glb",
+        "hand": "space-world-assets/cell/right-hand.glb",
+        "ceilingLamp": "space-world-assets/cell/caged-lamp.glb"
+      },
+      "textures": {
+        "stone": "space-world-assets/cell/stone.webp",
+        "stoneNormal": "space-world-assets/cell/stone-normal.webp",
+        "concrete": "space-world-assets/cell/concrete.webp",
+        "concreteNormal": "space-world-assets/cell/concrete-normal.webp",
+        "ground": "space-world-assets/cell/worn-concrete.webp",
+        "groundNormal": "space-world-assets/cell/worn-concrete-normal.webp",
+        "groundRough": "space-world-assets/cell/worn-concrete-rough.webp",
+        "phoneReflection": "space-world-assets/cell/phone-reflection.webp",
+        "wood": "space-world-assets/cell/weathered-wood.webp",
+        "woodNormal": "space-world-assets/cell/weathered-wood-normal.webp",
+        "woodRough": "space-world-assets/cell/weathered-wood-rough.webp",
+        "clothNormal": "space-world-assets/cell/woven-normal.webp"
+      },
+      "sounds": {
+        "page": "space-world-assets/cell/page.mp3",
+        "creak": "space-world-assets/cell/creak.mp3",
+        "shut": "space-world-assets/cell/shut.mp3",
+        "latch": "space-world-assets/cell/latch.mp3",
+        "step-a": "space-world-assets/cell/step-a.mp3",
+        "step-b": "space-world-assets/cell/step-b.mp3",
+        "knock": "space-world-assets/cell/knock.mp3",
+        "slam": "space-world-assets/cell/slam.mp3",
+        "heavy-step": "space-world-assets/cell/heavy-step.mp3",
+        "wall-hit": "space-world-assets/cell/wall-hit.mp3",
+        "laugh": "space-world-assets/cell/orc-chuckle.mp3"
+      }
+    }
+  }
+}
