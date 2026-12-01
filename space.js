@@ -4647,6 +4647,10 @@
     book:dockedBook,
     card:id=>courseRoot.querySelector('[data-course-id="'+id+'"]'),
     course:id=>courses.find(course=>course.id===id),
+    status:id=>state[id],
+    toggle:toggleCourse,
+    notice:notify,
+    refresh:invalidateLayout,
     freeze:pause,
     park:parkCanvas,
     unpark:()=>{graphics?.kingdom?.resume();resizeCanvas();},
@@ -4726,4 +4730,8 @@
   addEventListener('pagehide', pause);
   addEventListener('pageshow', invalidateLayout);
   select(['classic', 'space', 'terrain', 'weft', 'form'].includes(root.dataset.theme) ? root.dataset.theme : 'classic', false);
+  if (active && new URLSearchParams(location.search).get('world') === 'comic') {
+    measureLayout();
+    worldSequence?.openComic();
+  }
 })();

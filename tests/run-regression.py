@@ -22,7 +22,7 @@ def main():
               'weft.css', 'weft.js', 'form.css', 'form.js', 'form-performance.css',
               'form-performance.js', 'form-renderer.js', 'form-render-worker.js']
     assets += sorted(file.relative_to(root).as_posix() for file in (root / 'space-assets').glob('*.webp'))
-    for directory in ['space-worlds', 'space-world-assets']:
+    for directory in ['space-worlds', 'space-world-assets', 'comic-assets']:
         assets += sorted(file.relative_to(root).as_posix() for file in (root / directory).rglob('*')
                          if file.is_file() and file.suffix not in {'.md', '.txt'})
 
@@ -30,7 +30,7 @@ def main():
         return {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in assets}
 
     initial = hashes()
-    published = [('chromium', name) for name in ['space-smoke', 'space-cell', 'weft-smoke', 'interaction-smoke']]
+    published = [('chromium', name) for name in ['space-smoke', 'space-cell', 'space-comic', 'weft-smoke', 'interaction-smoke']]
     matrix = [(engine, 'five-theme-integration') for engine in ['chromium', 'webkit']]
     form = [(engine, name) for name in [
         'form-route-framing', 'form-course-pace', 'form-course-keyboard',

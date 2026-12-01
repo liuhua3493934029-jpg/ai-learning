@@ -1,0 +1,28 @@
+# 《夜线》素材与授权
+
+网页从本仓库读取以下文件。外部下载用于制作，现场翻页和离线预览均使用仓库里的副本。
+
+## 实际使用的网络素材
+
+| 网页文件 | 作者与原件 | 用途与处理 | 授权与来源 |
+| --- | --- | --- | --- |
+| `art/skyline.webp` | ╬ಠ益ಠ)（Flickr 用户 generalec），*2015-01-17 Skyline in Tokyo* | 裁切、灰度化、色阶分层和 WebP 压缩，用于第 2 页城市插格和第 6 页背景 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)，[Wikimedia Commons 原件](https://commons.wikimedia.org/wiki/File:2015-01-17_Skyline_in_Tokyo.jpg) |
+| `audio/page.mp3`、`audio/open.mp3`、`audio/pull.mp3`、`audio/catch.mp3` | Kenney，`bookFlip2.ogg`、`bookOpen.ogg`、`bookFlip3.ogg`、`bookPlace2.ogg` | 翻页、开封、抽纸和接信。调整速度、滤波和音量后统一编码 | [官方 CC0 素材页](https://kenney.nl/assets/rpg-audio)，[OpenGameArt 下载来源](https://opengameart.org/content/50-rpg-sound-effects) |
+| `audio/land.mp3` | Kenney，`footstep_concrete_001.ogg`、`impactGeneric_light_002.ogg` | 落地触地声，叠加合成低频短音后编码 | [官方 CC0 素材页](https://kenney.nl/assets/impact-sounds)，[CC0 Sounds 镜像](https://cc0-sounds.exi.software/collection/kenney_impactsounds/) |
+| `audio/wind.mp3` | sqeeeek，*wind_gust_short_sqeeeek.wav* | 取公开试听片段，截短、滤波、增益并淡入淡出 | [Freesound 原件与 CC0](https://freesound.org/people/sqeeeek/sounds/381853/) |
+| `audio/turn.mp3`、`audio/jump.mp3` | qubodup，*Swipe Whoosh* | 取公开试听片段，分别加速和减速、滤波、编码为回头与破风音 | [Freesound 原件与 CC0](https://freesound.org/people/qubodup/sounds/60007/) |
+
+Kenney 官方 ZIP 在开发环境返回 403，使用了上表的 CC0 副本。Freesound 使用免登录的公开高质量试听地址。没有购买素材。
+
+## 本课制作的画面
+
+- 银发信使的九种完整姿势使用同一原创角色参考制作。透明 WebP 由完整绘稿抠像和裁切得到。第 2 页眼部插格也取自同一角色绘稿。
+- `roofs.webp`、`drop.webp`、`street.webp` 是原创漫画底稿。纸纹、红色速度线、信封及活页使用 CSS 绘制。
+- 第 1 页的围巾是 Canvas 动画，衣摆沿完整立绘连续变形。第 5 页在同一张原画的袖口处做分层旋转，再衔接握住信封的完整姿势。其余动作使用完整姿势与分镜、布料、图形层的关键帧。
+
+## 素材筛选记录
+
+- Live2D 有完整角色和参数，但样例和 SDK 的使用条件分别适用。部分联动角色限制商业使用、改作及分发。 [Live2D 样例使用条款](https://www.live2d.com/en/learn/sample/model-terms/)
+- Spine 方案会涉及相应编辑器和运行时许可。 [Spine 运行时许可](https://esotericsoftware.com/spine-runtimes-license)
+- Han 试用包的像素角色有独立服装层，作者禁止公开重新分发原始素材。Kmaron 的免费资源有多种表情，开放包主要用于 RPG 和视觉小说立绘。两者都未提供这次连续的全身动作组合。 [Han 试用包](https://bluesyu.itch.io/han-free-character-sample) · [Kmaron 角色样例](https://kmaroonn.itch.io/free-sample-2d-rpg-vn-characters)
+- OpenGameArt 的 CC0 模块化角色动画包和 CC BY 4.0 哥特角色可用在各自授权范围内，画风与本课高对比线描、近景手部及成人身形差别较大。 [CC0 模块化角色](https://opengameart.org/content/free-cc0-modular-animated-vector-characters-2d) · [2DPIXX 哥特角色](https://opengameart.org/content/2d-character-cartoon-gothic-for-animation)

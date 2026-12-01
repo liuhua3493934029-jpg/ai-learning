@@ -429,6 +429,15 @@ function platform(course) {
   if (host.includes('openai')) return 'OPENAI ACADEMY';
   return 'ANTHROPIC';
 }
+function toggleCourse(id) {
+  const done = state[id] === 'done';
+  state[id] = done ? 'todo' : 'done';
+  const saved = save();
+  render();
+  if (saved) notify(done ? '已恢复为待学习。按自己的节奏来。' : '又学会了一课，进度已保存。');
+  return saved;
+}
+
 function render() {
   const focusedCourse = document.activeElement?.closest('[data-course-id]')?.dataset.courseId;
   const core = courses.filter(c => c.group === 'core');
@@ -505,12 +514,7 @@ function render() {
         button.append(icon(status === 'done' ? 'check' : 'circle'));
         if (status === 'done') button.append(node('span', 'done-label', '已完成'), node('span', 'undo-label', '撤销完成'));
         else button.append(node('span', '', '标记完成'));
-        button.onclick = () => {
-          state[course.id] = status === 'done' ? 'todo' : 'done';
-          const saved = save();
-          render();
-          if (saved) notify(status === 'done' ? '已恢复为待学习。按自己的节奏来。' : '又学会了一课，进度已保存。');
-        };
+        button.onclick = () => toggleCourse(course.id);
         actions.append(button);
       }
       card.append(top, title, node('p', 'meta', course.source), node('p', 'description', course.desc), note, actions);
@@ -568,8 +572,8 @@ document.getElementById('file').onchange = async event => {
 render();
 
 </script>
-<script src="space-worlds.js?v=kingdom-sunrise-1"></script>
-<script src="space.js?v=kingdom-full-cast-3"></script>
+<script src="space-worlds.js?v=comic-1"></script>
+<script src="space.js?v=comic-1"></script>
   <script src="terrain.js"></script>
   <script src="weft.js"></script>
 <script src="form.js?v=five-theme-q19-1"></script>

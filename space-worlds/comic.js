@@ -1,0 +1,607 @@
+/* Night Line is a finite, manually turned 2D comic for the existing Skills course. */
+const spaceComic = (() => {
+  const soundPreference = 'ai_learning_space_muted';
+  const ink = (name, classes = '') => `<img class="${classes}" data-art="${name}" alt="" draggable="false">`;
+  const envelope = `
+    <div class="comic-envelope-back"></div>
+    <div class="comic-envelope-face"></div>
+    <div class="comic-envelope-flap"></div>
+    <div class="comic-envelope-seal"></div>`;
+  const pages = [
+    {
+      title: '楼顶登场', description: '银发信使站在楼顶俯瞰城市，红围巾在风中扬起。',
+      cues: [['wind', 75, .52]],
+      art: `
+        <div class="comic-roof-city">${ink('roofs')}</div>
+        <div class="comic-roof-paper"></div>
+        <div class="comic-cover">
+          <span class="comic-cover-rule"></span>
+          <h2>夜线</h2>
+          <span class="comic-cover-en" lang="en">NIGHT<br>LINE</span>
+          <p>风从楼群间穿过。</p>
+        </div>
+        <div class="comic-roof-figure">
+          ${ink('rooftop-courier')}
+          <canvas class="comic-roof-pose" width="810" height="900" hidden></canvas>
+        </div>
+        <div class="comic-wind-lines"></div>`
+    },
+    {
+      title: '突然回头', description: '信使猛地回头。远处的楼群和眼神特写各占一个斜切分镜。',
+      cues: [['turn', 38, .72]],
+      art: `
+        <div class="comic-turn-panel">
+          ${ink('roofs', 'comic-turn-city')}
+          <div class="comic-turn-shade"></div>
+          <div class="comic-turn-portrait">
+            ${ink('profile', 'comic-profile')}
+            ${ink('alert', 'comic-alert')}
+          </div>
+        </div>
+        <div class="comic-manga-gutter"></div>
+        <div class="comic-eye-panel"><div>${ink('eyes')}</div></div>
+        <div class="comic-skyline-panel"><div>${ink('skyline')}</div></div>
+        <div class="comic-turn-slice"></div>
+        <p class="comic-balloon">谁？</p>`
+    },
+    {
+      title: '跃出楼顶', description: '信使屈膝跃出楼沿，她的身形和红色速度线冲破城市分镜。',
+      cues: [['jump', 210, .86]],
+      art: `
+        <div class="comic-dive-panel">${ink('drop')}</div>
+        <div class="comic-roof-edge"></div>
+        <div class="comic-jump-rush"></div>
+        <div class="comic-jump-position">
+          ${ink('rooftop-courier', 'comic-jump-stand')}
+          ${ink('coiled', 'comic-jump-coil')}
+        </div>
+        ${ink('airborne', 'comic-jump-air')}
+        <span class="comic-onomatopoeia comic-jump-sfx">唰</span>`
+    },
+    {
+      title: '落地', description: '信使从上方落进街道分镜，一手撑地，屈膝缓冲。',
+      cues: [['land', 286, 1]],
+      art: `
+        <div class="comic-impact-scene">
+          <div class="comic-street-panel">${ink('street')}</div>
+          <div class="comic-street-detail">${ink('street')}</div>
+          <div class="comic-impact-shadow"></div>
+          <div class="comic-impact-rays"></div>
+          <div class="comic-fall">${ink('descending')}<div class="comic-impact-scarf"></div></div>
+          <div class="comic-crouch">${ink('landing')}<div class="comic-impact-scarf"></div></div>
+          <span class="comic-onomatopoeia comic-land-sfx">砰！</span>
+        </div>`
+    },
+    {
+      title: '收到信封', description: '一只红色信封从右侧飞来，被信使伸手接住。',
+      cues: [['catch', 355, .94]],
+      art: `
+        <div class="comic-catch-panel">${ink('street')}</div>
+        <div class="comic-catch-lines"></div>
+        <div class="comic-catch-portrait">
+          <div class="comic-reach">
+            ${ink('reach', 'comic-reach-hand')}
+            ${ink('reach', 'comic-reach-body')}
+          </div>
+          ${ink('received', 'comic-received')}
+          <div class="comic-envelope-flight">${envelope}</div>
+        </div>
+        <p class="comic-catch-caption">给你的。</p>`
+    },
+    {
+      title: '信封与课程文件', description: '红色信封开启，里面的课程文件被快速抽出，移到画面前方。',
+      cues: [['open', 22, .76], ['pull', 128, .98]],
+      art: `
+        <div class="comic-file-background">${ink('skyline')}</div>
+        <div class="comic-file-rays"></div>
+        <div class="comic-delivery comic-delivery-back">
+          <div class="comic-envelope-back"></div>
+          <div class="comic-envelope-flap"></div>
+        </div>
+        <div class="comic-delivery comic-delivery-front">
+          <div class="comic-envelope-face"></div>
+          <div class="comic-envelope-seal"></div>
+          <span class="comic-address">亲启</span>
+        </div>`
+    }
+  ];
+
+  function rooftopPose(sheet) {
+    const canvas = sheet.querySelector('.comic-roof-pose');
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    const hero = canvas.previousElementSibling;
+    hero.hidden = true;
+    canvas.hidden = false;
+    const bodyX = 472, bodyY = 19, bodyHeight = 858;
+    const {width, height} = canvas;
+    const bodyWidth = hero.naturalWidth * bodyHeight / hero.naturalHeight;
+
+    return progress => {
+      context.clearRect(0, 0, width, height);
+      const gust = Math.sin(Math.PI * .5 * Math.min(1, progress * 2.1));
+      const settle = 1 - progress;
+      const knots = [];
+      for (let point = 0; point <= 24; point++) {
+        const t = point / 24;
+        const x = 650 - (112 + 421 * gust) * t;
+        const flutter = 46 * gust * Math.sin(9 * t - 13 * progress) * Math.sin(Math.PI * t * .86) * settle;
+        const y = 140 + (270 - 322 * gust) * t + 27 * gust * Math.sin(7.2 * t) * t + flutter;
+        const breadth = 10 + (13 + 11 * gust) * Math.sin(Math.PI * t * .84);
+        knots.push([x, y, breadth]);
+      }
+      function cloth(top, bottom, fill, outline = false) {
+        context.beginPath();
+        knots.forEach(([x, y, r], i) => i ? context.lineTo(x, y + top * r) : context.moveTo(x, y + top * r));
+        for (let i = knots.length - 1; i >= 0; i--) {
+          const [x, y, r] = knots[i];
+          context.lineTo(x + (i === knots.length - 1 ? 13 : 0), y + bottom * r);
+        }
+        context.closePath();
+        context.fillStyle = fill;
+        context.fill();
+        if (outline) {
+          context.strokeStyle = '#160e0f';
+          context.lineJoin = 'round';
+          context.lineWidth = 4;
+          context.stroke();
+        }
+      }
+      cloth(-1, 1, '#e7193f', true);
+      cloth(.24, .93, '#a30828');
+      cloth(-.83, -.58, '#ff655e');
+
+      // Deform the original coat from the belt down and keep the boots planted.
+      if (!progress) {
+        context.drawImage(hero, bodyX, bodyY, bodyWidth, bodyHeight);
+        return;
+      }
+      for (let top = 0; top < hero.naturalHeight; top += 4) {
+        const step = Math.min(4, hero.naturalHeight - top);
+        const t = top / hero.naturalHeight;
+        const fold = t > .32 && t < .74 ? Math.sin(Math.PI * (t - .32) / .42) ** 2 : 0;
+        const sway = fold * gust * (10 + Math.sin(t * 18 - progress * 16) * 8 * settle);
+        const y = bodyY + t * bodyHeight;
+        context.drawImage(hero, 0, top, hero.naturalWidth, step,
+          bodyX - sway, y, bodyWidth, step * bodyHeight / hero.naturalHeight + .35);
+      }
+    };
+  }
+
+  function create(config, asset, courseId) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'comic-world';
+    dialog.setAttribute('aria-labelledby', 'comic-title');
+    dialog.innerHTML = `
+      <div class="comic-frame">
+        <header class="comic-header">
+          <div class="comic-identity">
+            <span class="comic-masthead" id="comic-title" lang="en">NIGHT<span>LINE</span></span>
+            <span class="comic-edition">第三课 · 动态漫画</span>
+          </div>
+          <div class="comic-toolbar">
+            <button type="button" class="comic-sound" aria-pressed="false"><i aria-hidden="true"></i><span>开启声音</span></button>
+            <button type="button" class="comic-exit" aria-label="返回航线"><i aria-hidden="true">×</i><span>返回航线</span></button>
+          </div>
+        </header>
+        <div class="comic-stage" aria-busy="true">
+          <p class="comic-loading" role="status" hidden>正在装载分镜…</p>
+          <div class="comic-error" hidden>
+            <p>这一页暂时无法加载。</p>
+            <button type="button">重新加载</button>
+          </div>
+        </div>
+        <footer class="comic-footer">
+          <button type="button" class="comic-prev"><i aria-hidden="true">←</i><span>上一页</span></button>
+          <div class="comic-place">
+            <div class="comic-place-text">
+              <span class="comic-count" aria-hidden="true"></span>
+              <span class="comic-page-title" aria-live="polite"></span>
+            </div>
+            <div class="comic-track" aria-hidden="true">${pages.map(() => '<i></i>').join('')}</div>
+          </div>
+          <button type="button" class="comic-next"><span>下一页</span><i aria-hidden="true">→</i></button>
+        </footer>
+      </div>`;
+    document.body.append(dialog);
+    const find = name => dialog.querySelector('.comic-' + name);
+    const stage = find('stage');
+    const loading = find('loading');
+    const error = find('error');
+    const retry = error.querySelector('button');
+    const previous = find('prev');
+    const next = find('next');
+    const sound = find('sound');
+    const exit = find('exit');
+    const bars = [...find('track').children];
+    const images = new Map();
+    const requests = new Map();
+    const buffers = new Map();
+    const sources = new Set();
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const audioClass = window.AudioContext || window.webkitAudioContext;
+    const course = config.course(courseId);
+    let session, gesture, audio;
+    let muted = false;
+    try { muted = localStorage.getItem(soundPreference) === 'true'; } catch { /* Session preference remains available. */ }
+
+    function refreshSound() {
+      const audible = !muted && audio?.state === 'running';
+      sound.setAttribute('aria-pressed', String(audible));
+      sound.querySelector('span').textContent = audible ? '静音' : '开启声音';
+      sound.hidden = !audioClass;
+    }
+
+    function requestCue(name) {
+      if (!requests.has(name)) {
+        const path = asset('comic-assets/audio/' + name + '.mp3');
+        requests.set(name, fetch(path).then(response => {
+          if (!response.ok) throw Error('Cannot load comic sound');
+          return response.arrayBuffer();
+        }).catch(() => { requests.delete(name); }));
+      }
+      return requests.get(name);
+    }
+
+    function loadCue(name) {
+      const request = requestCue(name);
+      if (audio && !buffers.has(name)) {
+        buffers.set(name, null);
+        request.then(bytes => bytes ? audio.decodeAudioData(bytes.slice(0)) : null)
+          .then(buffer => {
+            if (buffer) buffers.set(name, buffer);
+            else buffers.delete(name);
+          }).catch(() => buffers.delete(name));
+      }
+    }
+
+    function unlockSound(force = false) {
+      if (!audioClass || muted || (!audio && !force && !navigator.userActivation?.isActive)) return;
+      audio ??= new audioClass();
+      audio.resume().then(refreshSound).catch(() => {});
+      for (const name of requests.keys()) loadCue(name);
+    }
+
+    function playCue(name, delay, volume) {
+      const buffer = buffers.get(name);
+      if (muted || document.hidden || audio?.state !== 'running' || !buffer) return;
+      const source = audio.createBufferSource();
+      const gain = audio.createGain();
+      source.buffer = buffer;
+      gain.gain.value = volume;
+      source.connect(gain).connect(audio.destination);
+      sources.add(source);
+      source.onended = () => {
+        sources.delete(source);
+        source.disconnect();
+        gain.disconnect();
+      };
+      source.start(audio.currentTime + delay / 1000);
+    }
+
+    function stopSound() {
+      for (const source of sources) source.stop();
+      sources.clear();
+    }
+
+    function image(name) {
+      if (!images.has(name)) {
+        const image = new Image();
+        image.decoding = 'async';
+        image.src = asset('comic-assets/art/' + name + '.webp');
+        images.set(name, image.decode().then(() => image).catch(cause => {
+          images.delete(name);
+          throw cause;
+        }));
+      }
+      return images.get(name);
+    }
+
+    async function makeSheet(index) {
+      const {title, description, art} = pages[index];
+      const sheet = document.createElement('section');
+      sheet.className = 'comic-sheet';
+      sheet.dataset.page = String(index + 1);
+      sheet.setAttribute('aria-label', title);
+      sheet.innerHTML = `<div class="comic-art" role="img" aria-label="${description}">${art}</div>`;
+      await Promise.all([...sheet.querySelectorAll('[data-art]')].map(async node => {
+        node.src = (await image(node.dataset.art)).src;
+        await node.decode();
+      }));
+      return sheet;
+    }
+
+    function loadSounds(index) {
+      loadCue('page');
+      for (const [name] of pages[index].cues) loadCue(name);
+    }
+
+    function rerenderStatus() {
+      const button = stage.querySelector('.comic-complete');
+      if (!button) return;
+      const done = config.status(courseId) === 'done';
+      button.setAttribute('aria-pressed', String(done));
+      button.textContent = done ? '撤销完成' : '标记完成';
+      stage.querySelector('.comic-study-status').textContent = done ? '已完成' : '待学习';
+    }
+
+    function file() {
+      const article = document.createElement('article');
+      article.className = 'comic-file';
+      article.setAttribute('aria-labelledby', 'comic-course-title');
+      article.setAttribute('aria-hidden', 'true');
+      article.inert = true;
+      article.innerHTML = `
+        <div class="comic-file-scroll">
+          <header class="comic-file-top"><span>第三课 / 课程文件</span><span class="comic-study-status" role="status"></span></header>
+          <h2 id="comic-course-title" tabindex="-1"></h2>
+          <p class="comic-course-source"></p>
+          <p class="comic-course-summary"></p>
+          <p class="comic-course-note"></p>
+          <details class="comic-exercise" open>
+            <summary>动手练习 · 测试一个 Skill</summary>
+            <ol>
+              <li>选一项重复任务，例如从会议纪要提取待办。写下它何时触发、需要什么输入、应输出什么。</li>
+              <li>把步骤写入 <code>SKILL.md</code>，在 Codex 中调用 Skill，用一份样本检查结果。</li>
+              <li>换一份输入复测，再试一条无关请求，确认 Skill 在该用时才被调用。</li>
+            </ol>
+          </details>
+        </div>
+        <div class="comic-file-actions">
+          <a class="comic-course-link" target="_blank" rel="noopener noreferrer">打开课程 <span aria-hidden="true">↗</span></a>
+          <button class="comic-complete" type="button"></button>
+          <p class="comic-save-message" role="status" hidden>进度未能保存到本机。</p>
+        </div>`;
+      for (const [selector, value] of Object.entries({
+        '#comic-course-title': course.title, '.comic-course-source': course.source,
+        '.comic-course-summary': course.desc, '.comic-course-note': course.note
+      })) article.querySelector(selector).textContent = value;
+      const link = article.querySelector('.comic-course-link');
+      link.href = course.url;
+      link.setAttribute('aria-label', '打开课程：' + course.title + '（新标签页）');
+      article.querySelector('.comic-complete').addEventListener('click', () => {
+        article.querySelector('.comic-save-message').hidden = config.toggle(courseId);
+        rerenderStatus();
+      });
+      return article;
+    }
+
+    function setPhase(phase) {
+      dialog.dataset.phase = phase;
+      const ready = phase === 'settled' || phase === 'reading';
+      stage.setAttribute('aria-busy', String(!ready && phase !== 'error'));
+      previous.setAttribute('aria-disabled', String(!ready || session.index === 0));
+      const followingCourse = phase === 'reading' && config.hasCourse(courseId) && config.adjacent(courseId, 1);
+      next.setAttribute('aria-disabled', String(!ready));
+      next.querySelector('span').textContent = phase === 'reading' ? (followingCourse ? '下一课' : '返回航线') : '下一页';
+      loading.hidden = phase !== 'loading';
+      error.hidden = phase !== 'error';
+    }
+
+    async function waitFor(animations, current) {
+      current.animations = animations;
+      if (document.hidden) animations.forEach(animation => animation.pause());
+      await Promise.all(animations.map(animation => animation.finished));
+      current.animations = [];
+    }
+
+    function announce(index) {
+      dialog.dataset.page = String(index + 1);
+      find('count').textContent = `0${index + 1} / 06`;
+      find('page-title').innerHTML = `<span class="comic-sr-only">第 ${index + 1} 页，共 6 页。 </span>${pages[index].title}`;
+      bars.forEach((bar, position) => {
+        bar.classList.toggle('comic-past', position < index);
+        bar.classList.toggle('comic-current', position === index);
+      });
+    }
+
+    async function present(index) {
+      const current = session;
+      const oldSheet = stage.querySelector('.comic-sheet');
+      current.requested = index;
+      setPhase('loading');
+      loadSounds(index);
+      try {
+        const prepared = current.preload?.index === index ? current.preload.ready : makeSheet(index);
+        current.preload = null;
+        const sheet = await prepared;
+        if (session !== current) return;
+        const paint = index === 0 ? rooftopPose(sheet) : null;
+        const paper = index === pages.length - 1 ? file() : null;
+        if (paper) sheet.append(paper);
+        paint?.(0);
+        stage.insertBefore(sheet, oldSheet || loading);
+        rerenderStatus();
+        setPhase('turning');
+        const backwards = index < current.index;
+        if (oldSheet) oldSheet.inert = true;
+        const leaf = document.createElement('div');
+        leaf.className = 'comic-turn-leaf';
+        leaf.setAttribute('aria-hidden', 'true');
+        stage.append(leaf);
+        playCue('page', 0, .7);
+        const turnTiming = {duration: motion.matches ? 1 : 360, easing: 'cubic-bezier(.53,.05,.4,1)', fill: 'both'};
+        const edge = backwards ? '0%' : '100%';
+        const sweep = backwards ? '108%' : '-108%';
+        const turn = leaf.animate([
+          {transform: `translateX(${edge}) skewX(-12deg)`},
+          {transform: `translateX(${sweep}) skewX(-12deg)`}
+        ], turnTiming);
+        const visible = backwards ?
+          ['polygon(0 0,100% 0,100% 100%,0 100%)', 'polygon(100% 0,100% 0,100% 100%,100% 100%)'] :
+          ['polygon(0 0,100% 0,100% 100%,0 100%)', 'polygon(0 0,0 0,0 100%,0 100%)'];
+        const pageTurn = (oldSheet || sheet).animate(
+          oldSheet ? [{clipPath: visible[0]}, {clipPath: visible[1]}] :
+            [{clipPath: visible[1]}, {clipPath: visible[0]}], turnTiming);
+        await waitFor([turn, pageTurn], current);
+        if (session !== current) return;
+        oldSheet?.remove();
+        leaf.remove();
+        pageTurn.cancel();
+        current.index = index;
+        announce(index);
+        setPhase('holding');
+        if (pages[index + 1]) {
+          loadSounds(index + 1);
+          // Decode only the facing page so a turn never waits on a distant spread.
+          const preload = {index: index + 1, ready: makeSheet(index + 1)};
+          current.preload = preload;
+          preload.ready.catch(() => {
+            if (current.preload === preload) current.preload = null;
+          });
+        }
+        const hold = sheet.animate([], 500);
+        hold.startTime = performance.now();
+        await waitFor([hold], current);
+        if (session !== current) return;
+
+        setPhase('acting');
+        sheet.classList.add('comic-acting');
+        const animations = sheet.getAnimations({subtree: true});
+        if (paint && !motion.matches) {
+          const wind = sheet.animate([], 1290);
+          animations.push(wind);
+          const draw = () => {
+            if (session !== current) return;
+            paint(Math.min(1, Number(wind.currentTime) / 1290));
+            if (wind.playState !== 'finished') current.frame = requestAnimationFrame(draw);
+          };
+          current.frame = requestAnimationFrame(draw);
+        }
+        for (const cue of pages[index].cues) playCue(...cue);
+        await waitFor(animations, current);
+        if (session !== current) return;
+        cancelAnimationFrame(current.frame);
+        paint?.(1);
+        if (paper) {
+          paper.inert = false;
+          paper.removeAttribute('aria-hidden');
+          setPhase('reading');
+          paper.querySelector('h2').focus({preventScroll: true});
+        } else {
+          setPhase('settled');
+          if (document.activeElement === retry || document.activeElement === dialog) next.focus({preventScroll: true});
+        }
+      } catch {
+        if (session !== current) return;
+        setPhase('error');
+        retry.focus({preventScroll: true});
+      }
+    }
+
+    function open(origin = document.activeElement) {
+      session = {index: -1, animations: [], frame: 0, origin};
+      document.documentElement.setAttribute('data-comic-world', '');
+      config.freeze();
+      config.park();
+      announce(0);
+      setPhase('loading');
+      if (!dialog.open) dialog.showModal();
+      exit.focus({preventScroll: true});
+      unlockSound();
+      refreshSound();
+      present(0);
+    }
+
+    function close(target = courseId, navigate = true) {
+      if (!session) return;
+      const {origin, animations, frame} = session;
+      session = null;
+      gesture = null;
+      cancelAnimationFrame(frame);
+      animations.forEach(animation => animation.cancel());
+      stopSound();
+      for (const sheet of stage.querySelectorAll('.comic-sheet, .comic-turn-leaf')) sheet.remove();
+      dialog.close();
+      document.documentElement.removeAttribute('data-comic-world');
+      if (!navigate) return;
+      config.unpark();
+      config.leave(target);
+      if (target !== courseId) return;
+      const restored = origin?.isConnected && origin.getClientRects().length ? origin :
+        config.card(courseId)?.querySelector('.comic-entry');
+      restored?.focus({preventScroll: true});
+    }
+
+    function turn(step) {
+      if (!session || !['settled', 'reading'].includes(dialog.dataset.phase)) return;
+      const index = session.index + step;
+      if (index < 0) return;
+      if (index >= pages.length) {
+        if (dialog.dataset.phase === 'reading') {
+          const following = config.hasCourse(courseId) && config.adjacent(courseId, 1);
+          close(following || courseId);
+        }
+        return;
+      }
+      unlockSound();
+      present(index);
+    }
+
+    previous.addEventListener('click', () => turn(-1));
+    next.addEventListener('click', () => turn(1));
+    exit.addEventListener('click', () => close());
+    retry.addEventListener('click', () => {
+      unlockSound();
+      present(session.requested);
+    });
+    dialog.addEventListener('cancel', event => {
+      event.preventDefault();
+      close();
+    });
+    dialog.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || event.altKey || event.metaKey ||
+          event.ctrlKey || event.shiftKey || event.target.closest('.comic-file')) return;
+      event.preventDefault();
+      if (!event.repeat && !(event.key === 'ArrowRight' && dialog.dataset.phase === 'reading')) {
+        turn(event.key === 'ArrowRight' ? 1 : -1);
+      }
+    });
+    stage.addEventListener('pointerdown', event => {
+      gesture = null;
+      if (event.button !== 0 || !event.isPrimary || event.target.closest('.comic-file')) {
+        return;
+      }
+      if (dialog.dataset.phase !== 'settled') return;
+      gesture = {pointer: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp};
+    });
+    stage.addEventListener('pointercancel', () => { gesture = null; });
+    stage.addEventListener('pointerup', event => {
+      if (event.pointerId !== gesture?.pointer) return;
+      const x = event.clientX - gesture.x;
+      const y = event.clientY - gesture.y;
+      const elapsed = event.timeStamp - gesture.time;
+      gesture = null;
+      const threshold = Math.max(44, Math.min(82, stage.clientWidth * .11));
+      if (elapsed < 1100 && Math.abs(x) > Math.max(threshold, Math.abs(y) * 1.5)) turn(x < 0 ? 1 : -1);
+    });
+    sound.addEventListener('click', () => {
+      muted = !muted && audio?.state === 'running';
+      try { localStorage.setItem(soundPreference, String(muted)); } catch { /* Session preference remains available. */ }
+      dispatchEvent(new CustomEvent('spaceaudiochange', {detail: muted}));
+      if (!muted) unlockSound(true);
+    });
+    addEventListener('spaceaudiochange', event => {
+      muted = event.detail;
+      if (muted) stopSound();
+      refreshSound();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!session) return;
+      session.animations.forEach(animation => {
+        if (document.hidden && animation.playState === 'running') animation.pause();
+        else if (!document.hidden && animation.playState === 'paused') animation.play();
+      });
+      if (document.hidden && audio?.state === 'running') audio.suspend().catch(() => {});
+      if (!document.hidden) unlockSound();
+    });
+    document.addEventListener('visualthemechange', event => {
+      if (event.detail !== 'space') close(courseId, false);
+    });
+    new MutationObserver(rerenderStatus).observe(config.courses, {childList: true});
+
+    return {open, get active() { return !!session; }};
+  }
+
+  return {create};
+})();

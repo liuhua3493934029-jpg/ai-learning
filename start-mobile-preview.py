@@ -17,10 +17,16 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = frozenset((
-    'index.html', 'space.css', 'space.js', 'form.css', 'form.js',
+    'index.html', 'space.css', 'space.js', 'space-worlds.js', 'form.css', 'form.js',
     'form-performance.css', 'form-performance.js', 'form-renderer.js',
     'form-render-worker.js', 'terrain.css', 'terrain.js', 'weft.css', 'weft.js',
 ))
+ASSETS |= frozenset(
+    file.relative_to(ROOT).as_posix()
+    for directory in ('space-assets', 'space-worlds', 'space-world-assets', 'comic-assets')
+    for file in (ROOT / directory).rglob('*')
+    if file.is_file() and file.suffix in {'.js', '.css', '.json', '.webp', '.glb', '.gz', '.mp3'}
+)
 
 
 def main():

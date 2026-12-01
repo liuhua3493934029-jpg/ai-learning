@@ -20,13 +20,15 @@ python3 start-preview.py --no-browser
 
 打开 http://127.0.0.1:8000 ，可用 `--port 8001` 更换端口。通过主题选择器自由切换。手机织理使用「主题」按钮展开菜单，山海沿用页边纵向标签。可通过 `?theme=form`、`?theme=weft` 等链接指定初始主题，指定值会保存为本机偏好。没有构建步骤和第三方运行资源。
 
+星空主题的「Codex + Skills 专项教程」提供「阅读动态漫画」入口。也可以使用 `?theme=space&world=comic` 直达《夜线》。用上一页、下一页、方向键或触屏横滑翻阅，最后一页的文件内保留原课程链接和学习进度。素材来源和使用范围见[《夜线》素材清单](comic-assets/ASSETS.md)。
+
 同一 Wi-Fi 下临时手机预览：
 
 ```sh
 python3 start-mobile-preview.py --host 0.0.0.0
 ```
 
-使用脚本打印的地址和随机路径。源站只提供 13 个运行文件。生成完整离线 HTML：
+使用脚本打印的地址和随机路径。源站只提供网页运行文件。生成完整离线 HTML：
 
 ```sh
 python3 build-mobile-preview.py /tmp/learning-preview.html
