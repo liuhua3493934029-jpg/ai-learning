@@ -1,0 +1,429 @@
+/* CHROMIUM_PATH=/usr/bin/chromium DRAGON_REVIEW_DIR=/tmp/dragon-review node tests/space-dragon.cjs */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {spawn} = require('node:child_process');
+const {chromium} = require('playwright');
+
+const reader = '.dragon-world[open][data-phase="reading"]';
+const saveKey = 'ai_learning_space_dragon_v1';
+const progressKey = 'ai_learning_tracker_v2';
+const courseUrl = 'https://www.deeplearning.ai/courses/spec-driven-development-with-coding-agents';
+const review = process.env.DRAGON_REVIEW_DIR;
+
+function watchStage() {
+  window.dragonReview = {scenes: [], frames: []};
+  new MutationObserver(records => {
+    for (const {target} of records) {
+      if (!target.matches('.dragon-world,.comic-world')) continue;
+      const last = window.dragonReview.scenes.at(-1);
+      const world = target.matches('.dragon-world') ? 'dragon' : 'comic';
+      const {phase, page, section} = target.dataset;
+      if (last?.world === world && last?.phase === phase && last?.page === page && last?.section === section) continue;
+      window.dragonReview.scenes.push({world, phase, page, section, at: performance.now()});
+    }
+  }).observe(document, {subtree:true, attributes:true, attributeFilter:['data-phase','data-section']});
+  let previous = 0;
+  function clock(now) {
+    const phase = document.querySelector('.dragon-world[open]')?.dataset.phase;
+    if (phase && ['intro','play','ending'].includes(phase) && previous) {
+      window.dragonReview.frames.push({phase, delta: now-previous});
+    }
+    previous = now;
+    requestAnimationFrame(clock);
+  }
+  requestAnimationFrame(clock);
+}
+
+async function observe(context) {
+  await context.addInitScript(watchStage);
+  await context.route(/\/dragon-game\.js(?:\?|$)/, async route => {
+    const response = await route.fetch();
+    const body = await response.text() + `\n{
+      const create=spaceDragonGame.create;
+      spaceDragonGame.create=(emit,...args)=>{
+        const events=[];
+        const engine=create((name,data)=>{events.push({name,data,at:performance.now()});emit(name,data);},...args);
+        window.dragonAudit={game:engine.game,events};
+        return engine;
+      };
+    }`;
+    await route.fulfill({response,body});
+  });
+}
+
+function state(page) {
+  return page.evaluate(() => ({...window.dragonAudit.game, phase:document.querySelector('.dragon-world').dataset.phase}));
+}
+
+async function stage(page, name, timeout = 14000) {
+  await page.locator(`.dragon-world[open][data-phase="${name}"]`).waitFor({timeout});
+}
+
+function comicReader(page) {
+  return page.locator('.comic-world[open][data-phase="reading"]');
+}
+
+async function openComic(page, url, mobile) {
+  await page.goto(url + '?theme=space&world=comic');
+  for (let i=1; i<6; i++) {
+    const settled = page.locator(`.comic-world[open][data-phase="settled"][data-page="${i}"]`);
+    await settled.waitFor();
+    if (mobile) await settled.locator('.comic-next').tap();
+    else await settled.locator('.comic-next').click();
+  }
+  await comicReader(page).waitFor();
+}
+
+async function controller(page, mobile) {
+  if (!mobile) {
+    let last = '';
+    return {
+      async move(dir) {
+        const key = dir===1?'ArrowRight':dir===-1?'a':'';
+        if (key===last) return;
+        if (last) await page.keyboard.up(last);
+        last = key;
+        if (key) await page.keyboard.down(key);
+      },
+      async act(...names) {
+        for (const name of names) await page.keyboard.down(name==='jump'?'Space':'j');
+        for (const name of names) await page.keyboard.up(name==='jump'?'Space':'j');
+      }
+    };
+  }
+  const client = await page.context().newCDPSession(page);
+  const point = async (name,id,pct=.5) => {
+    const {x,y,width,height} = await page.locator('.dragon-'+name).boundingBox();
+    return {x:Math.round(x+width*pct), y:Math.round(y+height/2), id};
+  };
+  const send = (type,touchPoints=[]) => client.send('Input.dispatchTouchEvent',{type,touchPoints});
+  let stick, axis = 0;
+  return {
+    async move(dir) {
+      if (dir===axis) return;
+      if (!dir) {
+        await send('touchEnd');
+        stick = undefined;
+      } else {
+        stick = await point('stick',1,dir===1?.85:.15);
+        await send(axis?'touchMove':'touchStart',[stick]);
+      }
+      axis = dir;
+    },
+    async act(...names) {
+      const points = [];
+      for (const name of names) points.push(await point(name, name==='jump'?2:3));
+      await send('touchStart',points);
+      // Releasing the action fingers must leave the joystick in its captured position.
+      await send('touchEnd',points);
+    }
+  };
+}
+
+async function travel(page, control, target, margin = 15) {
+  const {hero} = await state(page);
+  if (Math.abs(target-hero.x)<=margin) return;
+  const dir = Math.sign(target-hero.x);
+  await control.move(dir);
+  try {
+    await page.waitForFunction(({target,dir,margin}) => {
+      const {hero,mode} = window.dragonAudit.game;
+      return (hero.x-target)*dir>=-margin || mode!=='play';
+    },{target,dir,margin},{timeout:14000});
+  } finally {
+    await control.move(0);
+  }
+}
+
+async function approachMoss(page, control, gap=106) {
+  await control.move(1);
+  try {
+    await page.waitForFunction(gap => {
+      const {hero,moss,mode} = window.dragonAudit.game;
+      return moss.x-hero.x<gap || mode!=='play';
+    },gap,{timeout:7000});
+  } finally {
+    await control.move(0);
+  }
+}
+
+async function jumpAndFight(page, control, mobile) {
+  await control.move(1);
+  await page.waitForFunction(() => dragonAudit.game.hero.x >= 408);
+  await control.act('jump','strike');
+  await page.waitForFunction(() => {
+    const h = dragonAudit.game.hero;
+    return !h.grounded && h.vx>92 && h.strike>=0;
+  });
+  const combined = (await state(page)).hero;
+  await page.waitForFunction(() => dragonAudit.game.hero.x >= 720,null,{timeout:4000});
+  await control.move(0);
+  await page.waitForFunction(() => dragonAudit.game.hero.grounded);
+
+  for (let remaining=2; remaining>=0; remaining--) {
+    await approachMoss(page,control);
+    await page.waitForFunction(() => {
+      const h = dragonAudit.game.hero;
+      return h.stagger===0 && h.strike<0;
+    });
+    await control.act('strike');
+    await page.waitForFunction(hp => dragonAudit.game.moss.hp===hp,remaining,{timeout:1800});
+  }
+  assert.equal((await state(page)).moss.phase,'down');
+  await travel(page,control,2220);
+  await control.move(1);
+  await control.act('jump');
+  await page.waitForFunction(() => dragonAudit.game.hero.x>2470 && dragonAudit.game.hero.grounded);
+  const crest = (await state(page)).hero;
+  assert.ok(Math.abs(crest.y-await page.evaluate(x => spaceDragonGame.ground(x),crest.x))<1);
+  await control.move(0);
+  return {device:mobile?'touch':'keyboard', concurrent:combined, crest};
+}
+
+async function playBoss(page, control, output, name, lose = false) {
+  await travel(page,control,4970);
+  await page.waitForFunction(() => dragonAudit.game.dragon.phase!=='sleeping');
+  assert.equal(await page.locator('.dragon-battle span').textContent(),'洞窟恶龙');
+  const waves = [];
+  for (let round=1; round<=8; round++) {
+    await page.waitForFunction(round => {
+      const {dragon,mode} = dragonAudit.game;
+      return dragon.round>=round || mode==='dead' || !dragon.hp;
+    },round,{timeout:12000});
+    const sample = await state(page);
+    if (!sample.dragon.hp || sample.mode==='dead') break;
+    const {balls,safe,hero} = sample;
+    assert.ok(balls.length>=3 && balls.length<=5);
+    assert.ok(safe[1]-safe[0]>200);
+    assert.ok(balls.every(ball => ball.x<safe[0] || ball.x>safe[1]));
+    assert.ok(balls.every(ball => ball.age<.98),'Ground marks precede the first fireball');
+    waves.push({round, xs:balls.map(ball=>Math.round(ball.x)), safe, hp:hero.hp});
+    if (output && round===1) await page.screenshot({path:path.join(output,name+'-fire-tell.png')});
+    if (lose) {
+      const near = balls.reduce((a,b)=>Math.abs(a.x-hero.x)<Math.abs(b.x-hero.x)?a:b);
+      await travel(page,control,near.x,10);
+      continue;
+    }
+    const options = Array.from({length:55},(_,i)=>4235+i*18).filter(x => balls.every(ball=>Math.abs(x-ball.x)>68));
+    const shelter = options.reduce((best,x)=>Math.abs(x-hero.x)<Math.abs(best-hero.x)?x:best);
+    await travel(page,control,shelter,8);
+    await page.waitForFunction(() => dragonAudit.game.dragon.phase==='exposed',null,{timeout:5000});
+    assert.equal((await state(page)).hero.hp,hero.hp,'A threatened player can dodge without damage');
+    await travel(page,control,5070);
+    if ((await state(page)).hero.face!==1) {
+      await control.move(1);
+      await page.waitForFunction(() => dragonAudit.game.hero.face===1);
+      await control.move(0);
+    }
+    if (output && round===1) await page.screenshot({path:path.join(output,name+'-boss.png')});
+    for (let hits=0; hits<3; hits++) {
+      const before = await state(page);
+      if (before.dragon.phase!=='exposed') break;
+      await control.act('strike');
+      await page.waitForFunction(hp => dragonAudit.game.dragon.hp<hp || dragonAudit.game.dragon.phase!=='exposed',before.dragon.hp,{timeout:3700});
+      if (!(await state(page)).dragon.hp) break;
+      await page.waitForFunction(() => dragonAudit.game.hero.strike<0);
+    }
+    if (!(await state(page)).dragon.hp) break;
+  }
+  if (lose) {
+    await stage(page,'dead');
+    return waves;
+  }
+  await page.waitForFunction(() => dragonAudit.game.dragon.cleared,null,{timeout:6000});
+  assert.equal((await state(page)).dragon.hp,0);
+  return waves;
+}
+
+async function adventure(page, url, mobile, options = {}) {
+  const name = mobile?'mobile':'desktop';
+  const {output, beforeHandoff} = options;
+  const errors = [];
+  const assets = new Set();
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('response', response => {
+    if (response.status()>=400) errors.push(response.status()+' '+response.url());
+    if (response.url().includes('/dragon-assets/')) assets.add(response.url());
+  });
+  await openComic(page,url,mobile);
+  assert.equal(assets.size,0,'Do not load the fourth lesson during the comic');
+  await beforeHandoff?.(page);
+  const next = comicReader(page).locator('.comic-next');
+  if (mobile) await next.tap(); else await next.click();
+  await stage(page,'intro');
+  if (output) await page.screenshot({path:path.join(output,name+'-story.png')});
+  await stage(page,'play',22000);
+  const phases = await page.evaluate(() => dragonReview.scenes.map(scene=>scene.phase));
+  for (const phase of ['envelope-tuck','envelope-flip','intro','play']) assert.ok(phases.includes(phase),phase);
+  const control = await controller(page,mobile);
+  const movement = await jumpAndFight(page,control,mobile);
+  const waves = await playBoss(page,control,output,name);
+  await travel(page,control,5730);
+  await stage(page,'ending');
+  if (output) {
+    await page.waitForTimeout(1060);
+    await page.screenshot({path:path.join(output,name+'-rescue.png')});
+  }
+  await stage(page,'reading');
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),saveKey),'cleared');
+  assert.equal(await page.locator(reader+' .dragon-course-link').getAttribute('href'),courseUrl);
+  assert.match(await page.locator(reader+' #dragon-course-title').textContent(), /Spec-Driven Development/);
+  const p = await page.locator(reader+' .dragon-tablet-scroll').evaluate(element => ({w:element.clientWidth,h:element.clientHeight,total:element.scrollHeight}));
+  if (mobile) {
+    assert.ok(p.h<p.total,'The long course scrolls inside the stone');
+    const stone = page.locator('.dragon-tablet');
+    const before = await stone.boundingBox();
+    await scrollStone(page);
+    assert.deepEqual(await stone.boundingBox(),before,'The stone stays fixed while the text scrolls');
+    await page.locator('.dragon-tablet-scroll').evaluate(element => {element.scrollTop=0;});
+  }
+  if (output) await page.screenshot({path:path.join(output,name+'-tablet.png')});
+  const report = await page.evaluate(() => {
+    const {scenes,frames} = window.dragonReview;
+    const canvas = document.querySelector('.dragon-canvas');
+    const samples = frames.filter(frame=>frame.phase==='play').map(frame=>frame.delta).sort((a,b)=>a-b);
+    const percentile = fraction => samples[Math.floor((samples.length-1)*fraction)];
+    const entries = performance.getEntriesByType('resource').filter(entry =>
+      /\/dragon-assets\/|\/dragon(?:-audio|-game|-scene)?\.(?:js|css)/.test(entry.name));
+    return {scenes, measuredFrames:samples.length, medianFrameMs:percentile(.5), p95FrameMs:percentile(.95),
+      over50ms:samples.filter(n=>n>50).length, canvas:{w:canvas.width,h:canvas.height},
+      loadedBytes:entries.reduce((bytes,entry)=>bytes+entry.encodedBodySize,0),
+      events:dragonAudit.events.filter(event=>!['step','land'].includes(event.name))};
+  });
+  await options.onReading?.(page);
+  assert.deepEqual(errors,[]);
+  return {name, movement, waves, tablet:p, ...report};
+}
+
+async function scrollStone(page) {
+  const {x,y,width,height} = await page.locator('.dragon-tablet-scroll').boundingBox();
+  const client = await page.context().newCDPSession(page);
+  const point = position => ({x:Math.round(x+width*.54),y:Math.round(y+height*position)});
+  const send = (type,touchPoints) => client.send('Input.dispatchTouchEvent',{type,touchPoints});
+  try {
+    await send('touchStart',[point(.83)]);
+    for (const step of [.74,.66,.58,.50,.42,.34,.26,.18]) await send('touchMove',[point(step)]);
+    await send('touchEnd',[]);
+    await page.waitForFunction(() => document.querySelector('.dragon-tablet-scroll').scrollTop>32);
+  } finally {
+    await client.detach();
+  }
+}
+
+async function readerChecks(page,url,mobile) {
+  const click = async name => {
+    const node = page.locator('.dragon-'+name);
+    if (mobile) await node.tap(); else await node.click();
+  };
+  const completed = page.locator('.dragon-complete');
+  assert.equal(await completed.getAttribute('aria-pressed'),'false');
+  await click('complete');
+  assert.equal(await completed.getAttribute('aria-pressed'),'true');
+  const learning = await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),progressKey);
+  assert.ok(JSON.stringify(learning).includes('new-spec'));
+  const exercise = page.locator('.dragon-exercise');
+  await exercise.locator('summary').click();
+  assert.equal(await exercise.getAttribute('open'),null);
+  await page.goto(url+'?theme=space&world=dragon');
+  await stage(page,'reading');
+  assert.equal(await completed.getAttribute('aria-pressed'),'true');
+  await click('complete');
+  assert.equal(await completed.getAttribute('aria-pressed'),'false');
+  await click('sound');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('ai_learning_space_muted')),'true');
+  await click('replay');
+  await stage(page,'play');
+  const fresh = await state(page);
+  assert.equal(fresh.hero.hp,5);
+  assert.ok(fresh.hero.x<190);
+  assert.equal(fresh.moss.hp,3);
+  assert.equal(fresh.dragon.hp,5);
+  assert.equal(fresh.balls.length,0);
+  await click('exit');
+  await page.locator('.dragon-entry:visible').waitFor();
+}
+
+async function retry(browser,url,boss,output) {
+  const context = await browser.newContext({viewport:{width:1280,height:800}});
+  try {
+    await observe(context);
+    const page = await context.newPage();
+    await page.goto(url+'?theme=space&world=dragon');
+    await page.locator('.dragon-skip').click();
+    await stage(page,'play');
+    const control = await controller(page,false);
+    if (boss) {
+      await jumpAndFight(page,control,false);
+      assert.equal((await state(page)).hero.hp,5);
+      await playBoss(page,control,output,'dragon-retry',true);
+    } else {
+      for (let hp=4; hp>=0; hp--) {
+        await approachMoss(page,control,68);
+        await page.waitForFunction(hp=>dragonAudit.game.hero.hp===hp,hp,{timeout:5500});
+      }
+      await stage(page,'dead');
+    }
+    const hits = await page.evaluate(() => dragonAudit.events.filter(event=>event.name==='hurt').map(event=>event.data.amount));
+    assert.deepEqual(hits,boss?[2,2,2]:[1,1,1,1,1]);
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),saveKey),null);
+    assert.match(await page.locator('.dragon-retry h3').textContent(),/勇者，请再试一次。/);
+    const name = boss?'dragon':'moss';
+    if (output) await page.screenshot({path:path.join(output,name+'-defeat.png')});
+    await page.locator('.dragon-restart').click();
+    await stage(page,'play');
+    const fresh = await state(page);
+    assert.deepEqual([fresh.hero.hp,fresh.moss.hp,fresh.dragon.hp,fresh.balls.length],[5,3,5,0]);
+    assert.ok(fresh.hero.x<190);
+    if (output) await page.screenshot({path:path.join(output,name+'-restart.png')});
+    return {name,hits,fresh};
+  } finally {
+    await context.close();
+  }
+}
+
+async function main() {
+  const root = path.resolve(__dirname,'..');
+  let server;
+  const url = process.env.DRAGON_BASE_URL || 'http://127.0.0.1:8868/';
+  if (!process.env.DRAGON_BASE_URL) {
+    server = spawn('python3',['-m','http.server','8868','--bind','127.0.0.1'],{cwd:root,stdio:'ignore'});
+  }
+  if (review) fs.mkdirSync(review,{recursive:true});
+  const result = [];
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+    args:['--no-sandbox','--disable-dev-shm-usage']});
+  try {
+    for (const mobile of [false,true]) {
+      if (process.env.DRAGON_VIEW && process.env.DRAGON_VIEW !== (mobile?'mobile':'desktop')) continue;
+      const context = await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:800},
+        deviceScaleFactor:mobile?2:1,isMobile:mobile,hasTouch:mobile});
+      await observe(context);
+      const page = await context.newPage();
+      try {
+        const row = await adventure(page,url,mobile,{output:review});
+        await readerChecks(page,url,mobile);
+        result.push(row);
+        console.log(`PASS ${row.name} complete adventure; ${row.waves.length} boss volleys; median ${row.medianFrameMs.toFixed(1)}ms, p95 ${row.p95FrameMs.toFixed(1)}ms`);
+      } catch (error) {
+        if (review) await page.screenshot({path:path.join(review,(mobile?'mobile':'desktop')+'-failure.png')}).catch(()=>{});
+        console.error(await state(page).catch(()=>null));
+        throw error;
+      } finally {await context.close();}
+    }
+    if (!process.env.DRAGON_VIEW) {
+      for (const boss of [false,true]) {
+        const row = await retry(browser,url,boss,review);
+        result.push(row);
+        console.log('PASS',row.name,'death, damage accounting and fresh castle restart');
+      }
+    }
+  } finally {
+    if (review) fs.writeFileSync(path.join(review,'browser-results.json'),JSON.stringify(result,null,2)+'\n');
+    await browser.close();
+    server?.kill();
+  }
+}
+
+module.exports = {observe,adventure,readerChecks,scrollStone};
+if (require.main===module) main().catch(error=>{console.error(error);process.exitCode=1;});

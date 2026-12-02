@@ -1,0 +1,472 @@
+/* Play, picturebook and the real course reader share one fullscreen paper stage. */
+const spaceDragon = (() => {
+  const saveKey='ai_learning_space_dragon_v1';
+  const soundKey='ai_learning_space_muted';
+  const sections=['城堡','山坡','山脊','龙窟','石板'];
+  const introTimes=[3.1,4.22,2.84];
+  let clearedHere=false;
+
+  function cleared() {
+    try {return clearedHere||localStorage.getItem(saveKey)==='cleared';}
+    catch {return clearedHere;}
+  }
+
+  function create(config,asset,resources,courseId,onClose) {
+    const course=config.course(courseId);
+    const dialog=document.createElement('dialog');
+    dialog.className='dragon-world';
+    dialog.setAttribute('aria-labelledby','dragon-title');
+    dialog.innerHTML=`
+      <div class="dragon-book">
+        <header class="dragon-header">
+          <div class="dragon-title"><small>星空 · 第四课</small><h2 id="dragon-title">勇者与恶龙</h2></div>
+          <div class="dragon-status" aria-label="生命值">
+            <div class="dragon-hearts" aria-hidden="true">${'<i>♥</i>'.repeat(5)}</div>
+            <span class="dragon-health dragon-sr" aria-live="polite"></span>
+          </div>
+          <nav class="dragon-tools" aria-label="冒险设置">
+            <button class="dragon-skip" type="button">跳过剧情 <kbd>Esc</kbd></button>
+            <button class="dragon-sound" type="button" aria-pressed="false">声音</button>
+            <button class="dragon-exit" type="button" aria-label="返回航线"><span>归航</span><b aria-hidden="true">×</b></button>
+          </nav>
+        </header>
+        <div class="dragon-stage">
+          <canvas class="dragon-canvas" tabindex="-1" aria-label="城堡到龙窟的冒险画面"></canvas>
+          <div class="dragon-battle" hidden>
+            <span></span><div class="dragon-battle-marks" aria-hidden="true"></div>
+          </div>
+          <div class="dragon-cue" aria-live="polite"></div>
+          <div class="dragon-retry" hidden>
+            <article>
+              <span aria-hidden="true">✦</span>
+              <h3>勇者，请再试一次。</h3>
+              <button type="button" class="dragon-restart">回到城堡起点</button>
+            </article>
+          </div>
+          <div class="dragon-reading" hidden>
+            <article class="dragon-tablet" aria-labelledby="dragon-course-title" inert>
+              <div class="dragon-tablet-scroll">
+                <div class="dragon-stone-header"><span>第四课 · 龙窟石刻</span><span class="dragon-study-state" role="status"></span></div>
+                <h3 id="dragon-course-title" tabindex="-1"></h3>
+                <p class="dragon-course-source"></p>
+                <p class="dragon-course-summary"></p>
+                <p class="dragon-course-note"></p>
+                <details class="dragon-exercise" open>
+                  <summary>试炼 · 写下你的第一份需求</summary>
+                  <ol>
+                    <li>为一个小功能写下目标、使用情境和边界，让编码助手先复述需求。</li>
+                    <li>把验收条件写成可以验证的例子，包含正常路径和一个边界情况。</li>
+                    <li>请助手先按规范列出实施步骤，再核对实现与测试是否符合这些例子。</li>
+                  </ol>
+                </details>
+                <div class="dragon-study-actions">
+                  <a class="dragon-course-link" target="_blank" rel="noopener noreferrer">打开课程 <span aria-hidden="true">↗</span></a>
+                  <button class="dragon-complete" type="button"></button>
+                  <button class="dragon-replay" type="button">重新挑战</button>
+                </div>
+                <p class="dragon-save-message" role="status" hidden>此浏览器未能保存学习进度。</p>
+              </div>
+            </article>
+          </div>
+        </div>
+        <footer class="dragon-footer">
+          <div class="dragon-path" aria-label="冒险路线">${sections.map(section=>`<span>${section}</span>`).join('')}</div>
+          <p class="dragon-keys"><kbd>←</kbd> <kbd>→</kbd> 或 <kbd>A</kbd> <kbd>D</kbd> 移动 <span>·</span> <kbd>空格</kbd> 跳跃 <span>·</span> <kbd>J</kbd> 攻击</p>
+          <div class="dragon-touch" aria-label="触屏操作">
+            <div class="dragon-stick" aria-label="左右移动"><b aria-hidden="true">‹</b><i aria-hidden="true"></i><b aria-hidden="true">›</b></div>
+            <div class="dragon-touch-actions">
+              <button class="dragon-jump" type="button"><b aria-hidden="true">↟</b>跳跃</button>
+              <button class="dragon-strike" type="button"><b aria-hidden="true">⚔</b>攻击</button>
+            </div>
+          </div>
+        </footer>
+      </div>
+      <div class="dragon-veil" aria-hidden="true" hidden></div>`;
+    const root=document.documentElement;
+    const find=name=>dialog.querySelector('.dragon-'+name);
+    const canvas=find('canvas'), stage=find('stage');
+    const reader=find('reading'), slab=find('tablet');
+    const skipButton=find('skip'), soundButton=find('sound');
+    const status=find('health'), hearts=[...find('hearts').children];
+    const route=[...find('path').children];
+    const joystick=find('stick');
+    const cue=find('cue'), battle=find('battle'), marks=find('battle-marks');
+    const complete=find('complete');
+    const audio=spaceDragonAudio.create(asset);
+    const scene=spaceDragonScene.create(canvas,resources,config.reduce());
+    const abort=new AbortController();
+    const listen=(target,event,handler,options={})=>
+      target.addEventListener(event,handler,{...options,signal:abort.signal});
+
+    const stoneImage=new URL(asset('dragon-assets/slate.webp'),document.baseURI);
+    slab.style.setProperty('--dragon-slate',`url("${stoneImage.href}")`);
+    for (const [name,text] of Object.entries({
+      'course-title':course.title,'course-source':course.source,'course-summary':course.desc,'course-note':course.note
+    })) {
+      const node=name==='course-title'?slab.querySelector('h3'):find(name);
+      node.textContent=text;
+    }
+    find('course-link').href=course.url;
+    const keys=new Set();
+    const input={move:0,jump:false,attack:false};
+    let joystickId=null, touchAxis=0, phase='', origin, muted=false, disabled=false;
+    let state, frame=0, last, elapsed=0, clock=0, accum=0, panel=0, carryCue=0, announced;
+
+    try {muted=localStorage.getItem(soundKey)==='true';} catch { /* preference is optional */ }
+
+    function refreshSound() {
+      audio.setMuted(muted);
+      soundButton.textContent=muted?'开启声音':'静音';
+      soundButton.setAttribute('aria-pressed',String(muted));
+    }
+
+    function refreshStudy() {
+      const done=config.status(courseId)==='done';
+      find('study-state').textContent=done?'已完成学习':'待学习';
+      complete.textContent=done?'撤销学习完成':'标记学习完成';
+      complete.setAttribute('aria-pressed',String(done));
+    }
+
+    function clearInput() {
+      keys.clear();
+      input.jump=input.attack=false;
+      if (joystickId!==null && joystick.hasPointerCapture(joystickId)) joystick.releasePointerCapture(joystickId);
+      joystickId=null;
+      touchAxis=0;
+      joystick.style.removeProperty('--dragon-axis');
+    }
+
+    function setPhase(next) {
+      phase=next;
+      elapsed=0;
+      dialog.dataset.phase=next;
+      skipButton.hidden=next!=='intro';
+      find('retry').hidden=next!=='dead';
+      if (next!=='play') clearInput();
+    }
+
+    function hint(game,section) {
+      const {moss,dragon}=game;
+      if (dragon.cleared) return '沿着火光寻找公主';
+      if (dragon.phase==='arrival') return '石门落下，恶龙醒了';
+      if (dragon.phase==='windup') return '恶龙抬头 · 留意脚下';
+      if (dragon.phase==='rain') return '避开金边火圈';
+      if (dragon.phase==='exposed') return '恶龙低头 · 靠近反击';
+      if (dragon.phase==='down') return '石门正在打开';
+      if (section===3) return '沿火把深入洞穴';
+      if (moss.hp && section===1) return moss.phase==='windup'?'苔石兽压低身体 · 退开或跳过':'靠近挥剑 · 留心苔石兽的前摇';
+      if (section===2) return '越过山丘，往洞口去';
+      return section===0?'往右出发':'沿小径向右';
+    }
+
+    function hud() {
+      const game=state.game;
+      const {hero,moss,dragon}=game;
+      if (announced!==hero.hp) {
+        announced=hero.hp;
+        status.textContent=`生命 ${hero.hp} / 5`;
+        hearts.forEach((heart,index)=>heart.toggleAttribute('data-empty',index>=hero.hp));
+      }
+      const section=spaceDragonGame.region(game);
+      if (dialog.dataset.section!==String(section)) {
+        dialog.dataset.section=String(section);
+        route.forEach((stop,i)=>{
+          stop.toggleAttribute('data-visited',i<section);
+          if (i===section) stop.setAttribute('aria-current','step');
+          else stop.removeAttribute('aria-current');
+        });
+      }
+      const instruction=hint(game,section);
+      if(cue.textContent!==instruction) cue.textContent=instruction;
+      const max=dragon.phase!=='sleeping'&&!dragon.cleared?5:
+        moss.hp&&Math.abs(moss.x-hero.x)<340?3:0;
+      const life=max===5?dragon.hp:moss.hp;
+      battle.hidden=!max||phase!=='play';
+      if (max && (marks.dataset.life!==String(life) || marks.dataset.max!==String(max))) {
+        battle.firstElementChild.textContent=max===5?'洞窟恶龙':'苔石兽';
+        battle.setAttribute('aria-label',battle.firstElementChild.textContent+'，生命 '+life+' / '+max);
+        marks.innerHTML=Array.from({length:max},(_,i)=>i<life?'<i></i>':'<i data-spent></i>').join('');
+        marks.dataset.life=life;
+        marks.dataset.max=max;
+      }
+      audio.score(hero.x>=spaceDragonGame.cave?'cave':'meadow');
+    }
+
+    function onCue(name,data) {
+      scene.cue(name,data,clock);
+      audio.cue(name);
+      if (name==='defeat') setPhase('fall');
+      if (name==='rescue') {
+        clearedHere=true;
+        setPhase('ending');
+        audio.score('rescue');
+        try {localStorage.setItem(saveKey,'cleared');} catch { /* this tab keeps the unlocked reader */ }
+      }
+    }
+
+    function newRun() {
+      state=spaceDragonGame.create(onCue);
+      announced=undefined;
+      accum=0;
+      clock=0;
+      panel=0;
+      carryCue=0;
+      reader.hidden=true;
+      slab.inert=true;
+      scene.reset();
+      hud();
+    }
+
+    function play() {
+      if (phase==='play') return;
+      audio.unlock();
+      setPhase('play');
+      canvas.focus({preventScroll:true});
+      hud();
+      schedule();
+    }
+
+    function showSlate(fromWorld) {
+      if (disabled) return;
+      const source=fromWorld?scene.tabletBox:null;
+      reader.hidden=false;
+      slab.inert=true;
+      refreshStudy();
+      setPhase('slate');
+      scene.render(state.game,.12,{ending:4,time:clock,hideSlate:true});
+      const done=()=>{
+        if(disabled||phase!=='slate') return;
+        slab.inert=false;
+        setPhase('reading');
+        slab.querySelector('[tabindex]').focus({preventScroll:true});
+      };
+      if (!source || config.reduce()) {
+        done();
+        return;
+      }
+      const box=slab.getBoundingClientRect(), frame=stage.getBoundingClientRect();
+      const dx=frame.x+source.left+source.width/2-(box.x+box.width/2);
+      const dy=frame.y+source.top+source.height/2-(box.y+box.height/2);
+      const start=`translate(${dx}px,${dy}px) scale(${source.width/box.width},${source.height/box.height})`;
+      slab.animate([{transform:start},{transform:'none'}],{duration:995,easing:'cubic-bezier(.19,.62,.24,1)'}).finished.then(done,done);
+      find('tablet-scroll').animate([{opacity:0},{opacity:0,offset:.39},{opacity:1}],{duration:980,fill:'backwards'});
+      audio.cue('slate');
+    }
+
+    function schedule() {
+      if (!frame && !document.hidden && !disabled && ['intro','play','fall','ending'].includes(phase)) {
+        frame=requestAnimationFrame(draw);
+      }
+    }
+
+    function draw(now) {
+      frame=0;
+      const dt=last===undefined?0:Math.min(.052,(now-last)/1000);
+      last=now;
+      elapsed+=dt;
+      clock+=dt;
+      if (phase==='intro') {
+        if (elapsed>=introTimes[panel]) {
+          if (panel===2) {play();return;}
+          panel++;
+          elapsed=0;
+          audio.cue('page');
+        }
+        if (panel===0 && !carryCue && elapsed>.5) {audio.cue('wind');carryCue++;}
+        if (panel===1 && carryCue<4 && elapsed>.66+(carryCue-1)*1.07) {audio.cue('flap');carryCue++;}
+        scene.render(state.game,dt,{shot:panel,age:elapsed});
+      } else if(phase==='play') {
+        const left=keys.has('ArrowLeft')||keys.has('KeyA');
+        const right=keys.has('ArrowRight')||keys.has('KeyD');
+        input.move=touchAxis || Number(right)-Number(left);
+        accum+=dt;
+        const step=1/120;
+        while (accum>=step && phase==='play') {
+          state.tick(step,input);
+          input.jump=input.attack=false;
+          accum-=step;
+        }
+        if (phase==='play') {
+          hud();
+          scene.render(state.game,dt,{time:clock});
+        }
+      } else if (phase==='fall') {
+        const hero=state.game.hero;
+        hero.y+= (spaceDragonGame.ground(hero.x)-hero.y)*Math.min(1,dt*12);
+        hud();
+        scene.render(state.game,dt,{dead:elapsed,time:clock});
+        if (elapsed>.78) {
+          setPhase('dead');
+          find('restart').focus({preventScroll:true});
+        }
+      } else if (phase==='ending') {
+        const hero=state.game.hero;
+        if (elapsed<.42) hero.x+=dt*27;
+        hero.face=1;
+        scene.render(state.game,dt,{ending:elapsed,time:clock});
+        if (elapsed>3.55) showSlate(true);
+      }
+      schedule();
+    }
+
+    function replay() {
+      newRun();
+      audio.score('meadow');
+      play();
+    }
+
+    function open(from,entryPaper=false) {
+      origin=from;
+      root.setAttribute('data-dragon-world','');
+      config.freeze();
+      config.park();
+      document.body.append(dialog);
+      dialog.showModal();
+      refreshSound();
+      if (navigator.userActivation?.hasBeenActive) audio.unlock();
+      newRun();
+      if (cleared()) {
+        const game=state.game;
+        game.hero.x=spaceDragonGame.princess-69;
+        game.hero.y=spaceDragonGame.ground(game.hero.x);
+        Object.assign(game.dragon,{phase:'down',hp:0,age:4,cleared:true});
+        Object.assign(game.moss,{hp:0,age:2});
+        audio.score('rescue');
+        showSlate(false);
+      } else {
+        setPhase('intro');
+        if (config.reduce()) play();
+        else {
+          dialog.focus({preventScroll:true});
+          schedule();
+        }
+      }
+      if (entryPaper && !config.reduce()) {
+        const veil=find('veil');
+        veil.hidden=false;
+        veil.animate([{opacity:1},{opacity:0}],{duration:485,easing:'ease-out'}).finished.then(()=>{veil.hidden=true;},()=>{});
+      }
+    }
+
+    function close(navigate=true) {
+      if (disabled) return;
+      disabled=true;
+      cancelAnimationFrame(frame);
+      clearInput();
+      abort.abort();
+      audio.close();
+      dialog.remove();
+      canvas.width=canvas.height=1;
+      root.removeAttribute('data-dragon-world');
+      onClose();
+      if (navigate) {
+        config.unpark();
+        config.leave(courseId);
+        const restored=origin?.isConnected&&origin.getClientRects().length?origin:
+          config.card(courseId)?.querySelector('.dragon-entry');
+        restored?.focus({preventScroll:true});
+      }
+    }
+
+    const movement=['ArrowLeft','ArrowRight','KeyA','KeyD'];
+    const jumping=['Space','ArrowUp','KeyW'];
+    const striking=['KeyJ','KeyX'];
+    listen(dialog,'keydown',event=>{
+      if (event.code==='Escape') {
+        event.preventDefault();
+        if (!event.repeat) {
+          if (phase==='intro') play();
+          else close();
+        }
+        return;
+      }
+      if(phase!=='play'||event.ctrlKey||event.altKey||event.metaKey) return;
+      const code=event.code;
+      if (code==='Space' && event.target.closest('button')) return;
+      if(!movement.includes(code)&&!jumping.includes(code)&&!striking.includes(code)) return;
+      event.preventDefault();
+      audio.unlock();
+      keys.add(code);
+      if(!event.repeat) {
+        if(jumping.includes(code)) input.jump=true;
+        if(striking.includes(code)) input.attack=true;
+      }
+    });
+    listen(window,'keyup',event=>keys.delete(event.code));
+    listen(window,'blur',clearInput);
+    listen(dialog,'cancel',event=>{
+      event.preventDefault();
+      if(phase==='intro') play(); else close();
+    });
+    listen(document,'visibilitychange',()=>{
+      audio.pause(document.hidden);
+      if(document.hidden) {
+        cancelAnimationFrame(frame);
+        frame=0;
+        clearInput();
+      }
+      last=undefined;
+      schedule();
+    });
+    listen(document,'visualthemechange',event=>{if(event.detail!=='space') close(false);});
+    listen(window,'spaceaudiochange',event=>{muted=!!event.detail;refreshSound();});
+    listen(soundButton,'click',()=>{
+      muted=!muted;
+      try{localStorage.setItem(soundKey,String(muted));}catch{ /* use this session */ }
+      dispatchEvent(new CustomEvent('spaceaudiochange',{detail:muted}));
+      if(!muted) audio.unlock();
+    });
+    listen(skipButton,'click',play);
+    listen(find('exit'),'click',()=>close());
+    listen(find('restart'),'click',replay);
+    listen(find('replay'),'click',replay);
+    listen(complete,'click',()=>{
+      find('save-message').hidden=config.toggle(courseId);
+      refreshStudy();
+    });
+    function axis(event) {
+      if (event.pointerId!==joystickId) return;
+      const rect=joystick.getBoundingClientRect();
+      touchAxis=spaceDragonGame.clamp((event.clientX-rect.left-rect.width/2)/(rect.width*.34),-1,1);
+      if(Math.abs(touchAxis)<.12) touchAxis=0;
+      joystick.style.setProperty('--dragon-axis',(touchAxis*21)+'px');
+    }
+    function release(event) {
+      if (event.pointerId!==joystickId) return;
+      joystickId=null;
+      touchAxis=0;
+      joystick.style.removeProperty('--dragon-axis');
+    }
+    listen(joystick,'pointerdown',event=>{
+      if(phase!=='play'||joystickId!==null||event.button!==0) return;
+      event.preventDefault();
+      joystickId=event.pointerId;
+      joystick.setPointerCapture(event.pointerId);
+      axis(event);
+      audio.unlock();
+    });
+    listen(joystick,'pointermove',axis);
+    for(const type of ['pointerup','pointercancel','lostpointercapture']) listen(joystick,type,release);
+    for(const [button,action] of [['jump','jump'],['strike','attack']]) {
+      const control=find(button);
+      function press(event) {
+        if(phase!=='play') return;
+        event.preventDefault();
+        audio.unlock();
+        input[action]=true;
+      }
+      listen(control,'pointerdown',press);
+      listen(control,'click',event=>{if(!event.detail) press(event);});
+    }
+    const observer=new MutationObserver(refreshStudy);
+    observer.observe(config.courses,{childList:true});
+    abort.signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+    listen(window,'resize',()=>{
+      if(phase==='reading') scene.render(state.game,.15,{ending:4,hideSlate:true,time:clock});
+      if(phase==='dead') scene.render(state.game,.15,{dead:1,time:clock});
+    },{passive:true});
+    return {open,close,get active(){return dialog.open&&!disabled;}};
+  }
+
+  return {cleared,create};
+})();

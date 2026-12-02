@@ -1,0 +1,270 @@
+/* Fourth Space lesson. All collision, timers and damage use world coordinates. */
+const spaceDragonGame = (() => {
+  const start = 178;
+  const cave = 3650;
+  const gate = 4180;
+  const den = 4290;
+  const princess = 5775;
+  const tablet = 6080;
+  const end = 6240;
+  const dragonX = 5260;
+  const maxHealth = 5;
+  const points = [
+    [0,430],[420,430],[730,448],[970,425],[1220,386],[1430,397],[1660,428],
+    [1900,404],[2130,351],[2380,291],[2570,307],[2820,367],[3090,435],
+    [3320,461],[3640,450],[3860,436],[4180,430],[end,430]
+  ];
+  const clamp = (x, lo, hi) => Math.max(lo,Math.min(hi,x));
+  const mix = (a,b,t) => a+(b-a)*t;
+  const ease = (a,b,x) => {
+    const t = clamp((x-a)/(b-a),0,1);
+    return t*t*(3-2*t);
+  };
+
+  function ground(x) {
+    for (let i=1; i<points.length; i++) {
+      const [right,y] = points[i];
+      if (x <= right) {
+        const [left,base] = points[i-1];
+        return mix(base,y,ease(left,right,x));
+      }
+    }
+    return points.at(-1)[1];
+  }
+
+  function create(emit, random = Math.random) {
+    const hero = {x:start,y:ground(start),vx:0,vy:0,face:1,hp:maxHealth,grounded:true,
+      coyote:0,queuedJump:0,strike:-1,connected:false,invincible:0,stagger:0,land:0,step:0};
+    const moss = {x:1325,home:1325,hp:3,phase:'patrol',age:0,face:-1,hit:0};
+    const dragon = {x:dragonX,hp:5,phase:'sleeping',age:0,hit:0,cleared:false,round:0};
+    const game = {hero,moss,dragon,balls:[],safe:null,mode:'play',time:0};
+
+    function damage(amount, force) {
+      if (hero.invincible > 0 || game.mode !== 'play') return;
+      hero.hp = Math.max(0,hero.hp-amount);
+      hero.invincible = 1.02;
+      hero.stagger = .20;
+      hero.strike = -1;
+      hero.vx = force*210;
+      hero.vy = -153;
+      hero.grounded = false;
+      emit('hurt',{x:hero.x,y:hero.y-51,amount});
+      if (hero.hp === 0) {
+        game.mode = 'dead';
+        emit('defeat',{x:hero.x,y:hero.y});
+      }
+    }
+
+    function setPhase(actor,phase) {
+      actor.phase = phase;
+      actor.age = 0;
+    }
+
+    function wave() {
+      // Two adjacent landing slots remain free during every volley.
+      const slots = Array.from({length:8},(_,i)=>gate+94+i*121);
+      const shelter = Math.min(slots.length-2,Math.max(0,Math.round(random()*6)));
+      game.safe = [slots[shelter]-49,slots[shelter+1]+49];
+      const open = slots.filter((_,index)=>index!==shelter && index!==shelter+1);
+      const near = open.reduce((a,b)=>Math.abs(a-hero.x)<Math.abs(b-hero.x)?a:b);
+      const landing = [near];
+      open.splice(open.indexOf(near),1);
+      const count = 3+Math.floor(random()*3);
+      for (let i=1; i<count; i++) landing.push(open.splice(Math.floor(random()*open.length),1)[0]);
+      game.balls = landing.map((x,i)=>({x:x+(random()-.5)*16,age:-i*.13,struck:false,impact:false}));
+      dragon.round++;
+      emit('warning',{x:dragon.x-104,y:ground(dragon.x)-207});
+    }
+
+    function sword() {
+      if (hero.connected) return;
+      const level = ground(hero.x)-hero.y;
+      if (moss.hp && Math.abs(ground(moss.x)-hero.y)<95 &&
+          Math.abs(moss.x-hero.x)<143 && (moss.x-hero.x)*hero.face>-29) {
+        hero.connected = true;
+        moss.hp--;
+        moss.hit = .25;
+        moss.x += hero.face*30;
+        setPhase(moss,moss.hp?'hurt':'down');
+        emit(moss.hp?'hit':'moss-down',{x:moss.x,y:ground(moss.x)-42});
+        return;
+      }
+      const target = dragon.x-94;
+      if (dragon.hp && dragon.phase!=='sleeping' && level<148 &&
+          Math.abs(target-hero.x)<157 && (target-hero.x)*hero.face>-44) {
+        hero.connected = true;
+        if (dragon.phase!=='exposed') {
+          emit('guard',{x:target,y:ground(target)-110});
+          return;
+        }
+        dragon.hp--;
+        dragon.hit = .31;
+        emit(dragon.hp?'hit':'dragon-down',{x:target,y:ground(target)-112});
+        if (!dragon.hp) {
+          setPhase(dragon,'down');
+          game.balls.length = 0;
+          game.safe = null;
+        }
+      }
+    }
+
+    function updateHero(dt,input) {
+      hero.invincible = Math.max(0,hero.invincible-dt);
+      hero.stagger = Math.max(0,hero.stagger-dt);
+      hero.land = Math.max(0,hero.land-dt);
+      hero.coyote = hero.grounded ? .095 : Math.max(0,hero.coyote-dt);
+      hero.queuedJump = input.jump ? .115 : Math.max(0,hero.queuedJump-dt);
+      if (input.attack && hero.strike<0 && !hero.stagger) {
+        hero.strike=0;
+        hero.connected=false;
+        emit('swipe',{x:hero.x,y:hero.y-55,face:hero.face});
+      }
+      if (hero.strike>=0) {
+        hero.strike+=dt;
+        if (hero.strike>.105 && hero.strike<.25) sword();
+        if (hero.strike>.43) hero.strike=-1;
+      }
+      if (hero.queuedJump && hero.coyote && !hero.stagger) {
+        hero.queuedJump=hero.coyote=0;
+        hero.vy=-475;
+        hero.grounded=false;
+        emit('jump',{x:hero.x,y:hero.y});
+      }
+      if (!hero.stagger) {
+        const goal = clamp(input.move,-1,1)*(hero.strike>=0?198:289);
+        const acceleration = input.move?1740:2180;
+        hero.vx += clamp(goal-hero.vx,-acceleration*dt,acceleration*dt);
+        if (Math.abs(input.move)>.06 && hero.strike<0) hero.face=Math.sign(input.move);
+      }
+      const latched = dragon.phase!=='sleeping' && !dragon.cleared;
+      const left = latched?gate+24:30;
+      const right = latched?dragon.x-47:end;
+      hero.x=clamp(hero.x+hero.vx*dt,left,right);
+      const floor=ground(hero.x);
+      if (hero.grounded) {
+        hero.y=floor;
+        if (Math.abs(hero.vx)>42) {
+          hero.step+=dt;
+          if (hero.step>.244) {
+            hero.step=0;
+            emit('step',{x:hero.x,y:hero.y});
+          }
+        } else hero.step=.115;
+      } else {
+        hero.vy+=1250*dt;
+        hero.y+=hero.vy*dt;
+        if (hero.vy>=0 && hero.y>=floor) {
+          hero.y=floor;
+          hero.grounded=true;
+          hero.land=.135;
+          hero.vy=0;
+          emit('land',{x:hero.x,y:hero.y});
+        }
+      }
+    }
+
+    function updateMoss(dt) {
+      moss.age+=dt;
+      moss.hit=Math.max(0,moss.hit-dt);
+      if (!moss.hp) return;
+      const gap=hero.x-moss.x;
+      const distance=Math.abs(gap);
+      if (moss.phase==='patrol') {
+        if (distance<240) setPhase(moss,'chase');
+        else {
+          if (moss.x<moss.home-78) moss.face=1;
+          if (moss.x>moss.home+72) moss.face=-1;
+          moss.x+=moss.face*27*dt;
+        }
+      } else if (moss.phase==='chase') {
+        if (distance>390 || Math.abs(hero.x-moss.home)>490) setPhase(moss,'patrol');
+        else if (distance<87 && hero.y>ground(moss.x)-115) {
+          setPhase(moss,'windup');
+          emit('moss-tell',{x:moss.x,y:ground(moss.x)-89});
+        } else {
+          moss.face=Math.sign(gap)||moss.face;
+          moss.x+=moss.face*97*dt;
+        }
+      } else if (moss.phase==='windup' && moss.age>=.68) {
+        setPhase(moss,'lunge');
+        emit('lunge',{x:moss.x,y:ground(moss.x)-40});
+        if (distance<111 && (gap*moss.face)>-27 && hero.y>ground(moss.x)-64) damage(1,moss.face);
+      } else if (moss.phase==='lunge') {
+        moss.x+=moss.face*165*dt;
+        if (moss.age>.20) setPhase(moss,'recover');
+      } else if ((moss.phase==='hurt' && moss.age>.24) || (moss.phase==='recover' && moss.age>.68)) {
+        setPhase(moss,'chase');
+      }
+      moss.x=clamp(moss.x,moss.home-275,moss.home+290);
+    }
+
+    function updateDragon(dt) {
+      dragon.age+=dt;
+      dragon.hit=Math.max(0,dragon.hit-dt);
+      if (dragon.phase==='sleeping' && hero.x>=den) {
+        setPhase(dragon,'arrival');
+        emit('gate',{x:gate,y:ground(gate)});
+      } else if (dragon.phase==='arrival' && dragon.age>1.1) {
+        setPhase(dragon,'windup');
+        emit('roar',{x:dragon.x,y:ground(dragon.x)-199});
+      } else if (dragon.phase==='windup' && dragon.age>.86) {
+        setPhase(dragon,'rain');
+        wave();
+      } else if (dragon.phase==='rain') {
+        for (const ball of game.balls) {
+          ball.age+=dt;
+          if (ball.age<.98 || ball.impact) continue;
+          const y=fireY(ball);
+          if (!ball.struck && Math.abs(hero.x-ball.x)<39 && y>=hero.y-86 && y<=hero.y+18) {
+            ball.struck=true;
+            damage(2,Math.sign(hero.x-ball.x)||-1);
+          }
+          if (ball.age>=1.47) {
+            ball.impact=true;
+            emit('impact',{x:ball.x,y:ground(ball.x)});
+          }
+        }
+        if (game.balls.every(ball=>ball.impact)) {
+          game.balls.length=0;
+          game.safe=null;
+          setPhase(dragon,'exposed');
+          emit('window',{x:dragon.x,y:ground(dragon.x)-108});
+        }
+      } else if (dragon.phase==='exposed' && dragon.age>2.73) {
+        setPhase(dragon,'windup');
+        emit('roar',{x:dragon.x,y:ground(dragon.x)-199});
+      } else if (dragon.phase==='down' && dragon.age>.96 && !dragon.cleared) {
+        dragon.cleared=true;
+        emit('release',{x:gate,y:ground(gate)});
+      }
+    }
+
+    function tick(dt,input) {
+      if (game.mode!=='play') return;
+      game.time+=dt;
+      updateHero(dt,input);
+      updateMoss(dt);
+      if (game.mode!=='play') return;
+      updateDragon(dt);
+      if (game.mode==='play' && dragon.cleared && hero.x>=princess-71) {
+        game.mode='rescue';
+        emit('rescue',{x:princess,y:ground(princess)});
+      }
+    }
+    return {game,tick};
+  }
+
+  function fireY(ball) {
+    const t = clamp((ball.age-.98)/.49,0,1);
+    return ground(ball.x)-570*(1-t*t);
+  }
+
+  function region(game) {
+    if (game.dragon.cleared) return 4;
+    if (game.hero.x >= cave) return 3;
+    if (game.hero.x >= 2060) return 2;
+    return game.hero.x >= 840 ? 1 : 0;
+  }
+
+  return {start,cave,gate,den,princess,tablet,end,maxHealth,clamp,mix,ease,ground,fireY,region,create};
+})();

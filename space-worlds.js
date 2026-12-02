@@ -4,9 +4,10 @@ const spaceWorlds = (() => {
     'old-5': {from:'old-3', name:'未知囚室', scene:'cell', renderer:'space-worlds/cell.js?v=phone-roll-1'}
   };
   const comicCourse='old-6';
+  const dragonCourse='new-spec';
   const flipEnd=1.40, pushStart=flipEnd+1.02, portalEnd=pushStart+1.56;
   const scriptCache = new Map();
-  let comicLibrary;
+  let comicLibrary, dragonLibrary;
   const asset = path => globalThis.spaceEmbeddedAssets?.[path.split('?')[0]] ?? path;
   const clamp = (value, lo=0, hi=1) => Math.min(hi,Math.max(lo,value));
   const smooth = (a,b,value) => {
@@ -35,19 +36,40 @@ const spaceWorlds = (() => {
     if (!comicLibrary) {
       const style=document.createElement('link');
       style.rel='stylesheet';
-      style.href=asset('space-worlds/comic.css?v=3');
+      style.href=asset('space-worlds/comic.css?v=4');
       const styled=new Promise((resolve,reject)=>{
         style.onload=resolve;
         style.onerror=reject;
         document.head.append(style);
       });
-      comicLibrary=Promise.all([loadScript('space-worlds/comic.js?v=3'),styled]).catch(error=>{
+      comicLibrary=Promise.all([loadScript('space-worlds/comic.js?v=4'),styled]).catch(error=>{
         style.remove();
         comicLibrary=null;
         throw error;
       });
     }
     return comicLibrary;
+  }
+
+  function loadDragon() {
+    if (!dragonLibrary) {
+      const sheet=document.createElement('link');
+      sheet.rel='stylesheet';
+      sheet.href=asset('space-worlds/dragon.css?v=1');
+      const styled=new Promise((resolve,reject)=>{
+        sheet.onload=resolve;
+        sheet.onerror=reject;
+        document.head.append(sheet);
+      });
+      const scripts=['dragon-game','dragon-scene','dragon-audio','dragon'];
+      dragonLibrary=Promise.all([styled,scripts.reduce((ready,name)=>
+        ready.then(()=>loadScript('space-worlds/'+name+'.js?v=1')),Promise.resolve())]).catch(error=>{
+        sheet.remove();
+        dragonLibrary=null;
+        throw error;
+      });
+    }
+    return dragonLibrary.then(()=>spaceDragonScene.load(asset));
   }
 
   function bookPortal(canvas, sheet) {
@@ -230,7 +252,7 @@ const spaceWorlds = (() => {
     let wheel=0, wheelAt=-Infinity, wheelHandled=false, audio;
     let muted=false, authorized=false;
     try { muted=localStorage.getItem('ai_learning_space_muted')==='true'; } catch { /* Session preference still works. */ }
-    let comic, openingComic=false, handsetShots;
+    let comic, openingComic=false, dragon, openingDragon=false, handsetShots;
     const shotCache=new Map();
 
     function warmHandset() {
@@ -361,9 +383,17 @@ const spaceWorlds = (() => {
 
     function prepareComic() {
       return loadComic().then(()=>{
-        comic ??= spaceComic.create(config,asset,comicCourse);
+        comic ??= spaceComic.create(config,asset,comicCourse,{
+          target:dragonCourse,
+          prepare:()=>loadDragon().then(resources=>()=>startDragon(resources,true))
+        });
         return comic;
       });
+    }
+
+    function startDragon(resources,paper,origin=config.card(dragonCourse)?.querySelector('.dragon-entry')) {
+      dragon=spaceDragon.create(config,asset,resources,dragonCourse,()=>{dragon=null;});
+      dragon.open(origin,paper);
     }
 
     function read(refresh=true) {
@@ -734,7 +764,7 @@ const spaceWorlds = (() => {
     }
 
     function openComic() {
-      if (!config.active() || state || openingComic || comic?.active) return;
+      if (!config.active() || state || openingComic || comic?.active || dragon?.active || openingDragon) return;
       if (comic) {
         comic.open();
         return;
@@ -754,10 +784,27 @@ const spaceWorlds = (() => {
       });
     }
 
+    function openDragon() {
+      if (!config.active() || state || openingComic || comic?.active || dragon?.active || openingDragon) return;
+      const origin=document.activeElement;
+      const button=origin?.closest('.dragon-entry');
+      openingDragon=true;
+      button?.setAttribute('aria-busy','true');
+      loadDragon().then(resources=>{
+        if (config.active() && !state && !comic?.active) startDragon(resources,false,origin);
+      }).catch(()=>{
+        if(config.active()) config.notice('绘本暂时无法打开，请重试。');
+      }).finally(()=>{
+        button?.removeAttribute('aria-busy');
+        openingDragon=false;
+        if(!dragon?.active) config.refresh();
+      });
+    }
+
     function mountEntry(card) {
       const id=card.dataset.courseId;
       const route=routes[id];
-      if (!route && id!==comicCourse) return;
+      if (!route && id!==comicCourse && id!==dragonCourse) return;
       const button=document.createElement('button');
       button.className='space-world-launch';
       button.type='button';
@@ -765,6 +812,10 @@ const spaceWorlds = (() => {
         button.classList.add('comic-entry');
         button.textContent='阅读动态漫画';
         button.addEventListener('click',openComic);
+      } else if (id===dragonCourse) {
+        button.classList.add('dragon-entry');
+        button.textContent='打开绘本冒险';
+        button.addEventListener('click',openDragon);
       } else {
         button.textContent='播放剧情';
         button.addEventListener('click',()=>{
@@ -834,7 +885,7 @@ const spaceWorlds = (() => {
     new MutationObserver(syncAction).observe(config.courses,{childList:true});
 
     addEventListener('keydown',event=>{
-      if (comic?.active) return;
+      if (comic?.active || dragon?.active) return;
       if (state) {
         if (event.key==='Escape') {
           event.preventDefault();
@@ -859,7 +910,7 @@ const spaceWorlds = (() => {
     addEventListener('pointerdown',event=>{
       cancelClick=false;
       gesture=null;
-      if (comic?.active) return;
+      if (comic?.active || dragon?.active) return;
       const navigation=event.target.closest('input,textarea,.space-course-nav,.space-world-hud,.space-world-links,.space-book-next');
       if (event.button!==0 || navigation || !(preparedBook&&!state || state?.mode==='reading')) return;
       gesture={id:event.pointerId,x:event.clientX,y:event.clientY,time:event.timeStamp};
@@ -896,7 +947,7 @@ const spaceWorlds = (() => {
     }
 
     addEventListener('wheel',event=>{
-      if (event.ctrlKey || comic?.active) return;
+      if (event.ctrlKey || comic?.active || dragon?.active) return;
       const reading=state?.mode==='reading';
       const horizontal=event.shiftKey || Math.abs(event.deltaX)>1.35*Math.abs(event.deltaY);
       if (event.timeStamp-wheelAt>320) {wheel=0;wheelHandled=false;}
@@ -948,7 +999,8 @@ const spaceWorlds = (() => {
         updateBook();
       }
     });
-    return {open,mountEntry,updateBook,openComic,get active(){return Boolean(state||openingComic||comic?.active);}};
+    return {open,mountEntry,updateBook,openComic,openDragon,
+      get active(){return Boolean(state||openingComic||comic?.active||openingDragon||dragon?.active);}};
   }
 
   return {create};

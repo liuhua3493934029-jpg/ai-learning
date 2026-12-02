@@ -41,11 +41,13 @@ def build():
             catalog = json.loads((ROOT / catalog_path).read_text())
             files = [catalog_path, 'space-worlds/kingdom.js', 'space-worlds/cell.js',
                      'space-worlds/vendor/three-gltf.min.js', 'space-worlds/comic.css', 'space-worlds/comic.js']
+            files.extend(sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / 'space-worlds').glob('dragon*')))
             for scene in catalog['worlds'].values():
                 for group in scene.values():
                     files.extend(group.values())
-            files.extend(sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / 'comic-assets').rglob('*')
-                                if path.suffix in {'.webp', '.mp3', '.mp4', '.json'}))
+            for folder in ('comic-assets', 'dragon-assets'):
+                files.extend(sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / folder).rglob('*')
+                                    if path.suffix in {'.webp', '.mp3', '.mp4', '.json'}))
             embedded = {}
             for path in files:
                 media = {'js': 'text/javascript', 'glb': 'model/gltf-binary'}.get(

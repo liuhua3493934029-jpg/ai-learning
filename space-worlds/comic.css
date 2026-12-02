@@ -934,6 +934,49 @@ html[data-theme="space"] .comic-world {
   100% { box-shadow: 9px 9px 0 #2a191db8; }
 }
 
+.comic-dragon-move {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  perspective: 1550px;
+}
+.comic-dragon-envelope {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-style: preserve-3d;
+}
+.comic-dragon-face, .comic-dragon-reverse {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.comic-dragon-face .comic-delivery {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none !important;
+}
+.comic-dragon-face .comic-envelope-back, .comic-dragon-face .comic-envelope-face { border-width: 3px; }
+.comic-dragon-face .comic-address { font-size: clamp(15px,2.1vw,25px); }
+.comic-dragon-reverse {
+  transform: rotateY(180deg);
+  overflow: hidden;
+  border: 2px solid #aa7446;
+  background:
+    radial-gradient(circle,#9f714333 .65px,transparent .9px) 0 0 / 5px 6px,
+    linear-gradient(158deg,#f2d7a2,#d6ad78);
+}
+.comic-dragon-reverse::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(36deg,#b9855148 0 32%,#9e60382e 32.1% 32.55%,transparent 32.8%),
+    linear-gradient(-39deg,#f6deb572 0 32%,#a7684230 32.1% 32.63%,transparent 32.9%);
+}
+
 @media (max-width: 800px) {
   .comic-frame { width: min(calc(100% - 48px), calc((100dvh - 148px) * 1.75)); }
   .comic-stage { aspect-ratio: 1.75; }

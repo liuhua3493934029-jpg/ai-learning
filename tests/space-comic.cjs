@@ -329,6 +329,8 @@ async function entryAndRecovery(browser, url) {
     }
     await next.click();
     await page.locator(dialog + '[open]').waitFor({state: 'detached'});
+    await page.locator('.dragon-world[open]').waitFor();
+    await page.locator('.dragon-world .dragon-exit').click();
     assert.ok(await page.locator('[data-course-id="new-spec"]').evaluate(card => {
       const {top, bottom} = card.getBoundingClientRect();
       return top >= -1 && bottom > 0 && top < innerHeight;

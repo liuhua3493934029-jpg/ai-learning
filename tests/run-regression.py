@@ -22,7 +22,7 @@ def main():
               'weft.css', 'weft.js', 'form.css', 'form.js', 'form-performance.css',
               'form-performance.js', 'form-renderer.js', 'form-render-worker.js']
     assets += sorted(file.relative_to(root).as_posix() for file in (root / 'space-assets').glob('*.webp'))
-    for directory in ['space-worlds', 'space-world-assets', 'comic-assets']:
+    for directory in ['space-worlds', 'space-world-assets', 'comic-assets', 'dragon-assets']:
         assets += sorted(file.relative_to(root).as_posix() for file in (root / directory).rglob('*')
                          if file.is_file() and file.suffix not in {'.md', '.txt'})
 
@@ -31,7 +31,7 @@ def main():
 
     initial = hashes()
     published = [('chromium', name) for name in ['space-smoke', 'space-cell', 'space-handoff', 'space-comic',
-                                               'weft-smoke', 'interaction-smoke']]
+                                               'space-dragon', 'weft-smoke', 'interaction-smoke']]
     matrix = [(engine, 'five-theme-integration') for engine in ['chromium', 'webkit']]
     form = [(engine, name) for name in [
         'form-route-framing', 'form-course-pace', 'form-course-keyboard',
@@ -56,7 +56,7 @@ def main():
     for engine, name in groups:
         assert hashes() == initial, 'Runtime changed during verification'
         env = {**os.environ, 'BROWSER': engine, 'REVIEW_DIR': str(output / 'published'),
-               'FORM_REVIEW_DIR': str(output / 'checks'),
+               'FORM_REVIEW_DIR': str(output / 'checks'), 'DRAGON_REVIEW_DIR': str(output / 'dragon'),
                'CHROMIUM_PATH': os.environ.get('CHROMIUM_PATH', '/usr/bin/chromium')}
         result = subprocess.run(['node', str(root / 'tests' / (name + '.cjs'))],
                                 cwd=root, env=env, capture_output=True, text=True)

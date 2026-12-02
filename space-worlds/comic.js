@@ -392,7 +392,7 @@ const spaceComic = (() => {
     };
   }
 
-  function create(config, asset, courseId) {
+  function create(config, asset, courseId, nextWorld) {
     const dialog = document.createElement('dialog');
     dialog.className = 'comic-world';
     dialog.setAttribute('aria-labelledby', 'comic-title');
@@ -606,7 +606,8 @@ const spaceComic = (() => {
       previous.setAttribute('aria-disabled', String(!ready || session.index === 0));
       const followingCourse = phase === 'reading' && config.hasCourse(courseId) && config.adjacent(courseId, 1);
       next.setAttribute('aria-disabled', String(!ready));
-      next.querySelector('span').textContent = phase === 'reading' ? (followingCourse ? '下一课' : '返回航线') : '下一页';
+      next.querySelector('span').textContent = phase === 'bridge-loading' ? '准备绘本…' :
+        phase === 'reading' ? (followingCourse ? '下一课' : '返回航线') : '下一页';
       loading.hidden = phase !== 'loading';
       error.hidden = phase !== 'error';
     }
@@ -743,7 +744,7 @@ const spaceComic = (() => {
       stopSound();
       cover?.remove();
       delete dialog.dataset.coverTurn;
-      for (const sheet of dialog.querySelectorAll('.comic-sheet, .comic-turn-leaf')) sheet.remove();
+      for (const sheet of dialog.querySelectorAll('.comic-sheet, .comic-turn-leaf, .comic-dragon-move')) sheet.remove();
       dialog.close();
       document.documentElement.removeAttribute('data-comic-world');
       if (!navigate) return;
@@ -755,6 +756,77 @@ const spaceComic = (() => {
       restored?.focus({preventScroll: true});
     }
 
+    async function carryEnvelope() {
+      const current=session;
+      setPhase('bridge-loading');
+      try {
+        const enter=await nextWorld.prepare();
+        if(session!==current) return;
+        if(!motion.matches) {
+          const sheet=stage.querySelector('.comic-sheet');
+          const paper=sheet.querySelector('.comic-file');
+          const flight=paper.getAnimations().find(animation=>animation.id==='comic-file-flight');
+          const track=flight.effect.getKeyframes().map(({offset,transform,visibility})=>({offset,transform,visibility}));
+          const rear=sheet.querySelector('.comic-delivery-back');
+          const front=sheet.querySelector('.comic-delivery-front');
+          const flap=rear.querySelector('.comic-envelope-flap');
+          paper.inert=true;
+          paper.setAttribute('aria-hidden','true');
+          setPhase('envelope-tuck');
+          freezePage(sheet);
+          const tuck=paper.animate(track,{duration:745,direction:'reverse',fill:'both'});
+          const depth=paper.animate([{zIndex:8},{zIndex:4}],{duration:390,easing:'steps(1,end)',fill:'both'});
+          playCue('pull',175,.73);
+          await waitFor([tuck,depth],current);
+          if(session!==current) return;
+          front.append(flap);
+          const fold=flap.animate([{transform:'scaleY(-1)'},{transform:'scaleY(1)'}],
+            {duration:190,fill:'both',easing:'ease-in-out'});
+          await waitFor([fold],current);
+          if(session!==current) return;
+          const box=front.getBoundingClientRect();
+          const width=front.offsetWidth,height=front.offsetHeight;
+          const matrix=new DOMMatrixReadOnly(getComputedStyle(front).transform);
+          const angle=Math.atan2(matrix.b,matrix.a)*180/Math.PI;
+          const scale=Math.hypot(matrix.a,matrix.b);
+          const shell=document.createElement('div');
+          shell.className='comic-dragon-move';
+          shell.setAttribute('aria-hidden','true');
+          shell.innerHTML='<div class="comic-dragon-envelope"><div class="comic-dragon-face"></div><div class="comic-dragon-reverse"></div></div>';
+          const envelope=shell.firstElementChild;
+          envelope.style.width=width+'px';
+          envelope.style.height=height+'px';
+          envelope.firstElementChild.append(rear,front);
+          dialog.append(shell);
+          const x=box.x+box.width/2, y=box.y+box.height/2;
+          const cx=innerWidth/2,cy=innerHeight/2;
+          const cover=Math.max(innerWidth/width,innerHeight/height)*1.24;
+          const pose=(left,top,roll,yaw,zoom)=>
+            `translate3d(${left-width/2}px,${top-height/2}px,0) rotateZ(${roll}deg) rotateY(${yaw}deg) scale(${zoom})`;
+          setPhase('envelope-flip');
+          playCue('page',118,.58);
+          const turn=envelope.animate([
+            {transform:pose(x,y,angle,0,scale)},
+            {offset:.28,transform:pose((x+cx)/2,(y+cy)/2,-8,-55,1.13)},
+            {offset:.61,transform:pose(cx,cy,-3,-157,Math.max(1.2,cover*.42))},
+            {transform:pose(cx,cy,0,-180,cover)}
+          ],{duration:1040,fill:'both',easing:'cubic-bezier(.36,.12,.31,1)'});
+          await waitFor([turn],current);
+          if(session!==current) return;
+        }
+        enter();
+        close(courseId,false);
+      } catch {
+        if(session!==current) return;
+        if(dialog.dataset.phase==='bridge-loading') setPhase('reading');
+        else {
+          dialog.querySelector('.comic-dragon-move')?.remove();
+          await present(5);
+        }
+        config.notice('绘本暂时无法打开，请重试。');
+      }
+    }
+
     function turn(step) {
       if (!session || !['settled', 'reading'].includes(dialog.dataset.phase)) return;
       const index = session.index + step;
@@ -762,7 +834,8 @@ const spaceComic = (() => {
       if (index >= pages.length) {
         if (dialog.dataset.phase === 'reading') {
           const following = config.hasCourse(courseId) && config.adjacent(courseId, 1);
-          close(following || courseId);
+          if (nextWorld && following===nextWorld.target) carryEnvelope();
+          else close(following || courseId);
         }
         return;
       }
