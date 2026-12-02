@@ -1,10 +1,10 @@
 # 第三课交接 · 夜线
 
-《夜线》从 `experiment/kingdom-stylized` 的 `d3a00a3` 开始开发。它对应星空航线上的现有课程 `old-6`「Codex + Skills 专项教程」。《未知囚室》阅读页的「下一课」会把用户送到原航线上的这门课，再通过「阅读动态漫画」进入。
+《夜线》从 `experiment/kingdom-stylized` 的 `d3a00a3` 开始开发。它对应星空航线上的现有课程 `old-6`「Codex + Skills 专项教程」。在《未知囚室》点击手机正文、向左滑动或选择「下一课」，即可观看手机递近、应用缩回、桌面翻成漫画的连续转场。 [第一轮动效优化与验收](motion-round-1.md)
 
 ## 浏览和检查
 
-在仓库根目录启动本地服务后打开 `/?theme=space&world=comic`。可使用翻页按钮、左右方向键或触屏横滑。第 6 页的练习和标记完成可在文件里直接操作，课程链接在新标签页打开。返回航线后仍可从课程卡重看。星空主题的三部演出共用声音偏好。
+在仓库根目录启动本地服务后打开 `/?theme=space&world=cell`，从囚室手机阅读状态开始。打开 `/?theme=space&world=comic` 可直达漫画。可使用翻页按钮、左右方向键或触屏横滑。第 6 页的练习和标记完成可在文件里直接操作，课程链接在新标签页打开。返回航线后仍可从课程卡重看。星空主题的三部演出共用声音偏好。
 
 ```sh
 python3 start-preview.py --port 8093 --no-browser
@@ -27,7 +27,7 @@ python3 build-mobile-preview.py /tmp/learning-space.html --theme space
 
 素材、作者、授权和替代方案见[素材清单](../../comic-assets/ASSETS.md)。
 
-## 浏览器验收
+## 首版浏览器验收（`f40ae31`）
 
 | 环境 | 检查结果 |
 | --- | --- |

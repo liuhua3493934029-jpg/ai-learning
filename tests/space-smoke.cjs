@@ -12,11 +12,15 @@ const root = path.resolve(__dirname, '..');
   for (const file of fs.readdirSync(path.join(root, 'space-assets'))) files['/space-assets/' + file] = 'space-assets/' + file;
   const manifest = require('../space-world-assets/catalog.json');
   for (const file of ['space-worlds/kingdom.js', 'space-worlds/cell.js', 'space-worlds/vendor/three-gltf.min.js', 'space-world-assets/catalog.json',
+    'space-worlds/comic.js', 'space-worlds/comic.css', 'comic-assets/bridge/phone-offer.json',
+    ...['wide', 'portrait', 'landscape'].map(name => 'comic-assets/bridge/phone-' + name + '.mp4'),
+    'comic-assets/art/roofs.webp', 'comic-assets/art/rooftop-courier.webp', 'comic-assets/art/phone-wallpaper.webp',
+    'comic-assets/audio/page.mp3', 'comic-assets/audio/wind.mp3',
     ...Object.values(manifest.worlds).flatMap(scene => Object.values(scene).flatMap(group => Object.values(group)))]) files['/' + file] = file;
   const server = http.createServer((request, response) => {
     const file = files[new URL(request.url, 'http://localhost').pathname];
     if (!file) { response.writeHead(404); response.end(); return; }
-    response.setHeader('Content-Type', file.endsWith('.webp') ? 'image/webp' : file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8');
+    response.setHeader('Content-Type', file.endsWith('.webp') ? 'image/webp' : file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.mp4') ? 'video/mp4' : 'text/html; charset=utf-8');
     response.end(fs.readFileSync(path.join(root, file)));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

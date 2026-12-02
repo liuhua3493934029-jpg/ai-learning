@@ -1,7 +1,7 @@
 /* Fullscreen course worlds own their clock, inputs and reading surface. */
 const spaceWorlds = (() => {
   const routes = {
-    'old-5': {from:'old-3', name:'未知囚室', scene:'cell', renderer:'space-worlds/cell.js?v=cell-perf-1'}
+    'old-5': {from:'old-3', name:'未知囚室', scene:'cell', renderer:'space-worlds/cell.js?v=phone-handoff-1'}
   };
   const comicCourse='old-6';
   const flipEnd=1.40, pushStart=flipEnd+1.02, portalEnd=pushStart+1.56;
@@ -35,13 +35,13 @@ const spaceWorlds = (() => {
     if (!comicLibrary) {
       const style=document.createElement('link');
       style.rel='stylesheet';
-      style.href=asset('space-worlds/comic.css?v=1');
+      style.href=asset('space-worlds/comic.css?v=2');
       const styled=new Promise((resolve,reject)=>{
         style.onload=resolve;
         style.onerror=reject;
         document.head.append(style);
       });
-      comicLibrary=Promise.all([loadScript('space-worlds/comic.js?v=1'),styled]).catch(error=>{
+      comicLibrary=Promise.all([loadScript('space-worlds/comic.js?v=2'),styled]).catch(error=>{
         style.remove();
         comicLibrary=null;
         throw error;
@@ -125,6 +125,63 @@ const spaceWorlds = (() => {
     return paint;
   }
 
+  function quadMatrix(width,height,[a,b,c,d]) {
+    // Solve the planar projection from four glass corners in viewport pixels.
+    const dx=b[0]-c[0], ex=d[0]-c[0], dy=b[1]-c[1], ey=d[1]-c[1];
+    const sx=a[0]-b[0]+c[0]-d[0], sy=a[1]-b[1]+c[1]-d[1];
+    const determinant=dx*ey-ex*dy;
+    const g=(sx*ey-ex*sy)/determinant, h=(dx*sy-sx*dy)/determinant;
+    return 'matrix3d('+[
+      (b[0]-a[0]+g*b[0])/width,(b[1]-a[1]+g*b[1])/width,0,g/width,
+      (d[0]-a[0]+h*d[0])/height,(d[1]-a[1]+h*d[1])/height,0,h/height,
+      0,0,1,0,a[0],a[1],0,1
+    ].join(',')+')';
+  }
+
+  function playHandset(dialog,picture,shot,rect) {
+    const {video,width,height,fps,corners}=shot;
+    const [left,top,right]=corners[0];
+    const startScale=rect.width/(right-left);
+    const startX=rect.left-left*startScale, startY=rect.top-top*startScale;
+    const last=corners.length-1;
+    const film=document.createElement('div');
+    film.className='space-world-handoff-shot';
+    film.setAttribute('aria-hidden','true');
+    film.style.width=width+'px';
+    film.style.height=height+'px';
+    if (video.currentTime) video.currentTime=0;
+    film.append(video);
+    dialog.insertBefore(film,picture.nextSibling);
+    let callback=0, filmTime=0;
+    function sampleFrame(_,metadata) {
+      filmTime=metadata.mediaTime;
+      callback=video.requestVideoFrameCallback(sampleFrame);
+    }
+    if (video.requestVideoFrameCallback) callback=video.requestVideoFrameCallback(sampleFrame);
+
+    function draw() {
+      const index=Math.min(last,video.ended?last:Math.round((callback?filmTime:video.currentTime)*fps));
+      const p=index/last, resize=smooth(0,1,p);
+      const cover=Math.max(innerWidth/width,innerHeight/height);
+      const scale=startScale+(cover-startScale)*resize;
+      const x=startX+((innerWidth-cover*width)/2-startX)*resize;
+      const y=startY+((innerHeight-cover*height)/2-startY)*resize;
+      film.style.transform=`translate3d(${x}px,${y}px,0) scale(${scale})`;
+      film.style.opacity=String(smooth(0,.12,p));
+      const glass=corners[index];
+      return {p, corners:[0,2,4,6].map(i=>[x+glass[i]*scale,y+glass[i+1]*scale])};
+    }
+    draw();
+    return {
+      draw, start:()=>video.play(), pause:()=>video.pause(),
+      stop(){
+        if (callback) video.cancelVideoFrameCallback(callback);
+        video.pause();
+        film.remove();
+      }
+    };
+  }
+
   function create(config) {
     const root=document.documentElement;
     const dialog=document.createElement('dialog');
@@ -173,7 +230,34 @@ const spaceWorlds = (() => {
     let wheel=0, wheelAt=-Infinity, wheelHandled=false, audio;
     let muted=false, authorized=false;
     try { muted=localStorage.getItem('ai_learning_space_muted')==='true'; } catch { /* Session preference still works. */ }
-    let comic, openingComic=false;
+    let comic, openingComic=false, handsetShots;
+    const shotCache=new Map();
+
+    function warmHandset() {
+      const path='comic-assets/bridge/';
+      handsetShots ??= fetch(asset(path+'phone-offer.json')).then(response=>{
+        if (!response.ok) throw new Error('Cannot read handset shots');
+        return response.json();
+      }).catch(error=>{handsetShots=null;throw error;});
+      return handsetShots.then(({fps,shots})=>{
+        const aspect=innerWidth/innerHeight;
+        const shot=shots.reduce((a,b)=>Math.abs(Math.log(a.width/a.height/aspect))<
+          Math.abs(Math.log(b.width/b.height/aspect))?a:b);
+        if (!shotCache.has(shot.name)) {
+          const video=document.createElement('video');
+          video.muted=true;
+          video.playsInline=true;
+          video.preload='auto';
+          const ready=new Promise((resolve,reject)=>{
+            video.addEventListener('loadeddata',()=>resolve({...shot,fps,video}),{once:true});
+            video.addEventListener('error',reject,{once:true});
+          }).catch(error=>{shotCache.delete(shot.name);throw error;});
+          shotCache.set(shot.name,ready);
+          video.src=asset(path+'phone-'+shot.name+'.mp4');
+        }
+        return shotCache.get(shot.name);
+      });
+    }
 
     function prepare(route) {
       if (!libraries.has(route.scene)) {
@@ -275,7 +359,14 @@ const spaceWorlds = (() => {
       return config.adjacent(state.id,step);
     }
 
-    function read() {
+    function prepareComic() {
+      return loadComic().then(()=>{
+        comic ??= spaceComic.create(config,asset,comicCourse);
+        return comic;
+      });
+    }
+
+    function read(refresh=true) {
       if (!state || state.mode==='reading') return;
       cancelAnimationFrame(frame);
       frame=0;
@@ -302,7 +393,11 @@ const spaceWorlds = (() => {
         button.disabled=!destination(Number(button.dataset.turn));
       }
       title.focus({preventScroll:true});
-      queuePhone();
+      if (refresh) queuePhone();
+      if (destination(1)===comicCourse) {
+        prepareComic().then(player=>player.prewarm()).catch(()=>{});
+        warmHandset().catch(()=>{});
+      }
     }
 
     function clearPageCamera() {
@@ -311,7 +406,7 @@ const spaceWorlds = (() => {
       root.style.removeProperty('--space-page-move');
     }
 
-    function close(step, navigate=true) {
+    function close(step, navigate=true, entrance=null) {
       if (!state) return;
       const target=navigate ? destination(step) : null;
       if (navigate && !target) return;
@@ -320,13 +415,17 @@ const spaceWorlds = (() => {
       frame=0;
       cancelAnimationFrame(readerFrame);
       readerFrame=0;
-      scene?.dispose();
+      clearHandoff();
+      if (scene && entrance) {
+        // Do not tear down a WebGL renderer on the first paint of the paper turn.
+        entrance.then(()=>setTimeout(()=>scene.dispose(),0));
+      } else scene?.dispose();
       pending?.dispose();
       dialog.close();
       state=null;
       delete root.dataset.spaceWorld;
       clearPageCamera();
-      config.unpark();
+      if (!comic?.active) config.unpark();
       if (target) config.leave(target);
       let focus=target===route.from && !nextPage.hidden ? nextPage : origin.focus;
       if (target===origin.id && focus?.matches('.space-world-launch') && !focus.isConnected) {
@@ -336,6 +435,142 @@ const spaceWorlds = (() => {
           (!target || !focus.closest('.card') || target===origin.id) &&
           (focus!==nextPage || target===route.from) &&
           focus.getClientRects().length) focus.focus({preventScroll:true});
+    }
+
+    function clearHandoff() {
+      if (!state?.handoff) return;
+      const {desktop,film}=state.handoff;
+      film?.stop();
+      if (desktop) {
+        dialog.insertBefore(phone,links);
+        desktop.shell.remove();
+      }
+      state.handoff=null;
+      phone.removeAttribute('data-projective');
+      phone.style.removeProperty('transform');
+      phone.style.removeProperty('--phone-read-width');
+      phone.style.removeProperty('--phone-read-height');
+      picture.style.removeProperty('visibility');
+      delete dialog.dataset.handoff;
+      delete dialog.dataset.handset;
+      dialog.removeAttribute('aria-busy');
+    }
+
+    function cancelHandoff() {
+      const {scroll,width,height}=state.handoff;
+      const redraw=dialog.dataset.handset==='live' || innerWidth!==width || innerHeight!==height;
+      cancelAnimationFrame(frame);
+      frame=0;
+      clearHandoff();
+      read(redraw);
+      lesson.scrollTop=scroll;
+    }
+
+    function fillHandset(rect,t) {
+      const cover=Math.max(innerWidth/rect.width,innerHeight/rect.height)*1.17;
+      const scale=1+(cover-1)*t;
+      const w=rect.width*scale, h=rect.height*scale;
+      const x=(rect.left+rect.width/2)*(1-t)+innerWidth*t/2-w/2;
+      const y=(rect.top+rect.height/2)*(1-t)+innerHeight*t/2-h/2;
+      return [[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+    }
+
+    function advanceHandoff(now) {
+      const handoff=state?.handoff;
+      if (!handoff || state.mode!=='handoff') return;
+      // Even a slow software renderer gets enough sampled poses to convey a physical offer.
+      handoff.elapsed+=Math.min(64,Math.max(0,now-(handoff.last??now)));
+      handoff.last=now;
+      if (handoff.phase==='approach') {
+        let t=clamp(handoff.elapsed/handoff.approachMs);
+        let corners;
+        if (handoff.film) {
+          ({p:t,corners}=handoff.film.draw());
+        } else {
+          try { corners=state.scene?.offerPhone(t)?.corners; }
+          catch {
+            state.scene?.dispose();
+            state.scene=null;
+            dialog.classList.add('space-world-flat');
+          }
+        }
+        corners??=fillHandset(handoff.rect,smooth(0,1,t));
+        phone.style.transform=quadMatrix(handoff.rect.width,handoff.rect.height,corners);
+        if (t===1) {
+          handoff.phase='covered';
+          dialog.dataset.beat='phone-covered';
+        }
+      } else if (handoff.phase==='covered') {
+        if (handoff.film) handoff.film.stop();
+        handoff.film=null;
+        picture.style.visibility='hidden';
+        handoff.phase='app';
+        handoff.desktop.exit(handoff.exitMs);
+        dialog.dataset.beat='app-exit';
+      } else if (handoff.phase==='app') {
+        if (handoff.desktop.ended) {
+          handoff.desktop.settle();
+          handoff.phase='desktop';
+          handoff.elapsed=0;
+          dialog.dataset.beat='phone-desktop';
+        }
+      } else if (handoff.elapsed>=handoff.desktopMs) {
+        const entrance=comic.open(config.card(comicCourse)?.querySelector('.comic-entry'),handoff.desktop.home);
+        close(0,false,entrance);
+        return;
+      }
+      frame=requestAnimationFrame(advanceHandoff);
+    }
+
+    function handoffToComic() {
+      if (state.handoff) return;
+      const session=state;
+      const handoff={phase:'approach', elapsed:0, scroll:lesson.scrollTop};
+      session.handoff=handoff;
+      comic?.unlockSound();
+      dialog.setAttribute('aria-busy','true');
+      const shot=Promise.race([
+        warmHandset().catch(()=>null),new Promise(resolve=>setTimeout(()=>resolve(null),650))
+      ]);
+      Promise.all([prepareComic().then(player=>player.prewarm()),session.ready,shot]).then(([[,wallpaper],,rig])=>{
+        if (state!==session || session.handoff!==handoff) return;
+        if (session.scene && !session.phonePlaced) resizePhone();
+        cancelAnimationFrame(readerFrame);
+        readerFrame=0;
+        const rect=phone.getBoundingClientRect();
+        const reduced=config.reduce();
+        Object.assign(handoff,{rect,width:innerWidth,height:innerHeight,approachMs:reduced?1:1020,
+          exitMs:reduced?1:535,desktopMs:reduced?150:390});
+        phone.style.setProperty('--phone-read-width',rect.width+'px');
+        phone.style.setProperty('--phone-read-height',rect.height+'px');
+        phone.style.transform=quadMatrix(rect.width,rect.height,fillHandset(rect,0));
+        phone.setAttribute('data-projective','');
+        phone.inert=true;
+        handoff.desktop=comic.phoneDesktop(dialog,phone,wallpaper);
+        links.hidden=true;
+        session.mode='handoff';
+        dialog.dataset.handoff='';
+        dialog.dataset.handset=session.scene?'live':'flat';
+        dialog.dataset.beat='phone-approach';
+        root.dataset.spaceWorld='handoff';
+        if (!reduced && rig) {
+          const film=playHandset(dialog,picture,rig,rect);
+          handoff.film=film;
+          dialog.dataset.handset='rig-shot';
+          film.start().catch(()=>{
+            if (state!==session || session.handoff!==handoff) return;
+            film.stop();
+            handoff.film=null;
+            handoff.elapsed=0;
+            dialog.dataset.handset=session.scene?'live':'flat';
+          });
+        }
+        frame=requestAnimationFrame(advanceHandoff);
+      }).catch(()=>{
+        if (state!==session || session.handoff!==handoff) return;
+        clearHandoff();
+        config.notice('漫画暂时无法加载，请重试。');
+      });
     }
 
     function draw(now) {
@@ -410,7 +645,7 @@ const spaceWorlds = (() => {
 
     function attachScene(session,scene,ready) {
       session.pending=scene;
-      ready.then(()=>{
+      return ready.then(()=>{
         if (session!==state) return;
         session.pending=null;
         session.scene=scene;
@@ -466,15 +701,15 @@ const spaceWorlds = (() => {
         frame=requestAnimationFrame(tick);
       } else read();
       if (reused) {
-        attachScene(session,reused,play?reused.prime(false):Promise.resolve());
+        session.ready=attachScene(session,reused,play?reused.prime(false):Promise.resolve());
         return;
       }
-      prepare(route).then(media=>{
+      session.ready=prepare(route).then(media=>{
         if (session!==state) return;
         const warm=prewarmed?.route===route?prewarmed:null;
         if (warm) prewarmed=null;
         const scene=warm?.scene??spaceWorldScenes[route.scene].create(picture,media);
-        attachScene(session,scene,warm?.ready??(session.mode==='reading'?Promise.resolve():scene.prime(!!book)));
+        return attachScene(session,scene,warm?.ready??(session.mode==='reading'?Promise.resolve():scene.prime(!!book)));
       }).catch(()=>{
         if (session===state) read();
       });
@@ -490,9 +725,8 @@ const spaceWorlds = (() => {
       const button=origin?.closest('.comic-entry');
       openingComic=true;
       button?.setAttribute('aria-busy','true');
-      loadComic().then(()=>{
-        comic=spaceComic.create(config,asset,comicCourse);
-        if (config.active() && !state) comic.open(origin);
+      prepareComic().then(player=>{
+        if (config.active() && !state) player.open(origin);
       }).catch(()=>{
         if (config.active()) config.notice('漫画暂时无法加载，请重试。');
       }).finally(()=>{
@@ -573,7 +807,11 @@ const spaceWorlds = (() => {
     });
     links.addEventListener('click',event=>{
       const button=event.target.closest('[data-turn]');
-      if (button) close(Number(button.dataset.turn));
+      if (button) turn(Number(button.dataset.turn));
+    });
+    phone.addEventListener('click',event=>{
+      if (state?.mode==='reading' && destination(1)===comicCourse &&
+          !event.target.closest('a,button,input,summary') && getSelection()?.type!=='Range') turn(1);
     });
     new MutationObserver(syncAction).observe(config.courses,{childList:true});
 
@@ -583,7 +821,15 @@ const spaceWorlds = (() => {
         if (event.key==='Escape') {
           event.preventDefault();
           event.stopImmediatePropagation();
-          if (!event.repeat) state.mode==='reading'?close(0):read();
+          if (!event.repeat) {
+            if (state.mode==='handoff') cancelHandoff();
+            else state.mode==='reading'?close(0):read();
+          }
+        } else if (state.mode==='reading' && event.key==='ArrowRight' && !event.repeat &&
+            !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey &&
+            !event.target.closest('a,button,input,textarea')) {
+          event.preventDefault();
+          turn(1);
         } else if (state.mode!=='reading' && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key) && event.target===dialog) {
           event.preventDefault();
         }
@@ -607,7 +853,10 @@ const spaceWorlds = (() => {
       const horizontal=Math.abs(dx)>Math.max(39,innerWidth*.075) && Math.abs(dx)>Math.abs(dy)*1.35;
       const quick=event.timeStamp-gesture.time<1600;
       gesture=null;
-      if (!horizontal||!quick) return;
+      if (!horizontal||!quick) {
+        if (state?.mode==='reading' && Math.hypot(dx,dy)>14 && event.target.closest('.space-world-phone')) cancelClick=true;
+        return;
+      }
       event.preventDefault();
       cancelClick=true;
       if (event.pointerType==='mouse') getSelection()?.removeAllRanges();
@@ -620,7 +869,10 @@ const spaceWorlds = (() => {
       event.stopImmediatePropagation();
     },true);
     function turn(step) {
-      if (state?.mode==='reading') close(step);
+      if (state?.mode==='reading') {
+        if (step>0 && destination(1)===comicCourse) handoffToComic();
+        else close(step);
+      }
       else if (preparedBook && step>0) turnPage();
       else if (preparedBook) config.previous();
     }
@@ -645,6 +897,19 @@ const spaceWorlds = (() => {
     addEventListener('resize',queuePhone,{passive:true});
     document.addEventListener('visibilitychange',()=>{
       if (!state || state.mode==='reading') return;
+      if (state.mode==='handoff') {
+        cancelAnimationFrame(frame);
+        if (document.hidden) {
+          state.handoff.film?.pause();
+          state.handoff.desktop?.pause();
+        } else {
+          state.handoff.film?.start().catch(()=>{});
+          state.handoff.desktop?.resume();
+          state.handoff.last=undefined;
+          frame=requestAnimationFrame(advanceHandoff);
+        }
+        return;
+      }
       if (document.hidden) {
         state.hiddenAt=performance.now();
         state.scene?.sound(audio,false);

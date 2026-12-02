@@ -45,7 +45,7 @@ def build():
                 for group in scene.values():
                     files.extend(group.values())
             files.extend(sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / 'comic-assets').rglob('*')
-                                if path.suffix in {'.webp', '.mp3'}))
+                                if path.suffix in {'.webp', '.mp3', '.mp4', '.json'}))
             embedded = {}
             for path in files:
                 media = {'js': 'text/javascript', 'glb': 'model/gltf-binary'}.get(

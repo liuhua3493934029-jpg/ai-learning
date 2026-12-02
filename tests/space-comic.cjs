@@ -13,7 +13,7 @@ const courseLink = 'https://www.bilibili.com/video/BV1ideg65EX6/';
 const output = process.env.COMIC_REVIEW_DIR;
 
 function watchPhases() {
-  window.comicAudit = {phases: [], cues: [], pull: [], frames: []};
+  window.comicAudit = {phases: [], cues: [], pull: [], frames: [], turns: []};
   new MutationObserver(records => {
     for (const {target} of records) {
       if (!target.matches('.comic-world[open]')) continue;
@@ -21,7 +21,18 @@ function watchPhases() {
       const samples = window.comicAudit.phases;
       if (samples.at(-1)?.page === Number(page) && samples.at(-1)?.phase === phase) continue;
       samples.push({page: Number(page), phase, ms: performance.now(),
-        effects: target.querySelector('.comic-acting') !== null});
+        effects: target.querySelector('.comic-acting') !== null,
+        leaf: !!target.querySelector('.comic-turn-leaf')});
+      if (phase === 'turning') {
+        const outgoing = target.querySelector('.comic-paper-face .comic-sheet');
+        const incoming = target.querySelector('.comic-stage > .comic-sheet');
+        window.comicAudit.turns.push({
+          outgoing: Number(outgoing?.dataset.page), incoming: Number(incoming?.dataset.page),
+          frozen: outgoing?.hasAttribute('data-frozen'),
+          oldAnimations: outgoing?.getAnimations({subtree: true}).length,
+          newAnimations: incoming?.getAnimations({subtree: true}).length
+        });
+      }
       if (phase !== 'acting') continue;
       const intervals = [];
       let previousFrame;
@@ -89,7 +100,7 @@ async function swipe(context, page, x0, y0, x1, y1) {
   }
 }
 
-function verifyTiming({phases, pull}) {
+function verifyTiming({phases, pull, turns}) {
   const holds = [];
   for (let index = 1; index <= 6; index++) {
     const log = phases.filter(sample => sample.page === index);
@@ -97,11 +108,18 @@ function verifyTiming({phases, pull}) {
     const act = log.find(sample => sample.phase === 'acting');
     assert.ok(hold && act, 'Page ' + index + ' must hold and act');
     assert.equal(hold.effects, false, 'The art remains still during the hold');
+    assert.equal(hold.leaf, false, 'The turn was disposed before the rest started');
     assert.equal(act.effects, true);
     const dwell = Math.round(act.ms - hold.ms);
     assert.ok(dwell >= 485 && dwell <= 565, 'Page ' + index + ' dwell: ' + dwell);
     holds.push(dwell);
   }
+  for (const turn of turns.filter(sample => sample.outgoing)) {
+    assert.equal(turn.frozen, true, 'The original outgoing image rides the paper');
+    assert.equal(turn.oldAnimations, 0);
+    assert.equal(turn.newAnimations, 0);
+  }
+  assert.ok(turns.filter(turn => turn.outgoing && turn.incoming).length >= 5);
   assert.ok(pull.length >= 8, 'Track the file across real rendered frames');
   assert.ok(pull.some(sample => sample.inert && !sample.aboveFront), 'The paper starts in the pocket');
   assert.ok(pull.some(sample => sample.inert && sample.aboveFront), 'The paper comes in front before controls become active');
@@ -113,9 +131,10 @@ async function verifyClearance(file) {
   const geometry = await file.evaluate(paper => {
     const pocket = paper.parentElement.querySelector('.comic-delivery-back');
     const animations = [...paper.getAnimations(), ...pocket.getAnimations()];
+    const crossover = animations.find(animation => animation.id === 'comic-file-depth').effect.getTiming().duration;
     const endWidth = paper.getBoundingClientRect().width;
     try {
-      for (const animation of animations) animation.currentTime = animation.effect.getTiming().duration * .55;
+      for (const animation of animations) animation.currentTime = crossover;
       function project(element, x, y) {
         const style = getComputedStyle(element);
         const [ox, oy] = style.transformOrigin.split(' ').map(parseFloat);
@@ -201,6 +220,11 @@ async function walk(browser, url, name, viewport, mobile) {
 
     const file = page.locator('.comic-file');
     await verifyClearance(file);
+    const paperHeight = (await page.locator(stage).boundingBox()).height;
+    const center = sample => (sample.top + sample.bottom) / 2;
+    const crest = Math.min(...audit.pull.map(center));
+    assert.ok(center(audit.pull[0]) - crest > paperHeight * .30, 'The paper has a distinct upward stroke');
+    assert.ok(center(audit.pull.at(-1)) - crest > paperHeight * .23, 'The paper returns downward into the reading area');
     const scroller = file.locator('.comic-file-scroll');
     const toggle = file.locator('.comic-complete');
     const summary = file.locator('summary');

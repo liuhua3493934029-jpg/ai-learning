@@ -4730,8 +4730,10 @@
   addEventListener('pagehide', pause);
   addEventListener('pageshow', invalidateLayout);
   select(['classic', 'space', 'terrain', 'weft', 'form'].includes(root.dataset.theme) ? root.dataset.theme : 'classic', false);
-  if (active && new URLSearchParams(location.search).get('world') === 'comic') {
+  const world = new URLSearchParams(location.search).get('world');
+  if (active && ['cell','comic'].includes(world)) {
     measureLayout();
-    worldSequence?.openComic();
+    if (world==='cell') worldSequence?.open('old-5',true);
+    else worldSequence?.openComic();
   }
 })();

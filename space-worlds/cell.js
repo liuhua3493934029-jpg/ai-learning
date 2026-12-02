@@ -896,7 +896,7 @@
       }
     }
 
-    function draw(time) {
+    function draw(time, offerCloser=0) {
       const since=time-breach;
       character.visible=since>=-.11;
       if (!character.visible) return;
@@ -909,9 +909,10 @@
       const laughLift=first*.73+second;
       const blink=ease(face+.59,face+.66,time)*(1-ease(face+.67,face+.81,time));
       const reach=ease(reachPhone,liftPhone+.15,time)*(1-ease(liftPhone+.36,phoneRest,time));
-      model.rotation.x=.158*ease(liftPhone+.33,phoneRest-.09,time);
+      model.rotation.x=.158*ease(liftPhone+.33,phoneRest-.09,time)+.084*offerCloser;
       const crossing=ease(.18,.74,since);
-      character.position.set(mix(1.23,-.081,crossing),.027*laughLift-.017*reach,1.16-charge*2.04-approach*2.16);
+      character.position.set(mix(1.23,-.081,crossing)+.018*offerCloser,
+        .027*laughLift-.017*reach-.034*offerCloser,1.16-charge*2.04-approach*2.16-.26*offerCloser);
       const squeeze=ease(-.16,.28,since)*(1-ease(.71,1.53,since));
       character.rotation.y=Math.PI+.82*squeeze-.16*reach;
       character.scale.x=1-.19*squeeze;
@@ -928,7 +929,7 @@
       mixer.update(0);
       for (const [joint,angle] of angles) angle.copy(joint.quaternion);
       if (head) {
-        head.rotateX(-.115*ease(face,face+1.04,time)+.058*first-.045*second+.046*reach);
+        head.rotateX(-.115*ease(face,face+1.04,time)+.058*first-.045*second+.046*reach-.045*offerCloser);
         head.rotateZ(.122*inspecting+.048*first-.055*second);
         head.rotateY(-.071*inspecting);
       }
@@ -1065,6 +1066,9 @@
     const handContact=new T.Vector3(), handRest=new T.Vector3(), screenLight=new T.Vector3();
     const offerPath=new T.CubicBezierCurve3();
     const deviceTarget=new T.Vector3();
+    const cameraNudge=new T.Vector3();
+    const handsetTurn=new T.Quaternion();
+    const handsetAngles=new T.Euler();
     const pocketAngle=new T.Quaternion().setFromEuler(new T.Euler(-.22,-2.52,-1.31));
     kit.entry.visible=phoneLight.visible=false;
     renderer.compileAsync(scene,camera).catch(()=>{});
@@ -1120,7 +1124,7 @@
       return {bow,centerX,centerY,shock,y,tilt,jolt};
     }
 
-    function phonePosition(t) {
+    function phonePosition(t, closer) {
       const reach=ease(reachPhone,liftPhone-.02,t);
       phoneLight.visible=reach>0;
       if (reach<=0) {phone.set.visible=false;phoneLight.intensity=0;return;}
@@ -1137,6 +1141,20 @@
       camera.localToWorld(offerPath.v3.set(0,drop,-distance));
       offerPath.getPoint(offer,deviceTarget);
       phone.set.quaternion.copy(orc.character.quaternion).multiply(pocketAngle).slerp(camera.quaternion,faceScreen);
+      if (closer>0) {
+        // Cover both orientations using the same physical landscape glass.
+        const cover=Math.min(glassHeight,glassWidth/camera.aspect)/(2*tan*1.18)+glassZ;
+        const glassPixels=glassWidth*width/(2*tan*camera.aspect*(cover-glassZ));
+        const glassRows=glassPixels*glassHeight/glassWidth;
+        // Aim at the leading text column so the expanded app stays recognizable in portrait.
+        const leftEdge=-Math.max(.032*width,.061*glassPixels-.064*width);
+        const aimX=clamp((leftEdge+(glassPixels-width)/2)*glassWidth/glassPixels,-.07,.076);
+        const aimY=(.035*height+(height-glassRows)/2)*glassHeight/glassRows;
+        const arc=Math.sin(Math.PI*closer);
+        camera.localToWorld(deviceTarget.set(aimX*closer-.012*arc,mix(drop,aimY,closer)+.009*arc,-mix(distance,cover,closer)));
+        handsetAngles.set(-.039*arc,.126*arc,-.071*arc);
+        phone.set.quaternion.multiply(handsetTurn.setFromEuler(handsetAngles));
+      }
       orc.hold(phone.set,deviceTarget,reach,ease(40.23,40.74,t));
       const brightness=ease(.55,1,offer);
       phoneLight.position.copy(phone.set.localToWorld(screenLight.set(.031,.024,.035)));
@@ -1144,12 +1162,13 @@
       phone.glass.material.color.setRGB(mix(.04,.790,brightness),mix(.055,.855,brightness),mix(.04,.745,brightness));
     }
 
-    function draw(rawTime,priming=false) {
+    function draw(rawTime,priming=false,closer=0) {
       if (glLost()) throw new Error('Course world lost its WebGL context');
       const time=clamp(rawTime,0,duration);
       const ended=time>=duration;
+      const sharp=ended&&closer===0;
       const now=performance.now();
-      let resize=width!==innerWidth || height!==innerHeight || ended!==readingResolution;
+      let resize=width!==innerWidth || height!==innerHeight || sharp!==readingResolution;
       if (!priming && time>0 && !ended && lastDraw) {
         const interval=Math.min(160,now-lastDraw);
         frameTime=mix(frameTime||interval,interval,.35);
@@ -1165,8 +1184,8 @@
       }
       if (resize) {
         if (ended) scale=1;
-        configure(ended);
-        readingResolution=ended;
+        configure(sharp);
+        readingResolution=sharp;
       }
       if (!priming) lastDraw=now;
 
@@ -1196,6 +1215,11 @@
       }
       camera.position.set(x+sway*Math.cos(bodyHeading),y+breathing+headDrop+shakeY,z-sway*Math.sin(bodyHeading));
       camera.rotation.set(pitch+breathing*.73-jolt*.38,yaw+jolt*.20,roll+lean+tilt,'YXZ');
+      if (closer>0) {
+        cameraNudge.set(.009*closer,.015*closer,-.032*closer).applyQuaternion(camera.quaternion);
+        camera.position.add(cameraNudge);
+        camera.rotateX(-.024*closer);
+      }
       camera.updateMatrixWorld(true);
       const searching=1-ease(5.18,6.06,time);
       glanceLight.set(.23,-.63,-1.03).applyMatrix4(camera.matrixWorld);
@@ -1230,22 +1254,26 @@
       }
       hand(camera,reach,handRest,grip);
 
-      orc.draw(time);
+      orc.draw(time,closer);
       kit.entry.intensity=42*entrance;
       kit.entry.visible=entrance>0;
       if (entrance>0) kit.entry.shadow.needsUpdate=true;
       kit.orcShadow.visible=time>=breach+.53;
       kit.orcShadow.position.x=orc.character.position.x;
       kit.orcShadow.position.z=orc.character.position.z;
-      phonePosition(time);
+      phonePosition(time,closer);
       renderer.render(scene,camera);
       if (!priming) audio.frame(time);
       if (time<readerAt) return null;
 
-      const corner=(u,v)=>phone.set.localToWorld(new T.Vector3(u*glassWidth*.5,v*glassHeight*.5,glassZ)).project(camera);
-      const a=corner(-1,1), b=corner(1,-1);
-      const screenWidth=(b.x-a.x)*width/2, pxPerMetre=screenWidth/glassWidth;
-      return {left:(a.x+1)*width/2,top:(1-a.y)*height/2,width:screenWidth,height:(a.y-b.y)*height/2,
+      const corner=(u,v)=>{
+        const point=phone.set.localToWorld(new T.Vector3(u*glassWidth*.5,v*glassHeight*.5,glassZ)).project(camera);
+        return [(point.x+1)*width/2,(1-point.y)*height/2];
+      };
+      const corners=[corner(-1,1),corner(1,1),corner(1,-1),corner(-1,-1)];
+      const [a,,b]=corners;
+      const screenWidth=b[0]-a[0], pxPerMetre=screenWidth/glassWidth;
+      return {left:a[0],top:a[1],width:screenWidth,height:b[1]-a[1],corners,
         radius:glassRadius*pxPerMetre,selfieX:(glassWidth/2+selfieX)*pxPerMetre,selfieSize:2*selfieRadius*pxPerMetre};
     }
 
@@ -1266,6 +1294,7 @@
     }
 
     return {duration,readerAt,draw,sound:audio.set,prime,
+      offerPhone(progress){return draw(duration,false,ease(0,1,progress));},
       reset(){
         audio.reset();
         lastDraw=0;

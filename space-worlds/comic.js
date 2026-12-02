@@ -106,6 +106,162 @@ const spaceComic = (() => {
     }
   ];
 
+  function freezePage(sheet) {
+    const animations = sheet.getAnimations({subtree:true});
+    const snapshots = animations.map(({effect}) => {
+      const properties = new Set(effect.getKeyframes().flatMap(({offset,computedOffset,easing,composite,...values})=>Object.keys(values)));
+      const style = getComputedStyle(effect.target);
+      const values = [...properties].filter(key => key in effect.target.style).map(key => [key, style[key]]);
+      return {target:effect.target, values};
+    });
+    for (const {target, values} of snapshots) for (const [key, value] of values) target.style[key] = value;
+    sheet.classList.remove('comic-acting');
+    animations.forEach(animation => animation.cancel());
+    sheet.dataset.frozen = '';
+  }
+
+  function turnPaper(surface, artwork, backwards, reduced) {
+    const leaf = document.createElement('div');
+    leaf.className = 'comic-turn-leaf';
+    leaf.inert = true;
+    leaf.setAttribute('aria-hidden', 'true');
+    leaf.innerHTML = '<div class="comic-paper-face"><i class="comic-paper-sheen"></i></div><div class="comic-paper-reverse"></div>';
+    leaf.firstElementChild.prepend(artwork);
+    surface.append(leaf);
+
+    const dir = backwards ? -1 : 1;
+    const lens = Math.max(620, surface.clientWidth * 2.36);
+    leaf.style.transformOrigin = backwards ? '100% 82%' : '0 82%';
+    // The original painted page is the recto of this leaf, including its Canvas.
+    const arc = [
+      [0, 0, 0, 0, 0], [.18, -.071, -.015, -28, -2.8], [.39, .012, -.033, -67, -6.1],
+      [.53, .174, -.043, -99, -8.1], [.68, .151, -.027, -126, -7],
+      [.87, .044, -.014, -157, -4], [1, -.032, 0, -172, -2]
+    ];
+    const frames = arc.map(([offset, x, y, yaw, roll]) => ({
+      offset,
+      transform: `perspective(${lens}px) translate3d(${x * dir * 100}%,${y * 100}%,0) rotateZ(${roll * dir}deg) rotateY(${yaw * dir}deg)`
+    }));
+    const time = reduced ? 1 : surface.matches('dialog') ? 770 : 660;
+    const timing = {duration: time, easing: 'cubic-bezier(.39,.10,.34,1)', fill: 'both'};
+    const fold = leaf.animate(frames, timing);
+    const shine = leaf.querySelector('.comic-paper-sheen').animate(
+      [{opacity:0}, {opacity:.48, offset:.49}, {opacity:.68}], timing);
+    return {leaf, animations: [fold, shine]};
+  }
+
+  function pullFile(paper, reduced) {
+    const duration = reduced ? 1 : 880;
+    const lift = 115 / 880;
+    const crest = 418 / 880;
+    const scale = Number(getComputedStyle(paper).getPropertyValue('--comic-file-small'));
+    const motion = [
+      [[1.2,13,0,-9], [1.4,8,0,-9], [-3.7,-29.5,.013,-9.3], [-5.2,-29.5,.082,-8.2]],
+      [[-5.2,-29.5,.082,-8.2], [-7.47,-29.5,.187,-6.53], [-.42,0,.85,-.30], [0,0,1,0]]
+    ];
+    function sample(points, t) {
+      const v = 1 - t;
+      return points[0].map((first, i) =>
+        first * v**3 + 3 * points[1][i] * v**2 * t + 3 * points[2][i] * v * t**2 + points[3][i] * t**3);
+    }
+    function transform([x,y,depth,angle]) {
+      return `translate(${x.toFixed(4)}cqw,${y.toFixed(4)}cqh) rotate(${angle.toFixed(3)}deg) scale(${scale + (1 - scale) * depth})`;
+    }
+    const start = transform(motion[0][0]);
+    const frames = [{offset:0, transform:start, visibility:'hidden'}, {offset:lift - .002, transform:start, visibility:'hidden'}];
+    for (const [index, points] of motion.entries()) {
+      const from = index ? crest : lift;
+      const to = index ? 1 : crest;
+      for (let step = index ? 1 : 0; step <= 18; step++) {
+        const t = step / 18;
+        frames.push({offset:from+(to-from)*t, transform:transform(sample(points,t)), visibility:'visible'});
+      }
+    }
+    // The transform keeps moving across the frame where the pocket stops occluding it.
+    paper.animate(frames, {id:'comic-file-flight', duration, fill:'both'});
+    paper.animate([{zIndex:4},{zIndex:8}], {
+      id:'comic-file-depth', duration:duration*crest, easing:'steps(1,end)', fill:'both'
+    });
+  }
+
+  function phoneDesktop(parent, reader, wallpaper) {
+    const apps = [
+      ['journal','手记','book'], ['notes','记录','note'], ['routes','地图','path'], ['files','文件','archive'],
+      ['gallery','图册','grid'], ['highlights','收藏','spark'], ['routine','习惯','check'], ['quiet','专注','lock']
+    ];
+    const icon = (symbol) => `<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-${symbol}"/></svg>`;
+    const shell = document.createElement('div');
+    shell.className = 'comic-phone-bridge';
+    shell.dataset.offering = '';
+    shell.setAttribute('aria-hidden','true');
+    shell.innerHTML = `
+      <div class="comic-phone-home">
+        <img class="comic-home-wallpaper" alt="" draggable="false">
+        <header class="comic-phone-status">
+          <time>22:48</time>
+          <div><i class="comic-cell-bars"></i><i class="comic-phone-battery"></i><span>82%</span></div>
+        </header>
+        <div class="comic-home-content">
+          <p class="comic-home-calendar">12月1日<span>星期二</span></p>
+          <div class="comic-app-grid">
+            ${apps.map(([id,label,symbol])=>`<div><span class="comic-app-icon" data-app="${id}">${icon(symbol)}</span><span>${label}</span></div>`).join('')}
+          </div>
+        </div>
+        <div class="comic-home-dock">
+          <span class="comic-app-icon" data-app="library">${icon('book')}</span>
+          <span class="comic-app-icon" data-app="tasks">${icon('check')}</span>
+          <span class="comic-app-icon" data-app="settings">${icon('grid')}</span>
+        </div>
+        <i class="comic-home-gesture"></i>
+      </div>
+      <div class="comic-phone-app"><div class="comic-phone-app-content"></div></div>`;
+    const home = shell.firstElementChild;
+    home.querySelector('img').src = wallpaper.src;
+    const target = home.querySelector('[data-app="journal"]');
+    const app = shell.lastElementChild;
+    const content = app.firstElementChild;
+    const badge = target.cloneNode(true);
+    badge.classList.add('comic-app-badge');
+    content.append(reader);
+    app.append(badge);
+    parent.append(shell);
+    let animations;
+
+    function exit(duration) {
+      delete shell.dataset.offering;
+      const field = home.getBoundingClientRect();
+      const spot = target.getBoundingClientRect();
+      const x = spot.left + spot.width/2 - field.left - field.width/2;
+      const y = spot.top + spot.height/2 - field.top - field.height/2;
+      const sx = spot.width/field.width;
+      const sy = spot.height/field.height;
+      const shape = [
+        {transform:'translate3d(0,0,0) scale(1,1)'},
+        {transform:`translate3d(${x}px,${y}px,0) scale(${sx},${sy})`}
+      ];
+      // Resize the window to the icon's shape while keeping the course text proportional.
+      const aspect = Array.from({length:19}, (_, i) => {
+        const t = i/18;
+        const w = 1 + (sx-1)*t;
+        const h = 1 + (sy-1)*t;
+        const scale = Math.max(w,h);
+        return {transform:`scale(${scale/w},${scale/h})`};
+      });
+      const timing = {duration, fill:'both', easing:'cubic-bezier(.19,.09,.24,1)'};
+      target.style.visibility = 'hidden';
+      animations = [app.animate(shape,timing),content.animate(aspect,timing),
+        content.animate([{opacity:1},{offset:.75,opacity:1},{opacity:0}],timing),
+        badge.animate([{opacity:0},{offset:.75,opacity:0},{opacity:1}],timing)];
+    }
+    return {
+      shell,home,exit,
+      get ended() { return animations[0].playState === 'finished'; },
+      settle() { app.hidden = true; target.style.removeProperty('visibility'); },
+      pause() { if (!app.hidden) animations?.forEach(animation => animation.pause()); },
+      resume() { if (!app.hidden) animations?.forEach(animation => animation.play()); }
+    };
+  }
+
   function rooftopPose(sheet) {
     const canvas = sheet.querySelector('.comic-roof-pose');
     const context = canvas.getContext('2d');
@@ -221,7 +377,7 @@ const spaceComic = (() => {
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const audioClass = window.AudioContext || window.webkitAudioContext;
     const course = config.course(courseId);
-    let session, gesture, audio;
+    let session, gesture, audio, preparedCover;
     let muted = false;
     try { muted = localStorage.getItem(soundPreference) === 'true'; } catch { /* Session preference remains available. */ }
 
@@ -316,6 +472,15 @@ const spaceComic = (() => {
       for (const [name] of pages[index].cues) loadCue(name);
     }
 
+    function prewarm() {
+      loadSounds(0);
+      preparedCover ??= makeSheet(0).catch(cause => {
+        preparedCover = null;
+        throw cause;
+      });
+      return Promise.all([preparedCover, image('phone-wallpaper')]);
+    }
+
     function rerenderStatus() {
       const button = stage.querySelector('.comic-complete');
       if (!button) return;
@@ -399,48 +564,41 @@ const spaceComic = (() => {
       const current = session;
       const oldSheet = stage.querySelector('.comic-sheet');
       current.requested = index;
-      setPhase('loading');
+      if (!current.cover) setPhase('loading');
       loadSounds(index);
       try {
-        const prepared = current.preload?.index === index ? current.preload.ready : makeSheet(index);
+        const prepared = index === 0 && !oldSheet && preparedCover ? preparedCover :
+          current.preload?.index === index ? current.preload.ready : makeSheet(index);
         current.preload = null;
+        if (prepared === preparedCover) preparedCover = null;
         const sheet = await prepared;
         if (session !== current) return;
         const paint = index === 0 ? rooftopPose(sheet) : null;
         const paper = index === pages.length - 1 ? file() : null;
         if (paper) sheet.append(paper);
         paint?.(0);
-        stage.insertBefore(sheet, oldSheet || loading);
+        stage.insertBefore(sheet, loading);
         rerenderStatus();
         setPhase('turning');
-        const backwards = index < current.index;
-        if (oldSheet) oldSheet.inert = true;
-        const leaf = document.createElement('div');
-        leaf.className = 'comic-turn-leaf';
-        leaf.setAttribute('aria-hidden', 'true');
-        stage.append(leaf);
+        if (oldSheet) freezePage(oldSheet);
+        const outgoing = current.cover || oldSheet || document.createElement('div');
+        if (!oldSheet && !current.cover) outgoing.className = 'comic-opening-paper';
+        const {leaf, animations:turn} = turnPaper(current.cover ? dialog : stage, outgoing,
+          index < current.index, motion.matches);
         playCue('page', 0, .7);
-        const turnTiming = {duration: motion.matches ? 1 : 360, easing: 'cubic-bezier(.53,.05,.4,1)', fill: 'both'};
-        const edge = backwards ? '0%' : '100%';
-        const sweep = backwards ? '108%' : '-108%';
-        const turn = leaf.animate([
-          {transform: `translateX(${edge}) skewX(-12deg)`},
-          {transform: `translateX(${sweep}) skewX(-12deg)`}
-        ], turnTiming);
-        const visible = backwards ?
-          ['polygon(0 0,100% 0,100% 100%,0 100%)', 'polygon(100% 0,100% 0,100% 100%,100% 100%)'] :
-          ['polygon(0 0,100% 0,100% 100%,0 100%)', 'polygon(0 0,0 0,0 100%,0 100%)'];
-        const pageTurn = (oldSheet || sheet).animate(
-          oldSheet ? [{clipPath: visible[0]}, {clipPath: visible[1]}] :
-            [{clipPath: visible[1]}, {clipPath: visible[0]}], turnTiming);
-        await waitFor([turn, pageTurn], current);
+        await waitFor(turn, current);
         if (session !== current) return;
-        oldSheet?.remove();
         leaf.remove();
-        pageTurn.cancel();
+        current.cover = null;
+        delete dialog.dataset.coverTurn;
+        // Commit the intact incoming page on the next paint boundary before timing its rest.
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        if (session !== current) return;
         current.index = index;
         announce(index);
         setPhase('holding');
+        const hold = sheet.animate([], 500);
+        hold.startTime = performance.now();
         if (pages[index + 1]) {
           loadSounds(index + 1);
           // Decode only the facing page so a turn never waits on a distant spread.
@@ -450,13 +608,12 @@ const spaceComic = (() => {
             if (current.preload === preload) current.preload = null;
           });
         }
-        const hold = sheet.animate([], 500);
-        hold.startTime = performance.now();
         await waitFor([hold], current);
         if (session !== current) return;
 
         setPhase('acting');
         sheet.classList.add('comic-acting');
+        if (paper) pullFile(paper, motion.matches);
         const animations = sheet.getAnimations({subtree: true});
         if (paint && !motion.matches) {
           const wind = sheet.animate([], 1290);
@@ -489,29 +646,35 @@ const spaceComic = (() => {
       }
     }
 
-    function open(origin = document.activeElement) {
-      session = {index: -1, animations: [], frame: 0, origin};
+    function open(origin = document.activeElement, cover = null) {
+      session = {index: -1, animations: [], frame: 0, origin, cover};
       document.documentElement.setAttribute('data-comic-world', '');
       config.freeze();
       config.park();
       announce(0);
-      setPhase('loading');
+      setPhase(cover ? 'cover' : 'loading');
+      if (cover) {
+        dialog.dataset.coverTurn = 'phone';
+        dialog.append(cover);
+      }
       if (!dialog.open) dialog.showModal();
       exit.focus({preventScroll: true});
       unlockSound();
       refreshSound();
-      present(0);
+      return present(0);
     }
 
     function close(target = courseId, navigate = true) {
       if (!session) return;
-      const {origin, animations, frame} = session;
+      const {origin, animations, frame, cover} = session;
       session = null;
       gesture = null;
       cancelAnimationFrame(frame);
       animations.forEach(animation => animation.cancel());
       stopSound();
-      for (const sheet of stage.querySelectorAll('.comic-sheet, .comic-turn-leaf')) sheet.remove();
+      cover?.remove();
+      delete dialog.dataset.coverTurn;
+      for (const sheet of dialog.querySelectorAll('.comic-sheet, .comic-turn-leaf')) sheet.remove();
       dialog.close();
       document.documentElement.removeAttribute('data-comic-world');
       if (!navigate) return;
@@ -600,7 +763,7 @@ const spaceComic = (() => {
     });
     new MutationObserver(rerenderStatus).observe(config.courses, {childList: true});
 
-    return {open, get active() { return !!session; }};
+    return {open, prewarm, unlockSound, phoneDesktop, get active() { return !!session; }};
   }
 
   return {create};

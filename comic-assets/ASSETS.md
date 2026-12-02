@@ -20,6 +20,12 @@ Kenney 官方 ZIP 在开发环境返回 403，使用了上表的 CC0 副本。Fr
 - `roofs.webp`、`drop.webp`、`street.webp` 是原创漫画底稿。纸纹、红色速度线、信封及活页使用 CSS 绘制。
 - 第 1 页的围巾是 Canvas 动画，衣摆沿完整立绘连续变形。第 5 页在同一张原画的袖口处做分层旋转，再衔接握住信封的完整姿势。其余动作使用完整姿势与分镜、布料、图形层的关键帧。
 
+## 手机转场新增素材
+
+- `art/phone-wallpaper.webp` 是为这次转场生成的原创午夜海岸壁纸。手机桌面的状态栏、应用排布及图标在本项目内制作，图标轮廓复用站内已有符号。
+- `bridge/phone-*.mp4` 是本项目用原囚室渲染器重新排演并录制的三种画幅持机镜头，`bridge/phone-offer.json` 保存对应的每帧屏幕四角。兽人、材质与反光来源沿用囚室的 CC0 记录。 [囚室素材及授权](../space-world-assets/ASSETS.md#未知囚室)
+- 动效参考只用于研究连续性、速度和遮挡关系。Apple 和 StPageFlip 的界面、截图、演示、代码均未打包到网站。 [参考案例与观察](../docs/comic-handoff/motion-round-1.md#动效参考)
+
 ## 素材筛选记录
 
 - Live2D 有完整角色和参数，但样例和 SDK 的使用条件分别适用。部分联动角色限制商业使用、改作及分发。 [Live2D 样例使用条款](https://www.live2d.com/en/learn/sample/model-terms/)
