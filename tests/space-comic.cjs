@@ -210,6 +210,11 @@ async function walk(browser, url, name, viewport, mobile) {
         await ready(page, 2);
         await sound.click();
         assert.equal(await page.evaluate(key => localStorage.getItem(key), muteKey), 'true');
+        const portrait = page.locator('.comic-turn-portrait');
+        assert.equal(await portrait.locator('img:visible').count(), 0, 'Draw one cel without overlaying the source portraits');
+        const painted = await portrait.locator('canvas').evaluate(canvas =>
+          canvas.getContext('2d').getImageData(canvas.width/2,canvas.height/2,1,1).data[3]);
+        assert.equal(painted, 255, 'The settled cel remains fully inked');
       }
     }
 

@@ -22,12 +22,36 @@ function watchTransfer() {
       if (beat === 'cover') continue;
       if (window.transferAudit.at(-1)?.beat === beat) continue;
       const sample = {beat, ms: performance.now()-started};
-      if (beat === 'phone-approach') sample.source = target.dataset.handset;
+      if (beat === 'phone-approach') {
+        sample.source = target.dataset.handset;
+        sample.path = [];
+        const element = target.querySelector('.space-world-phone');
+        const capture = () => {
+          if (target.dataset.beat !== 'phone-approach') return;
+          const upright = element.hasAttribute('data-upright');
+          const projection = new DOMMatrix(getComputedStyle(element).transform);
+          const from = projection.transformPoint(new DOMPoint());
+          const to = projection.transformPoint(new DOMPoint(upright ? 0 : element.offsetWidth,
+            upright ? element.offsetHeight : 0));
+          const dx = to.x / to.w - from.x / from.w;
+          const dy = to.y / to.w - from.y / from.w;
+          sample.path.push({ms:performance.now()-started, upright,
+            angle:Math.atan2(dy,dx)*180/Math.PI, longEdge:Math.hypot(dx,dy)});
+          requestAnimationFrame(capture);
+        };
+        requestAnimationFrame(capture);
+      }
       if (beat === 'phone-covered') {
         const element = target.querySelector('.space-world-phone');
         const box = element.getBoundingClientRect();
         sample.glass = [box.left,box.top,box.right,box.bottom];
         sample.viewport = [innerWidth,innerHeight];
+        sample.upright = element.hasAttribute('data-upright');
+        const heading = element.querySelector('.space-world-title').firstChild;
+        const firstLetter = new Range();
+        firstLetter.setStart(heading,0);
+        firstLetter.setEnd(heading,1);
+        sample.titleLeft = firstLetter.getBoundingClientRect().left;
       }
       if (beat === 'app-exit') {
         const app = target.querySelector('.comic-phone-app');
@@ -94,7 +118,7 @@ async function check(browser,url,viewport,mobile) {
 
     if (!mobile) {
       await page.locator('.space-world-title').click();
-      await page.locator('.space-world[data-beat=phone-approach]').waitFor();
+      await page.locator(reader+'[data-upright]').waitFor();
       await page.keyboard.press('Escape');
       await page.locator('.space-world[data-beat=reading]').waitFor();
       assert.deepEqual(await page.locator(reader).boundingBox(),existing);
@@ -111,10 +135,19 @@ async function check(browser,url,viewport,mobile) {
     const audit = await page.evaluate(()=>window.transferAudit);
     const beats = audit.map(e=>e.beat);
     assert.deepEqual(beats,['phone-approach','phone-covered','app-exit','phone-desktop','turning','holding','acting','settled']);
-    assert.equal(audit[0].source,'rig-shot');
-    const [,covered,exit,desktop,turn,hold,act] = audit;
-    assert.ok(covered.glass[0] <= 0 && covered.glass[1] <= 0 &&
+    const [approach,covered,exit,desktop,turn,hold,act] = audit;
+    assert.equal(approach.source,'rig-shot');
+    const start = approach.path[0];
+    const banked = approach.path.find(p=>p.upright && p.angle>85 && p.angle<95);
+    assert.ok(start && approach.path.some(p=>p.angle>25 && p.angle<65) && banked,
+      'The held glass travels through intermediate angles before it goes upright');
+    assert.ok(banked.longEdge < 1.12 * start.longEdge &&
+      approach.path.at(-1).longEdge > 1.9 * banked.longEdge,
+      'Most of the push-in happens after the glass is upright');
+    assert.ok(covered.upright && covered.glass[0] <= 0 && covered.glass[1] <= 0 &&
       covered.glass[2] >= covered.viewport[0] && covered.glass[3] >= covered.viewport[1], 'The projected phone glass covers the viewport');
+    assert.ok(covered.titleLeft >= 0 && covered.titleLeft < covered.viewport[0],
+      'The portrait course begins inside the frame as the glass covers it');
     assert.ok(new Set(exit.widths).size >= 6 && exit.distanceToIcon < 5, 'The application smoothly shrinks into its actual icon');
     assert.ok(desktop.apps===8 && desktop.photos>0 && desktop.appHidden && desktop.realReader);
     assert.ok(turn.sameDesktop && turn.pageAtRest);
@@ -153,11 +186,13 @@ async function check(browser,url,viewport,mobile) {
       args:['--no-sandbox','--enable-unsafe-swiftshader']});
     const desktop=await check(browser,url,{width:1280,height:800},false);
     const mobile=await check(browser,url,{width:390,height:844},true);
+    const landscape=await check(browser,url,{width:844,height:390},true);
     if(output){
       fs.mkdirSync(output,{recursive:true});
-      fs.writeFileSync(path.join(output,'handoff-browser-results.json'),JSON.stringify({browser:browser.version(),desktop,mobile},null,2)+'\n');
+      fs.writeFileSync(path.join(output,'handoff-browser-results.json'),
+        JSON.stringify({browser:browser.version(),desktop,mobile,landscape},null,2)+'\n');
     }
-    console.log('PASS phone-to-comic handoff: desktop click, mobile swipe, cancellation, fully covered glass, original app in motion, same desktop as recto, and independent first-page hold.');
+    console.log('PASS phone-to-comic handoff on desktop and both touch orientations: optical roll before push-in, fully covered portrait glass, original app exit, paper turn, first-page hold and cancellation.');
   } finally {
     await browser?.close();
     server.kill();

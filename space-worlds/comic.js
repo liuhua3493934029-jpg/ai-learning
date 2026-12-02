@@ -35,7 +35,10 @@ const spaceComic = (() => {
           <div class="comic-turn-shade"></div>
           <div class="comic-turn-portrait">
             ${ink('profile', 'comic-profile')}
+            ${ink('turn-quarter')}
+            ${ink('turn-center')}
             ${ink('alert', 'comic-alert')}
+            <canvas class="comic-turn-ink" width="960" height="800" hidden></canvas>
           </div>
         </div>
         <div class="comic-manga-gutter"></div>
@@ -52,8 +55,8 @@ const spaceComic = (() => {
         <div class="comic-roof-edge"></div>
         <div class="comic-jump-rush"></div>
         <div class="comic-jump-position">
-          ${ink('rooftop-courier', 'comic-jump-stand')}
-          ${ink('coiled', 'comic-jump-coil')}
+          <div class="comic-jump-stand">${ink('rooftop-courier')}</div>
+          <div class="comic-jump-coil">${ink('coiled')}</div>
         </div>
         ${ink('airborne', 'comic-jump-air')}
         <span class="comic-onomatopoeia comic-jump-sfx">唰</span>`
@@ -275,6 +278,22 @@ const spaceComic = (() => {
 
     return progress => {
       context.clearRect(0, 0, width, height);
+      // Flatten the shadows into the roof plane at the soles of the original inked boots.
+      for (const x of [.132,.878]) {
+        const boot = bodyX + bodyWidth * x;
+        const floor = bodyY + bodyHeight * .989;
+        const shadow = context.createRadialGradient(0,0,2,0,0,34);
+        shadow.addColorStop(0,'#160f13c9');
+        shadow.addColorStop(.56,'#160f1378');
+        shadow.addColorStop(1,'#160f1300');
+        context.save();
+        context.translate(boot+2,floor+4);
+        context.rotate(.08);
+        context.scale(1,.27);
+        context.fillStyle = shadow;
+        context.fillRect(-34,-34,68,68);
+        context.restore();
+      }
       const gust = Math.sin(Math.PI * .5 * Math.min(1, progress * 2.1));
       const settle = 1 - progress;
       const knots = [];
@@ -320,6 +339,55 @@ const spaceComic = (() => {
         const y = bodyY + t * bodyHeight;
         context.drawImage(hero, 0, top, hero.naturalWidth, step,
           bodyX - sway, y, bodyWidth, step * bodyHeight / hero.naturalHeight + .35);
+      }
+    };
+  }
+
+  function turnPose(sheet) {
+    const canvas = sheet.querySelector('.comic-turn-ink');
+    const context = canvas.getContext('2d');
+    const cels = [...canvas.parentElement.querySelectorAll('img')];
+    const celEnds = [.17,.275,.42,1];
+    const celWidthScale = [1,1.085,1.025,1];
+    const celAt = t => celEnds.findIndex(end => t <= end);
+    if (!context) return t => cels.forEach((cel,i) => { cel.hidden = i !== celAt(t); });
+    cels.forEach(cel => { cel.hidden = true; });
+    canvas.hidden = false;
+    const {width, height} = canvas;
+    // Drive the head first. The collar follows and the upper hair settles last.
+    const motion = [
+      [0,0,1,0,0], [.10,9,1,-1,6], [.19,-5,.962,-2,16], [.30,-30,.947,-6,15],
+      [.40,-35,.986,-10,-7], [.62,5,1.013,-5,-8], [1,0,1,0,0]
+    ];
+    const brush = (from,to,t) => {
+      const x = Math.min(1,Math.max(0,(t-from)/(to-from)));
+      return x*x*(3-2*x);
+    };
+
+    return t => {
+      const index = celAt(t);
+      const cel = cels[index];
+      const upper = motion.findIndex(key => key[0] >= t && key[0] > 0);
+      const a = motion[upper-1], b = motion[upper];
+      const blend = brush(a[0],b[0],t);
+      const [turn,squeeze,shoulder,lag] = a.slice(1).map((value,i) => value+(b[i+1]-value)*blend);
+      const celWidth = cel.naturalWidth * height / cel.naturalHeight * celWidthScale[index];
+      const anchor = (width-celWidth)/2;
+      context.clearRect(0,0,width,height);
+      if (t === 0 || t === 1) {
+        context.drawImage(cel,anchor,0,celWidth,height);
+        return;
+      }
+      for (let row=0; row<cel.naturalHeight; row+=4) {
+        const y = row/cel.naturalHeight;
+        const rows = Math.min(4,cel.naturalHeight-row);
+        const head = 1-brush(.46,.69,y);
+        const hair = 1-brush(.10,.36,y);
+        const widthScale = 1+(squeeze-1)*head;
+        // The thin overlaps close subpixel seams inside a single opaque drawing.
+        context.drawImage(cel,0,row,cel.naturalWidth,rows,
+          anchor+shoulder+turn*head+lag*hair+celWidth*(1-widthScale)*.60,
+          y*height,celWidth*widthScale,rows*height/cel.naturalHeight+.37);
       }
     };
   }
@@ -573,7 +641,7 @@ const spaceComic = (() => {
         if (prepared === preparedCover) preparedCover = null;
         const sheet = await prepared;
         if (session !== current) return;
-        const paint = index === 0 ? rooftopPose(sheet) : null;
+        const paint = index === 0 ? rooftopPose(sheet) : index === 1 ? turnPose(sheet) : null;
         const paper = index === pages.length - 1 ? file() : null;
         if (paper) sheet.append(paper);
         paint?.(0);
@@ -616,12 +684,13 @@ const spaceComic = (() => {
         if (paper) pullFile(paper, motion.matches);
         const animations = sheet.getAnimations({subtree: true});
         if (paint && !motion.matches) {
-          const wind = sheet.animate([], 1290);
-          animations.push(wind);
+          const duration = index === 0 ? 1290 : 510;
+          const clock = sheet.animate([], duration);
+          animations.push(clock);
           const draw = () => {
             if (session !== current) return;
-            paint(Math.min(1, Number(wind.currentTime) / 1290));
-            if (wind.playState !== 'finished') current.frame = requestAnimationFrame(draw);
+            paint(Math.min(1, Number(clock.currentTime) / duration));
+            if (clock.playState !== 'finished') current.frame = requestAnimationFrame(draw);
           };
           current.frame = requestAnimationFrame(draw);
         }

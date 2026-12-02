@@ -8,7 +8,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const output = path.resolve(process.argv[2] || path.join(root, 'comic-assets', 'bridge'));
 const frameRate = 30;
-const frames = 31;
+const frames = 46;
 const views = [
   {name: 'wide', width: 1280, height: 800},
   {name: 'portrait', width: 390, height: 844},

@@ -1,7 +1,7 @@
 /* Fullscreen course worlds own their clock, inputs and reading surface. */
 const spaceWorlds = (() => {
   const routes = {
-    'old-5': {from:'old-3', name:'未知囚室', scene:'cell', renderer:'space-worlds/cell.js?v=phone-handoff-1'}
+    'old-5': {from:'old-3', name:'未知囚室', scene:'cell', renderer:'space-worlds/cell.js?v=phone-roll-1'}
   };
   const comicCourse='old-6';
   const flipEnd=1.40, pushStart=flipEnd+1.02, portalEnd=pushStart+1.56;
@@ -35,13 +35,13 @@ const spaceWorlds = (() => {
     if (!comicLibrary) {
       const style=document.createElement('link');
       style.rel='stylesheet';
-      style.href=asset('space-worlds/comic.css?v=2');
+      style.href=asset('space-worlds/comic.css?v=3');
       const styled=new Promise((resolve,reject)=>{
         style.onload=resolve;
         style.onerror=reject;
         document.head.append(style);
       });
-      comicLibrary=Promise.all([loadScript('space-worlds/comic.js?v=2'),styled]).catch(error=>{
+      comicLibrary=Promise.all([loadScript('space-worlds/comic.js?v=3'),styled]).catch(error=>{
         style.remove();
         comicLibrary=null;
         throw error;
@@ -235,7 +235,7 @@ const spaceWorlds = (() => {
 
     function warmHandset() {
       const path='comic-assets/bridge/';
-      handsetShots ??= fetch(asset(path+'phone-offer.json')).then(response=>{
+      handsetShots ??= fetch(asset(path+'phone-offer.json?v=roll-1')).then(response=>{
         if (!response.ok) throw new Error('Cannot read handset shots');
         return response.json();
       }).catch(error=>{handsetShots=null;throw error;});
@@ -253,7 +253,7 @@ const spaceWorlds = (() => {
             video.addEventListener('error',reject,{once:true});
           }).catch(error=>{shotCache.delete(shot.name);throw error;});
           shotCache.set(shot.name,ready);
-          video.src=asset(path+'phone-'+shot.name+'.mp4');
+          video.src=asset(path+'phone-'+shot.name+'.mp4?v=roll-1');
         }
         return shotCache.get(shot.name);
       });
@@ -447,9 +447,11 @@ const spaceWorlds = (() => {
       }
       state.handoff=null;
       phone.removeAttribute('data-projective');
+      phone.removeAttribute('data-upright');
       phone.style.removeProperty('transform');
       phone.style.removeProperty('--phone-read-width');
       phone.style.removeProperty('--phone-read-height');
+      phone.style.removeProperty('--phone-copy-opacity');
       picture.style.removeProperty('visibility');
       delete dialog.dataset.handoff;
       delete dialog.dataset.handset;
@@ -467,12 +469,31 @@ const spaceWorlds = (() => {
     }
 
     function fillHandset(rect,t) {
-      const cover=Math.max(innerWidth/rect.width,innerHeight/rect.height)*1.17;
-      const scale=1+(cover-1)*t;
-      const w=rect.width*scale, h=rect.height*scale;
-      const x=(rect.left+rect.width/2)*(1-t)+innerWidth*t/2-w/2;
-      const y=(rect.top+rect.height/2)*(1-t)+innerHeight*t/2-h/2;
-      return [[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+      const closer=smooth(.465,1,t);
+      const bank=smooth(.015,.49,t)*Math.PI/2;
+      const cover=Math.max(innerWidth/rect.height,innerHeight/rect.width)*1.18;
+      const scale=1+(cover-1)*closer;
+      const x=(rect.left+rect.width/2)*(1-closer)+innerWidth*closer/2;
+      const y=(rect.top+rect.height/2)*(1-closer)+innerHeight*closer/2;
+      const w=rect.width*scale/2, h=rect.height*scale/2;
+      const c=Math.cos(bank), s=Math.sin(bank);
+      return [[-w,-h],[w,-h],[w,h],[-w,h]].map(([u,v])=>[x+c*u-s*v,y+s*u+c*v]);
+    }
+
+    function projectHandset(rect,corners,t) {
+      const upright=t>=.375;
+      const width=upright?rect.height:rect.width;
+      const height=upright?rect.width:rect.height;
+      if (!phone.hasAttribute('data-projective') || phone.hasAttribute('data-upright')!==upright) {
+        phone.toggleAttribute('data-upright',upright);
+        phone.style.setProperty('--phone-read-width',width+'px');
+        phone.style.setProperty('--phone-read-height',height+'px');
+      }
+      // A single live reader reflows on the same glass as the camera crosses to portrait.
+      phone.style.setProperty('--phone-copy-opacity',String(
+        1-smooth(.315,.368,t)+smooth(.379,.44,t)));
+      const face=upright?[corners[3],...corners.slice(0,3)]:corners;
+      phone.style.transform=quadMatrix(width,height,face);
     }
 
     function advanceHandoff(now) {
@@ -494,8 +515,7 @@ const spaceWorlds = (() => {
             dialog.classList.add('space-world-flat');
           }
         }
-        corners??=fillHandset(handoff.rect,smooth(0,1,t));
-        phone.style.transform=quadMatrix(handoff.rect.width,handoff.rect.height,corners);
+        projectHandset(handoff.rect,corners??fillHandset(handoff.rect,t),t);
         if (t===1) {
           handoff.phase='covered';
           dialog.dataset.beat='phone-covered';
@@ -539,11 +559,9 @@ const spaceWorlds = (() => {
         readerFrame=0;
         const rect=phone.getBoundingClientRect();
         const reduced=config.reduce();
-        Object.assign(handoff,{rect,width:innerWidth,height:innerHeight,approachMs:reduced?1:1020,
+        Object.assign(handoff,{rect,width:innerWidth,height:innerHeight,approachMs:reduced?1:1500,
           exitMs:reduced?1:535,desktopMs:reduced?150:390});
-        phone.style.setProperty('--phone-read-width',rect.width+'px');
-        phone.style.setProperty('--phone-read-height',rect.height+'px');
-        phone.style.transform=quadMatrix(rect.width,rect.height,fillHandset(rect,0));
+        projectHandset(rect,fillHandset(rect,0),0);
         phone.setAttribute('data-projective','');
         phone.inert=true;
         handoff.desktop=comic.phoneDesktop(dialog,phone,wallpaper);

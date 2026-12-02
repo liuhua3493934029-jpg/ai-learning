@@ -26,6 +26,11 @@ Kenney 官方 ZIP 在开发环境返回 403，使用了上表的 CC0 副本。Fr
 - `bridge/phone-*.mp4` 是本项目用原囚室渲染器重新排演并录制的三种画幅持机镜头，`bridge/phone-offer.json` 保存对应的每帧屏幕四角。兽人、材质与反光来源沿用囚室的 CC0 记录。 [囚室素材及授权](../space-world-assets/ASSETS.md#未知囚室)
 - 动效参考只用于研究连续性、速度和遮挡关系。Apple 和 StPageFlip 的界面、截图、演示、代码均未打包到网站。 [参考案例与观察](../docs/comic-handoff/motion-round-1.md#动效参考)
 
+## 第二轮局部精修
+
+- `art/turn-quarter.webp` 与 `art/turn-center.webp` 用本项目已有的银发信使关键帧作参考生成，再抠图并配准，增加四分之三侧脸和正面过渡。原有侧脸、最终姿态、眼部特写与城市画面继续使用原文件。
+- 三个 `bridge/phone-*.mp4` 以同一套囚室场景与骨骼重新烘焙，新增镜头滚转以及竖向玻璃的推进。每个画幅为 30 帧每秒的 46 帧近景，与 `bridge/phone-offer.json` 中的屏幕四角逐帧对应。 [囚室素材及授权](../space-world-assets/ASSETS.md#未知囚室)
+
 ## 素材筛选记录
 
 - Live2D 有完整角色和参数，但样例和 SDK 的使用条件分别适用。部分联动角色限制商业使用、改作及分发。 [Live2D 样例使用条款](https://www.live2d.com/en/learn/sample/model-terms/)
