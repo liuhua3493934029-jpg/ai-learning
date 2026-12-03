@@ -10,6 +10,7 @@
 | `heart.webp` | 本项目绘制的不规则爱心轮廓和可重复的模拟蜡笔笔触。 |
 | `hero.webp`、`princess.webp`、`dragon.webp` | 改绘自 akylrum 的 **Knight, Princess and Dragon 2** 公开 PNG 动画包。原压缩包 `Readme and License.md` 明列 CC0 1.0。新版重制色彩、纸齿、斜排线、描边压力及局部露底，复用原动作序列和透明帧注册点，并继续读取项目既有的 `../actors.json`。 [OpenGameArt 发布页](https://opengameart.org/content/knight-princess-and-dragon-2) · [作者发布页](https://akylrum.itch.io/kdp2) · [CC0 1.0 条款](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `wing.webp`、`wing-fold.webp`、`moss.webp`、`moss-braced.webp`、`moss-lunge.webp` | 源自上一轮本项目制作的翼部和苔石兽图。新版在动作帧上重新处理蜡笔颜色与笔触。 [上一轮素材记录](../ASSETS.md) |
+| `moss-step-a.webp`、`moss-step-b.webp`、`moss-hit.webp` | 本课用 ImageGen 以已有苔石兽原创图为参考，绘制两张步态和一张受击姿态。逐格裁切透明图并登记共同的落脚线，保留笔触和纸齿。 |
 | `lettering.woff2`，霞鹜文楷 v1.530 网页字体子集 | LXGW 与 Klee Project Authors，SIL Open Font License 1.1。约 62 KiB 的子集保留原名称记录。上游允许仅作为网页字体的子集或格式转换版本保留字体名称，许可原文随代码和单文件预览一起分发。 [项目发布页](https://github.com/lxgw/LxgwWenKai/releases/tag/v1.530) · [随附 OFL 原文](OFL.txt) |
 
 ## 音效

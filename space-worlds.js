@@ -55,7 +55,7 @@ const spaceWorlds = (() => {
     if (!dragonLibrary) {
       const sheet=document.createElement('link');
       sheet.rel='stylesheet';
-      sheet.href=asset('space-worlds/dragon.css?v=2');
+      sheet.href=asset('space-worlds/dragon.css?v=3');
       const styled=new Promise((resolve,reject)=>{
         sheet.onload=resolve;
         sheet.onerror=reject;
@@ -63,9 +63,9 @@ const spaceWorlds = (() => {
       });
       const font=new FontFace('Notebook Hand',`url(${JSON.stringify(asset('dragon-assets/notebook/lettering.woff2'))})`);
       const lettering=font.load().then(loaded=>document.fonts.add(loaded)).catch(()=>{});
-      const scripts=['dragon-game','dragon-scene','dragon-film','dragon-audio','dragon'];
+      const scripts=['dragon-game','dragon-pencil','dragon-scene','dragon-film','dragon-audio','dragon'];
       dragonLibrary=Promise.all([styled,lettering,scripts.reduce((ready,name)=>
-        ready.then(()=>loadScript('space-worlds/'+name+'.js?v=2')),Promise.resolve())]).catch(error=>{
+        ready.then(()=>loadScript('space-worlds/'+name+'.js?v=3')),Promise.resolve())]).catch(error=>{
         sheet.remove();
         dragonLibrary=null;
         throw error;

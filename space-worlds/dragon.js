@@ -3,6 +3,8 @@ const spaceDragon = (() => {
   const saveKey='ai_learning_space_dragon_v1';
   const soundKey='ai_learning_space_muted';
   const sections=['城堡','山坡','山脊','龙窟','石板'];
+  const storyPhases=['intro','drawing'];
+  const drawingCues=[['pencil',.045],['pencil',.48],['pencil',.93],['pencil',1.42],['pencil',1.89]];
   let clearedHere=false;
 
   function cleared() {
@@ -164,7 +166,7 @@ const spaceDragon = (() => {
       elapsed=0;
       dialog.dataset.phase=next;
       if(next!=='intro') delete dialog.dataset.act;
-      skipButton.hidden=next!=='intro';
+      skipButton.hidden=!storyPhases.includes(next);
       find('retry').hidden=next!=='dead';
       if (next!=='play') clearInput();
     }
@@ -243,7 +245,7 @@ const spaceDragon = (() => {
 
     function play() {
       if (phase==='play') return;
-      const continueShot=phase==='intro'&&panel===2&&elapsed>=film.times[panel];
+      const continueShot=phase==='drawing'&&elapsed>=film.spreadTime;
       audio.unlock();
       setPhase('play');
       canvas.focus({preventScroll:true});
@@ -280,8 +282,14 @@ const spaceDragon = (() => {
     }
 
     function schedule() {
-      if (!frame && !document.hidden && !disabled && ['intro','play','fall','ending'].includes(phase)) {
+      if (!frame && !document.hidden && !disabled && ['intro','drawing','play','fall','ending'].includes(phase)) {
         frame=requestAnimationFrame(draw);
+      }
+    }
+
+    function playStoryCues(cues) {
+      while(introSound<cues.length&&elapsed>=cues[introSound][1]) {
+        audio.cue(cues[introSound++][0]);
       }
     }
 
@@ -293,17 +301,25 @@ const spaceDragon = (() => {
       clock+=dt;
       if (phase==='intro') {
         if (elapsed>=film.times[panel]) {
-          if (panel===2) {play();return;}
+          if (panel===2) {
+            film.render(state.game,dt,panel,film.times[panel]);
+            setPhase('drawing');
+            introSound=0;
+            film.spread(state.game,0,0,clock);
+            schedule();
+            return;
+          }
           panel++;
           elapsed=0;
           introSound=0;
           dialog.dataset.act=String(panel+1);
         }
-        const cues=film.cues[panel];
-        while(introSound<cues.length&&elapsed>=cues[introSound][1]) {
-          audio.cue(cues[introSound++][0]);
-        }
+        playStoryCues(film.cues[panel]);
         film.render(state.game,dt,panel,elapsed);
+      } else if(phase==='drawing') {
+        playStoryCues(drawingCues);
+        film.spread(state.game,dt,Math.min(elapsed,film.spreadTime),clock);
+        if (elapsed>=film.spreadTime) {play();return;}
       } else if(phase==='play') {
         const left=keys.has('ArrowLeft')||keys.has('KeyA');
         const right=keys.has('ArrowRight')||keys.has('KeyD');
@@ -400,7 +416,7 @@ const spaceDragon = (() => {
       if (event.code==='Escape') {
         event.preventDefault();
         if (!event.repeat) {
-          if (phase==='intro') play();
+          if (storyPhases.includes(phase)) play();
           else close();
         }
         return;
@@ -421,7 +437,7 @@ const spaceDragon = (() => {
     listen(window,'blur',clearInput);
     listen(dialog,'cancel',event=>{
       event.preventDefault();
-      if(phase==='intro') play(); else close();
+      if(storyPhases.includes(phase)) play(); else close();
     });
     listen(document,'visibilitychange',()=>{
       audio.pause(document.hidden);

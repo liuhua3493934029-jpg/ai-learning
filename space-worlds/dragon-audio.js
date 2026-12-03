@@ -26,8 +26,8 @@ const spaceDragonAudio = (() => {
       oscillator.stop(at+length+.02);
     }
 
-    function air(length, volume, from, to) {
-      const now=context.currentTime;
+    function air(length, volume, from, to, delay=0) {
+      const now=context.currentTime+delay;
       const source=context.createBufferSource(), filter=context.createBiquadFilter(), shape=context.createGain();
       source.buffer=noise;
       filter.type='bandpass';
@@ -100,6 +100,11 @@ const spaceDragonAudio = (() => {
       if (name==='land') air(.16,.17,290,100);
       if (name==='flap') air(.31,.25,650,142);
       if (name==='wind') air(.87,.14,360,760);
+      if (name==='pencil') {
+        air(.12,.064,2350,1350);
+        air(.095,.039,1950,3100,.15);
+        air(.14,.050,2800,1250,.27);
+      }
       if (name==='roar' || name==='dragon-down') {
         tone(42,0,.74,.105,'sawtooth',-16);
         tone(37,.025,.66,.13,'triangle',-10);

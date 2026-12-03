@@ -237,7 +237,7 @@ html[data-theme="space"] .dragon-world .dragon-keys {
   font-size:clamp(13px,1.5vw,20px);
 }
 .dragon-world:not([data-phase="play"]) :is(.dragon-status,.dragon-cue,.dragon-battle,.dragon-keys,.dragon-touch) { display:none; }
-.dragon-world[data-phase="intro"] :is(.dragon-title,.dragon-footer) { visibility:hidden; }
+.dragon-world:is([data-phase="intro"],[data-phase="drawing"]) :is(.dragon-title,.dragon-footer) { visibility:hidden; }
 .dragon-world:is([data-phase="fall"],[data-phase="dead"]) .dragon-status { display:block; }
 
 .dragon-retry,.dragon-reading {

@@ -12,24 +12,26 @@ const courseUrl = 'https://www.deeplearning.ai/courses/spec-driven-development-w
 const review = process.env.DRAGON_REVIEW_DIR;
 
 function watchStage() {
-  const report = window.dragonReview = {scenes: [], frames: [], handoff: {}, timeOrigin:performance.timeOrigin};
+  const report = window.dragonReview = {scenes: [], frames: [], handoff: {}, ink: [], timeOrigin:performance.timeOrigin};
+  const sample = document.createElement('canvas');
+  sample.width=36;
+  sample.height=24;
+  const sampleContext=sample.getContext('2d',{willReadFrequently:true});
   let cover;
 
   function readPaint(canvas) {
-    const sample = document.createElement('canvas');
-    sample.width=24;
-    sample.height=16;
-    const ctx=sample.getContext('2d');
-    ctx.drawImage(canvas,0,0,sample.width,sample.height);
-    const {data}=ctx.getImageData(0,0,sample.width,sample.height);
+    sampleContext.clearRect(0,0,sample.width,sample.height);
+    sampleContext.drawImage(canvas,0,0,sample.width,sample.height);
+    const {data}=sampleContext.getImageData(0,0,sample.width,sample.height);
     const colors=new Set();
-    let hash=0, clear=0;
+    let hash=0, clear=0, dark=0;
     for (let i=0;i<data.length;i+=4) {
       colors.add([data[i]>>5,data[i+1]>>5,data[i+2]>>5].join('/'));
       if(data[i+3]<255) clear++;
+      if((data[i]+data[i+1]+data[i+2])/3<179) dark++;
       for (let j=0;j<4;j++) hash=(Math.imul(hash,31)+data[i+j])|0;
     }
-    return {colors:colors.size,hash,clear};
+    return {colors:colors.size,hash,clear,dark};
   }
 
   new MutationObserver(records => {
@@ -49,9 +51,19 @@ function watchStage() {
   }).observe(document, {subtree:true, attributes:true, attributeFilter:['data-phase','data-section','data-act']});
   let previous = 0;
   function clock(now) {
-    const phase = document.querySelector('.dragon-world[open]')?.dataset.phase;
-    if (phase && ['intro','play','ending'].includes(phase) && previous) {
+    const world = document.querySelector('.dragon-world[open]');
+    const phase = world?.dataset.phase;
+    if (phase && ['intro','drawing','play','ending'].includes(phase) && previous) {
       report.frames.push({phase, delta: now-previous});
+    }
+    if (phase==='intro' || phase==='drawing') {
+      const canvas=world.querySelector('.dragon-canvas');
+      const {inkStage,panelCount}=canvas.dataset;
+      const act=world.dataset.act;
+      const last=report.ink.at(-1);
+      if (inkStage && (last?.phase!==phase || last?.act!==act || last?.inkStage!==inkStage || now-last.at>=240)) {
+        report.ink.push({phase,act,inkStage,panelCount:Number(panelCount),at:now,paint:readPaint(canvas)});
+      }
     }
     if (!report.handoff.firstAct) {
       const paper=document.querySelector('.comic-world[data-phase="envelope-flip"] .comic-dragon-reverse canvas');
@@ -242,15 +254,16 @@ async function playBoss(page, control, output, name, lose = false) {
     assert.ok(balls.every(ball => ball.x<safe[0] || ball.x>safe[1]));
     assert.ok(balls.every(ball => ball.age<.98),'Ground marks precede the first fireball');
     waves.push({round, xs:balls.map(ball=>Math.round(ball.x)), safe, hp:hero.hp});
-    if (output && round===1) await page.screenshot({path:path.join(output,name+'-fire-tell.png')});
     if (lose) {
       const near = balls.reduce((a,b)=>Math.abs(a.x-hero.x)<Math.abs(b.x-hero.x)?a:b);
       await travel(page,control,near.x,10);
+      if (output && round===1) await page.screenshot({path:path.join(output,name+'-fire-tell.png')});
       continue;
     }
     const options = Array.from({length:55},(_,i)=>4235+i*18).filter(x => balls.every(ball=>Math.abs(x-ball.x)>68));
     const shelter = options.reduce((best,x)=>Math.abs(x-hero.x)<Math.abs(best-hero.x)?x:best);
     await travel(page,control,shelter,8);
+    if (output && round===1) await page.screenshot({path:path.join(output,name+'-fire-tell.png')});
     await page.waitForFunction(() => dragonAudit.game.dragon.phase==='exposed',null,{timeout:5000});
     assert.equal((await state(page)).hero.hp,hero.hp,'A threatened player can dodge without damage');
     await travel(page,control,5070);
@@ -298,19 +311,38 @@ async function adventure(page, url, mobile, options = {}) {
   const next = comicReader(page).locator('.comic-next');
   if (mobile) await next.tap(); else await next.click();
   await stage(page,'intro');
-  if (output) {
-    for (const [act,delay] of [[1,350],[2,1830],[3,990]]) {
-      await page.locator(`.dragon-world[open][data-act="${act}"][data-phase="intro"]`).waitFor();
-      await page.waitForTimeout(delay);
-      await page.screenshot({path:path.join(output,`${name}-act-${act}.png`)});
-    }
+  await stage(page,'drawing',28000);
+  const beforeDraw=await state(page);
+  assert.equal(await page.locator('.dragon-keys').isVisible(),false,'Keyboard hints stay hidden during drawing');
+  assert.equal(await page.locator('.dragon-stick').isVisible(),false,'Touch controls stay hidden during drawing');
+  await page.keyboard.down('ArrowRight');
+  try {
+    await page.waitForTimeout(110);
+    const drawing=await state(page);
+    assert.equal(drawing.phase,'drawing');
+    assert.equal(drawing.hero.x,beforeDraw.hero.x,'Player movement remains locked until the drawn realm is ready');
+  } finally {
+    await page.keyboard.up('ArrowRight');
   }
-  await stage(page,'play',22000);
-  const {scenes,handoff}=await page.evaluate(() => ({scenes:dragonReview.scenes,handoff:dragonReview.handoff}));
+  await stage(page,'play',8000);
+  const {scenes,handoff,ink}=await page.evaluate(() => ({scenes:dragonReview.scenes,handoff:dragonReview.handoff,ink:dragonReview.ink}));
   const phases=scenes.map(scene=>scene.phase);
-  for (const phase of ['envelope-tuck','envelope-flip','intro','play']) assert.ok(phases.includes(phase),phase);
+  for (const phase of ['envelope-tuck','envelope-flip','intro','drawing','play']) assert.ok(phases.includes(phase),phase);
   const acts=[...new Set(scenes.filter(s=>s.phase==='intro').map(s=>s.act))];
   assert.deepEqual(acts,['1','2','3'],'The uninterrupted opening plays all three acts in order');
+  for (const act of acts) {
+    const samples=ink.filter(sample=>sample.phase==='intro'&&sample.act===act);
+    for (const inkStage of ['graphite','pigment','cel']) {
+      assert.ok(samples.some(sample=>sample.inkStage===inkStage),`Panel ${act} paints ${inkStage}`);
+    }
+    assert.ok(samples.some(sample=>sample.panelCount===Number(act)),`Panel ${act} composes with earlier panels`);
+    assert.ok(new Set(samples.map(sample=>sample.paint.hash)).size>3,`Panel ${act} visibly evolves`);
+  }
+  const spread=ink.filter(sample=>sample.phase==='drawing');
+  for(const inkStage of ['draft-out','shade-out']) assert.ok(spread.some(sample=>sample.inkStage===inkStage),inkStage);
+  assert.ok(new Set(spread.map(sample=>sample.paint.hash)).size>3,'The playable scene develops across visible frames');
+  const drawingTime=scenes.find(scene=>scene.phase==='play').at-scenes.find(scene=>scene.phase==='drawing').at;
+  assert.ok(drawingTime>=600,'The drawn expansion is a visible stage before play');
   assert.ok(handoff.reverse?.coverage<.95,'The turned envelope should show the destination while it still covers less than 95% of the viewport');
   assert.ok(handoff.largest>.94,'The painted envelope grows to cover the viewport');
   assert.ok(handoff.reverse?.paint.colors>=7,'The early reverse must already contain a colored drawing');
@@ -346,7 +378,7 @@ async function adventure(page, url, mobile, options = {}) {
     const samples = frames.filter(frame=>frame.phase==='play').map(frame=>frame.delta).sort((a,b)=>a-b);
     const percentile = fraction => samples[Math.floor((samples.length-1)*fraction)];
     const entries = performance.getEntriesByType('resource').filter(entry =>
-      /\/dragon-assets\/|\/dragon(?:-audio|-film|-game|-scene)?\.(?:js|css)/.test(entry.name));
+      /\/dragon-assets\/|\/dragon(?:-audio|-film|-game|-pencil|-scene)?\.(?:js|css)/.test(entry.name));
     return {scenes, timeOrigin, measuredFrames:samples.length, medianFrameMs:percentile(.5), p95FrameMs:percentile(.95),
       over50ms:samples.filter(n=>n>50).length, canvas:{w:canvas.width,h:canvas.height},
       loadedBytes:entries.reduce((bytes,entry)=>bytes+entry.encodedBodySize,0),
@@ -354,7 +386,7 @@ async function adventure(page, url, mobile, options = {}) {
   });
   await options.onReading?.(page);
   assert.deepEqual(errors,[]);
-  return {name, handoff, movement, waves, tablet:p, ...report};
+  return {name, handoff, ink, drawingTime, movement, waves, tablet:p, ...report};
 }
 
 async function scrollStone(page) {

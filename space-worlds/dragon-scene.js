@@ -2,16 +2,97 @@
 const spaceDragonScene = (() => {
   const {start,cave,gate,princess,tablet,end,ground,fireY,clamp,ease,mix} = spaceDragonGame;
   const images = ['paper','balcony','vale','cave','oak','flowers','mouth','moss','moss-braced',
-    'moss-lunge','wing','wing-fold','gate','sign','slate','hero','dragon','princess'];
+    'moss-lunge','moss-step-a','moss-step-b','moss-hit','wing','wing-fold','gate','sign','slate','hero','dragon','princess'];
   const trees = [[477,212],[1040,236],[1615,177],[1949,267],[2515,183],[2820,259],[3356,204]];
   const flowers=[82,339,610,842,1160,1480,1740,1974,2227,2491,2770,3075,3338,3509];
   const torches=[3920,4310,4510,4850,5455,5610,5985];
   const notebook='dragon-assets/notebook/';
+  const marksByImage=new WeakMap();
+  const runCels=[0,1,2,4,5,6,7,9];
+  const restCels=[0,0,2,4,6,7,8,0];
+  const jumpCels=[[0,1],[.06,2],[.18,3],[.37,4],[.64,5],[.92,6]];
+  // The blade arrives on the same cel that starts the existing contact window.
+  const strikeCels=[[0,2],[.036,4],[.072,9],[.105,10],[.159,12],[.219,13],[.309,15],[.39,0]];
+  const fallCels=[[0,0],[.075,1],[.165,2],[.295,3],[.42,4],[.58,5]];
+  const mossCels=['moss-step-a','moss','moss-step-b','moss'];
+  const breathCels=[[0,1],[.13,4],[.28,6],[.47,7],[.64,8],[.77,9]];
+  const recoilCels=[[0,10],[.11,11],[.26,12],[.43,13]];
+  const fireCels=[
+    [[-13,4],[-16,-3],[-14,-14],[-7,-22],[-7,-34],[4,-27],[8,-16],[13,-21],[17,-9],[13,5],[3,12],[-6,10]],
+    [[-12,5],[-17,-5],[-12,-16],[-3,-23],[0,-37],[11,-25],[7,-14],[15,-17],[18,-7],[12,6],[0,12],[-8,8]],
+    [[-12,4],[-18,-3],[-15,-14],[-7,-19],[-13,-28],[0,-25],[7,-34],[10,-19],[18,-12],[15,2],[6,10],[-6,12]],
+    [[-10,6],[-17,-4],[-11,-15],[-6,-24],[-2,-35],[8,-29],[6,-19],[16,-20],[19,-6],[12,4],[4,11],[-5,12]]
+  ];
+
+  function heldCel(sheet,time) {
+    let cel=sheet[0][1];
+    for (const [at,index] of sheet) {
+      if (time<at) break;
+      cel=index;
+    }
+    return cel;
+  }
 
   function grain(x,y) {
     let n=Math.imul(x|0,374761393)^Math.imul(y|0,668265263);
     n=Math.imul(n^(n>>>13),1274126177);
     return ((n^(n>>>16))>>>0) / 4294967296;
+  }
+
+  function frameMarks(image,left,top,width,height) {
+    let frames=marksByImage.get(image);
+    if(!frames) {
+      frames=new Map();
+      marksByImage.set(image,frames);
+    }
+    const key=top*image.width+left;
+    if(frames.has(key)) return frames.get(key);
+
+    const sampling=document.createElement('canvas');
+    sampling.width=width;
+    sampling.height=height;
+    const draw=sampling.getContext('2d',{willReadFrequently:true});
+    draw.drawImage(image,left,top,width,height,0,0,width,height);
+    const {data}=draw.getImageData(0,0,width,height);
+    const {edge,shade,tooth}={edge:new Path2D(),shade:new Path2D(),tooth:new Path2D()};
+    const seed=1+Math.floor(left*.17+top*.73);
+    const alpha=(x,y)=>data[(y*width+x)*4+3];
+    const step=Math.max(3,Math.round(width/83));
+    for(let row=4;row<height-4;row+=step) {
+      for(let column=4;column<width-4;column+=step) {
+        const pick=grain(row+column*27,seed);
+        const x=column+Math.floor(pick*step)-1;
+        const y=row+Math.floor(grain(column+row*31,seed+2)*step)-1;
+        if(x>=width-3||y>=height-3) continue;
+        const offset=(y*width+x)*4;
+        if(data[offset+3]<160) continue;
+        const west=alpha(x-3,y),east=alpha(x+3,y),north=alpha(x,y-3),south=alpha(x,y+3);
+        if(Math.min(west,east,north,south)<100) {
+          const dx=east-west,dy=south-north;
+          const length=Math.hypot(dx,dy);
+          if(length<35 || pick<.24) continue;
+          const reach=2.7+3.9*grain(x+y,seed);
+          const tx=-dy/length*reach,ty=dx/length*reach;
+          const drift=(pick-.43)*3.8;
+          edge.moveTo(x-tx,y-ty);
+          edge.quadraticCurveTo(x+drift,y-drift,x+tx*.66,y+ty*.66);
+        } else {
+          const red=data[offset],green=data[offset+1],blue=data[offset+2];
+          const light=(red*2+green*6+blue*2)/10;
+          const length=2+5*grain(x+y*53,seed+5);
+          if (light>48&&light<149&&pick>.83) {
+            shade.moveTo(x,y);
+            shade.lineTo(x+length,y-length*.79);
+          } else if (light>77&&light<201&&pick<.071) {
+            tooth.moveTo(x,y);
+            tooth.lineTo(x+length*.82,y-length*.48);
+          }
+        }
+      }
+    }
+    const marks={edge,shade,tooth};
+    frames.set(key,marks);
+    return marks;
   }
 
   function flecks() {
@@ -55,7 +136,7 @@ const spaceDragonScene = (() => {
     return {art,atlas:await request};
   }
 
-  function create(canvas,{art,atlas}) {
+  function create(canvas,{art,atlas},reduced=false) {
     const ctx=canvas.getContext('2d',{alpha:false});
     const stock=ctx.createPattern(art.paper,'repeat');
     const fiber=ctx.createPattern(flecks(),'repeat');
@@ -103,7 +184,7 @@ const spaceDragonScene = (() => {
       ctx.restore();
     }
 
-    function paper() {
+    function paper(ruled=true) {
       ctx.fillStyle='#f8efd8';
       ctx.fillRect(0,0,width,height);
       const tint=ctx.createLinearGradient(0,0,width*.57,height);
@@ -121,7 +202,7 @@ const spaceDragonScene = (() => {
       ctx.restore();
       ctx.fillStyle=fiber;
       ctx.fillRect(0,0,width,height);
-      ruling(.30);
+      if(ruled) ruling(.30);
     }
 
     function back(image,pan,tall,alpha=1) {
@@ -148,24 +229,39 @@ const spaceDragonScene = (() => {
       } else ctx.drawImage(image,x-w/2,y-h,w,h);
     }
 
+    function inked(image,left,top,w,h,pressed=false) {
+      ctx.drawImage(image,left,top,w,h,0,0,w,h);
+      const marks=frameMarks(image,left,top,w,h);
+      ctx.lineCap='round';
+      ctx.strokeStyle=pressed?'#8e4038bb':'#39373a9f';
+      ctx.lineWidth=pressed?2.8:1.65;
+      ctx.stroke(marks.edge);
+      ctx.strokeStyle='#493b4568';
+      ctx.lineWidth=1.35;
+      ctx.stroke(marks.shade);
+      ctx.strokeStyle='#f9e9c69c';
+      ctx.lineWidth=1.26;
+      ctx.stroke(marks.tooth);
+    }
+
     function sprite(name,move,t,x,y,h,face=1,opts={}) {
       const data=atlas[name];
       const action=data.actions[move]||data.actions.idle;
       const portion=opts.hold?clamp(t,0,.999):((t%1)+1)%1;
-      const frame=Math.min(action.count-1,Math.floor(portion*action.count));
+      const frame=clamp(opts.cel??Math.floor(portion*action.count),0,action.count-1);
       const index=action.start+frame;
       const size=h/data.standing;
-      const w=data.width*size, height=data.height*size;
       const sole=opts.pin ? clamp(action.sole[frame],-13,33) : 0;
       ctx.save();
       ctx.translate(x,y);
       ctx.scale(face,1);
       if (opts.tilt) ctx.rotate(opts.tilt);
       if (opts.squash) ctx.scale(1+opts.squash*.57,1-opts.squash);
-      if (opts.flash) ctx.filter='brightness(1.23) saturate(.77)';
       if (opts.alpha!==undefined) ctx.globalAlpha=opts.alpha;
-      ctx.drawImage(art[name],index%data.cols*data.width,Math.floor(index/data.cols)*data.height,
-        data.width,data.height,-data.x*size,-(data.y-sole)*size,w,height);
+      ctx.scale(size,size);
+      ctx.translate(-data.x,-(data.y-sole));
+      inked(art[name],index%data.cols*data.width,Math.floor(index/data.cols)*data.height,
+        data.width,data.height,opts.flash);
       ctx.restore();
     }
 
@@ -188,16 +284,21 @@ const spaceDragonScene = (() => {
       ctx.restore();
     }
 
-    function wing(x,y,h,face,t,rest=false) {
-      const phase=Math.sin(t);
-      const image=art[rest||phase<-.27?'wing-fold':'wing'];
-      const w=image.width*h/image.height;
+    function wing(x,y,h,face,cel,rest=false) {
+      const poses=[
+        ['wing-fold',.09,.79,.87],['wing',-.33,.88,.84],['wing',-.15,1.01,1.04],
+        ['wing',.15,.97,1],['wing-fold',.4,.96,.86]
+      ];
+      const [name,tilt,span,lift]=poses[rest?0:cel];
+      const image=art[name];
+      const size=h/image.height;
       ctx.save();
       ctx.translate(x,y);
       ctx.scale(face,1);
-      ctx.rotate(rest ? .15+phase*.07 : phase*.39+.07);
-      ctx.scale(rest ? .79 : .78+phase*.20,rest?.84:1+.12*phase);
-      ctx.drawImage(image,-w*.89,-h*.93,w,h);
+      ctx.rotate(tilt);
+      ctx.scale(size*span,size*lift);
+      ctx.translate(-image.width*.89,-image.height*.93);
+      inked(image,0,0,image.width,image.height);
       ctx.restore();
     }
 
@@ -206,17 +307,26 @@ const spaceDragonScene = (() => {
       const attacking=phase==='windup'||phase==='rain';
       const down=phase==='down';
       const low=phase==='exposed';
-      const breathe=(1+Math.sin(time*3.9))*.013;
-      const raise=attacking?.25*ease(0,.8,age)*(phase==='rain' ? 1-ease(.05,.48,age):1):0;
-      const flaps=airborne?time*14:time*(phase==='arrival'?13:5);
-      if (!down || age<.38) {
-        wing(x-face*h*.06,y-h*(low?.64:.71),h*(airborne?.97:.71),face,flaps,low||(!airborne&&!attacking&&phase!=='arrival'));
+      const wings=[0,1,2,2,3,4,4,1];
+      const flap=wings[Math.floor((airborne?time:age)*9)%wings.length];
+      let move='idle', cel=restCels[Math.floor(time*6)%restCels.length];
+      let tilt=low?-.066:0;
+      if(down) {
+        move='die';
+        cel=heldCel([[0,0],[.09,1],[.19,3],[.31,4],[.43,5],[.54,6],[.69,7]],age);
+      } else if(airborne) {
+        move='fly';
+        cel=runCels[Math.floor(time*13)%runCels.length];
+      } else if(attacking) {
+        move='breath';
+        cel=heldCel(phase==='windup'?breathCels:recoilCels,age);
+        tilt=phase==='windup'?(cel>=8?.23:cel>=6?.13:.035):cel<=11?.16:.03;
       }
-      sprite('dragon',down?'die':airborne?'fly':attacking?'breath':'idle',
-        down?age/.91:airborne?time*2.6:attacking?Math.min(.93,age/.94):time*.55,
-        x,y,h,face,{hold:down||attacking,pin:!airborne&&!down,
-          tilt:airborne?-.05*Math.sin(time*6):raise-(low?.074:0),
-          squash:low?.06+breathe:breathe,flash:hit>.14&&Math.floor(hit*32)%2===0});
+      if (!down || age<.31) {
+        wing(x-face*h*.06,y-h*(low?.64:.71),h*(airborne?.97:.71),face,flap,low||(!airborne&&!attacking&&phase!=='arrival'));
+      }
+      sprite('dragon',move,0,x,y,h,face,{cel,pin:!airborne&&!down,tilt,squash:low?.065:0,
+        flash:hit>.15&&!reduced});
     }
 
     function trace(left,right,y,roughness=0) {
@@ -294,47 +404,58 @@ const spaceDragonScene = (() => {
     }
 
     function flame(x,y,s,time,rain=false) {
-      const turn=Math.sin(time*18);
+      const cel=reduced?1:Math.floor(time*(rain?12:8))%fireCels.length;
+      const outline=new Path2D();
+      for(const [px,py] of fireCels[cel]) outline.lineTo(px,py);
+      outline.closePath();
       ctx.save();
       ctx.translate(x,y);
       ctx.scale(s,s);
-      ctx.lineJoin='round';
-      ctx.strokeStyle=rain?'#a24d3ad9':'#b6703b7f';
       ctx.lineCap='round';
-      ctx.lineWidth=rain?2.3:1.3;
+      ctx.lineJoin='round';
+      ctx.fillStyle='#d7834a53';
+      ctx.fill(outline);
+      ctx.save();
+      ctx.clip(outline);
+      for (const [ink,weight,start,step] of [
+        ['#bd563bd0',2.7,-36,4.2],['#d3833baa',1.9,-32,5.2],['#f5c36cd8',2.2,-24,4.3]
+      ]) {
+        ctx.strokeStyle=ink;
+        ctx.lineWidth=weight;
+        ctx.beginPath();
+        for(let i=0;i<13;i++) {
+          const skew=(grain(i,cel+12)-.5)*8;
+          const rank=start+i*step;
+          ctx.moveTo(-20+skew,rank+4);
+          ctx.quadraticCurveTo(skew*.28,rank-3,18+skew,rank-13-grain(i,cel+35)*7);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle='#854735bb';
+      ctx.lineWidth=2.0;
+      ctx.stroke(outline);
+      ctx.strokeStyle=rain?'#a94e3bd9':'#b6703b8b';
+      ctx.lineWidth=rain?2.5:1.3;
       ctx.beginPath();
       if(rain) {
-        stroke(-15,-21,-11,-46-turn*6);
-        stroke(3,-27,2,-59+turn*5);
-        stroke(14,-16,18,-41);
+        const extra=[0,5,-4,3][cel];
+        ctx.moveTo(-15,-21);
+        ctx.quadraticCurveTo(-11,-27,-12+extra,-51);
+        ctx.moveTo(5,-30);
+        ctx.quadraticCurveTo(7,-44,3-extra,-64+extra);
+        stroke(16,-19,19,-44+extra);
+        stroke(-18,-13,-25,-35+extra*2);
       } else for(let i=0;i<8;i++) {
-        const angle=i*Math.PI*.25+turn*.07;
-        const r=22+(i%3)*2;
+        const angle=i*Math.PI*.25+(cel-1)*.052;
+        const r=22+grain(i,cel+44)*5;
         stroke(Math.cos(angle)*r,Math.sin(angle)*r-7,Math.cos(angle)*(r+6),Math.sin(angle)*(r+6)-5);
       }
       ctx.stroke();
-      ctx.fillStyle='#cb663ed5';
-      ctx.strokeStyle='#8f4a37';
-      ctx.lineWidth=2.1;
+      ctx.strokeStyle='#ffe4a7ba';
+      ctx.lineWidth=1.75;
       ctx.beginPath();
-      ctx.moveTo(-11,2);
-      ctx.bezierCurveTo(-20,-12,-1,-19,-4+turn*4,-31);
-      ctx.bezierCurveTo(11,-25,4,-14,12,-18);
-      ctx.bezierCurveTo(19,-5,11,10,-1,11);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle='#e9b85e';
-      ctx.beginPath();
-      ctx.moveTo(-6,3);
-      ctx.quadraticCurveTo(-11,-4,1,-20);
-      ctx.quadraticCurveTo(11,-8,5,5);
-      ctx.quadraticCurveTo(0,10,-6,3);
-      ctx.fill();
-      ctx.strokeStyle='#f9e0a0be';
-      ctx.lineWidth=1.4;
-      ctx.beginPath();
-      for(let i=0;i<5;i++) stroke(-9+i*3,1-i*.5,-4+i*2,-8-i*2);
+      for(let i=0;i<6;i++) stroke(-9+i*3,1-i*.5,-4+i*2,-8-i*2+(cel-1)*2);
       ctx.stroke();
       ctx.restore();
     }
@@ -355,24 +476,29 @@ const spaceDragonScene = (() => {
     }
 
     function marker(x,y,t) {
+      const cel=reduced?0:Math.floor(t*8)%4;
       ctx.save();
       ctx.translate(x,y);
       ctx.lineCap='round';
-      ctx.fillStyle='rgba(191,67,48,'+(Math.sin(t*14)*.08+.16)+')';
-      ctx.strokeStyle='#a33b31';
-      ctx.lineWidth=2.45;
+      ctx.fillStyle=['#c147332b','#c1473338','#c1473349','#c1473333'][cel];
+      ctx.strokeStyle='#ac473b';
+      ctx.lineWidth=3;
       ctx.beginPath();
       for(let i=0;i<=40;i++) {
         const a=i*Math.PI/20;
-        const r=1+(grain(i%40,96)-.5)*.12;
+        const r=1+(grain(i%40,96+cel)-.5)*.12;
         ctx.lineTo(Math.cos(a)*46*r,Math.sin(a)*12*r);
       }
       ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle='#8f332e91';
-      ctx.lineWidth=1.47;
+      ctx.strokeStyle='#da9d50cd';
+      ctx.lineWidth=1.65;
       ctx.beginPath();
-      for(let i=-3;i<=3;i++) stroke(i*10,-3,i*10-7,5);
+      for(let i=0;i<24;i++) {
+        const a=i*Math.PI/12;
+        if(grain(i,44+cel)>.32) stroke(Math.cos(a)*44,Math.sin(a)*11,Math.cos(a+.16)*44,Math.sin(a+.16)*11);
+      }
+      for(let i=-3;i<=3;i++) stroke(i*10+cel-2,-5,i*10-7,5);
       ctx.stroke();
       ctx.strokeStyle='#89322b';
       ctx.lineWidth=2.8;
@@ -397,21 +523,24 @@ const spaceDragonScene = (() => {
       sparks=sparks.filter(f=>time-f.born<f.live);
       for (const f of sparks) {
         if (!visible(f.x,160)) continue;
-        const t=clamp((time-f.born)/f.live,0,1);
+        const age=time-f.born;
+        const t=clamp(Math.floor(age*12)/12/f.live,0,1);
         ctx.save();
         ctx.translate(f.x,f.y);
-        ctx.globalAlpha=(1-t)*.92;
+        ctx.globalAlpha=Math.max(.14,1-t)*.91;
         ctx.lineCap='round';
         ctx.lineJoin='round';
         if (f.name==='swipe') {
+          if(age<.07) {ctx.restore();continue;}
           ctx.scale(f.face,1);
-          ctx.rotate(-.25+t*.35);
-          for(let i=0;i<5;i++) {
-            ctx.strokeStyle=i%2?'#c57c44':'#e7b451';
-            ctx.lineWidth=i===0?3.4:1.6;
+          ctx.rotate(age<.155?-.18:age<.225?-.01:.12);
+          for(let i=0;i<9;i++) {
+            const sway=grain(i,43)*9;
+            ctx.strokeStyle=i%3===0?'#774f45':i%3===1?'#ca7d42':'#ebbc63';
+            ctx.lineWidth=i%3===0?2.15:1.65;
             ctx.beginPath();
-            ctx.moveTo(38+i*4,-68+i*3.5);
-            ctx.bezierCurveTo(140-i*5,-84+i*5,174-i*3,5-i,88+i*5,51-i*3);
+            ctx.moveTo(36+i*4+sway,-68+i*4.9);
+            ctx.bezierCurveTo(124-i*2,-87+i*3.6,164-i*2+i%2*sway,-11+i*2,91+i*4,49-i*4);
             ctx.stroke();
           }
         } else if (f.name==='warning') {
@@ -419,22 +548,40 @@ const spaceDragonScene = (() => {
         } else {
           const dust=['step','jump','land','release','gate'].includes(f.name);
           const color=dust?'#927b59':f.name==='hurt'||f.name==='impact'?'#ba553a':'#a47639';
-          const count=f.name==='step'?4:dust?6:11;
+          const count=f.name==='step'?5:dust?8:11;
           ctx.strokeStyle=color;
-          ctx.lineWidth=dust?1.5:2.35;
+          ctx.lineWidth=dust?1.8:2.5;
           ctx.beginPath();
           for (let i=0;i<count;i++) {
-            const angle=i*2.399;
-            const x=Math.sin(angle)*(13+i*4.4)*t*1.6;
-            const y=Math.cos(angle)*(14+i*4)*t-(dust?17:26)*t;
-            if (dust) stroke(x-2,y,x+4*t,y-3);
-            else {
-              const r=(4+i%3)*(1-t*.39);
-              stroke(x-r,y+1,x+r,y-1);
-              stroke(x-.5,y-r*1.27,x+.5,y+r*1.14);
+            const angle=i*2.399+(dust?.23:0);
+            const ray=Math.sin(angle), rise=Math.cos(angle);
+            const x=ray*(14+i*4.4)*(t+.095)*1.6;
+            const y=rise*(14+i*4)*(t+.095)-(dust?17:26)*t;
+            if (dust) {
+              ctx.moveTo(x-4,y+1);
+              ctx.quadraticCurveTo(x+rise*3,y-5,x+ray*6,y-3);
+              if(i%2===0) stroke(x-3,y+3,x+4,y+1);
+            } else if(i%3===0) {
+              const reach=(12+i%5)*(1-t*.39);
+              ctx.moveTo(x-ray*reach*.34,y-rise*reach*.36);
+              ctx.lineTo(x+rise*1.9,y-ray*2.2);
+              ctx.lineTo(x+ray*reach,y+rise*reach);
+            } else {
+              const reach=(3+i%5)*(1-t*.49);
+              stroke(x-rise*reach,y-ray*reach,x+rise*reach,y+ray*reach);
             }
           }
           ctx.stroke();
+          if(!dust&&t<.51) {
+            ctx.strokeStyle='#f7ce87';
+            ctx.lineWidth=2.4;
+            ctx.beginPath();
+            for(let i=0;i<7;i++) {
+              const a=i*Math.PI*.286;
+              stroke(Math.cos(a)*11,Math.sin(a)*11,Math.cos(a+.12)*(16+i),Math.sin(a)*(14+i));
+            }
+            ctx.stroke();
+          }
         }
         ctx.restore();
       }
@@ -512,7 +659,7 @@ const spaceDragonScene = (() => {
       const actorX=pose?.x??hero.x, actorY=pose?.y??hero.y;
       const dark=ease(cave-18,cave+270,hero.x);
       const portrait=width/height<.81;
-      paper();
+      paper(!options.plainPaper);
       const active=dragon.phase!=='sleeping'&&!dragon.cleared;
       const close=options.closeup||0;
       const ending=options.ending||0;
@@ -576,16 +723,25 @@ const spaceDragonScene = (() => {
       }
       if ((moss.hp||moss.age<1.6) && visible(moss.x,150)) {
         const y=ground(moss.x), dead=!moss.hp;
-        const bob=dead?0:moss.phase==='chase'||moss.phase==='patrol' ? Math.abs(Math.sin(time*13))*3:0;
-        const move=moss.phase==='windup'?'moss-braced':moss.phase==='lunge'?'moss-lunge':'moss';
-        const scale=dead?1-ease(.12,.55,moss.age)*.34:moss.phase==='windup'?1-.08*ease(0,.65,moss.age):1;
+        const walking=moss.phase==='chase'||moss.phase==='patrol';
+        const stride=Math.floor(moss.age*(moss.phase==='chase'?11:7))%mossCels.length;
+        let pose=walking?mossCels[stride]:'moss';
+        if(moss.phase==='windup') pose='moss-braced';
+        else if(moss.phase==='lunge') pose='moss-lunge';
+        else if(moss.phase==='hurt') pose='moss-hit';
+        else if(dead) pose=moss.age<.18?'moss-hit':'moss-braced';
+        const image=art[pose];
+        const size=88/image.height;
         shadow(moss.x,y,57,.35);
         ctx.save();
-        ctx.translate(moss.x,y-bob+1);
-        if (dead) ctx.rotate(-.68*ease(0,.45,moss.age));
-        if (moss.hit>.08) ctx.filter='brightness(1.25) saturate(.8)';
-        if (dead) ctx.globalAlpha=1-ease(.79,1.6,moss.age);
-        prop(move,0,0,88*scale,moss.face>0);
+        ctx.translate(moss.x,y+1);
+        ctx.scale(moss.face>0?-size:size,size);
+        if(dead) {
+          ctx.rotate(moss.age<.13?-.06:moss.age<.30?-.22:-.49);
+          ctx.globalAlpha=moss.age<1.04?1:moss.age<1.28?.58:.24;
+        }
+        ctx.translate(-image.width*.5,-image.height);
+        inked(image,0,0,image.width,image.height,moss.hit>.08&&!reduced);
         ctx.restore();
         if(moss.phase==='windup') marker(moss.x+47*moss.face,y-3,time);
       }
@@ -617,22 +773,31 @@ const spaceDragonScene = (() => {
       }
       const jump=ground(actorX)-actorY;
       shadow(actorX,ground(actorX)+1,Math.max(22,43-jump*.11),Math.max(.10,.43-jump*.002));
-      let move='idle', t=time*.75;
-      if (options.dead!==undefined) {move='die';t=options.dead/.73;}
-      else if (hero.strike>=0) {move='strike';t=hero.strike/.43;}
-      else if (!hero.grounded) {move='jump';t=clamp(.48+(hero.vy/1060),.035,.973);}
-      else if (Math.abs(hero.vx)>28 && !ending) {move='run';t=time*2.65;}
-      if (pose?.move) {move=pose.move;t=pose.t??t;}
+      let move='idle', t=0, cel=restCels[Math.floor(time*7)%restCels.length];
+      if (options.dead!==undefined) {
+        move='die';cel=heldCel(fallCels,options.dead);
+      } else if (hero.stagger>0) {
+        move='jump';cel=hero.stagger>.135?2:hero.stagger>.055?5:6;
+      } else if (hero.strike>=0) {
+        move='strike';cel=heldCel(strikeCels,hero.strike);
+      } else if (!hero.grounded||hero.land>.034) {
+        move='jump';cel=hero.grounded?6:heldCel(jumpCels,(hero.vy+475)/950);
+      } else if (Math.abs(hero.vx)>28 && !ending) {
+        move='run';
+        const step=Math.floor((hero.face>0?actorX:end-actorX)/25);
+        cel=runCels[step%runCels.length];
+      }
+      if (pose?.move) {move=pose.move;t=pose.t??0;cel=pose.cel;}
       const face=pose?.face??(ending&&ending<.40?1:hero.face);
-      const recoil=hero.stagger?.11*(hero.vx>0?1:-1):0;
+      const recoil=hero.stagger>.13?.19*(hero.vx>0?1:-1):hero.stagger>.025?.08*(hero.vx>0?1:-1):0;
       sprite('hero',move,t,actorX,actorY,113,face,{
-        hold:move==='strike'||move==='jump'||move==='die',pin:move!=='die',
-        tilt:pose?.tilt??recoil,squash:hero.land?hero.land*.75:0,
-        flash:hero.invincible>.05&&!options.dead&&Math.floor(time*19)%3===0
+        cel,hold:move==='strike'||move==='jump'||move==='die',pin:move!=='die',
+        tilt:pose?.tilt??recoil,
+        flash:hero.stagger>0&&!reduced
       });
       effects(time);
       ctx.restore();
-      ruling(.15);
+      if(!options.plainPaper) ruling(.15);
     }
 
     return {
