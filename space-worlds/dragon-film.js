@@ -1,17 +1,17 @@
-/* Three held notebook panels and the strokes that draw their world open. */
+/* Three pieces of paper with held panels and the strokes that draw their world open. */
 const spaceDragonFilm = (() => {
   const {clamp,ease,mix,ground}=spaceDragonGame;
-  const drawing=[1.12,.96,1.08], action=[1.79,4.07,1.95];
+  const drawing=[1.31,.96,1.08], action=[1.79,4.07,1.95];
   const times=[3.40,5.46,3.51], spreadTime=2.55;
   const cues=[
-    [['pencil',.10],['pencil',.59],['wind',1.24],['step',1.82]],
-    [['pencil',.08],['pencil',.57],['flap',1.51],['flap',2.20],['land',3.01],['flap',3.39],['flap',4.10]],
-    [['pencil',.06],['pencil',.61],['swipe',1.69],['step',2.25],['step',2.61],['step',2.84]]
+    [['brush',.04],['brush',.21],['brush',.38],['brush',.55],['brush',.73],['brush',.90],['brush',1.07],['wind',1.33],['step',1.94]],
+    [['pencil',.08],['page',.23],['pencil',.57],['flap',1.51],['flap',2.20],['land',3.01],['flap',3.39],['flap',4.10]],
+    [['pencil',.06],['page',.25],['pencil',.61],['swipe',1.69],['step',2.25],['step',2.61],['step',2.84]]
   ];
   const talonReach=[.145,.145,.15,.16,.19,.20,.19,.17,.16,.15];
   const talonLift=[.13,.12,.15,.19,.28,.35,.36,.30,.15,.11];
   const exposure = (time,fps=10) => Math.floor(Math.max(0,time)*fps+.0001)/fps;
-  const coverPigment=.38;
+  const restingAngles=[-.017,.022,-.014];
 
   function copy(canvas) {
     const shot=document.createElement('canvas');
@@ -31,14 +31,14 @@ const spaceDragonFilm = (() => {
   function boxes(w,h) {
     const portrait=w/h<.88;
     const wide=[
-      [.080,.112,.353,.438],
-      [.458,.094,.480,.461],
-      [.132,.584,.751,.338]
+      [.085,.116,.361,.421],
+      [.441,.098,.474,.443],
+      [.150,.558,.731,.344]
     ];
     const tall=[
-      [.101,.084,.802,.265],
-      [.082,.372,.838,.264],
-      [.126,.661,.748,.262]
+      [.115,.091,.788,.254],
+      [.080,.348,.830,.262],
+      [.123,.614,.758,.273]
     ];
     return (portrait?tall:wide).map(([x,y,width,height])=>({
       x:Math.round(x*w),y:Math.round(y*h),w:Math.round(width*w),h:Math.round(height*h)
@@ -51,18 +51,67 @@ const spaceDragonFilm = (() => {
     return [[x+3,y+lean],[x+w-2,y-lean*.60],[x+w,y+h-lean],[x,y+h+lean*.68]];
   }
 
-  function underlines(ctx,box,index) {
-    const {x,y,w,h}=box;
+  function paperEdge(box,index) {
+    const {x,y,w,h}=box,pad=clamp(Math.min(w,h)*.047,7,17);
+    const points=[
+      [x-pad+2,y-pad+1],[x+w*.32,y-pad-1],[x+w*.72,y-pad+index*.48],[x+w+pad-2,y-pad+2],
+      [x+w+pad+1,y+h*.29],[x+w+pad-1,y+h*.76],[x+w+pad-4,y+h+pad+1],
+      [x+w*.72,y+h+pad-1.4],[x+w*.30,y+h+pad+1],[x-pad+1,y+h+pad-1],
+      [x-pad-1,y+h*.66],[x-pad,y+h*.23]
+    ];
+    const edge=new Path2D();
+    edge.moveTo(...points[0]);
+    for(const point of points.slice(1)) edge.lineTo(...point);
+    edge.closePath();
+    return edge;
+  }
+
+  function placePaper(ctx,stock,box,index,paint,{entry=1,weight=1,turn=restingAngles[index]}={}) {
+    const {x,y,w,h}=box, lift=1-entry;
+    const originX=x+w*.5,originY=y+h*.4;
     ctx.save();
-    ctx.lineWidth=.80;
-    ctx.strokeStyle='#a282584d';
-    ctx.lineCap='round';
+    ctx.translate(originX+lift*w*.12,originY+lift*h*(index===1?-.12:.17));
+    ctx.rotate(turn+lift*(index===1?.075:-.088));
+    ctx.scale(1,mix(.18,1,entry));
+    ctx.translate(-originX,-originY);
+    if(weight>.01) {
+      const edge=paperEdge(box,index);
+      ctx.save();
+      ctx.globalAlpha*=weight;
+      ctx.shadowColor='#65483465';
+      ctx.shadowBlur=5+9*lift;
+      ctx.shadowOffsetX=1+8*lift;
+      ctx.shadowOffsetY=3+12*lift;
+      ctx.fillStyle=['#f9edd3','#fff3da','#faf0d7'][index];
+      ctx.fill(edge);
+      ctx.shadowColor='transparent';
+      ctx.strokeStyle='#987c59bd';
+      ctx.lineWidth=.86;
+      ctx.stroke(edge);
+      ctx.clip(edge);
+      ctx.globalCompositeOperation='multiply';
+      ctx.globalAlpha*=.32;
+      ctx.fillStyle=stock;
+      ctx.fillRect(x-22,y-22,w+44,h+44);
+      ctx.restore();
+    }
+    paint();
+    ctx.restore();
+  }
+
+  function inkFrame(ctx,box,index,trace=1) {
+    ctx.save();
+    ctx.strokeStyle='#70819823';
+    ctx.lineWidth=.65;
     ctx.beginPath();
-    ctx.moveTo(x-4,y+h+7);
-    ctx.quadraticCurveTo(x+w*.57,y+h+9+index,x+w+4,y+h+6);
-    ctx.moveTo(x+w+5,y+4);
-    ctx.quadraticCurveTo(x+w+3,y+h*.58,x+w+6,y+h-3);
+    const pitch=clamp(box.h/18,11,17);
+    for(let y=box.y+pitch*.66;y<box.y+box.h;y+=pitch) {
+      ctx.moveTo(box.x,y);
+      ctx.lineTo(box.x+box.w,y);
+    }
     ctx.stroke();
+    const edge=corners(box,index);
+    spaceDragonPencil.frame(ctx,[...edge,edge[0]],trace,101+index*29);
     ctx.restore();
   }
 
@@ -90,6 +139,7 @@ const spaceDragonFilm = (() => {
   function create(canvas,resources,scene,reduced) {
     const {art}=resources;
     const ctx=scene.ctx;
+    const stock=ctx.createPattern(art.paper,'repeat');
     let comic, next;
 
     function composition(width,height) {
@@ -282,7 +332,7 @@ const spaceDragonFilm = (() => {
       const x=game.hero.x-68*(1-step);
       const stroke=t>=.17&&t<.74,walking=t>=.83&&t<1.73;
       full.scene.world(game,0,{
-        time:final?0:t,
+        time:t,
         snap:true,
         plainPaper:!final,
         procession:{x:final?game.hero.x:x,y:ground(final?game.hero.x:x),face:1,
@@ -320,48 +370,47 @@ const spaceDragonFilm = (() => {
     function draft(page,index,game) {
       if(!page.drafts[index]) {
         const source=copy(portraitOf(page,index,0,game));
-        page.drafts[index]=spaceDragonPencil.create(source,{seed:127+index*139});
+        page.drafts[index]=spaceDragonPencil.create(source,{seed:127+index*139,sweep:index===0});
       }
       return page.drafts[index];
     }
 
     function rail(page,index,box,age,game) {
-      const edge=corners(box,index);
       const trace=index===0?mix(.72,1,ease(0,.63,age)):ease(0,.58,age);
-      const start=index===0?coverPigment:0;
-      if(age<drawing[index]) {
-        const strength=mix(start,1,ease(0,drawing[index],age));
-        draft(page,index,game).draw(ctx,box.x,box.y,box.w,box.h,strength);
-      } else {
-        const t=age-drawing[index];
-        picture(ctx,t>=action[index]?frozen(page,index,game):portraitOf(page,index,t,game),box);
-      }
-      spaceDragonPencil.frame(ctx,[...edge,edge[0]],trace,101+index*29);
-      if(trace>.82) underlines(ctx,box,index);
+      const entry=index===0?1:ease(0,.36,age);
+      placePaper(ctx,stock,box,index,()=>{
+        if(age<drawing[index]) {
+          const strength=index===0?clamp(age/drawing[0],0,1):ease(0,drawing[index],age);
+          draft(page,index,game).draw(ctx,box.x,box.y,box.w,box.h,strength);
+        } else {
+          const t=age-drawing[index];
+          picture(ctx,t>=action[index]?frozen(page,index,game):portraitOf(page,index,t,game),box);
+        }
+        inkFrame(ctx,box,index,trace);
+      },{entry});
     }
 
     function pageDraw(page,shot,age,game) {
       scene.paper();
+      for(let index=shot+1;index<page.boxes.length;index++) ghostPaper(ctx,page.boxes[index],index);
       page.boxes.forEach((box,index)=>{
         if(index<shot) {
-          const edge=corners(box,index);
-          picture(ctx,frozen(page,index,game),box);
-          underlines(ctx,box,index);
-          spaceDragonPencil.frame(ctx,[...edge,edge[0]],1,101+index*29);
+          placePaper(ctx,stock,box,index,()=>{
+            picture(ctx,frozen(page,index,game),box);
+            inkFrame(ctx,box,index);
+          });
         } else if(index===shot) rail(page,index,box,reduced?0:age,game);
-        else ghostPaper(ctx,box,index);
       });
-      scene.ruling(.12);
       canvas.dataset.panelCount=String(shot+1);
-      const fill=mix(shot===0?coverPigment:0,1,ease(0,drawing[shot],age));
-      canvas.dataset.inkStage=age>=drawing[shot]?'cel':fill>.49?'pigment':'graphite';
+      const colorStarts=shot===0?.36:drawing[shot]*.49;
+      canvas.dataset.inkStage=age>=drawing[shot]?'cel':age>colorStarts?'pigment':'graphite';
     }
 
-    function arriving(page,game,time) {
+    function arriving(page,game) {
       if(next) return next;
-      const plain=third(game,page,0,true);
+      const plain=third(game,page,action[2],true);
       const snapshot=copy(plain.canvas);
-      next={snapshot,pigment:spaceDragonPencil.create(snapshot,{seed:501}),time};
+      next={snapshot,pigment:spaceDragonPencil.create(snapshot,{seed:501})};
       return next;
     }
 
@@ -374,7 +423,7 @@ const spaceDragonFilm = (() => {
         scene.world(game,dt,{time,snap:true});
         return;
       }
-      const study=arriving(page,game,time),old=page.boxes[2],sel=page.cutout;
+      const study=arriving(page,game),old=page.boxes[2],sel=page.cutout;
       const p=clamp(age/spreadTime,0,1);
       const move=ease(.06,.89,p);
       const startScale=old.w/sel.w;
@@ -385,21 +434,27 @@ const spaceDragonFilm = (() => {
       const fill=ease(.095,.97,p);
       scene.paper();
       study.pigment.draw(ctx,x,y,page.width*scale,page.height*scale,fill);
-      if(fill<1) {
-        cut(study.snapshot,page,ctx,outline.x,outline.y,outline.w,outline.h);
-        const perimeter=corners(outline,2);
-        const trace=1-ease(.28,.75,p);
-        spaceDragonPencil.frame(ctx,[...perimeter,perimeter[0]],trace,159);
-      }
       const drift=ease(0,.43,p);
       if(drift<1) {
         for(let i=0;i<2;i++) {
           const original=page.boxes[i];
-          const away={...original,y:original.y-(original.y+original.h+15)*drift};
-          const edge=corners(away,i);
-          picture(ctx,frozen(page,i,game),away);
-          spaceDragonPencil.frame(ctx,[...edge,edge[0]],1,101+i*29);
+          const away={...original,y:original.y-(original.y+original.h+32)*drift};
+          placePaper(ctx,stock,away,i,()=>{
+            picture(ctx,frozen(page,i,game),away);
+            inkFrame(ctx,away,i);
+          });
         }
+      }
+      if(fill<1) {
+        const weight=1-ease(.25,.66,p);
+        placePaper(ctx,stock,outline,2,()=>{
+          if(p===0) picture(ctx,frozen(page,2,game),outline);
+          else cut(study.snapshot,page,ctx,outline.x,outline.y,outline.w,outline.h);
+          if(weight>.01) {
+            ctx.globalAlpha*=weight;
+            inkFrame(ctx,outline,2,1-ease(.31,.73,p));
+          }
+        },{weight,turn:restingAngles[2]*(1-move)});
       }
       canvas.dataset.panelCount=drift<1?'3':'1';
       canvas.dataset.inkStage=fill>=1?'complete':fill>.46?'shade-out':'draft-out';

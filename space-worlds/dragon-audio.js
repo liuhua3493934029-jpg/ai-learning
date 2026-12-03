@@ -105,6 +105,10 @@ const spaceDragonAudio = (() => {
         air(.095,.039,1950,3100,.15);
         air(.14,.050,2800,1250,.27);
       }
+      if (name==='brush') {
+        air(.115,.095,2100,1200);
+        air(.072,.035,3050,1950,.036);
+      }
       if (name==='roar' || name==='dragon-down') {
         tone(42,0,.74,.105,'sawtooth',-16);
         tone(37,.025,.66,.13,'triangle',-10);

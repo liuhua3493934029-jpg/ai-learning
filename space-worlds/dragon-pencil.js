@@ -2,6 +2,8 @@
 const spaceDragonPencil = (() => {
   const clamp=(n,min=0,max=1)=>Math.max(min,Math.min(max,n));
   const mix=(a,b,t)=>a+(b-a)*t;
+  const sweeps=7;
+  const strokeEnd=.94;
 
   function random(n,seed) {
     let value=Math.imul(n+1,0x9e3779b1)^Math.imul(seed+11,0x85ebca6b);
@@ -210,11 +212,11 @@ const spaceDragonPencil = (() => {
     ctx.restore();
   }
 
-  function layer(width,height,marks,start,end,markStroke) {
+  function layer(width,height,marks,start,end,markStroke,expose) {
     let sheet,buffer;
     let drawn=0;
     return (ctx,progress)=>{
-      const exposure=clamp((progress-start)/(end-start))*marks.length;
+      const exposure=expose ? expose(progress) : clamp((progress-start)/(end-start))*marks.length;
       const count=Math.floor(exposure);
       if(count<drawn) {
         buffer.clearRect(0,0,width,height);
@@ -230,7 +232,68 @@ const spaceDragonPencil = (() => {
     };
   }
 
-  function create(sourceCanvas,{seed=1,guides=[]}={}) {
+  function sweepTime(x,y,width,height) {
+    const lane=Math.floor(clamp(y/height,0,.9999)*sweeps);
+    const rightward=clamp(x/width);
+    const along=lane%2 ? 1-rightward : rightward;
+    return (lane+Math.acos(1-2*along)/Math.PI)/sweeps;
+  }
+
+  function sweepLayer(width,height,marks,center,paint,lag) {
+    const ordered=marks.map(mark=>{
+      const [x,y]=center(mark);
+      return {mark,at:clamp(.89*sweepTime(x,y,width,height)+lag,0,.998)};
+    }).sort((a,b)=>a.at-b.at);
+    function exposed(progress) {
+      let left=0, right=ordered.length;
+      while(left<right) {
+        const middle=(left+right)>>>1;
+        if(ordered[middle].at<=progress) left=middle+1;
+        else right=middle;
+      }
+      const unfinished=ordered[left];
+      return left+(unfinished?clamp((progress-unfinished.at+.010)/.010):0);
+    }
+    return layer(width,height,ordered,0,1,(ctx,entry,amount)=>paint(ctx,entry.mark,amount),exposed);
+  }
+
+  function sweepTip(width,height,t) {
+    const beat=sweeps*clamp(t);
+    const swing=(1-Math.cos(beat*Math.PI))*.5;
+    return [width*mix(.032,.968,swing),height*(.064+.874*clamp(t)+.008*Math.sin(beat*2*Math.PI))];
+  }
+
+  function contactStroke(ctx,width,height,progress,seed) {
+    if(progress<=.008 || progress>=strokeEnd+.027) return;
+    const t=clamp(progress/strokeEnd);
+    const strength=clamp(progress/.036)*clamp((strokeEnd+.027-progress)/.09);
+    const unit=Math.max(.70,Math.min(width,height)/255);
+    ctx.save();
+    ctx.globalAlpha*=strength;
+    for(let strand=0;strand<8;strand++) {
+      const length=.013+random(strand,seed)*.036;
+      const scatter=(strand-3.6)*1.55*unit;
+      const points=[];
+      for(let step=0;step<=7;step++) {
+        const fraction=step/7;
+        const [x,y]=sweepTip(width,height,t-length*(1-fraction));
+        points.push([x,y+scatter*(1-.60*fraction)+(random(step+strand*17,seed)-.5)*2.7*unit]);
+      }
+      const color=['#a0784e64','#a35743ab','#593f31ca','#b78552a8'][strand%4];
+      trace(ctx,points,1,color,unit*(.64+random(strand,seed+3)*2.15));
+    }
+    const [x,y]=sweepTip(width,height,t);
+    const [beforeX]=sweepTip(width,height,t-.010);
+    const direction=x<beforeX?-1:1;
+    for(let grain=0;grain<9;grain++) {
+      const dx=(2+random(grain,seed+53)*18)*direction*unit;
+      const dy=(random(grain,seed+22)-.5)*18*unit;
+      trace(ctx,[[x-dx*1.4,y+dy],[x-dx,y+dy+direction*unit]],1,'#785137a3',unit*.85);
+    }
+    ctx.restore();
+  }
+
+  function create(sourceCanvas,{seed=1,guides=[],sweep=false}={}) {
     const source=canvas(sourceCanvas.width,sourceCanvas.height);
     source.getContext('2d').drawImage(sourceCanvas,0,0);
     const scale=Math.min(1,836/Math.max(source.width,source.height));
@@ -249,13 +312,26 @@ const spaceDragonPencil = (() => {
       trace(ctx,stroke.points,progress,stroke.tone,stroke.weight);
       trace(ctx,stroke.grain,progress,'#7b635038',stroke.weight*.30);
     }
-    const passes=[layer(width,height,initial,0,.19,graphite),
+    const colors=colorMarks(study,width,height,seed);
+    const texture=rubbings(study,width,height,seed);
+    const rubbing=(ctx,stroke,progress)=>rub(ctx,source,width,height,stroke,progress);
+    const midpoint=mark=>mark.points[Math.floor(mark.points.length/2)];
+    const draftCount=Math.floor(lines.length*.30);
+    const outline=layer(width,height,lines.slice(0,draftCount),0,1,graphite);
+    const passes=sweep ? [
+      ctx=>outline(ctx,1),
+      sweepLayer(width,height,lines.slice(draftCount),midpoint,graphite,-.009),
+      sweepLayer(width,height,colors,midpoint,wax,.039),
+      sweepLayer(width,height,texture,mark=>[(mark.left+mark.right)/2,(mark.top+mark.high+mark.band)/2],rubbing,.091)
+    ] : [
+      layer(width,height,initial,0,.19,graphite),
       layer(width,height,lines,.025,.44,graphite),
-      layer(width,height,colorMarks(study,width,height,seed),.19,.76,wax),
-      layer(width,height,rubbings(study,width,height,seed),.51,.994,(ctx,stroke,progress)=>rub(ctx,source,width,height,stroke,progress))];
+      layer(width,height,colors,.19,.76,wax),
+      layer(width,height,texture,.51,.994,rubbing)
+    ];
     return {
       draw(ctx,x,y,w,h,progress) {
-        if(progress<=0) return;
+        if(progress<=0 && !sweep) return;
         if(progress>=1) {
           ctx.drawImage(source,x,y,w,h);
           return;
@@ -263,7 +339,13 @@ const spaceDragonPencil = (() => {
         ctx.save();
         ctx.translate(x,y);
         ctx.scale(w/width,h/height);
+        if(sweep) {
+          ctx.beginPath();
+          ctx.rect(0,0,width,height);
+          ctx.clip();
+        }
         for(const paint of passes) paint(ctx,progress);
+        if(sweep) contactStroke(ctx,width,height,progress,seed);
         ctx.restore();
       }
     };
