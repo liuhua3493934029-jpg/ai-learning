@@ -45,9 +45,12 @@ def build():
             for scene in catalog['worlds'].values():
                 for group in scene.values():
                     files.extend(group.values())
-            for folder in ('comic-assets', 'dragon-assets'):
+            for folder in ('comic-assets', 'dragon-assets/notebook'):
                 files.extend(sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / folder).rglob('*')
-                                    if path.suffix in {'.webp', '.mp3', '.mp4', '.json'}))
+                                    if path.suffix in {'.webp', '.mp3', '.mp4', '.json', '.woff2'}))
+            files.extend(sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / 'dragon-assets').glob('*.mp3')))
+            files.append('dragon-assets/actors.json')
+            files.append('dragon-assets/notebook/OFL.txt')
             embedded = {}
             for path in files:
                 media = {'js': 'text/javascript', 'glb': 'model/gltf-binary'}.get(

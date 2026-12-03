@@ -36,13 +36,13 @@ const spaceWorlds = (() => {
     if (!comicLibrary) {
       const style=document.createElement('link');
       style.rel='stylesheet';
-      style.href=asset('space-worlds/comic.css?v=4');
+      style.href=asset('space-worlds/comic.css?v=5');
       const styled=new Promise((resolve,reject)=>{
         style.onload=resolve;
         style.onerror=reject;
         document.head.append(style);
       });
-      comicLibrary=Promise.all([loadScript('space-worlds/comic.js?v=4'),styled]).catch(error=>{
+      comicLibrary=Promise.all([loadScript('space-worlds/comic.js?v=5'),styled]).catch(error=>{
         style.remove();
         comicLibrary=null;
         throw error;
@@ -55,15 +55,17 @@ const spaceWorlds = (() => {
     if (!dragonLibrary) {
       const sheet=document.createElement('link');
       sheet.rel='stylesheet';
-      sheet.href=asset('space-worlds/dragon.css?v=1');
+      sheet.href=asset('space-worlds/dragon.css?v=2');
       const styled=new Promise((resolve,reject)=>{
         sheet.onload=resolve;
         sheet.onerror=reject;
         document.head.append(sheet);
       });
-      const scripts=['dragon-game','dragon-scene','dragon-audio','dragon'];
-      dragonLibrary=Promise.all([styled,scripts.reduce((ready,name)=>
-        ready.then(()=>loadScript('space-worlds/'+name+'.js?v=1')),Promise.resolve())]).catch(error=>{
+      const font=new FontFace('Notebook Hand',`url(${JSON.stringify(asset('dragon-assets/notebook/lettering.woff2'))})`);
+      const lettering=font.load().then(loaded=>document.fonts.add(loaded)).catch(()=>{});
+      const scripts=['dragon-game','dragon-scene','dragon-film','dragon-audio','dragon'];
+      dragonLibrary=Promise.all([styled,lettering,scripts.reduce((ready,name)=>
+        ready.then(()=>loadScript('space-worlds/'+name+'.js?v=2')),Promise.resolve())]).catch(error=>{
         sheet.remove();
         dragonLibrary=null;
         throw error;
@@ -252,7 +254,7 @@ const spaceWorlds = (() => {
     let wheel=0, wheelAt=-Infinity, wheelHandled=false, audio;
     let muted=false, authorized=false;
     try { muted=localStorage.getItem('ai_learning_space_muted')==='true'; } catch { /* Session preference still works. */ }
-    let comic, openingComic=false, dragon, openingDragon=false, handsetShots;
+    let comic, openingComic=false, dragon, openingDragon=false, stagedDragon, handsetShots;
     const shotCache=new Map();
 
     function warmHandset() {
@@ -385,15 +387,30 @@ const spaceWorlds = (() => {
       return loadComic().then(()=>{
         comic ??= spaceComic.create(config,asset,comicCourse,{
           target:dragonCourse,
-          prepare:()=>loadDragon().then(resources=>()=>startDragon(resources,true))
+          warm:warmDragon,
+          release:()=>{stagedDragon=null;},
+          prepare:()=>warmDragon().then(resources=>({
+            paint:(canvas,width,height)=>spaceDragon.cover(canvas,resources,width,height),
+            enter:canvas=>startDragon(resources,canvas)
+          }))
         });
         return comic;
       });
     }
 
-    function startDragon(resources,paper,origin=config.card(dragonCourse)?.querySelector('.dragon-entry')) {
-      dragon=spaceDragon.create(config,asset,resources,dragonCourse,()=>{dragon=null;});
-      dragon.open(origin,paper);
+    function warmDragon() {
+      if (!stagedDragon) {
+        const pending=loadDragon();
+        stagedDragon=pending;
+        pending.catch(()=>{if(stagedDragon===pending) stagedDragon=null;});
+      }
+      return stagedDragon;
+    }
+
+    function startDragon(resources,canvas,origin=config.card(dragonCourse)?.querySelector('.dragon-entry')) {
+      stagedDragon=null;
+      dragon=spaceDragon.create(config,asset,resources,dragonCourse,()=>{dragon=null;},canvas);
+      dragon.open(origin);
     }
 
     function read(refresh=true) {
@@ -790,8 +807,8 @@ const spaceWorlds = (() => {
       const button=origin?.closest('.dragon-entry');
       openingDragon=true;
       button?.setAttribute('aria-busy','true');
-      loadDragon().then(resources=>{
-        if (config.active() && !state && !comic?.active) startDragon(resources,false,origin);
+      warmDragon().then(resources=>{
+        if (config.active() && !state && !comic?.active) startDragon(resources,null,origin);
       }).catch(()=>{
         if(config.active()) config.notice('绘本暂时无法打开，请重试。');
       }).finally(()=>{

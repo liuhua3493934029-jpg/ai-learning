@@ -12,22 +12,64 @@ const courseUrl = 'https://www.deeplearning.ai/courses/spec-driven-development-w
 const review = process.env.DRAGON_REVIEW_DIR;
 
 function watchStage() {
-  window.dragonReview = {scenes: [], frames: []};
+  const report = window.dragonReview = {scenes: [], frames: [], handoff: {}, timeOrigin:performance.timeOrigin};
+  let cover;
+
+  function readPaint(canvas) {
+    const sample = document.createElement('canvas');
+    sample.width=24;
+    sample.height=16;
+    const ctx=sample.getContext('2d');
+    ctx.drawImage(canvas,0,0,sample.width,sample.height);
+    const {data}=ctx.getImageData(0,0,sample.width,sample.height);
+    const colors=new Set();
+    let hash=0, clear=0;
+    for (let i=0;i<data.length;i+=4) {
+      colors.add([data[i]>>5,data[i+1]>>5,data[i+2]>>5].join('/'));
+      if(data[i+3]<255) clear++;
+      for (let j=0;j<4;j++) hash=(Math.imul(hash,31)+data[i+j])|0;
+    }
+    return {colors:colors.size,hash,clear};
+  }
+
   new MutationObserver(records => {
     for (const {target} of records) {
       if (!target.matches('.dragon-world,.comic-world')) continue;
-      const last = window.dragonReview.scenes.at(-1);
+      const last = report.scenes.at(-1);
       const world = target.matches('.dragon-world') ? 'dragon' : 'comic';
-      const {phase, page, section} = target.dataset;
-      if (last?.world === world && last?.phase === phase && last?.page === page && last?.section === section) continue;
-      window.dragonReview.scenes.push({world, phase, page, section, at: performance.now()});
+      const {phase, page, section, act} = target.dataset;
+      if (last?.world === world && last?.phase === phase && last?.page === page &&
+          last?.section === section && last?.act === act) continue;
+      report.scenes.push({world, phase, page, section, act, at: performance.now()});
+      if (world==='dragon' && phase==='intro' && act==='1' && cover && !report.handoff.firstAct) {
+        const stage=target.querySelector('.dragon-canvas');
+        report.handoff.firstAct={sameCanvas:stage===cover,paint:readPaint(stage)};
+      }
     }
-  }).observe(document, {subtree:true, attributes:true, attributeFilter:['data-phase','data-section']});
+  }).observe(document, {subtree:true, attributes:true, attributeFilter:['data-phase','data-section','data-act']});
   let previous = 0;
   function clock(now) {
     const phase = document.querySelector('.dragon-world[open]')?.dataset.phase;
     if (phase && ['intro','play','ending'].includes(phase) && previous) {
-      window.dragonReview.frames.push({phase, delta: now-previous});
+      report.frames.push({phase, delta: now-previous});
+    }
+    if (!report.handoff.firstAct) {
+      const paper=document.querySelector('.comic-world[data-phase="envelope-flip"] .comic-dragon-reverse canvas');
+      const envelope=paper?.closest('.comic-dragon-envelope');
+      if (envelope) {
+        cover=paper;
+        const transform=new DOMMatrixReadOnly(getComputedStyle(envelope).transform);
+        if (transform.m33<-.25) {
+          const rect=paper.getBoundingClientRect();
+          const width=Math.max(0,Math.min(innerWidth,rect.right)-Math.max(0,rect.left));
+          const height=Math.max(0,Math.min(innerHeight,rect.bottom)-Math.max(0,rect.top));
+          if (width>24 && height>24) {
+            const coverage=width*height/(innerWidth*innerHeight);
+            report.handoff.reverse??={at:now,coverage,paint:readPaint(paper)};
+            report.handoff.largest=Math.max(coverage,report.handoff.largest||0);
+          }
+        }
+      }
     }
     previous = now;
     requestAnimationFrame(clock);
@@ -64,11 +106,12 @@ function comicReader(page) {
   return page.locator('.comic-world[open][data-phase="reading"]');
 }
 
-async function openComic(page, url, mobile) {
+async function openComic(page, url, mobile, beforeTurn) {
   await page.goto(url + '?theme=space&world=comic');
   for (let i=1; i<6; i++) {
     const settled = page.locator(`.comic-world[open][data-phase="settled"][data-page="${i}"]`);
     await settled.waitFor();
+    beforeTurn?.(i);
     if (mobile) await settled.locator('.comic-next').tap();
     else await settled.locator('.comic-next').click();
   }
@@ -246,16 +289,34 @@ async function adventure(page, url, mobile, options = {}) {
     if (response.status()>=400) errors.push(response.status()+' '+response.url());
     if (response.url().includes('/dragon-assets/')) assets.add(response.url());
   });
-  await openComic(page,url,mobile);
-  assert.equal(assets.size,0,'Do not load the fourth lesson during the comic');
+  await openComic(page,url,mobile,index=>{
+    assert.equal(assets.size,0,'Do not load fourth-lesson assets before leaving comic page '+index);
+  });
+  await page.waitForFunction(() => performance.getEntriesByType('resource').some(entry=>
+    /\/dragon-assets\/notebook\//.test(entry.name)),null,{timeout:10000});
   await beforeHandoff?.(page);
   const next = comicReader(page).locator('.comic-next');
   if (mobile) await next.tap(); else await next.click();
   await stage(page,'intro');
-  if (output) await page.screenshot({path:path.join(output,name+'-story.png')});
+  if (output) {
+    for (const [act,delay] of [[1,350],[2,1830],[3,990]]) {
+      await page.locator(`.dragon-world[open][data-act="${act}"][data-phase="intro"]`).waitFor();
+      await page.waitForTimeout(delay);
+      await page.screenshot({path:path.join(output,`${name}-act-${act}.png`)});
+    }
+  }
   await stage(page,'play',22000);
-  const phases = await page.evaluate(() => dragonReview.scenes.map(scene=>scene.phase));
+  const {scenes,handoff}=await page.evaluate(() => ({scenes:dragonReview.scenes,handoff:dragonReview.handoff}));
+  const phases=scenes.map(scene=>scene.phase);
   for (const phase of ['envelope-tuck','envelope-flip','intro','play']) assert.ok(phases.includes(phase),phase);
+  const acts=[...new Set(scenes.filter(s=>s.phase==='intro').map(s=>s.act))];
+  assert.deepEqual(acts,['1','2','3'],'The uninterrupted opening plays all three acts in order');
+  assert.ok(handoff.reverse?.coverage<.95,'The turned envelope should show the destination while it still covers less than 95% of the viewport');
+  assert.ok(handoff.largest>.94,'The painted envelope grows to cover the viewport');
+  assert.ok(handoff.reverse?.paint.colors>=7,'The early reverse must already contain a colored drawing');
+  assert.equal(handoff.reverse?.paint.clear,0,'The entrance contains paper even between drawn strokes');
+  assert.ok(handoff.firstAct?.sameCanvas,'The stage should reuse the exact content mounted on the reverse');
+  assert.equal(handoff.firstAct.paint.hash,handoff.reverse.paint.hash,'The canvas carries the same picture into act one');
   const control = await controller(page,mobile);
   const movement = await jumpAndFight(page,control,mobile);
   const waves = await playBoss(page,control,output,name);
@@ -280,20 +341,20 @@ async function adventure(page, url, mobile, options = {}) {
   }
   if (output) await page.screenshot({path:path.join(output,name+'-tablet.png')});
   const report = await page.evaluate(() => {
-    const {scenes,frames} = window.dragonReview;
+    const {scenes,frames,timeOrigin} = window.dragonReview;
     const canvas = document.querySelector('.dragon-canvas');
     const samples = frames.filter(frame=>frame.phase==='play').map(frame=>frame.delta).sort((a,b)=>a-b);
     const percentile = fraction => samples[Math.floor((samples.length-1)*fraction)];
     const entries = performance.getEntriesByType('resource').filter(entry =>
-      /\/dragon-assets\/|\/dragon(?:-audio|-game|-scene)?\.(?:js|css)/.test(entry.name));
-    return {scenes, measuredFrames:samples.length, medianFrameMs:percentile(.5), p95FrameMs:percentile(.95),
+      /\/dragon-assets\/|\/dragon(?:-audio|-film|-game|-scene)?\.(?:js|css)/.test(entry.name));
+    return {scenes, timeOrigin, measuredFrames:samples.length, medianFrameMs:percentile(.5), p95FrameMs:percentile(.95),
       over50ms:samples.filter(n=>n>50).length, canvas:{w:canvas.width,h:canvas.height},
       loadedBytes:entries.reduce((bytes,entry)=>bytes+entry.encodedBodySize,0),
       events:dragonAudit.events.filter(event=>!['step','land'].includes(event.name))};
   });
   await options.onReading?.(page);
   assert.deepEqual(errors,[]);
-  return {name, movement, waves, tablet:p, ...report};
+  return {name, handoff, movement, waves, tablet:p, ...report};
 }
 
 async function scrollStone(page) {
@@ -425,5 +486,5 @@ async function main() {
   }
 }
 
-module.exports = {observe,adventure,readerChecks,scrollStone};
+module.exports = {observe,adventure,readerChecks,retry,scrollStone};
 if (require.main===module) main().catch(error=>{console.error(error);process.exitCode=1;});

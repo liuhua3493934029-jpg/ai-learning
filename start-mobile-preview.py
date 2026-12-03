@@ -25,7 +25,7 @@ ASSETS |= frozenset(
     file.relative_to(ROOT).as_posix()
     for directory in ('space-assets', 'space-worlds', 'space-world-assets', 'comic-assets', 'dragon-assets')
     for file in (ROOT / directory).rglob('*')
-    if file.is_file() and file.suffix in {'.js', '.css', '.json', '.webp', '.glb', '.gz', '.mp3', '.mp4'}
+    if file.is_file() and file.suffix in {'.js', '.css', '.json', '.webp', '.glb', '.gz', '.mp3', '.mp4', '.woff2'}
 )
 
 

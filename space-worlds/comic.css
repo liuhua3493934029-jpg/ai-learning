@@ -962,19 +962,21 @@ html[data-theme="space"] .comic-world {
 .comic-dragon-face .comic-address { font-size: clamp(15px,2.1vw,25px); }
 .comic-dragon-reverse {
   transform: rotateY(180deg);
-  overflow: hidden;
-  border: 2px solid #aa7446;
-  background:
-    radial-gradient(circle,#9f714333 .65px,transparent .9px) 0 0 / 5px 6px,
-    linear-gradient(158deg,#f2d7a2,#d6ad78);
+  background: #f7eed7;
 }
-.comic-dragon-reverse::before {
-  content: '';
+.comic-dragon-reverse > canvas, .comic-dragon-seams {
   position: absolute;
   inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.comic-dragon-seams {
+  border: 1px solid #79583a66;
+  box-shadow: inset 0 0 10px #563f332f, 0 5px 14px #1f0d0c79;
   background:
-    linear-gradient(36deg,#b9855148 0 32%,#9e60382e 32.1% 32.55%,transparent 32.8%),
-    linear-gradient(-39deg,#f6deb572 0 32%,#a7684230 32.1% 32.63%,transparent 32.9%);
+    linear-gradient(34deg,#8d664323 0 29%,#845c462b 29.1% 29.4%,transparent 29.6%),
+    linear-gradient(-37deg,#a5824430 0 32%,#845c4624 32.1% 32.4%,transparent 32.6%);
 }
 
 @media (max-width: 800px) {

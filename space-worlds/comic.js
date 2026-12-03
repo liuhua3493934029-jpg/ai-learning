@@ -705,6 +705,10 @@ const spaceComic = (() => {
           paper.removeAttribute('aria-hidden');
           setPhase('reading');
           paper.querySelector('h2').focus({preventScroll: true});
+          if (nextWorld && config.adjacent(courseId,1)===nextWorld.target) {
+            // Decode during reading so it cannot delay the file's upward stroke.
+            nextWorld.warm?.().catch(() => {});
+          }
         } else {
           setPhase('settled');
           if (document.activeElement === retry || document.activeElement === dialog) next.focus({preventScroll: true});
@@ -742,6 +746,7 @@ const spaceComic = (() => {
       cancelAnimationFrame(frame);
       animations.forEach(animation => animation.cancel());
       stopSound();
+      nextWorld?.release?.();
       cover?.remove();
       delete dialog.dataset.coverTurn;
       for (const sheet of dialog.querySelectorAll('.comic-sheet, .comic-turn-leaf, .comic-dragon-move')) sheet.remove();
@@ -760,8 +765,9 @@ const spaceComic = (() => {
       const current=session;
       setPhase('bridge-loading');
       try {
-        const enter=await nextWorld.prepare();
-        if(session!==current) return;
+        const prepared=nextWorld.prepare();
+        prepared.catch(() => {});
+        let door, canvas;
         if(!motion.matches) {
           const sheet=stage.querySelector('.comic-sheet');
           const paper=sheet.querySelector('.comic-file');
@@ -783,38 +789,54 @@ const spaceComic = (() => {
           const fold=flap.animate([{transform:'scaleY(-1)'},{transform:'scaleY(1)'}],
             {duration:190,fill:'both',easing:'ease-in-out'});
           await waitFor([fold],current);
+          door=await prepared;
           if(session!==current) return;
           const box=front.getBoundingClientRect();
           const width=front.offsetWidth,height=front.offsetHeight;
+          const screenWidth=innerWidth,screenHeight=innerHeight;
           const matrix=new DOMMatrixReadOnly(getComputedStyle(front).transform);
           const angle=Math.atan2(matrix.b,matrix.a)*180/Math.PI;
           const scale=Math.hypot(matrix.a,matrix.b);
           const shell=document.createElement('div');
           shell.className='comic-dragon-move';
           shell.setAttribute('aria-hidden','true');
-          shell.innerHTML='<div class="comic-dragon-envelope"><div class="comic-dragon-face"></div><div class="comic-dragon-reverse"></div></div>';
+          shell.innerHTML='<div class="comic-dragon-envelope"><div class="comic-dragon-face"></div><div class="comic-dragon-reverse"><span class="comic-dragon-seams"></span></div></div>';
           const envelope=shell.firstElementChild;
           envelope.style.width=width+'px';
           envelope.style.height=height+'px';
+          canvas=document.createElement('canvas');
+          door.paint(canvas,screenWidth,screenHeight);
+          const sheetBack=envelope.lastElementChild;
+          sheetBack.prepend(canvas);
           envelope.firstElementChild.append(rear,front);
           dialog.append(shell);
           const x=box.x+box.width/2, y=box.y+box.height/2;
-          const cx=innerWidth/2,cy=innerHeight/2;
-          const cover=Math.max(innerWidth/width,innerHeight/height)*1.24;
-          const pose=(left,top,roll,yaw,zoom)=>
-            `translate3d(${left-width/2}px,${top-height/2}px,0) rotateZ(${roll}deg) rotateY(${yaw}deg) scale(${zoom})`;
+          const cx=screenWidth/2,cy=screenHeight/2;
+          const coverX=screenWidth/width, coverY=screenHeight/height;
+          const pose=(left,top,roll,yaw,horizontal,vertical=horizontal)=>
+            `translate3d(${left-width/2}px,${top-height/2}px,0) rotateZ(${roll}deg) rotateY(${yaw}deg) scale(${horizontal}, ${vertical})`;
           setPhase('envelope-flip');
           playCue('page',118,.58);
           const turn=envelope.animate([
             {transform:pose(x,y,angle,0,scale)},
-            {offset:.28,transform:pose((x+cx)/2,(y+cy)/2,-8,-55,1.13)},
-            {offset:.61,transform:pose(cx,cy,-3,-157,Math.max(1.2,cover*.42))},
-            {transform:pose(cx,cy,0,-180,cover)}
-          ],{duration:1040,fill:'both',easing:'cubic-bezier(.36,.12,.31,1)'});
-          await waitFor([turn],current);
-          if(session!==current) return;
+            {offset:.27,transform:pose((x+cx)/2,(y+cy)/2,-9,-68,1.11)},
+            {offset:.51,transform:pose(cx,cy,-6,-142,coverX*.58,coverY*.56)},
+            {offset:.75,transform:pose(cx,cy,-1.6,-171,coverX*.85,coverY*.86)},
+            {transform:pose(cx,cy,0,-180,coverX,coverY)}
+          ],{duration:1140,fill:'both',easing:'cubic-bezier(.34,.05,.36,1)'});
+          const seams=sheetBack.lastElementChild.animate([
+            {opacity:1},{opacity:.85,offset:.44},{opacity:0,offset:.92},{opacity:0}
+          ],{duration:1140,fill:'both',easing:'cubic-bezier(.34,.05,.36,1)'});
+          await waitFor([turn,seams],current);
+          // Resize once, immediately before reparenting, if the device rotated mid-turn.
+          if(session===current && (screenWidth!==innerWidth || screenHeight!==innerHeight)) {
+            door.paint(canvas,innerWidth,innerHeight);
+          }
+        } else {
+          door=await prepared;
         }
-        enter();
+        if(session!==current) return;
+        door.enter(canvas);
         close(courseId,false);
       } catch {
         if(session!==current) return;

@@ -3,7 +3,6 @@ const spaceDragon = (() => {
   const saveKey='ai_learning_space_dragon_v1';
   const soundKey='ai_learning_space_muted';
   const sections=['城堡','山坡','山脊','龙窟','石板'];
-  const introTimes=[3.1,4.22,2.84];
   let clearedHere=false;
 
   function cleared() {
@@ -11,7 +10,25 @@ const spaceDragon = (() => {
     catch {return clearedHere;}
   }
 
-  function create(config,asset,resources,courseId,onClose) {
+  function poseAtTablet(game) {
+    game.hero.x=spaceDragonGame.princess-69;
+    game.hero.y=spaceDragonGame.ground(game.hero.x);
+    Object.assign(game.dragon,{phase:'down',hp:0,age:4,cleared:true});
+    Object.assign(game.moss,{hp:0,age:2});
+  }
+
+  function cover(canvas,resources,width,height) {
+    if (!cleared()) {
+      spaceDragonFilm.cover(canvas,resources,width,height);
+      return;
+    }
+    const {game}=spaceDragonGame.create(()=>{});
+    poseAtTablet(game);
+    const scene=spaceDragonScene.create(canvas,resources,false);
+    if (scene.viewport(width,height)) scene.world(game,0,{ending:4,time:0,snap:true});
+  }
+
+  function create(config,asset,resources,courseId,onClose,preparedCanvas) {
     const course=config.course(courseId);
     const dialog=document.createElement('dialog');
     dialog.className='dragon-world';
@@ -21,7 +38,7 @@ const spaceDragon = (() => {
         <header class="dragon-header">
           <div class="dragon-title"><small>星空 · 第四课</small><h2 id="dragon-title">勇者与恶龙</h2></div>
           <div class="dragon-status" aria-label="生命值">
-            <div class="dragon-hearts" aria-hidden="true">${'<i>♥</i>'.repeat(5)}</div>
+            <div class="dragon-hearts" aria-hidden="true">${'<i></i>'.repeat(5)}</div>
             <span class="dragon-health dragon-sr" aria-live="polite"></span>
           </div>
           <nav class="dragon-tools" aria-label="冒险设置">
@@ -38,7 +55,6 @@ const spaceDragon = (() => {
           <div class="dragon-cue" aria-live="polite"></div>
           <div class="dragon-retry" hidden>
             <article>
-              <span aria-hidden="true">✦</span>
               <h3>勇者，请再试一次。</h3>
               <button type="button" class="dragon-restart">回到城堡起点</button>
             </article>
@@ -80,11 +96,16 @@ const spaceDragon = (() => {
             </div>
           </div>
         </footer>
-      </div>
-      <div class="dragon-veil" aria-hidden="true" hidden></div>`;
+      </div>`;
     const root=document.documentElement;
     const find=name=>dialog.querySelector('.dragon-'+name);
-    const canvas=find('canvas'), stage=find('stage');
+    const placeholder=find('canvas'), stage=find('stage');
+    const canvas=preparedCanvas||placeholder;
+    if (preparedCanvas) {
+      for (const attribute of placeholder.attributes) canvas.setAttribute(attribute.name,attribute.value);
+      canvas.removeAttribute('style');
+      placeholder.replaceWith(canvas);
+    }
     const reader=find('reading'), slab=find('tablet');
     const skipButton=find('skip'), soundButton=find('sound');
     const status=find('health'), hearts=[...find('hearts').children];
@@ -94,12 +115,14 @@ const spaceDragon = (() => {
     const complete=find('complete');
     const audio=spaceDragonAudio.create(asset);
     const scene=spaceDragonScene.create(canvas,resources,config.reduce());
+    const film=spaceDragonFilm.create(canvas,resources,scene,config.reduce());
     const abort=new AbortController();
     const listen=(target,event,handler,options={})=>
       target.addEventListener(event,handler,{...options,signal:abort.signal});
 
-    const stoneImage=new URL(asset('dragon-assets/slate.webp'),document.baseURI);
-    slab.style.setProperty('--dragon-slate',`url("${stoneImage.href}")`);
+    const illustration=name=>`url("${new URL(asset('dragon-assets/notebook/'+name+'.webp'),document.baseURI).href}")`;
+    slab.style.setProperty('--dragon-slate',illustration('slate'));
+    dialog.style.setProperty('--dragon-heart',illustration('heart'));
     for (const [name,text] of Object.entries({
       'course-title':course.title,'course-source':course.source,'course-summary':course.desc,'course-note':course.note
     })) {
@@ -110,7 +133,7 @@ const spaceDragon = (() => {
     const keys=new Set();
     const input={move:0,jump:false,attack:false};
     let joystickId=null, touchAxis=0, phase='', origin, muted=false, disabled=false;
-    let state, frame=0, last, elapsed=0, clock=0, accum=0, panel=0, carryCue=0, announced;
+    let state, frame=0, last, elapsed=0, clock=0, accum=0, panel=0, introSound=0, announced;
 
     try {muted=localStorage.getItem(soundKey)==='true';} catch { /* preference is optional */ }
 
@@ -140,6 +163,7 @@ const spaceDragon = (() => {
       phase=next;
       elapsed=0;
       dialog.dataset.phase=next;
+      if(next!=='intro') delete dialog.dataset.act;
       skipButton.hidden=next!=='intro';
       find('retry').hidden=next!=='dead';
       if (next!=='play') clearInput();
@@ -210,7 +234,7 @@ const spaceDragon = (() => {
       accum=0;
       clock=0;
       panel=0;
-      carryCue=0;
+      introSound=0;
       reader.hidden=true;
       slab.inert=true;
       scene.reset();
@@ -219,10 +243,12 @@ const spaceDragon = (() => {
 
     function play() {
       if (phase==='play') return;
+      const continueShot=phase==='intro'&&panel===2&&elapsed>=film.times[panel];
       audio.unlock();
       setPhase('play');
       canvas.focus({preventScroll:true});
       hud();
+      if(!continueShot) scene.render(state.game,0,{time:clock,snap:true});
       schedule();
     }
 
@@ -233,7 +259,7 @@ const spaceDragon = (() => {
       slab.inert=true;
       refreshStudy();
       setPhase('slate');
-      scene.render(state.game,.12,{ending:4,time:clock,hideSlate:true});
+      scene.render(state.game,0,{ending:4,time:clock,hideSlate:true,snap:!fromWorld});
       const done=()=>{
         if(disabled||phase!=='slate') return;
         slab.inert=false;
@@ -266,15 +292,18 @@ const spaceDragon = (() => {
       elapsed+=dt;
       clock+=dt;
       if (phase==='intro') {
-        if (elapsed>=introTimes[panel]) {
+        if (elapsed>=film.times[panel]) {
           if (panel===2) {play();return;}
           panel++;
           elapsed=0;
-          audio.cue('page');
+          introSound=0;
+          dialog.dataset.act=String(panel+1);
         }
-        if (panel===0 && !carryCue && elapsed>.5) {audio.cue('wind');carryCue++;}
-        if (panel===1 && carryCue<4 && elapsed>.66+(carryCue-1)*1.07) {audio.cue('flap');carryCue++;}
-        scene.render(state.game,dt,{shot:panel,age:elapsed});
+        const cues=film.cues[panel];
+        while(introSound<cues.length&&elapsed>=cues[introSound][1]) {
+          audio.cue(cues[introSound++][0]);
+        }
+        film.render(state.game,dt,panel,elapsed);
       } else if(phase==='play') {
         const left=keys.has('ArrowLeft')||keys.has('KeyA');
         const right=keys.has('ArrowRight')||keys.has('KeyD');
@@ -315,7 +344,7 @@ const spaceDragon = (() => {
       play();
     }
 
-    function open(from,entryPaper=false) {
+    function open(from) {
       origin=from;
       root.setAttribute('data-dragon-world','');
       config.freeze();
@@ -327,24 +356,20 @@ const spaceDragon = (() => {
       newRun();
       if (cleared()) {
         const game=state.game;
-        game.hero.x=spaceDragonGame.princess-69;
-        game.hero.y=spaceDragonGame.ground(game.hero.x);
-        Object.assign(game.dragon,{phase:'down',hp:0,age:4,cleared:true});
-        Object.assign(game.moss,{hp:0,age:2});
+        poseAtTablet(game);
+        hud();
         audio.score('rescue');
-        showSlate(false);
+        if(preparedCanvas) scene.render(game,0,{ending:4,time:clock,snap:true});
+        showSlate(Boolean(preparedCanvas));
       } else {
         setPhase('intro');
+        dialog.dataset.act='1';
         if (config.reduce()) play();
         else {
+          if(!preparedCanvas) film.render(state.game,0,0,0);
           dialog.focus({preventScroll:true});
           schedule();
         }
-      }
-      if (entryPaper && !config.reduce()) {
-        const veil=find('veil');
-        veil.hidden=false;
-        veil.animate([{opacity:1},{opacity:0}],{duration:485,easing:'ease-out'}).finished.then(()=>{veil.hidden=true;},()=>{});
       }
     }
 
@@ -468,5 +493,5 @@ const spaceDragon = (() => {
     return {open,close,get active(){return dialog.open&&!disabled;}};
   }
 
-  return {cleared,create};
+  return {cleared,cover,create};
 })();
