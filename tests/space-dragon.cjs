@@ -191,16 +191,33 @@ async function travel(page, control, target, margin = 15) {
   }
 }
 
-async function approachMoss(page, control, gap=106) {
+async function approachMoss(page, control, index, gap=106) {
   await control.move(1);
   try {
-    await page.waitForFunction(gap => {
-      const {hero,moss,mode} = window.dragonAudit.game;
-      return moss.x-hero.x<gap || mode!=='play';
-    },gap,{timeout:7000});
+    await page.waitForFunction(({index,gap}) => {
+      const {hero,mosses,mode} = window.dragonAudit.game;
+      return mosses[index].x-hero.x<gap || mode!=='play';
+    },{index,gap},{timeout:7000});
   } finally {
     await control.move(0);
   }
+}
+
+async function fightMoss(page, control, index) {
+  for (let remaining=2; remaining>=0; remaining--) {
+    await approachMoss(page,control,index);
+    await page.waitForFunction(() => {
+      const h = dragonAudit.game.hero;
+      return h.stagger===0 && h.strike<0;
+    });
+    await control.act('strike');
+    await page.waitForFunction(({index,remaining}) => dragonAudit.game.mosses[index].hp===remaining,
+      {index,remaining},{timeout:1800});
+  }
+  const {hero,mosses} = await state(page);
+  assert.equal(mosses[index].phase,'down');
+  assert.ok(mosses.slice(index+1).every(moss=>moss.hp===3),'Later encounters have separate health');
+  return {home:mosses[index].home,heroHp:hero.hp};
 }
 
 async function jumpAndFight(page, control, mobile) {
@@ -216,24 +233,16 @@ async function jumpAndFight(page, control, mobile) {
   await control.move(0);
   await page.waitForFunction(() => dragonAudit.game.hero.grounded);
 
-  for (let remaining=2; remaining>=0; remaining--) {
-    await approachMoss(page,control);
-    await page.waitForFunction(() => {
-      const h = dragonAudit.game.hero;
-      return h.stagger===0 && h.strike<0;
-    });
-    await control.act('strike');
-    await page.waitForFunction(hp => dragonAudit.game.moss.hp===hp,remaining,{timeout:1800});
-  }
-  assert.equal((await state(page)).moss.phase,'down');
-  await travel(page,control,2220);
+  const encounters = [await fightMoss(page,control,0),await fightMoss(page,control,1)];
+  await travel(page,control,2325);
   await control.move(1);
   await control.act('jump');
   await page.waitForFunction(() => dragonAudit.game.hero.x>2470 && dragonAudit.game.hero.grounded);
   const crest = (await state(page)).hero;
   assert.ok(Math.abs(crest.y-await page.evaluate(x => spaceDragonGame.ground(x),crest.x))<1);
   await control.move(0);
-  return {device:mobile?'touch':'keyboard', concurrent:combined, crest};
+  encounters.push(await fightMoss(page,control,2));
+  return {device:mobile?'touch':'keyboard', concurrent:combined, crest, encounters};
 }
 
 async function playBoss(page, control, output, name, lose = false) {
@@ -332,9 +341,10 @@ async function adventure(page, url, mobile, options = {}) {
   assert.deepEqual(acts,['1','2','3'],'The uninterrupted opening plays all three acts in order');
   for (const act of acts) {
     const samples=ink.filter(sample=>sample.phase==='intro'&&sample.act===act);
-    for (const inkStage of ['graphite','pigment','cel']) {
-      assert.ok(samples.some(sample=>sample.inkStage===inkStage),`Panel ${act} paints ${inkStage}`);
-    }
+    const order=act==='1'?['graphite','pigment','cel']:['paper','graphite','pigment','cel'];
+    assert.deepEqual([...new Set(samples.map(sample=>sample.inkStage))],order,`Panel ${act} paints before acting`);
+    assert.ok(new Set(samples.filter(sample=>sample.inkStage==='pigment').map(sample=>sample.paint.hash)).size>1,
+      `Panel ${act} builds up color across several frames`);
     assert.ok(samples.some(sample=>sample.panelCount===Number(act)),`Panel ${act} composes with earlier panels`);
     assert.ok(new Set(samples.map(sample=>sample.paint.hash)).size>3,`Panel ${act} visibly evolves`);
   }
@@ -351,6 +361,7 @@ async function adventure(page, url, mobile, options = {}) {
   assert.equal(handoff.firstAct.paint.hash,handoff.reverse.paint.hash,'The canvas carries the same picture into act one');
   const control = await controller(page,mobile);
   const movement = await jumpAndFight(page,control,mobile);
+  assert.equal((await state(page)).mosses.filter(moss=>moss.hp===0).length,3);
   const waves = await playBoss(page,control,output,name);
   await travel(page,control,5730);
   await stage(page,'ending');
@@ -427,14 +438,22 @@ async function readerChecks(page,url,mobile) {
   assert.equal(await page.evaluate(()=>localStorage.getItem('ai_learning_space_muted')),'true');
   await click('replay');
   await stage(page,'play');
-  const fresh = await state(page);
-  assert.equal(fresh.hero.hp,5);
-  assert.ok(fresh.hero.x<190);
-  assert.equal(fresh.moss.hp,3);
-  assert.equal(fresh.dragon.hp,5);
-  assert.equal(fresh.balls.length,0);
+  assertFreshRun(await state(page));
   await click('exit');
   await page.locator('.dragon-entry:visible').waitFor();
+}
+
+function assertFreshRun({hero,mosses,dragon,balls,safe}) {
+  assert.equal(hero.hp,5);
+  assert.ok(hero.x<190);
+  assert.deepEqual(mosses.map(({home,hp,phase})=>[home,hp,phase]),[
+    [1180,3,'patrol'],[2380,3,'patrol'],[3220,3,'patrol']
+  ]);
+  assert.ok(mosses.every(moss=>Math.abs(moss.x-moss.home)<12),'All moss beasts return to their own starts');
+  assert.equal(dragon.hp,5);
+  assert.equal(dragon.phase,'sleeping');
+  assert.equal(balls.length,0);
+  assert.equal(safe,null);
 }
 
 async function retry(browser,url,boss,output) {
@@ -451,11 +470,13 @@ async function retry(browser,url,boss,output) {
       assert.equal((await state(page)).hero.hp,5);
       await playBoss(page,control,output,'dragon-retry',true);
     } else {
+      await fightMoss(page,control,0);
       for (let hp=4; hp>=0; hp--) {
-        await approachMoss(page,control,68);
+        await approachMoss(page,control,1,68);
         await page.waitForFunction(hp=>dragonAudit.game.hero.hp===hp,hp,{timeout:5500});
       }
       await stage(page,'dead');
+      assert.deepEqual((await state(page)).mosses.map(moss=>moss.hp),[0,3,3]);
     }
     const hits = await page.evaluate(() => dragonAudit.events.filter(event=>event.name==='hurt').map(event=>event.data.amount));
     assert.deepEqual(hits,boss?[2,2,2]:[1,1,1,1,1]);
@@ -466,8 +487,7 @@ async function retry(browser,url,boss,output) {
     await page.locator('.dragon-restart').click();
     await stage(page,'play');
     const fresh = await state(page);
-    assert.deepEqual([fresh.hero.hp,fresh.moss.hp,fresh.dragon.hp,fresh.balls.length],[5,3,5,0]);
-    assert.ok(fresh.hero.x<190);
+    assertFreshRun(fresh);
     if (output) await page.screenshot({path:path.join(output,name+'-restart.png')});
     return {name,hits,fresh};
   } finally {

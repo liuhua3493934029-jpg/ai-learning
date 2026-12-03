@@ -16,7 +16,7 @@ const spaceDragon = (() => {
     game.hero.x=spaceDragonGame.princess-69;
     game.hero.y=spaceDragonGame.ground(game.hero.x);
     Object.assign(game.dragon,{phase:'down',hp:0,age:4,cleared:true});
-    Object.assign(game.moss,{hp:0,age:2});
+    for (const moss of game.mosses) Object.assign(moss,{hp:0,age:2,phase:'down'});
   }
 
   function cover(canvas,resources,width,height) {
@@ -171,8 +171,7 @@ const spaceDragon = (() => {
       if (next!=='play') clearInput();
     }
 
-    function hint(game,section) {
-      const {moss,dragon}=game;
+    function hint(dragon,moss,section) {
       if (dragon.cleared) return '沿着火光寻找公主';
       if (dragon.phase==='arrival') return '石门落下，恶龙醒了';
       if (dragon.phase==='windup') return '恶龙抬头 · 留意脚下';
@@ -180,14 +179,14 @@ const spaceDragon = (() => {
       if (dragon.phase==='exposed') return '恶龙低头 · 靠近反击';
       if (dragon.phase==='down') return '石门正在打开';
       if (section===3) return '沿火把深入洞穴';
-      if (moss.hp && section===1) return moss.phase==='windup'?'苔石兽压低身体 · 退开或跳过':'靠近挥剑 · 留心苔石兽的前摇';
+      if (moss) return moss.phase==='windup'?'苔石兽压低身体 · 退开或跳过':'靠近挥剑 · 留心苔石兽的前摇';
       if (section===2) return '越过山丘，往洞口去';
       return section===0?'往右出发':'沿小径向右';
     }
 
     function hud() {
       const game=state.game;
-      const {hero,moss,dragon}=game;
+      const {hero,mosses,dragon}=game;
       if (announced!==hero.hp) {
         announced=hero.hp;
         status.textContent=`生命 ${hero.hp} / 5`;
@@ -202,11 +201,17 @@ const spaceDragon = (() => {
           else stop.removeAttribute('aria-current');
         });
       }
-      const instruction=hint(game,section);
+      let moss,nearest=340;
+      for (const other of mosses) {
+        const distance=Math.abs(other.x-hero.x);
+        if (!other.hp || distance>=nearest) continue;
+        moss=other;
+        nearest=distance;
+      }
+      const instruction=hint(dragon,moss,section);
       if(cue.textContent!==instruction) cue.textContent=instruction;
-      const max=dragon.phase!=='sleeping'&&!dragon.cleared?5:
-        moss.hp&&Math.abs(moss.x-hero.x)<340?3:0;
-      const life=max===5?dragon.hp:moss.hp;
+      const max=dragon.phase!=='sleeping'&&!dragon.cleared?5:moss?3:0;
+      const life=max===5?dragon.hp:moss?.hp;
       battle.hidden=!max||phase!=='play';
       if (max && (marks.dataset.life!==String(life) || marks.dataset.max!==String(max))) {
         battle.firstElementChild.textContent=max===5?'洞窟恶龙':'苔石兽';

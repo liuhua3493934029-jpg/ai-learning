@@ -653,7 +653,7 @@ const spaceDragonScene = (() => {
     }
 
     function world(game,dt,options) {
-      const {hero,moss,dragon}=game;
+      const {hero,mosses,dragon}=game;
       const time=options.time ?? game.time;
       const pose=options.procession;
       const actorX=pose?.x??hero.x, actorY=pose?.y??hero.y;
@@ -721,7 +721,8 @@ const spaceDragonScene = (() => {
           ctx.restore();
         }
       }
-      if ((moss.hp||moss.age<1.6) && visible(moss.x,150)) {
+      for (const moss of mosses) {
+        if ((!moss.hp&&moss.age>=1.6) || !visible(moss.x,150)) continue;
         const y=ground(moss.x), dead=!moss.hp;
         const walking=moss.phase==='chase'||moss.phase==='patrol';
         const stride=Math.floor(moss.age*(moss.phase==='chase'?11:7))%mossCels.length;

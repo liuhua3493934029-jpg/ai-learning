@@ -9,6 +9,8 @@ const spaceDragonGame = (() => {
   const end = 6240;
   const dragonX = 5260;
   const maxHealth = 5;
+  // Leave more than two melee reaches between neighboring patrol limits.
+  const mossHomes = [1180,2380,3220];
   const points = [
     [0,430],[420,430],[730,448],[970,425],[1220,386],[1430,397],[1660,428],
     [1900,404],[2130,351],[2380,291],[2570,307],[2820,367],[3090,435],
@@ -35,9 +37,9 @@ const spaceDragonGame = (() => {
   function create(emit, random = Math.random) {
     const hero = {x:start,y:ground(start),vx:0,vy:0,face:1,hp:maxHealth,grounded:true,
       coyote:0,queuedJump:0,strike:-1,connected:false,invincible:0,stagger:0,land:0,step:0};
-    const moss = {x:1325,home:1325,hp:3,phase:'patrol',age:0,face:-1,hit:0};
+    const mosses = mossHomes.map(home=>({x:home,home,hp:3,phase:'patrol',age:0,face:-1,hit:0}));
     const dragon = {x:dragonX,hp:5,phase:'sleeping',age:0,hit:0,cleared:false,round:0};
-    const game = {hero,moss,dragon,balls:[],safe:null,mode:'play',time:0};
+    const game = {hero,mosses,dragon,balls:[],safe:null,mode:'play',time:0};
 
     function damage(amount, force) {
       if (hero.invincible > 0 || game.mode !== 'play') return;
@@ -79,8 +81,9 @@ const spaceDragonGame = (() => {
     function sword() {
       if (hero.connected) return;
       const level = ground(hero.x)-hero.y;
-      if (moss.hp && Math.abs(ground(moss.x)-hero.y)<95 &&
-          Math.abs(moss.x-hero.x)<143 && (moss.x-hero.x)*hero.face>-29) {
+      const moss = mosses.find(moss=>moss.hp && Math.abs(ground(moss.x)-hero.y)<95 &&
+        Math.abs(moss.x-hero.x)<143 && (moss.x-hero.x)*hero.face>-29);
+      if (moss) {
         hero.connected = true;
         moss.hp--;
         moss.hit = .25;
@@ -163,7 +166,7 @@ const spaceDragonGame = (() => {
       }
     }
 
-    function updateMoss(dt) {
+    function updateMoss(moss,dt) {
       moss.age+=dt;
       moss.hit=Math.max(0,moss.hit-dt);
       if (!moss.hp) return;
@@ -243,7 +246,7 @@ const spaceDragonGame = (() => {
       if (game.mode!=='play') return;
       game.time+=dt;
       updateHero(dt,input);
-      updateMoss(dt);
+      for (const moss of mosses) updateMoss(moss,dt);
       if (game.mode!=='play') return;
       updateDragon(dt);
       if (game.mode==='play' && dragon.cleared && hero.x>=princess-71) {
