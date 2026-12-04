@@ -270,6 +270,11 @@ async function strikeDragon(page,control) {
 async function playBoss(page,control,output,name,lose=false) {
   await travel(page,control,4890,8);
   await bossPhase(page,'front-tell');
+  const entrance=await page.evaluate(()=>dragonAudit.events.filter(event=>
+    ['gate','brush','roar','front-tell'].includes(event.name)));
+  assert.deepEqual(entrance.map(event=>event.name),['gate',...Array(7).fill('brush'),'roar','front-tell']);
+  const [roar,attack]=entrance.slice(-2);
+  assert.ok(attack.at-roar.at>=900,'Combat waits for the roar and its tail');
   assert.equal(await page.locator('.dragon-battle span').textContent(),'洞窟恶龙');
   const waves=[], retreats=[];
   for(let attempt=0;attempt<8;attempt++) {

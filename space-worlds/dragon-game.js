@@ -24,12 +24,20 @@ const spaceDragonGame = (() => {
   };
 
   const bossTiming = {frontTell:1.60,frontFire:1.16,skyTell:.96,skyFire:.68,warning:.98,fall:.49,recover:2.73};
+  const bossEntrance={drawStart:.29,drawEnd:1.70,roar:2.30,end:3.36};
+  const drawingStrokes=[.31,.50,.71,.92,1.13,1.35,1.56];
   const bossDamage=2;
   const hurtGrace=1.02;
   const knockback={moss:[210,-153],'front-fire':[270,-103],fireball:[156,155]};
   const bossArt = {height:216,scale:216/157.85,footY:237.16,mouthX:244,mouthY:173};
-  const pose = (at,cel,foot,tilt,{claw=0,jaw=0}={})=>({at,cel,foot,tilt,claw,jaw});
+  const pose = (at,cel,foot,tilt,{claw=0,jaw=0,wing}={})=>({at,cel,foot,tilt,claw,jaw,wing});
   const bossCels = {
+    arrival: [pose(1.85,1,72,-.04,{wing:0}),pose(1.96,4,72,-.09,{wing:1}),
+      pose(2.09,6,67,-.18,{wing:2}),pose(2.21,8,72,-.23,{wing:2}),
+      pose(bossEntrance.roar,12,102,-.29,{jaw:.72,wing:2}),pose(2.39,12,102,-.20,{jaw:1.13,wing:3}),
+      pose(2.52,12,102,-.25,{jaw:.94,wing:2}),pose(2.67,12,102,-.16,{jaw:1.08,wing:3}),
+      pose(2.83,12,102,-.12,{jaw:.53,wing:3}),pose(2.96,13,75,-.04,{wing:4}),
+      pose(3.10,1,72,-.025,{wing:0})],
     'front-tell': [pose(0,1,72,-.025),pose(.25,4,72,-.073,{claw:.38}),
       pose(.62,6,67,-.105,{claw:.72}),pose(1.07,8,72,-.14,{claw:1})],
     'front-fire': [pose(0,12,96,.018,{jaw:.76}),pose(.10,12,105,.052,{jaw:1}),
@@ -56,7 +64,7 @@ const spaceDragonGame = (() => {
     const cels=bossCels[phase];
     if(!cels) return null;
     const frame=cels.findLast(cel=>age>=cel.at);
-    return {...frame,x:x-face*64,y:ground(x)+1};
+    return frame?{...frame,x:x-face*64,y:ground(x)+1}:null;
   }
 
   function bossMouth(dragon,frame) {
@@ -165,7 +173,7 @@ const spaceDragonGame = (() => {
         return;
       }
       const target = dragon.x+dragon.face*94;
-      if (dragon.hp && dragon.phase!=='sleeping' && level<148 &&
+      if (dragon.hp && dragon.phase!=='sleeping' && dragon.phase!=='arrival' && level<148 &&
           Math.abs(target-hero.x)<157 && (target-hero.x)*hero.face>-44) {
         hero.connected = true;
         if (!canCounter(dragon)) {
@@ -297,13 +305,20 @@ const spaceDragonGame = (() => {
     }
 
     function updateDragon(dt) {
+      const previousAge=dragon.age;
       dragon.age+=dt;
       dragon.hit=Math.max(0,dragon.hit-dt);
       if (dragon.phase==='sleeping' && hero.x>=den) {
         setPhase(dragon,'arrival');
         emit('gate',{x:gate,y:ground(gate)});
-      } else if (dragon.phase==='arrival' && dragon.age>1.1) {
-        nextBreath();
+      } else if (dragon.phase==='arrival') {
+        for(const at of drawingStrokes) {
+          if(previousAge<at&&dragon.age>=at) emit('brush');
+        }
+        if(previousAge<bossEntrance.roar&&dragon.age>=bossEntrance.roar) {
+          emit('roar',bossMouth(dragon,bossPose(dragon)));
+        }
+        if(dragon.age>=bossEntrance.end) nextBreath();
       } else if (dragon.phase==='front-tell' && dragon.age>=bossTiming.frontTell) {
         setPhase(dragon,'front-fire');
         dragon.breathHit=false;
@@ -381,5 +396,5 @@ const spaceDragonGame = (() => {
   }
 
   return {start,cave,gate,den,princess,tablet,end,maxHealth,clamp,mix,ease,ground,fireY,region,create,
-    bossTiming,bossArt,bossPose,bossMouth,frontFlame,flameProfiles,canCounter,hurtGrace};
+    bossTiming,bossEntrance,bossArt,bossPose,bossMouth,frontFlame,flameProfiles,canCounter,hurtGrace};
 })();

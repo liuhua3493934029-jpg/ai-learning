@@ -334,7 +334,7 @@ const spaceDragonPencil = (() => {
     ctx.restore();
   }
 
-  function create(sourceCanvas,{seed=1,guides=[],sweep=false,cover=false}={}) {
+  function create(sourceCanvas,{seed=1,guides=[],sweep=false,cover=false,pencilLead=0}={}) {
     const source=canvas(sourceCanvas.width,sourceCanvas.height);
     source.getContext('2d').drawImage(sourceCanvas,0,0);
     const scale=Math.min(1,836/Math.max(source.width,source.height));
@@ -359,8 +359,12 @@ const spaceDragonPencil = (() => {
     const rubbing=(ctx,stroke,progress)=>rub(ctx,source,width,height,stroke,progress);
     const midpoint=mark=>mark.points[Math.floor(mark.points.length/2)];
     const draftCount=cover?Math.floor(lines.length*.30):0;
+    const outlinePasses=path&&pencilLead?[
+      layer(width,height,initial,0,pencilLead*.56,graphite),
+      layer(width,height,lines.slice(draftCount),.02,pencilLead,graphite)
+    ]:[];
     const passes=path ? [
-      sweepLayer(width,height,lines.slice(draftCount),midpoint,graphite,path,.006,seed),
+      ...(pencilLead?[]:[sweepLayer(width,height,lines.slice(draftCount),midpoint,graphite,path,.006,seed)]),
       sweepLayer(width,height,colors,midpoint,wax,path,.015,seed),
       sweepLayer(width,height,texture,mark=>[(mark.left+mark.right)/2,(mark.top+mark.high+mark.band)/2],rubbing,path,.032,seed)
     ] : [
@@ -388,8 +392,10 @@ const spaceDragonPencil = (() => {
           ctx.rect(0,0,width,height);
           ctx.clip();
         }
-        for(const paint of passes) paint(ctx,progress);
-        if(path) contactStroke(ctx,width,height,progress,seed,path);
+        for(const paint of outlinePasses) paint(ctx,progress);
+        const strokeProgress=path&&pencilLead?clamp((progress-pencilLead)/(1-pencilLead)):progress;
+        for(const paint of passes) paint(ctx,strokeProgress);
+        if(path) contactStroke(ctx,width,height,strokeProgress,seed,path);
         ctx.restore();
       }
     };

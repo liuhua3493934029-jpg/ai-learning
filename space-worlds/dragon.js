@@ -173,7 +173,10 @@ const spaceDragon = (() => {
 
     function hint(dragon,moss,section) {
       if (dragon.cleared) return '沿着火光寻找公主';
-      if (dragon.phase==='arrival') return '石门落下，恶龙醒了';
+      if (dragon.phase==='arrival') {
+        const {drawEnd,roar}=spaceDragonGame.bossEntrance;
+        return dragon.age<drawEnd?'沙沙声从纸上响起':dragon.age<roar?'恶龙抬头展翼':'龙吼震动洞窟';
+      }
       if (dragon.phase==='front-tell') return '恶龙抬爪 · 后退躲正面火焰';
       if (dragon.phase==='front-fire') return '正面喷火 · 与火舌拉开距离';
       if (dragon.phase==='sky-tell') return '恶龙仰头 · 准备躲落火';
@@ -217,7 +220,8 @@ const spaceDragon = (() => {
       }
       const instruction=hint(dragon,moss,section);
       if(cue.textContent!==instruction) cue.textContent=instruction;
-      const max=dragon.phase!=='sleeping'&&!dragon.cleared?5:moss?3:0;
+      const bossActive=!dragon.cleared&&dragon.phase!=='sleeping'&&dragon.phase!=='arrival';
+      const max=bossActive?5:moss?3:0;
       const life=max===5?dragon.hp:moss?.hp;
       battle.hidden=!max||phase!=='play';
       if (max && (marks.dataset.life!==String(life) || marks.dataset.max!==String(max))) {

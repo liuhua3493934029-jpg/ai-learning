@@ -1,7 +1,7 @@
 /* Ruled notebook stock, crayon scenery and registered sprite cels. */
 const spaceDragonScene = (() => {
   const {start,cave,gate,princess,tablet,end,ground,fireY,clamp,ease,mix,
-    bossTiming,bossArt,bossPose,bossMouth,frontFlame,flameProfiles,hurtGrace} = spaceDragonGame;
+    bossTiming,bossEntrance,bossArt,bossPose,bossMouth,frontFlame,flameProfiles,hurtGrace} = spaceDragonGame;
   const images = ['paper','balcony','vale','cave','oak','flowers','mouth','moss','moss-braced',
     'moss-lunge','moss-step-a','moss-step-b','moss-hit','wing','wing-fold','gate','sign','slate','hero','dragon','princess'];
   const trees = [[477,212],[1040,236],[1615,177],[1949,267],[2515,183],[2820,259],[3356,204]];
@@ -147,6 +147,7 @@ const spaceDragonScene = (() => {
     const fiber=ctx.createPattern(flecks(),'repeat');
     let width=0,height=0,dpr=1, cameraX=start+210,cameraY=430,zoom=1, transform, sealBox;
     let sparks=[];
+    let entranceDrawing;
     const visible=(x,padding=100)=>x>transform.left-padding && x<transform.right+padding;
 
     function viewport(viewWidth=canvas.clientWidth,viewHeight=canvas.clientHeight) {
@@ -234,22 +235,22 @@ const spaceDragonScene = (() => {
       } else ctx.drawImage(image,x-w/2,y-h,w,h);
     }
 
-    function inked(image,left,top,w,h,pressed=false) {
-      ctx.drawImage(image,left,top,w,h,0,0,w,h);
+    function inked(image,left,top,w,h,pressed=false, target=ctx) {
+      target.drawImage(image,left,top,w,h,0,0,w,h);
       const marks=frameMarks(image,left,top,w,h);
-      ctx.lineCap='round';
-      ctx.strokeStyle=pressed?'#8e4038bb':'#39373a9f';
-      ctx.lineWidth=pressed?2.8:1.65;
-      ctx.stroke(marks.edge);
-      ctx.strokeStyle='#493b4568';
-      ctx.lineWidth=1.35;
-      ctx.stroke(marks.shade);
-      ctx.strokeStyle='#f9e9c69c';
-      ctx.lineWidth=1.26;
-      ctx.stroke(marks.tooth);
+      target.lineCap='round';
+      target.strokeStyle=pressed?'#8e4038bb':'#39373a9f';
+      target.lineWidth=pressed?2.8:1.65;
+      target.stroke(marks.edge);
+      target.strokeStyle='#493b4568';
+      target.lineWidth=1.35;
+      target.stroke(marks.shade);
+      target.strokeStyle='#f9e9c69c';
+      target.lineWidth=1.26;
+      target.stroke(marks.tooth);
     }
 
-    function sprite(name,move,t,x,y,h,face=1,opts={}) {
+    function sprite(name,move,t,x,y,h,face=1,opts={},target=ctx) {
       const data=atlas[name];
       const action=data.actions[move]||data.actions.idle;
       const portion=opts.hold?clamp(t,0,.999):((t%1)+1)%1;
@@ -257,17 +258,17 @@ const spaceDragonScene = (() => {
       const index=action.start+frame;
       const size=h/data.standing;
       const sole=opts.pin ? clamp(action.sole[frame],-13,33) : 0;
-      ctx.save();
-      ctx.translate(x,y);
-      ctx.scale(face,1);
-      if (opts.tilt) ctx.rotate(opts.tilt);
-      if (opts.squash) ctx.scale(1+opts.squash*.57,1-opts.squash);
-      if (opts.alpha!==undefined) ctx.globalAlpha=opts.alpha;
-      ctx.scale(size,size);
-      ctx.translate(-data.x,-(data.y-sole));
+      target.save();
+      target.translate(x,y);
+      target.scale(face,1);
+      if (opts.tilt) target.rotate(opts.tilt);
+      if (opts.squash) target.scale(1+opts.squash*.57,1-opts.squash);
+      if (opts.alpha!==undefined) target.globalAlpha=opts.alpha;
+      target.scale(size,size);
+      target.translate(-data.x,-(data.y-sole));
       inked(art[name],index%data.cols*data.width,Math.floor(index/data.cols)*data.height,
-        data.width,data.height,opts.flash);
-      ctx.restore();
+        data.width,data.height,opts.flash,target);
+      target.restore();
     }
 
     function shadow(x,y,r,opacity=.46) {
@@ -289,7 +290,7 @@ const spaceDragonScene = (() => {
       ctx.restore();
     }
 
-    function wing(x,y,h,face,cel,rest=false) {
+    function wing(x,y,h,face,cel,rest=false,target=ctx) {
       const poses=[
         ['wing-fold',.09,.79,.87],['wing',-.33,.88,.84],['wing',-.15,1.01,1.04],
         ['wing',.15,.97,1],['wing-fold',.4,.96,.86]
@@ -297,14 +298,14 @@ const spaceDragonScene = (() => {
       const [name,tilt,span,lift]=poses[rest?0:cel];
       const image=art[name];
       const size=h/image.height;
-      ctx.save();
-      ctx.translate(x,y);
-      ctx.scale(face,1);
-      ctx.rotate(tilt);
-      ctx.scale(size*span,size*lift);
-      ctx.translate(-image.width*.89,-image.height*.93);
-      inked(image,0,0,image.width,image.height);
-      ctx.restore();
+      target.save();
+      target.translate(x,y);
+      target.scale(face,1);
+      target.rotate(tilt);
+      target.scale(size*span,size*lift);
+      target.translate(-image.width*.89,-image.height*.93);
+      inked(image,0,0,image.width,image.height,false,target);
+      target.restore();
     }
 
     function waxShape(shape,[left,top,w,h],fill,shade,rim,seed) {
@@ -373,16 +374,44 @@ const spaceDragonScene = (() => {
       ctx.restore();
     }
 
+    function paintEntrance(x,y,face,age) {
+      const w=418,h=332,originX=185,originY=323;
+      if (!entranceDrawing) {
+        const board=document.createElement('canvas');
+        board.width=w;
+        board.height=h;
+        const target=board.getContext('2d');
+        const height=bossArt.height;
+        wing(originX-face*height*.06,originY-height*.71,height*.71,face,0,true,target);
+        sprite('dragon','idle',0,originX,originY,height,face,{cel:0,pin:true},target);
+        entranceDrawing=spaceDragonPencil.create(board,{
+          seed:528,sweep:true,pencilLead:.32,
+          guides:[
+            {points:[[.11,.51],[.20,.46],[.27,.46],[.37,.39]],color:'#785d55a0'},
+            {points:[[.46,.55],[.54,.39],[.66,.25],[.74,.23]],color:'#785d5596'},
+            {points:[[.43,.78],[.49,.86],[.60,.89],[.68,.86]],color:'#785d557b'}
+          ]
+        });
+      }
+      const progress=clamp((age-bossEntrance.drawStart)/(bossEntrance.drawEnd-bossEntrance.drawStart),0,1);
+      entranceDrawing.draw(ctx,x-originX,y-originY,w,h,progress);
+    }
+
     function paintDragon(dragon,time) {
       const {x,face,phase,age,hit}=dragon;
       const y=ground(x)+1, h=bossArt.height;
       const attack=bossPose(dragon);
+      if (phase==='arrival'&&!attack) {
+        paintEntrance(x,y,face,age);
+        return;
+      }
       const down=phase==='down';
       const low=phase==='exposed';
       const wings=[0,1,2,2,3,4,4,1];
-      const flap=wings[Math.floor(age*9)%wings.length];
+      const flap=attack?.wing??wings[Math.floor(age*9)%wings.length];
+      const openWings=phase==='arrival'&&(flap===2||flap===3);
       if (!down || age<.31) {
-        wing(x-face*h*.06,y-h*(low?.64:.71),h*.71,face,flap,!attack&&phase!=='arrival');
+        wing(x-face*h*.06,y-h*(low?.64:.71),h*(openWings?.86:.71),face,flap,!attack);
       }
       if (attack) {
         const {width,height,cols,actions}=atlas.dragon;
@@ -679,8 +708,8 @@ const spaceDragonScene = (() => {
 
     function shock(name,data,time) {
       if (!data || !['swipe','hit','hurt','guard','step','jump','land','moss-tell','moss-down',
-        'window','impact','release','rescue','dragon-down','lunge','gate'].includes(name)) return;
-      const live=name==='hurt'?(data.source==='moss'?.37:.57):name==='swipe'?.27:name==='window'?1.45:
+        'window','impact','release','rescue','dragon-down','lunge','gate','roar'].includes(name)) return;
+      const live=name==='roar'?.66:name==='hurt'?(data.source==='moss'?.37:.57):name==='swipe'?.27:name==='window'?1.45:
         name==='step'?.32:name==='rescue'?1.42:.63;
       if (sparks.length>36) sparks.shift();
       sparks.push({...data,name,born:time,live});
@@ -775,6 +804,20 @@ const spaceDragonScene = (() => {
             ctx.beginPath();
             ctx.moveTo(36+i*4+sway,-68+i*4.9);
             ctx.bezierCurveTo(124-i*2,-87+i*3.6,164-i*2+i%2*sway,-11+i*2,91+i*4,49-i*4);
+            ctx.stroke();
+          }
+        } else if (f.name==='roar') {
+          ctx.scale(f.face,1);
+          const push=25+t*108;
+          for(let i=0;i<7;i++) {
+            const spread=(i-3)*(.15+t*.09);
+            const x=push+grain(i,82)*12, y=x*spread-14;
+            ctx.lineWidth=1.6+grain(i,44)*2.3;
+            ctx.strokeStyle=i%3?'#8f5a46':'#d09860';
+            ctx.beginPath();
+            ctx.moveTo(x,y);
+            ctx.lineTo(x+12,y+spread*10-4);
+            ctx.lineTo(x+34+grain(i,61)*31,y+spread*52);
             ctx.stroke();
           }
         } else if (f.name==='hurt') {
@@ -895,6 +938,8 @@ const spaceDragonScene = (() => {
       const portrait=width/height<.81;
       paper(!options.plainPaper);
       const active=dragon.phase!=='sleeping'&&!dragon.cleared;
+      const arriving=dragon.phase==='arrival';
+      const entranceFocus=arriving?ease(0,.40,dragon.age)*(1-ease(2.91,bossEntrance.end,dragon.age)):0;
       const close=options.closeup||0;
       const ending=options.ending||0;
       const defeat=options.dead??0;
@@ -903,24 +948,28 @@ const spaceDragonScene = (() => {
         ...dragon,phase:hazardOpacity?dragon.phase:'exposed',age:dragon.age+defeat
       }:dragon;
       const base=Math.min(height/563,width/655);
-      const framing=ending?1+ease(.25,2.8,ending)*.14:active?.87:1+close*.39;
+      const framing=ending?1+ease(.25,2.8,ending)*.14:active?mix(.87,portrait?1.06:1.02,entranceFocus):1+close*.39;
       zoom=options.snap?framing:mix(zoom,framing,1-Math.exp(-dt*6));
       const scale=base*zoom;
       const look=width/scale;
       const anchor=pose?.focusX??actorX;
-      const focus=ending?mix(princess-28,tablet-18,ease(.98,3.3,ending)):
+      const mainFocus=ending?mix(princess-28,tablet-18,ease(.98,3.3,ending)):
         active?clamp(anchor+look*(portrait?.32:.20),gate+look*.32,dragon.x-25):anchor+look*mix(.185,.065,close);
+      const focus=mix(mainFocus,dragon.x+look*(portrait?.065:-.055),entranceFocus);
       const high=ending?ground(princess)-37*ease(1.65,3,ending):ground(anchor)-close*27;
       if (options.snap) {cameraX=focus;cameraY=high;}
       else {
-        cameraX=mix(cameraX,focus,1-Math.exp(-dt*5));
+        cameraX=mix(cameraX,focus,1-Math.exp(-dt*(arriving?10:5)));
         cameraY=mix(cameraY,high,1-Math.exp(-dt*4));
       }
 
       if(dark<1) back(art.vale,mix(.13,.92,ease(260,3600,cameraX)),portrait?1.04:1.13,1-dark*.88);
       if(dark) back(art.cave,mix(.19,.88,ease(cave,end,cameraX)),portrait?1.06:1.08,dark);
       sparrows(time,(1-dark)*.52);
-      const ox=width/2-cameraX*scale;
+      const roarAge=dragon.age-bossEntrance.roar;
+      const shiver=arriving&&!reduced&&roarAge>=0&&roarAge<.39?
+        [2,-4,3,-2,1][Math.floor(roarAge*20)%5]*(1-ease(.09,.39,roarAge)):0;
+      const ox=width/2-cameraX*scale+shiver;
       const oy=height*(portrait?.755:.78)-cameraY*scale;
       transform={scale,ox,oy,left:-ox/scale,right:(width-ox)/scale,top:-oy/scale,bottom:(height-oy)/scale};
       ctx.save();
@@ -974,8 +1023,8 @@ const spaceDragonScene = (() => {
         ctx.restore();
         if(moss.phase==='windup') marker(moss.x+47*moss.face,y-3,time);
       }
-      if (visible(dragon.x,360) && (dragon.hp||dragon.age<3.1)) {
-        shadow(dragon.x,ground(dragon.x),166,.53);
+      if (dragon.phase!=='sleeping' && visible(dragon.x,360) && (dragon.hp||dragon.age<3.1)) {
+        shadow(dragon.x,ground(dragon.x),166,.53*(arriving?ease(.69,bossEntrance.drawEnd,dragon.age):1));
         ctx.save();
         if (!dragon.hp) ctx.globalAlpha=1-ease(1.72,3.1,dragon.age);
         paintDragon(visibleDragon,time);
