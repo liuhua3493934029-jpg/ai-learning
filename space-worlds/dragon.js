@@ -181,7 +181,7 @@ const spaceDragon = (() => {
       if (dragon.phase==='front-fire') return '正面喷火 · 与火舌拉开距离';
       if (dragon.phase==='sky-tell') return '恶龙仰头 · 准备躲落火';
       if (dragon.phase==='sky-fire') return '火焰冲上天空 · 留意脚下';
-      if (dragon.phase==='rain') return spaceDragonGame.canCounter(dragon)?'避开火圈 · 可趁隙挥剑':'避开金边火圈';
+      if (dragon.phase==='rain') return spaceDragonGame.canCounter(dragon)?'避开火圈 · 可趁隙挥剑':'脚下落点已锁定 · 移出火圈';
       if (dragon.phase==='exposed') return '恶龙低头 · 靠近反击';
       if (dragon.phase==='down') return '石门正在打开';
       if (section===3) return '沿火把深入洞穴';
@@ -221,11 +221,12 @@ const spaceDragon = (() => {
       const instruction=hint(dragon,moss,section);
       if(cue.textContent!==instruction) cue.textContent=instruction;
       const bossActive=!dragon.cleared&&dragon.phase!=='sleeping'&&dragon.phase!=='arrival';
-      const max=bossActive?5:moss?3:0;
-      const life=max===5?dragon.hp:moss?.hp;
+      const {enemyHealth}=spaceDragonGame;
+      const max=bossActive?enemyHealth.dragon:moss?enemyHealth.moss:0;
+      const life=bossActive?dragon.hp:moss?.hp;
       battle.hidden=!max||phase!=='play';
       if (max && (marks.dataset.life!==String(life) || marks.dataset.max!==String(max))) {
-        battle.firstElementChild.textContent=max===5?'洞窟恶龙':'苔石兽';
+        battle.firstElementChild.textContent=bossActive?'洞窟恶龙':'苔石兽';
         battle.setAttribute('aria-label',battle.firstElementChild.textContent+'，生命 '+life+' / '+max);
         marks.innerHTML=Array.from({length:max},(_,i)=>i<life?'<i></i>':'<i data-spent></i>').join('');
         marks.dataset.life=life;

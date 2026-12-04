@@ -9,6 +9,8 @@ const spaceDragonGame = (() => {
   const end = 6240;
   const dragonX = 5260;
   const maxHealth = 5;
+  const enemyHealth = {moss:5,dragon:10};
+  const arenaLeft=gate+24, arenaRight=dragonX-47;
   // Leave more than two melee reaches between neighboring patrol limits.
   const mossHomes = [1180,2380,3220];
   const points = [
@@ -113,10 +115,10 @@ const spaceDragonGame = (() => {
   function create(emit, random = Math.random) {
     const hero = {x:start,y:ground(start),vx:0,vy:0,face:1,hp:maxHealth,grounded:true,
       coyote:0,queuedJump:0,strike:-1,connected:false,invincible:0,stagger:0,reaction:null,land:0,step:0};
-    const mosses = mossHomes.map(home=>({x:home,home,hp:3,phase:'patrol',age:0,face:-1,hit:0}));
-    const dragon = {x:dragonX,face:-1,hp:5,phase:'sleeping',age:0,hit:0,cleared:false,round:0,
+    const mosses = mossHomes.map(home=>({x:home,home,hp:enemyHealth.moss,phase:'patrol',age:0,face:-1,hit:0}));
+    const dragon = {x:dragonX,face:-1,hp:enemyHealth.dragon,phase:'sleeping',age:0,hit:0,cleared:false,round:0,
       nextAttack:'front',breathHit:false};
-    const game = {hero,mosses,dragon,balls:[],safe:null,mode:'play',time:0};
+    const game = {hero,mosses,dragon,balls:[],mode:'play',time:0};
 
     function damage(amount, force, source='moss', contact) {
       if (hero.invincible > 0 || game.mode !== 'play') return false;
@@ -143,19 +145,19 @@ const spaceDragonGame = (() => {
     }
 
     function wave() {
-      // Two adjacent landing slots remain free during every volley.
-      const slots = Array.from({length:8},(_,i)=>gate+94+i*121);
-      const shelter = Math.min(slots.length-2,Math.max(0,Math.round(random()*6)));
-      game.safe = [slots[shelter]-49,slots[shelter+1]+49];
-      const open = slots.filter((_,index)=>index!==shelter && index!==shelter+1);
-      const near = open.reduce((a,b)=>Math.abs(a-hero.x)<Math.abs(b-hero.x)?a:b);
-      const landing = [near];
-      open.splice(open.indexOf(near),1);
+      const lockedX=hero.x;
+      const step=112;
+      const leftOpen=lockedX-step>=arenaLeft, rightOpen=lockedX+step<=arenaRight;
+      const escapeX=lockedX+(leftOpen&&(!rightOpen||random()<.5)?-step:step);
+      // Keep a short move clear from this particular warning, including at the arena walls.
+      const open=Array.from({length:8},(_,i)=>gate+94+i*121+(random()-.5)*16)
+        .filter(x=>Math.abs(x-lockedX)>=78&&Math.abs(x-escapeX)>=78);
+      const landing=[lockedX];
       const count = 3+Math.floor(random()*3);
       for (let i=1; i<count; i++) landing.push(open.splice(Math.floor(random()*open.length),1)[0]);
-      game.balls = landing.map((x,i)=>({x:x+(random()-.5)*16,age:-i*.13,struck:false,burst:false,impact:false}));
+      game.balls = landing.map((x,i)=>({x,age:-i*.13,struck:false,burst:false,impact:false}));
       dragon.round++;
-      emit('warning',{x:dragon.x-104,y:ground(dragon.x)-207});
+      emit('warning',{x:dragon.x-104,y:ground(dragon.x)-207,lockedX});
     }
 
     function sword() {
@@ -186,7 +188,6 @@ const spaceDragonGame = (() => {
         if (!dragon.hp) {
           setPhase(dragon,'down');
           game.balls.length = 0;
-          game.safe = null;
         }
       }
     }
@@ -230,8 +231,8 @@ const spaceDragonGame = (() => {
 
     function moveHero(dt,footsteps=true) {
       const latched = dragon.phase!=='sleeping' && !dragon.cleared;
-      const left = latched?gate+24:30;
-      const right = latched?dragon.x-47:end;
+      const left = latched?arenaLeft:30;
+      const right = latched?arenaRight:end;
       hero.x=clamp(hero.x+hero.vx*dt,left,right);
       const floor=ground(hero.x);
       if (hero.grounded) {
@@ -352,7 +353,6 @@ const spaceDragonGame = (() => {
         }
         if (game.balls.every(ball=>ball.impact)) {
           game.balls.length=0;
-          game.safe=null;
           lowerGuard();
         }
       } else if (dragon.phase==='exposed' && dragon.age>bossTiming.recover) {
@@ -395,6 +395,6 @@ const spaceDragonGame = (() => {
     return game.hero.x >= 840 ? 1 : 0;
   }
 
-  return {start,cave,gate,den,princess,tablet,end,maxHealth,clamp,mix,ease,ground,fireY,region,create,
+  return {start,cave,gate,den,princess,tablet,end,maxHealth,enemyHealth,clamp,mix,ease,ground,fireY,region,create,
     bossTiming,bossEntrance,bossArt,bossPose,bossMouth,frontFlame,flameProfiles,canCounter,hurtGrace};
 })();
