@@ -1,6 +1,7 @@
 /* Ruled notebook stock, crayon scenery and registered sprite cels. */
 const spaceDragonScene = (() => {
-  const {start,cave,gate,princess,tablet,end,ground,fireY,clamp,ease,mix} = spaceDragonGame;
+  const {start,cave,gate,princess,tablet,end,ground,fireY,clamp,ease,mix,
+    bossTiming,bossArt,bossPose,bossMouth,frontFlame,flameProfiles} = spaceDragonGame;
   const images = ['paper','balcony','vale','cave','oak','flowers','mouth','moss','moss-braced',
     'moss-lunge','moss-step-a','moss-step-b','moss-hit','wing','wing-fold','gate','sign','slate','hero','dragon','princess'];
   const trees = [[477,212],[1040,236],[1615,177],[1949,267],[2515,183],[2820,259],[3356,204]];
@@ -15,8 +16,6 @@ const spaceDragonScene = (() => {
   const strikeCels=[[0,2],[.036,4],[.072,9],[.105,10],[.159,12],[.219,13],[.309,15],[.39,0]];
   const fallCels=[[0,0],[.075,1],[.165,2],[.295,3],[.42,4],[.58,5]];
   const mossCels=['moss-step-a','moss','moss-step-b','moss'];
-  const breathCels=[[0,1],[.13,4],[.28,6],[.47,7],[.64,8],[.77,9]];
-  const recoilCels=[[0,10],[.11,11],[.26,12],[.43,13]];
   const fireCels=[
     [[-13,4],[-16,-3],[-14,-14],[-7,-22],[-7,-34],[4,-27],[8,-16],[13,-21],[17,-9],[13,5],[3,12],[-6,10]],
     [[-12,5],[-17,-5],[-12,-16],[-3,-23],[0,-37],[11,-25],[7,-14],[15,-17],[18,-7],[12,6],[0,12],[-8,8]],
@@ -302,30 +301,104 @@ const spaceDragonScene = (() => {
       ctx.restore();
     }
 
-    function paintDragon(x,y,h,face,time,phase,age,hit) {
-      const airborne=phase==='flight';
-      const attacking=phase==='windup'||phase==='rain';
+    function waxShape(shape,[left,top,w,h],fill,shade,rim,seed) {
+      ctx.fillStyle=fill;
+      ctx.fill(shape);
+      ctx.save();
+      ctx.clip(shape);
+      for(let i=0;i<37;i++) {
+        const x=left+grain(i,seed)*w, y=top+grain(i,seed+14)*h;
+        const length=3+grain(i,seed+31)*15;
+        ctx.strokeStyle=i%4===0?'#f0c68488':shade;
+        ctx.lineWidth=.55+grain(i,seed+6)*1.37;
+        ctx.beginPath();
+        ctx.moveTo(x,y);
+        ctx.quadraticCurveTo(x+length*.44,y-length*.26,x+length,y-length*.61);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.lineWidth=1.65;
+      ctx.strokeStyle=rim;
+      ctx.stroke(shape);
+    }
+
+    function raisedClaw(lift) {
+      const x=112+42*lift,y=188-49*lift;
+      const arm=new Path2D();
+      arm.moveTo(94,167);
+      arm.quadraticCurveTo(109,157,x-13,y-10);
+      arm.quadraticCurveTo(x+5,y-19,x+13,y-1);
+      arm.quadraticCurveTo(x+16,y+13,132,194);
+      arm.quadraticCurveTo(113,210,98,202);
+      arm.quadraticCurveTo(87,194,94,167);
+      waxShape(arm,[89,y-11,69,214-y],'#bf634d','#973e3689','#694137',53);
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.rotate(-.26-lift*.43);
+      waxShape(new Path2D('M-14 5 Q-18-1-11-9 Q-4-17 5-14 L14-8 Q20 0 13 8 L8 13 L-3 15 Q-13 14-14 5Z'),
+        [-17,-16,36,31],'#937a48','#665737ba','#584533',67);
+      ctx.fillStyle='#f5d398';
+      ctx.strokeStyle='#745239';
+      ctx.lineWidth=1.15;
+      for(const tip of [-6,1,8]){
+        const nail=new Path2D();
+        nail.moveTo(8,tip-3);
+        nail.quadraticCurveTo(18,tip-7,19,tip-1);
+        nail.quadraticCurveTo(15,tip+5,10,tip+4);
+        nail.closePath();
+        ctx.fill(nail);
+        ctx.stroke(nail);
+      }
+      ctx.restore();
+    }
+
+    function openJaw(amount) {
+      ctx.save();
+      ctx.translate(bossArt.mouthX,bossArt.mouthY);
+      ctx.scale(1,amount);
+      waxShape(new Path2D('M-68-5 Q-49 6-25-1 L-6-7 L4-6 Q8 5 1 12 L-10 20 L-25 22 L-37 18 L-55 15 Q-67 5-68-5Z'),
+        [-68,-6,76,29],'#b65e4a','#8a443b9c','#684037',71);
+      waxShape(new Path2D('M-68-6 L-53-3 L-36-4 L-21-6 L-10-6 L3-10 L4 3 L-3 9 L-17 13 L-28 12 L-41 10 Q-56 7-68-6Z'),
+        [-68,-10,73,23],'#61403c','#3e293085','#673e37',97);
+      ctx.fillStyle='#e4a16e';
+      ctx.fill(new Path2D('M-42 8 Q-27 1-14 9 L-21 12 Q-32 13-42 8Z'));
+      ctx.fillStyle='#f6ddb0';
+      ctx.fill(new Path2D('M-32-5 L-22-6 Q-23 2-28 3Z M-15-7 L-6-8 Q-7 0-11 2Z M-8 10 L-5 3 L-1 7Z'));
+      ctx.restore();
+    }
+
+    function paintDragon(dragon,time) {
+      const {x,face,phase,age,hit}=dragon;
+      const y=ground(x)+1, h=bossArt.height;
+      const attack=bossPose(dragon);
       const down=phase==='down';
       const low=phase==='exposed';
       const wings=[0,1,2,2,3,4,4,1];
-      const flap=wings[Math.floor((airborne?time:age)*9)%wings.length];
+      const flap=wings[Math.floor(age*9)%wings.length];
+      if (!down || age<.31) {
+        wing(x-face*h*.06,y-h*(low?.64:.71),h*.71,face,flap,!attack&&phase!=='arrival');
+      }
+      if (attack) {
+        const {width,height,cols,actions}=atlas.dragon;
+        const index=actions.breath.start+attack.cel;
+        ctx.save();
+        ctx.translate(attack.x,attack.y);
+        ctx.scale(face,1);
+        ctx.rotate(attack.tilt);
+        ctx.scale(bossArt.scale,bossArt.scale);
+        ctx.translate(-attack.foot,-bossArt.footY);
+        inked(art.dragon,index%cols*width,Math.floor(index/cols)*height,width,height,hit>.15&&!reduced);
+        if(attack.claw) raisedClaw(attack.claw);
+        if(attack.jaw) openJaw(attack.jaw);
+        ctx.restore();
+        return;
+      }
       let move='idle', cel=restCels[Math.floor(time*6)%restCels.length];
-      let tilt=low?-.066:0;
       if(down) {
         move='die';
         cel=heldCel([[0,0],[.09,1],[.19,3],[.31,4],[.43,5],[.54,6],[.69,7]],age);
-      } else if(airborne) {
-        move='fly';
-        cel=runCels[Math.floor(time*13)%runCels.length];
-      } else if(attacking) {
-        move='breath';
-        cel=heldCel(phase==='windup'?breathCels:recoilCels,age);
-        tilt=phase==='windup'?(cel>=8?.23:cel>=6?.13:.035):cel<=11?.16:.03;
       }
-      if (!down || age<.31) {
-        wing(x-face*h*.06,y-h*(low?.64:.71),h*(airborne?.97:.71),face,flap,low||(!airborne&&!attacking&&phase!=='arrival'));
-      }
-      sprite('dragon',move,0,x,y,h,face,{cel,pin:!airborne&&!down,tilt,squash:low?.065:0,
+      sprite('dragon',move,0,x,y,h,face,{cel,pin:!down,tilt:low?-.066:0,squash:low?.065:0,
         flash:hit>.15&&!reduced});
     }
 
@@ -460,6 +533,73 @@ const spaceDragonScene = (() => {
       ctx.restore();
     }
 
+    function fireStream({x,y,face,length,profile},cel,angle=0,opacity=1) {
+      function edge(spread) {
+        const outline=new Path2D();
+        for(const [at,top,bottom] of profile) {
+          outline.lineTo(at*length,mix((top+bottom)*.5,top,spread));
+        }
+        for(let i=profile.length-1;i>=0;i--) {
+          const [at,top,bottom]=profile[i];
+          outline.lineTo(at*length,mix((top+bottom)*.5,bottom,spread));
+        }
+        outline.closePath();
+        return outline;
+      }
+      const outline=edge(1);
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.scale(face,1);
+      ctx.rotate(angle);
+      if(angle) ctx.scale(1,.74);
+      ctx.globalAlpha*=opacity;
+      ctx.lineCap='round';
+      ctx.lineJoin='round';
+      ctx.fillStyle='#d47c4cc4';
+      ctx.fill(outline);
+      ctx.fillStyle='#e6a054d4';
+      ctx.fill(edge(.72));
+      ctx.fillStyle='#f3c777c9';
+      ctx.fill(edge(.42));
+      ctx.save();
+      ctx.clip(outline);
+      for(const [ink,weight,seed] of [['#a94c38c9',2.6,89],['#c36336e0',2.1,127],['#ffe5a2db',2.5,149]]) {
+        ctx.strokeStyle=ink;
+        ctx.lineWidth=weight;
+        ctx.beginPath();
+        for(let i=0;i<47;i++) {
+          const x=grain(i,seed+cel)*length;
+          const y=(grain(i,seed+cel*3+6)-.45)*97;
+          const span=7+grain(i,seed+cel+19)*Math.min(57,length*.28);
+          ctx.moveTo(x,y);
+          ctx.quadraticCurveTo(x+span*.43,y-5-grain(i,seed)*9,x+span,y-4);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.lineWidth=1.9;
+      ctx.strokeStyle='#a451388f';
+      ctx.stroke(outline);
+      ctx.restore();
+    }
+
+    function paintBreath(dragon) {
+      const cel=Math.floor(dragon.age*12);
+      const jet=frontFlame(dragon);
+      if(jet) fireStream(jet,reduced?1:cel%4);
+      if(dragon.phase!=='sky-fire') return;
+      const frame=bossPose(dragon), mouth=bossMouth(dragon,frame);
+      const angle=frame.tilt-.43;
+      const distance=(mouth.y-transform.top+80)/-Math.sin(angle);
+      const time=cel/12;
+      const head=distance*ease(0,.43,time), tail=head*ease(.43,bossTiming.skyFire,time)*.86;
+      if(head-tail<2) return;
+      fireStream({
+        x:mouth.x+mouth.face*Math.cos(angle)*tail,y:mouth.y+Math.sin(angle)*tail,
+        face:mouth.face,length:head-tail,profile:flameProfiles[cel%flameProfiles.length]
+      },reduced?1:cel%4,angle,1-ease(.49,bossTiming.skyFire,time));
+    }
+
     function paintTorch(x,time) {
       const y=ground(x)-125;
       ctx.strokeStyle='#4d4351';
@@ -512,8 +652,8 @@ const spaceDragonScene = (() => {
 
     function shock(name,data,time) {
       if (!data || !['swipe','hit','hurt','guard','step','jump','land','moss-tell','moss-down',
-        'window','warning','impact','release','rescue','dragon-down','roar','lunge','gate'].includes(name)) return;
-      const live=name==='warning'?.56:name==='swipe'?.27:name==='window'?1.45:
+        'window','impact','release','rescue','dragon-down','lunge','gate'].includes(name)) return;
+      const live=name==='swipe'?.27:name==='window'?1.45:
         name==='step'?.32:name==='rescue'?1.42:.63;
       if (sparks.length>36) sparks.shift();
       sparks.push({...data,name,born:time,live});
@@ -543,8 +683,6 @@ const spaceDragonScene = (() => {
             ctx.bezierCurveTo(124-i*2,-87+i*3.6,164-i*2+i%2*sway,-11+i*2,91+i*4,49-i*4);
             ctx.stroke();
           }
-        } else if (f.name==='warning') {
-          for(let i=0;i<5;i++) flame(-21+i*11+(i%2)*4,-10-t*(203+i*23),.46+t*.45,time+i,true);
         } else {
           const dust=['step','jump','land','release','gate'].includes(f.name);
           const color=dust?'#927b59':f.name==='hurt'||f.name==='impact'?'#ba553a':'#a47639';
@@ -670,7 +808,7 @@ const spaceDragonScene = (() => {
       const look=width/scale;
       const anchor=pose?.focusX??actorX;
       const focus=ending?mix(princess-28,tablet-18,ease(.98,3.3,ending)):
-        active?clamp(anchor+look*.20,gate+look*.32,dragon.x-25):anchor+look*mix(.185,.065,close);
+        active?clamp(anchor+look*(portrait?.32:.20),gate+look*.32,dragon.x-25):anchor+look*mix(.185,.065,close);
       const high=ending?ground(princess)-37*ease(1.65,3,ending):ground(anchor)-close*27;
       if (options.snap) {cameraX=focus;cameraY=high;}
       else {
@@ -683,7 +821,7 @@ const spaceDragonScene = (() => {
       sparrows(time,(1-dark)*.52);
       const ox=width/2-cameraX*scale;
       const oy=height*(portrait?.755:.78)-cameraY*scale;
-      transform={scale,ox,oy,left:-ox/scale,right:(width-ox)/scale,bottom:(height-oy)/scale};
+      transform={scale,ox,oy,left:-ox/scale,right:(width-ox)/scale,top:-oy/scale,bottom:(height-oy)/scale};
       ctx.save();
       ctx.translate(ox,oy);
       ctx.scale(scale,scale);
@@ -712,7 +850,7 @@ const spaceDragonScene = (() => {
       for (const b of game.balls) {
         if(!visible(b.x) || b.impact) continue;
         marker(b.x,ground(b.x)+1,time+b.x*.012);
-        if (b.age>=.98) {
+        if (b.age>=bossTiming.warning) {
           const y=fireY(b);
           flame(b.x,y+9,1.12,time+b.x*.019,true);
           ctx.save();
@@ -750,9 +888,10 @@ const spaceDragonScene = (() => {
         shadow(dragon.x,ground(dragon.x),166,.53);
         ctx.save();
         if (!dragon.hp) ctx.globalAlpha=1-ease(1.72,3.1,dragon.age);
-        paintDragon(dragon.x,ground(dragon.x)+1,216,-1,time,dragon.phase,dragon.age,dragon.hit);
+        paintDragon(dragon,time);
         ctx.restore();
       }
+      paintBreath(dragon);
       if (visible(princess,125)) {
         const door=ease(.08,.69,ending);
         const rescuedX=princess-20*ease(.36,.89,ending);
@@ -805,7 +944,7 @@ const spaceDragonScene = (() => {
       render(game,dt,options={}) {
         if(viewport()) world(game,dt,options);
       },
-      viewport,paper,ruling,back,sprite,prop,paintDragon,shadow,world,
+      viewport,paper,ruling,back,sprite,prop,shadow,world,
       cue:shock,
       reset(){sparks=[];cameraX=start+190;cameraY=ground(start);zoom=1;},
       get tabletBox(){return sealBox;},

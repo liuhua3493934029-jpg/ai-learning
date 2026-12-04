@@ -65,7 +65,7 @@ const spaceWorlds = (() => {
       const lettering=font.load().then(loaded=>document.fonts.add(loaded)).catch(()=>{});
       const scripts=['dragon-game','dragon-pencil','dragon-scene','dragon-film','dragon-audio','dragon'];
       dragonLibrary=Promise.all([styled,lettering,scripts.reduce((ready,name)=>
-        ready.then(()=>loadScript('space-worlds/'+name+'.js?v=5')),Promise.resolve())]).catch(error=>{
+        ready.then(()=>loadScript('space-worlds/'+name+'.js?v=6')),Promise.resolve())]).catch(error=>{
         sheet.remove();
         dragonLibrary=null;
         throw error;

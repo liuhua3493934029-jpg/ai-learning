@@ -174,8 +174,11 @@ const spaceDragon = (() => {
     function hint(dragon,moss,section) {
       if (dragon.cleared) return '沿着火光寻找公主';
       if (dragon.phase==='arrival') return '石门落下，恶龙醒了';
-      if (dragon.phase==='windup') return '恶龙抬头 · 留意脚下';
-      if (dragon.phase==='rain') return '避开金边火圈';
+      if (dragon.phase==='front-tell') return '恶龙抬爪 · 后退躲正面火焰';
+      if (dragon.phase==='front-fire') return '正面喷火 · 与火舌拉开距离';
+      if (dragon.phase==='sky-tell') return '恶龙仰头 · 准备躲落火';
+      if (dragon.phase==='sky-fire') return '火焰冲上天空 · 留意脚下';
+      if (dragon.phase==='rain') return spaceDragonGame.canCounter(dragon)?'避开火圈 · 可趁隙挥剑':'避开金边火圈';
       if (dragon.phase==='exposed') return '恶龙低头 · 靠近反击';
       if (dragon.phase==='down') return '石门正在打开';
       if (section===3) return '沿火把深入洞穴';

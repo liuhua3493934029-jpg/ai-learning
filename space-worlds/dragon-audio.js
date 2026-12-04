@@ -109,6 +109,22 @@ const spaceDragonAudio = (() => {
         air(.115,.095,2100,1200);
         air(.072,.035,3050,1950,.036);
       }
+      if (name==='front-tell') {
+        tone(40,0,.56,.09,'triangle',-7);
+        air(.47,.13,480,220);
+      }
+      if (name==='sky-tell') {
+        tone(43,0,.53,.076,'triangle',9);
+        air(.52,.17,260,840);
+      }
+      if (name==='front-fire') {
+        air(1.05,.42,440,210);
+        air(.74,.21,1040,390,.13);
+      }
+      if (name==='sky-fire') {
+        air(.62,.42,410,1760);
+        tone(49,0,.43,.07,'triangle',15);
+      }
       if (name==='roar' || name==='dragon-down') {
         tone(42,0,.74,.105,'sawtooth',-16);
         tone(37,.025,.66,.13,'triangle',-10);

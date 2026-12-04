@@ -245,60 +245,102 @@ async function jumpAndFight(page, control, mobile) {
   return {device:mobile?'touch':'keyboard', concurrent:combined, crest, encounters};
 }
 
-async function playBoss(page, control, output, name, lose = false) {
-  await travel(page,control,4970);
-  await page.waitForFunction(() => dragonAudit.game.dragon.phase!=='sleeping');
+async function bossPhase(page, phase, age=0) {
+  await page.waitForFunction(({phase,age})=>{
+    const {dragon,mode}=dragonAudit.game;
+    return mode==='dead'||!dragon.hp||(dragon.phase===phase&&dragon.age>=age);
+  },{phase,age},{timeout:12000});
+}
+
+async function strikeDragon(page,control) {
+  const {hero,dragon}=await state(page);
+  const target=dragon.x+dragon.face*94;
+  const face=Math.sign(target-hero.x)||1;
+  if(hero.face!==face) {
+    await control.move(face);
+    try {
+      await page.waitForFunction(face=>dragonAudit.game.hero.face===face,face);
+    } finally {await control.move(0);}
+  }
+  await control.act('strike');
+  await page.waitForFunction(hp=>dragonAudit.game.dragon.hp===hp-1,dragon.hp,{timeout:1300});
+  if(dragon.hp>1) await page.waitForFunction(()=>dragonAudit.game.hero.strike<0);
+}
+
+async function playBoss(page,control,output,name,lose=false) {
+  await travel(page,control,4890,8);
+  await bossPhase(page,'front-tell');
   assert.equal(await page.locator('.dragon-battle span').textContent(),'洞窟恶龙');
-  const waves = [];
-  for (let round=1; round<=8; round++) {
-    await page.waitForFunction(round => {
-      const {dragon,mode} = dragonAudit.game;
-      return dragon.round>=round || mode==='dead' || !dragon.hp;
-    },round,{timeout:12000});
-    const sample = await state(page);
-    if (!sample.dragon.hp || sample.mode==='dead') break;
-    const {balls,safe,hero} = sample;
-    assert.ok(balls.length>=3 && balls.length<=5);
-    assert.ok(safe[1]-safe[0]>200);
-    assert.ok(balls.every(ball => ball.x<safe[0] || ball.x>safe[1]));
-    assert.ok(balls.every(ball => ball.age<.98),'Ground marks precede the first fireball');
-    waves.push({round, xs:balls.map(ball=>Math.round(ball.x)), safe, hp:hero.hp});
-    if (lose) {
-      const near = balls.reduce((a,b)=>Math.abs(a.x-hero.x)<Math.abs(b.x-hero.x)?a:b);
-      await travel(page,control,near.x,10);
-      if (output && round===1) await page.screenshot({path:path.join(output,name+'-fire-tell.png')});
-      continue;
+  const waves=[], retreats=[];
+  for(let attempt=0;attempt<8;attempt++) {
+    const front=attempt%2===0;
+    await bossPhase(page,front?'front-tell':'sky-tell');
+    const {hero,dragon,mode}=await state(page);
+    if(!dragon.hp||mode==='dead') break;
+    if(front) {
+      if (lose) {
+        await travel(page,control,4910,10);
+      } else {
+        const limit=await page.evaluate(()=>{
+          const {dragon}=dragonAudit.game;
+          const flame=spaceDragonGame.frontFlame({...dragon,phase:'front-fire',age:.52});
+          return flame.x+flame.face*flame.length;
+        });
+        await travel(page,control,limit-35,8);
+        await bossPhase(page,'front-fire',.33);
+        const sample=await state(page);
+        assert.equal(sample.balls.length,0,'Front breath cannot create falling fire');
+        assert.ok(sample.hero.x<limit-12,'The hero retreats beyond the drawn flame');
+        retreats.push({from:Math.round(hero.x),to:Math.round(sample.hero.x),edge:Math.round(limit)});
+        if(output&&attempt===0) await page.screenshot({path:path.join(output,name+'-front-fire.png')});
+      }
+      await bossPhase(page,'exposed');
+      if(lose) continue;
+      assert.equal((await state(page)).hero.hp,hero.hp,'Retreat avoids the front breath');
+      await travel(page,control,5070);
+      await strikeDragon(page,control);
+      if((await state(page)).dragon.hp) await strikeDragon(page,control);
+    } else {
+      await bossPhase(page,'sky-fire',.25);
+      assert.equal((await state(page)).balls.length,0,'The sky plume rises before any warning or falling fire');
+      await bossPhase(page,'rain');
+      const {balls,safe}=await state(page);
+      assert.ok(balls.length>=3 && balls.length<=5);
+      assert.ok(safe[1]-safe[0]>200);
+      assert.ok(balls.every(ball=>ball.x<safe[0] || ball.x>safe[1]));
+      assert.ok(balls.every(ball=>ball.age<.98),'Ground marks precede the first fireball');
+      waves.push({round:dragon.round+1,xs:balls.map(ball=>Math.round(ball.x)),safe,hp:hero.hp});
+      if(lose) {
+        const near=balls.reduce((a,b)=>Math.abs(a.x-hero.x)<Math.abs(b.x-hero.x)?a:b);
+        await travel(page,control,near.x,10);
+        await bossPhase(page,'exposed');
+        continue;
+      }
+      const options=Array.from({length:12},(_,i)=>5010+i*18).filter(x=>balls.every(ball=>Math.abs(x-ball.x)>68));
+      const shelter=options.reduce((best,x)=>Math.abs(x-hero.x)<Math.abs(best-hero.x)?x:best);
+      await travel(page,control,shelter,6);
+      if(output&&waves.length===1) await page.screenshot({path:path.join(output,name+'-fire-tell.png')});
+      await bossPhase(page,'rain',1.10);
+      await strikeDragon(page,control);
+      await bossPhase(page,'exposed');
+      assert.equal((await state(page)).hero.hp,hero.hp,'Staying off the marks avoids the fireballs');
+      if((await state(page)).dragon.hp) {
+        await travel(page,control,5070);
+        await strikeDragon(page,control);
+      }
     }
-    const options = Array.from({length:55},(_,i)=>4235+i*18).filter(x => balls.every(ball=>Math.abs(x-ball.x)>68));
-    const shelter = options.reduce((best,x)=>Math.abs(x-hero.x)<Math.abs(best-hero.x)?x:best);
-    await travel(page,control,shelter,8);
-    if (output && round===1) await page.screenshot({path:path.join(output,name+'-fire-tell.png')});
-    await page.waitForFunction(() => dragonAudit.game.dragon.phase==='exposed',null,{timeout:5000});
-    assert.equal((await state(page)).hero.hp,hero.hp,'A threatened player can dodge without damage');
-    await travel(page,control,5070);
-    if ((await state(page)).hero.face!==1) {
-      await control.move(1);
-      await page.waitForFunction(() => dragonAudit.game.hero.face===1);
-      await control.move(0);
-    }
-    if (output && round===1) await page.screenshot({path:path.join(output,name+'-boss.png')});
-    for (let hits=0; hits<3; hits++) {
-      const before = await state(page);
-      if (before.dragon.phase!=='exposed') break;
-      await control.act('strike');
-      await page.waitForFunction(hp => dragonAudit.game.dragon.hp<hp || dragonAudit.game.dragon.phase!=='exposed',before.dragon.hp,{timeout:3700});
-      if (!(await state(page)).dragon.hp) break;
-      await page.waitForFunction(() => dragonAudit.game.hero.strike<0);
-    }
-    if (!(await state(page)).dragon.hp) break;
+    if(!(await state(page)).dragon.hp) break;
   }
-  if (lose) {
+  if(lose) {
     await stage(page,'dead');
-    return waves;
+    return {waves,retreats};
   }
-  await page.waitForFunction(() => dragonAudit.game.dragon.cleared,null,{timeout:6000});
-  assert.equal((await state(page)).dragon.hp,0);
-  return waves;
+  await page.waitForFunction(()=>dragonAudit.game.dragon.cleared,null,{timeout:6000});
+  const hits=await page.evaluate(()=>dragonAudit.events.filter(event=>event.data?.target==='dragon'));
+  assert.equal(hits.length,5);
+  assert.ok(hits.some(event=>event.data.phase==='rain'),'The dragon can be hit while fireballs are falling');
+  assert.ok(waves.length&&retreats.length,'The player survives and counters both attacks');
+  return {waves,retreats};
 }
 
 async function adventure(page, url, mobile, options = {}) {
@@ -362,7 +404,7 @@ async function adventure(page, url, mobile, options = {}) {
   const control = await controller(page,mobile);
   const movement = await jumpAndFight(page,control,mobile);
   assert.equal((await state(page)).mosses.filter(moss=>moss.hp===0).length,3);
-  const waves = await playBoss(page,control,output,name);
+  const {waves,retreats} = await playBoss(page,control,output,name);
   await travel(page,control,5730);
   await stage(page,'ending');
   if (output) {
@@ -397,7 +439,7 @@ async function adventure(page, url, mobile, options = {}) {
   });
   await options.onReading?.(page);
   assert.deepEqual(errors,[]);
-  return {name, handoff, ink, drawingTime, movement, waves, tablet:p, ...report};
+  return {name, handoff, ink, drawingTime, movement, waves, retreats, tablet:p, ...report};
 }
 
 async function scrollStone(page) {
@@ -452,6 +494,7 @@ function assertFreshRun({hero,mosses,dragon,balls,safe}) {
   assert.ok(mosses.every(moss=>Math.abs(moss.x-moss.home)<12),'All moss beasts return to their own starts');
   assert.equal(dragon.hp,5);
   assert.equal(dragon.phase,'sleeping');
+  assert.equal(dragon.nextAttack,'front');
   assert.equal(balls.length,0);
   assert.equal(safe,null);
 }
@@ -478,8 +521,10 @@ async function retry(browser,url,boss,output) {
       await stage(page,'dead');
       assert.deepEqual((await state(page)).mosses.map(moss=>moss.hp),[0,3,3]);
     }
-    const hits = await page.evaluate(() => dragonAudit.events.filter(event=>event.name==='hurt').map(event=>event.data.amount));
+    const damage = await page.evaluate(() => dragonAudit.events.filter(event=>event.name==='hurt').map(event=>event.data));
+    const hits=damage.map(hit=>hit.amount);
     assert.deepEqual(hits,boss?[2,2,2]:[1,1,1,1,1]);
+    if(boss) assert.deepEqual([...new Set(damage.map(hit=>hit.source))],['front-fire','fireball']);
     assert.equal(await page.evaluate(key=>localStorage.getItem(key),saveKey),null);
     assert.match(await page.locator('.dragon-retry h3').textContent(),/勇者，请再试一次。/);
     const name = boss?'dragon':'moss';
@@ -489,7 +534,7 @@ async function retry(browser,url,boss,output) {
     const fresh = await state(page);
     assertFreshRun(fresh);
     if (output) await page.screenshot({path:path.join(output,name+'-restart.png')});
-    return {name,hits,fresh};
+    return {name,hits,sources:damage.map(hit=>hit.source),fresh};
   } finally {
     await context.close();
   }

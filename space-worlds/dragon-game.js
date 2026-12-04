@@ -23,6 +23,70 @@ const spaceDragonGame = (() => {
     return t*t*(3-2*t);
   };
 
+  const bossTiming = {frontTell:1.60,frontFire:1.16,skyTell:.96,skyFire:.68,warning:.98,fall:.49,recover:2.73};
+  const bossDamage=2;
+  const bossArt = {height:216,scale:216/157.85,footY:237.16,mouthX:244,mouthY:173};
+  const pose = (at,cel,foot,tilt,{claw=0,jaw=0}={})=>({at,cel,foot,tilt,claw,jaw});
+  const bossCels = {
+    'front-tell': [pose(0,1,72,-.025),pose(.25,4,72,-.073,{claw:.38}),
+      pose(.62,6,67,-.105,{claw:.72}),pose(1.07,8,72,-.14,{claw:1})],
+    'front-fire': [pose(0,12,96,.018,{jaw:.76}),pose(.10,12,105,.052,{jaw:1}),
+      pose(.39,12,105,.022,{jaw:.88}),pose(.71,12,102,.042,{jaw:1})],
+    'sky-tell': [pose(0,1,72,-.06),pose(.17,4,69,-.22),pose(.40,6,67,-.40),pose(.66,8,72,-.58)],
+    'sky-fire': [pose(0,12,105,-.68,{jaw:.84}),pose(.10,12,105,-.76,{jaw:1}),
+      pose(.35,12,105,-.71,{jaw:.95})],
+    rain: [pose(0,13,73,-.49),pose(.11,4,70,-.27),pose(.22,1,72,-.10)],
+    exposed: [pose(0,12,105,.035,{jaw:.34}),pose(.13,13,75,.007)]
+  };
+  // Distance along the flame, then the upper and lower edges in world units.
+  const flameSections = [
+    [0,-7,7],[.09,-13,15],[.19,-20,19],[.29,-17,32],[.39,-34,31],[.50,-27,42],
+    [.61,-38,33],[.70,-24,46],[.80,-35,26],[.89,-16,32],[.95,-19,15],[1,-1,3]
+  ];
+  const flameProfiles = Array.from({length:4},(_,cel)=>flameSections.map(([along,top,bottom],i)=>
+    i===0||i===flameSections.length-1?[along,top,bottom]:
+      [along,top+((i*5+cel*3)%7-3)*1.8,bottom+((i*3+cel*5)%7-3)*1.8]));
+
+  function bossPose(dragon) {
+    const {phase,age,face,x}=dragon;
+    if ((phase==='rain'||phase==='exposed') && age>=.32) return null;
+    if (phase==='exposed' && dragon.nextAttack!=='sky') return null;
+    const cels=bossCels[phase];
+    if(!cels) return null;
+    const frame=cels.findLast(cel=>age>=cel.at);
+    return {...frame,x:x-face*64,y:ground(x)+1};
+  }
+
+  function bossMouth(dragon,frame) {
+    const cos=Math.cos(frame.tilt), sin=Math.sin(frame.tilt);
+    const dx=(bossArt.mouthX-frame.foot)*bossArt.scale;
+    const dy=(bossArt.mouthY-bossArt.footY)*bossArt.scale;
+    return {x:frame.x+dragon.face*(dx*cos-dy*sin),y:frame.y+dx*sin+dy*cos,face:dragon.face};
+  }
+
+  function frontFlame(dragon) {
+    if (dragon.phase!=='front-fire') return null;
+    const frame=Math.floor(dragon.age*12), t=frame/12;
+    const length=340*ease(0,.22,t)*(1-ease(.88,1.09,t));
+    if (length<1) return null;
+    return {...bossMouth(dragon,bossPose(dragon)),length,profile:flameProfiles[frame%flameProfiles.length]};
+  }
+
+  function flameTouchesHero(flame,hero) {
+    const distance=(hero.x-flame.x)*flame.face;
+    if (distance<0||distance>flame.length) return false;
+    const u=distance/flame.length;
+    const profile=flame.profile;
+    const i=profile.findIndex(([along],index)=>index>0&&u<=along);
+    const [from,top,bottom]=profile[i-1], [to,nextTop,nextBottom]=profile[i];
+    const t=(u-from)/(to-from);
+    return hero.y-86<flame.y+mix(bottom,nextBottom,t) && hero.y-10>flame.y+mix(top,nextTop,t);
+  }
+
+  function canCounter(dragon) {
+    return dragon.phase==='exposed' || (dragon.phase==='rain' && dragon.age>=bossTiming.warning);
+  }
+
   function ground(x) {
     for (let i=1; i<points.length; i++) {
       const [right,y] = points[i];
@@ -38,11 +102,12 @@ const spaceDragonGame = (() => {
     const hero = {x:start,y:ground(start),vx:0,vy:0,face:1,hp:maxHealth,grounded:true,
       coyote:0,queuedJump:0,strike:-1,connected:false,invincible:0,stagger:0,land:0,step:0};
     const mosses = mossHomes.map(home=>({x:home,home,hp:3,phase:'patrol',age:0,face:-1,hit:0}));
-    const dragon = {x:dragonX,hp:5,phase:'sleeping',age:0,hit:0,cleared:false,round:0};
+    const dragon = {x:dragonX,face:-1,hp:5,phase:'sleeping',age:0,hit:0,cleared:false,round:0,
+      nextAttack:'front',breathHit:false};
     const game = {hero,mosses,dragon,balls:[],safe:null,mode:'play',time:0};
 
-    function damage(amount, force) {
-      if (hero.invincible > 0 || game.mode !== 'play') return;
+    function damage(amount, force, source='moss') {
+      if (hero.invincible > 0 || game.mode !== 'play') return false;
       hero.hp = Math.max(0,hero.hp-amount);
       hero.invincible = 1.02;
       hero.stagger = .20;
@@ -50,11 +115,12 @@ const spaceDragonGame = (() => {
       hero.vx = force*210;
       hero.vy = -153;
       hero.grounded = false;
-      emit('hurt',{x:hero.x,y:hero.y-51,amount});
+      emit('hurt',{x:hero.x,y:hero.y-51,amount,source});
       if (hero.hp === 0) {
         game.mode = 'dead';
         emit('defeat',{x:hero.x,y:hero.y});
       }
+      return true;
     }
 
     function setPhase(actor,phase) {
@@ -92,17 +158,17 @@ const spaceDragonGame = (() => {
         emit(moss.hp?'hit':'moss-down',{x:moss.x,y:ground(moss.x)-42});
         return;
       }
-      const target = dragon.x-94;
+      const target = dragon.x+dragon.face*94;
       if (dragon.hp && dragon.phase!=='sleeping' && level<148 &&
           Math.abs(target-hero.x)<157 && (target-hero.x)*hero.face>-44) {
         hero.connected = true;
-        if (dragon.phase!=='exposed') {
+        if (!canCounter(dragon)) {
           emit('guard',{x:target,y:ground(target)-110});
           return;
         }
         dragon.hp--;
         dragon.hit = .31;
-        emit(dragon.hp?'hit':'dragon-down',{x:target,y:ground(target)-112});
+        emit(dragon.hp?'hit':'dragon-down',{x:target,y:ground(target)-112,target:'dragon',phase:dragon.phase});
         if (!dragon.hp) {
           setPhase(dragon,'down');
           game.balls.length = 0;
@@ -201,6 +267,18 @@ const spaceDragonGame = (() => {
       moss.x=clamp(moss.x,moss.home-275,moss.home+290);
     }
 
+    function nextBreath() {
+      const move=dragon.nextAttack;
+      setPhase(dragon,move+'-tell');
+      dragon.nextAttack=move==='front'?'sky':'front';
+      emit(move+'-tell',{x:dragon.x,y:ground(dragon.x)-170});
+    }
+
+    function lowerGuard() {
+      setPhase(dragon,'exposed');
+      emit('window',{x:dragon.x+dragon.face*94,y:ground(dragon.x)-108});
+    }
+
     function updateDragon(dt) {
       dragon.age+=dt;
       dragon.hit=Math.max(0,dragon.hit-dt);
@@ -208,21 +286,33 @@ const spaceDragonGame = (() => {
         setPhase(dragon,'arrival');
         emit('gate',{x:gate,y:ground(gate)});
       } else if (dragon.phase==='arrival' && dragon.age>1.1) {
-        setPhase(dragon,'windup');
-        emit('roar',{x:dragon.x,y:ground(dragon.x)-199});
-      } else if (dragon.phase==='windup' && dragon.age>.86) {
+        nextBreath();
+      } else if (dragon.phase==='front-tell' && dragon.age>=bossTiming.frontTell) {
+        setPhase(dragon,'front-fire');
+        dragon.breathHit=false;
+        emit('front-fire',bossMouth(dragon,bossPose(dragon)));
+      } else if (dragon.phase==='front-fire') {
+        const flame=frontFlame(dragon);
+        if (flame && !dragon.breathHit && flameTouchesHero(flame,hero)) {
+          dragon.breathHit=damage(bossDamage,dragon.face,'front-fire');
+        }
+        if (dragon.age>=bossTiming.frontFire) lowerGuard();
+      } else if (dragon.phase==='sky-tell' && dragon.age>=bossTiming.skyTell) {
+        setPhase(dragon,'sky-fire');
+        emit('sky-fire',bossMouth(dragon,bossPose(dragon)));
+      } else if (dragon.phase==='sky-fire' && dragon.age>=bossTiming.skyFire) {
         setPhase(dragon,'rain');
         wave();
       } else if (dragon.phase==='rain') {
         for (const ball of game.balls) {
           ball.age+=dt;
-          if (ball.age<.98 || ball.impact) continue;
+          if (ball.age<bossTiming.warning || ball.impact) continue;
           const y=fireY(ball);
           if (!ball.struck && Math.abs(hero.x-ball.x)<39 && y>=hero.y-86 && y<=hero.y+18) {
             ball.struck=true;
-            damage(2,Math.sign(hero.x-ball.x)||-1);
+            damage(bossDamage,Math.sign(hero.x-ball.x)||-1,'fireball');
           }
-          if (ball.age>=1.47) {
+          if (ball.age>=bossTiming.warning+bossTiming.fall) {
             ball.impact=true;
             emit('impact',{x:ball.x,y:ground(ball.x)});
           }
@@ -230,12 +320,10 @@ const spaceDragonGame = (() => {
         if (game.balls.every(ball=>ball.impact)) {
           game.balls.length=0;
           game.safe=null;
-          setPhase(dragon,'exposed');
-          emit('window',{x:dragon.x,y:ground(dragon.x)-108});
+          lowerGuard();
         }
-      } else if (dragon.phase==='exposed' && dragon.age>2.73) {
-        setPhase(dragon,'windup');
-        emit('roar',{x:dragon.x,y:ground(dragon.x)-199});
+      } else if (dragon.phase==='exposed' && dragon.age>bossTiming.recover) {
+        nextBreath();
       } else if (dragon.phase==='down' && dragon.age>.96 && !dragon.cleared) {
         dragon.cleared=true;
         emit('release',{x:gate,y:ground(gate)});
@@ -258,7 +346,7 @@ const spaceDragonGame = (() => {
   }
 
   function fireY(ball) {
-    const t = clamp((ball.age-.98)/.49,0,1);
+    const t = clamp((ball.age-bossTiming.warning)/bossTiming.fall,0,1);
     return ground(ball.x)-570*(1-t*t);
   }
 
@@ -269,5 +357,6 @@ const spaceDragonGame = (() => {
     return game.hero.x >= 840 ? 1 : 0;
   }
 
-  return {start,cave,gate,den,princess,tablet,end,maxHealth,clamp,mix,ease,ground,fireY,region,create};
+  return {start,cave,gate,den,princess,tablet,end,maxHealth,clamp,mix,ease,ground,fireY,region,create,
+    bossTiming,bossArt,bossPose,bossMouth,frontFlame,flameProfiles,canCounter};
 })();
