@@ -488,6 +488,9 @@ async function readerChecks(page,url,mobile) {
 function assertFreshRun({hero,mosses,dragon,balls,safe}) {
   assert.equal(hero.hp,5);
   assert.ok(hero.x<190);
+  assert.equal(hero.invincible,0);
+  assert.equal(hero.stagger,0);
+  assert.equal(hero.reaction,null);
   assert.deepEqual(mosses.map(({home,hp,phase})=>[home,hp,phase]),[
     [1180,3,'patrol'],[2380,3,'patrol'],[3220,3,'patrol']
   ]);
@@ -495,6 +498,7 @@ function assertFreshRun({hero,mosses,dragon,balls,safe}) {
   assert.equal(dragon.hp,5);
   assert.equal(dragon.phase,'sleeping');
   assert.equal(dragon.nextAttack,'front');
+  assert.equal(dragon.breathHit,false);
   assert.equal(balls.length,0);
   assert.equal(safe,null);
 }
@@ -525,6 +529,10 @@ async function retry(browser,url,boss,output) {
     const hits=damage.map(hit=>hit.amount);
     assert.deepEqual(hits,boss?[2,2,2]:[1,1,1,1,1]);
     if(boss) assert.deepEqual([...new Set(damage.map(hit=>hit.source))],['front-fire','fireball']);
+    const defeated=await page.evaluate(()=>dragonAudit.events.find(event=>event.name==='defeat').data);
+    assert.ok(Math.abs((await state(page)).hero.x-defeated.x)>8,'The last hit still carries the hero into the fall');
+    assert.equal(await page.locator('.dragon-hearts i[data-empty]').count(),5);
+    assert.equal(await page.locator('.dragon-hearts i[data-loss]').count(),1);
     assert.equal(await page.evaluate(key=>localStorage.getItem(key),saveKey),null);
     assert.match(await page.locator('.dragon-retry h3').textContent(),/勇者，请再试一次。/);
     const name = boss?'dragon':'moss';
@@ -533,6 +541,7 @@ async function retry(browser,url,boss,output) {
     await stage(page,'play');
     const fresh = await state(page);
     assertFreshRun(fresh);
+    assert.equal(await page.locator('.dragon-hearts i[data-loss]').count(),0);
     if (output) await page.screenshot({path:path.join(output,name+'-restart.png')});
     return {name,hits,sources:damage.map(hit=>hit.source),fresh};
   } finally {

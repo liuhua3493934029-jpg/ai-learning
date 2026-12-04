@@ -86,7 +86,7 @@ const spaceDragonAudio = (() => {
       context.resume().catch(()=>{});
     }
 
-    function cue(name) {
+    function cue(name,data) {
       if (!context || context.state!=='running' || silent || parked) return;
       const clip=clips.get(name);
       if (clip) {
@@ -138,9 +138,23 @@ const spaceDragonAudio = (() => {
         air(.65,.23,560,320);
         tone(56,0,.19,.05);
       }
-      if (name==='hurt' || name==='guard') {
-        tone(name==='hurt'?53:76,0,.23,.12,'triangle',name==='hurt'?-10:1);
+      if (name==='guard') {
+        tone(76,0,.23,.12,'triangle',1);
         air(.11,.18,1800,320);
+      }
+      if (name==='hurt') {
+        if (data?.source==='front-fire') {
+          air(.31,.37,1350,510);
+          air(.14,.21,2450,1160,.07);
+          tone(46,0,.24,.12,'triangle',-9);
+        } else if (data?.source==='fireball') {
+          air(.13,.38,860,290);
+          air(.24,.28,470,108,.024);
+          tone(39,0,.25,.17,'triangle',-12);
+        } else {
+          air(.12,.32,2260,840);
+          tone(57,0,.16,.12,'triangle',-9);
+        }
       }
       if (name==='moss-down' || name==='window') tone(71,0,.31,.068,'triangle',-7);
       if (name==='defeat') [59,53,48].forEach((note,i)=>tone(note,i*.10,.64,.084));

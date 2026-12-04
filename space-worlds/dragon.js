@@ -191,9 +191,13 @@ const spaceDragon = (() => {
       const game=state.game;
       const {hero,mosses,dragon}=game;
       if (announced!==hero.hp) {
+        const before=announced??hero.hp;
         announced=hero.hp;
         status.textContent=`生命 ${hero.hp} / 5`;
-        hearts.forEach((heart,index)=>heart.toggleAttribute('data-empty',index>=hero.hp));
+        hearts.forEach((heart,index)=>{
+          heart.toggleAttribute('data-empty',index>=hero.hp);
+          heart.toggleAttribute('data-loss',index>=hero.hp&&index<before);
+        });
       }
       const section=spaceDragonGame.region(game);
       if (dialog.dataset.section!==String(section)) {
@@ -228,7 +232,7 @@ const spaceDragon = (() => {
 
     function onCue(name,data) {
       scene.cue(name,data,clock);
-      audio.cue(name);
+      audio.cue(name,data);
       if (name==='defeat') setPhase('fall');
       if (name==='rescue') {
         clearedHere=true;
@@ -344,8 +348,7 @@ const spaceDragon = (() => {
           scene.render(state.game,dt,{time:clock});
         }
       } else if (phase==='fall') {
-        const hero=state.game.hero;
-        hero.y+= (spaceDragonGame.ground(hero.x)-hero.y)*Math.min(1,dt*12);
+        state.fall(dt);
         hud();
         scene.render(state.game,dt,{dead:elapsed,time:clock});
         if (elapsed>.78) {
