@@ -42,6 +42,10 @@ def build():
             files = [catalog_path, 'space-worlds/kingdom.js', 'space-worlds/cell.js',
                      'space-worlds/vendor/three-gltf.min.js', 'space-worlds/comic.css', 'space-worlds/comic.js']
             files.extend(sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / 'space-worlds').glob('dragon*')))
+            files.extend(sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / 'space-worlds').glob('room*')
+                                if path.suffix in {'.js', '.css'}))
+            files.extend(sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / 'room-assets').rglob('*')
+                                if path.suffix in {'.glb', '.webp', '.mp3'}))
             for scene in catalog['worlds'].values():
                 for group in scene.values():
                     files.extend(group.values())

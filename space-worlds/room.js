@@ -1,0 +1,472 @@
+/* The room, its first-person controls and the real course share one fullscreen surface. */
+const spaceRoom = (() => {
+  const clearKey='ai_learning_space_room_v1';
+  const soundKey='ai_learning_space_muted';
+  const playPhases=['explore','rotated'];
+  const movement=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'];
+  let clearedHere=false;
+
+  function hasCleared() {
+    try {return clearedHere || localStorage.getItem(clearKey)==='cleared';}
+    catch {return clearedHere;}
+  }
+
+  function create(config,asset,courseId,resources,onClose,preparedAudio) {
+    const course=config.course(courseId);
+    const dialog=document.createElement('dialog');
+    dialog.className='room-world';
+    dialog.setAttribute('aria-labelledby','room-title');
+    dialog.innerHTML=`
+      <div class="room-stage">
+        <canvas class="room-view" tabindex="-1" aria-label="可自由观察的三维房间"></canvas>
+        <div class="room-look" aria-hidden="true"></div>
+        <div class="room-reticle" aria-hidden="true"></div>
+        <div class="room-interface">
+          <header class="room-header">
+            <h2 id="room-title">不可能的房间</h2>
+            <nav class="room-tools" aria-label="房间设置">
+              <button type="button" class="room-reset">重置</button>
+              <button type="button" class="room-skip">跳过解谜</button>
+              <button type="button" class="room-sound" aria-pressed="false">静音</button>
+              <button type="button" class="room-exit" aria-label="返回航线"><span>归航</span><b aria-hidden="true">×</b></button>
+            </nav>
+          </header>
+          <div class="room-controls">
+            <div class="room-stick" aria-hidden="true"><i></i></div>
+            <p class="room-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 <span>·</span> 鼠标观察
+              <button type="button" class="room-lock">锁定视角</button>
+            </p>
+            <p class="room-hint" role="status"></p>
+            <button type="button" class="room-use" aria-disabled="true"><kbd>E</kbd><span>交互</span></button>
+          </div>
+        </div>
+        <div class="room-reader" hidden>
+          <article class="room-course" aria-labelledby="room-study-title">
+            <div class="room-study-scroll">
+              <div class="room-study-head">
+                <span>星空 · 第五课</span>
+                <span class="room-study-status" role="status"></span>
+              </div>
+              <h3 class="room-study-title" id="room-study-title" tabindex="-1"></h3>
+              <p class="room-course-source"></p>
+              <p class="room-course-summary"></p>
+              <p class="room-course-note"></p>
+              <details class="room-exercise" open>
+                <summary>练习 · 交接一次编码任务</summary>
+                <ol>
+                  <li>在项目中写下目标、边界和验收条件，挑一项小任务交给编码助手。</li>
+                  <li>给协作者留下当前分支、已验证行为和待解决问题，试着从新会话继续。</li>
+                  <li>对照课程里的共享上下文和协作方法，检查哪些信息能帮助下一次交接。</li>
+                </ol>
+              </details>
+              <div class="room-study-actions">
+                <a class="room-course-link" target="_blank" rel="noopener noreferrer">打开课程 <span aria-hidden="true">↗</span></a>
+                <button type="button" class="room-complete" aria-pressed="false"></button>
+                <button type="button" class="room-replay">重新探索</button>
+              </div>
+              <p class="room-save-message" role="status" hidden>此浏览器未能保存学习进度。</p>
+              <p class="room-graphics-message" role="status" hidden>三维画面暂时无法运行，课程仍可继续阅读。</p>
+            </div>
+          </article>
+        </div>
+      </div>`;
+    const root=document.documentElement;
+    const find=name=>dialog.querySelector('.room-'+name);
+    const stage=find('stage'), view=find('view'), look=find('look');
+    const stick=find('stick'), use=find('use'), useLabel=use.querySelector('span'), hint=find('hint');
+    const lock=find('lock'), sound=find('sound'), reader=find('reader'), title=find('study-title');
+    const complete=find('complete'), reset=find('reset'), skip=find('skip');
+    const audio=preparedAudio||spaceRoomAudio.create(asset);
+    const abort=new AbortController();
+    const listen=(node,name,handler,options={})=>node.addEventListener(name,handler,{...options,signal:abort.signal});
+    const touch=matchMedia('(pointer:coarse)');
+    const reduced=config.reduce();
+    const compact=touch.matches || Math.min(innerWidth,innerHeight)<530;
+    const keys=new Set();
+    const input={moveX:0,moveY:0,lookX:0,lookY:0};
+    let scene, logic, origin, phase='', frame=0, last, closed=false, unavailable=false;
+    let painted;
+    let muted=false, touchId=null, lookPointer=null, mounted=false;
+    let axisX=0, axisY=0, touchUse=-Infinity;
+
+    try {muted=localStorage.getItem(soundKey)==='true';} catch { /* Allow a session-only preference. */ }
+    title.textContent=course.title;
+    find('course-source').textContent=course.source;
+    find('course-summary').textContent=course.desc;
+    find('course-note').textContent=course.note;
+    find('course-link').href=course.url;
+    dialog.toggleAttribute('data-touch',touch.matches);
+    view.width=Math.max(1,Math.floor(innerWidth));
+    view.height=Math.max(1,Math.floor(innerHeight));
+
+    function refreshSound() {
+      audio.setMuted(muted);
+      sound.textContent=muted?'开启声音':'静音';
+      sound.setAttribute('aria-pressed',String(muted));
+    }
+
+    function refreshStudy() {
+      const done=config.status(courseId)==='done';
+      find('study-status').textContent=done?'已完成学习':'待学习';
+      complete.textContent=done?'撤销学习完成':'标记学习完成';
+      complete.setAttribute('aria-pressed',String(done));
+    }
+
+    function grabAudio() {
+      if (!muted) audio.unlock();
+    }
+
+    function clearInput() {
+      keys.clear();
+      input.moveX=input.moveY=input.lookX=input.lookY=0;
+      axisX=axisY=0;
+      const joystick=touchId, pointer=lookPointer?.id;
+      touchId=null;
+      lookPointer=null;
+      stick.style.removeProperty('--stick-x');
+      stick.style.removeProperty('--stick-y');
+      if(joystick!==null&&stick.hasPointerCapture(joystick)) stick.releasePointerCapture(joystick);
+      if(pointer!=null&&look.hasPointerCapture(pointer)) look.releasePointerCapture(pointer);
+    }
+
+    const playable=()=>playPhases.includes(phase);
+    const locked=()=>document.pointerLockElement===look;
+    const changed=(a,b)=>Math.abs(a-b)>.0001;
+    const moved=(a,b)=>a.some((value,i)=>changed(value,b[i]));
+
+    function paint(picture,force=false) {
+      const key=picture.key;
+      const earlier=painted?.key;
+      if (force || !painted || picture.phase!==painted.phase ||
+          moved(picture.eye,painted.eye) || moved(picture.forward,painted.forward) ||
+          moved(picture.up,painted.up) || changed(picture.angle,painted.angle) ||
+          changed(picture.smallDoor,painted.smallDoor) || changed(picture.exitDoor,painted.exitDoor) ||
+          moved(key.position,earlier.position) || moved(key.direction,earlier.direction) ||
+          changed(key.length,earlier.length) || key.held!==earlier.held) {
+        scene.render(picture);
+        painted=picture;
+      }
+    }
+
+    function releaseLook() {
+      if(locked()) document.exitPointerLock?.();
+    }
+
+    function phaseTo(next) {
+      if(phase===next) return;
+      phase=next;
+      dialog.dataset.phase=phase;
+      if(!playable()) clearInput();
+      const reading=phase==='reading';
+      reset.hidden=skip.hidden=reading;
+      reset.disabled=phase==='rise';
+      lock.hidden=!playable();
+      if(reading) releaseLook();
+    }
+
+    function cue(name,data) {
+      audio.cue(name,data);
+    }
+
+    function build() {
+      if(scene || unavailable) return;
+      let rendered;
+      try {
+        if (!resources || typeof SpaceWorld3D==='undefined') throw new Error('Room assets unavailable');
+        rendered=spaceRoomScene.create(SpaceWorld3D,view,resources,{compact,title:course.title});
+        logic=spaceRoomLogic.create({emit:cue,reduced});
+        rendered.render(logic.frame());
+        scene=rendered;
+      } catch(error) {
+        rendered?.dispose?.();
+        console.warn('Room 3D unavailable',error);
+        unavailable=true;
+        find('graphics-message').hidden=false;
+      }
+    }
+
+    function rememberClear() {
+      clearedHere=true;
+      try {localStorage.setItem(clearKey,'cleared');} catch { /* Unlock for this session. */ }
+    }
+
+    function showReader(solved=false,{direct=false}={}) {
+      if(solved) rememberClear();
+      phaseTo('reading');
+      dialog.toggleAttribute('data-reader-fallback',direct || unavailable);
+      reader.hidden=false;
+      find('replay').hidden=unavailable;
+      refreshStudy();
+      title.focus({preventScroll:true});
+    }
+
+    function showPrompt() {
+      const text=logic.prompt();
+      if(useLabel.textContent!==text.label) useLabel.textContent=text.label||'交互';
+      const enabled=String(!text.possible);
+      if(use.getAttribute('aria-disabled')!==enabled) use.setAttribute('aria-disabled',enabled);
+      dialog.toggleAttribute('data-target',!!text.possible);
+      const message=text.hint||'';
+      if(hint.textContent!==message) hint.textContent=message;
+    }
+
+    function draw(now) {
+      frame=0;
+      if(closed || !scene || document.hidden || phase==='reading') return;
+      const dt=last===undefined?0:Math.min(.08,(now-last)*.001);
+      last=now;
+      input.moveX=Math.max(-1,Math.min(1,axisX+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'))));
+      input.moveY=Math.max(-1,Math.min(1,axisY+Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'))));
+      logic.update(dt,input);
+      input.lookX=input.lookY=0;
+      const picture=logic.frame();
+      paint(picture);
+      if(picture.phase==='reading') {
+        showReader(true);
+        return;
+      }
+      phaseTo(picture.phase);
+      if(playable()) showPrompt();
+      schedule();
+    }
+
+    function schedule() {
+      if(!frame && scene && mounted && !closed && !document.hidden && phase!=='reading') frame=requestAnimationFrame(draw);
+    }
+
+    function start(rise=false) {
+      build();
+      if(!scene) {
+        audio.cue('read');
+        showReader(false,{direct:true});
+        return;
+      }
+      reader.hidden=true;
+      dialog.removeAttribute('data-reader-fallback');
+      clearInput();
+      if(!rise) audio.cue('ready');
+      logic.reset({rise});
+      const picture=logic.frame();
+      phaseTo(picture.phase);
+      last=undefined;
+      scene.resize();
+      paint(picture,true);
+      if(playable()) showPrompt();
+      view.focus({preventScroll:true});
+      schedule();
+    }
+
+    function prepare() {
+      build();
+    }
+
+    function open(from,{rise=false,overlay}={}) {
+      if(closed || mounted) return;
+      mounted=true;
+      origin=from;
+      config.freeze();
+      config.park();
+      root.setAttribute('data-room-world','');
+      if(overlay) dialog.append(overlay);
+      document.body.append(dialog);
+      dialog.showModal();
+      refreshSound();
+      if(navigator.userActivation?.hasBeenActive) grabAudio();
+      if(hasCleared()&&!rise) {
+        audio.cue('read');
+        showReader(false,{direct:true});
+      } else start(rise&&!reduced);
+    }
+
+    function close(navigate=true) {
+      if(closed) return;
+      closed=true;
+      cancelAnimationFrame(frame);
+      clearInput();
+      releaseLook();
+      abort.abort();
+      audio.close();
+      scene?.dispose();
+      dialog.remove();
+      if(mounted) root.removeAttribute('data-room-world');
+      onClose();
+      if(navigate && mounted) {
+        config.unpark();
+        config.leave(courseId);
+        const focus=origin?.isConnected&&origin.getClientRects().length?origin:
+          config.card(courseId)?.querySelector('.room-entry');
+        focus?.focus({preventScroll:true});
+      }
+    }
+
+    function interact() {
+      if(!playable()) return;
+      grabAudio();
+      logic.interact();
+      showPrompt();
+    }
+
+    function requestLook() {
+      if(!playable()||touch.matches||locked()||!look.requestPointerLock) return;
+      grabAudio();
+      try {look.requestPointerLock()?.catch(()=>{});} catch { /* Drag look remains available. */ }
+    }
+
+    function angle(dx,dy,touchInput) {
+      if(!playable()) return;
+      input.lookX+=Math.max(-.55,Math.min(.55,dx*(touchInput ? .0057 : .0032)));
+      input.lookY+=Math.max(-.55,Math.min(.55,dy*(touchInput ? .0054 : .003)));
+    }
+
+    listen(look,'pointerdown',event=>{
+      if(!playable()||event.button!==0) return;
+      grabAudio();
+      if(locked()) {
+        interact();
+        return;
+      }
+      if(lookPointer) return;
+      event.preventDefault();
+      lookPointer={id:event.pointerId,x:event.clientX,y:event.clientY,travel:0,touch:event.pointerType==='touch'};
+      look.setPointerCapture(event.pointerId);
+      view.focus({preventScroll:true});
+    });
+    listen(look,'pointermove',event=>{
+      if(lookPointer?.id!==event.pointerId) return;
+      const dx=event.clientX-lookPointer.x,dy=event.clientY-lookPointer.y;
+      lookPointer.travel+=Math.hypot(dx,dy);
+      lookPointer.x=event.clientX;
+      lookPointer.y=event.clientY;
+      angle(dx,dy,lookPointer.touch);
+    });
+    for(const type of ['pointerup','pointercancel','lostpointercapture']) {
+      listen(look,type,event=>{
+        if(event.pointerId!==lookPointer?.id) return;
+        if(type==='pointerup'&&!lookPointer.touch&&lookPointer.travel<5) {
+          if(logic.prompt().possible) interact();
+          else requestLook();
+        }
+        lookPointer=null;
+      });
+    }
+    listen(document,'mousemove',event=>{
+      if(locked()) angle(event.movementX,event.movementY,false);
+    });
+    listen(document,'pointerlockchange',()=>{
+      dialog.toggleAttribute('data-locked',locked());
+      if(locked()) view.focus({preventScroll:true});
+      else keys.clear();
+    });
+    listen(lock,'click',()=>locked()?releaseLook():requestLook());
+
+    function axis(event) {
+      if(touchId!==event.pointerId) return;
+      const rect=stick.getBoundingClientRect();
+      const x=(event.clientX-rect.x-rect.width/2)/(rect.width*.36);
+      const y=(event.clientY-rect.y-rect.height/2)/(rect.height*.36);
+      const magnitude=Math.hypot(x,y), safe=Math.max(magnitude,1);
+      axisX=magnitude>.12?x/safe:0;
+      axisY=magnitude>.12?-y/safe:0;
+      stick.style.setProperty('--stick-x',(axisX*22)+'px');
+      stick.style.setProperty('--stick-y',(-axisY*22)+'px');
+    }
+
+    listen(stick,'pointerdown',event=>{
+      if(!playable()||touchId!==null||event.button!==0) return;
+      event.preventDefault();
+      touchId=event.pointerId;
+      stick.setPointerCapture(touchId);
+      grabAudio();
+      axis(event);
+    });
+    listen(stick,'pointermove',axis);
+    for(const type of ['pointerup','pointercancel','lostpointercapture']) {
+      listen(stick,type,event=>{
+        if(event.pointerId!==touchId) return;
+        touchId=null;
+        axisX=axisY=0;
+        stick.style.removeProperty('--stick-x');
+        stick.style.removeProperty('--stick-y');
+      });
+    }
+
+    listen(dialog,'keydown',event=>{
+      if(!playable()||event.ctrlKey||event.altKey||event.metaKey) return;
+      if(event.code==='Escape'&&locked()) {
+        event.preventDefault();
+        releaseLook();
+      } else if(event.code==='KeyE') {
+        if(!event.repeat) interact();
+        event.preventDefault();
+      } else if(movement.includes(event.code)) {
+        keys.add(event.code);
+        grabAudio();
+        event.preventDefault();
+      }
+    });
+    listen(window,'keyup',event=>keys.delete(event.code));
+    listen(window,'blur',clearInput);
+    listen(dialog,'cancel',event=>{event.preventDefault();releaseLook();});
+    listen(use,'pointerdown',event=>{
+      if(event.pointerType!=='touch') return;
+      event.preventDefault();
+      touchUse=performance.now();
+      interact();
+    });
+    listen(use,'click',event=>{
+      if(event.detail===0 || (event.pointerType!=='touch'&&performance.now()-touchUse>450)) interact();
+    });
+    listen(reset,'click',()=>{grabAudio();start();});
+    listen(find('replay'),'click',()=>{grabAudio();start();});
+    listen(skip,'click',()=>{
+      grabAudio();
+      cancelAnimationFrame(frame);
+      frame=0;
+      audio.cue('read');
+      showReader(false,{direct:true});
+    });
+    listen(find('exit'),'click',()=>close());
+    listen(complete,'click',()=>{
+      find('save-message').hidden=config.toggle(courseId);
+      refreshStudy();
+    });
+    listen(sound,'click',()=>{
+      muted=!muted;
+      try {localStorage.setItem(soundKey,String(muted));} catch { /* Session preference still works. */ }
+      dispatchEvent(new CustomEvent('spaceaudiochange',{detail:muted}));
+      if(!muted) grabAudio();
+    });
+    listen(window,'spaceaudiochange',event=>{muted=!!event.detail;refreshSound();});
+    listen(document,'visualthemechange',event=>{if(event.detail!=='space') close(false);});
+    listen(document,'visibilitychange',()=>{
+      audio.pause(document.hidden);
+      if(document.hidden) {
+        cancelAnimationFrame(frame);
+        frame=0;
+        clearInput();
+      }
+      last=undefined;
+      schedule();
+    });
+    listen(window,'resize',()=>{
+      if(!scene) return;
+      scene.resize();
+      paint(logic.frame(),true);
+    },{passive:true});
+    listen(view,'webglcontextlost',event=>{
+      event.preventDefault();
+      if(closed||!mounted) return;
+      unavailable=true;
+      find('graphics-message').hidden=false;
+      showReader(false,{direct:true});
+    });
+
+    const observer=new MutationObserver(refreshStudy);
+    observer.observe(config.courses,{childList:true});
+    abort.signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+    refreshSound();
+    return {prepare,open,close,get active(){return dialog.open&&!closed;}};
+  }
+
+  return {create};
+})();

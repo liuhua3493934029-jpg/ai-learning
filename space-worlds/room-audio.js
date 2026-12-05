@@ -1,0 +1,314 @@
+/* Original procedural foley and score. All sources are produced inside Web Audio. */
+const spaceRoomAudio = (() => {
+  const floor=.0001;
+  const roomMix={
+    closed:{air:.012,filter:340,music:floor},
+    dust:{air:.022,filter:510,music:floor},
+    room:{air:.020,filter:2350,music:floor},
+    turning:{air:.029,filter:790,music:floor},
+    sky:{air:.011,filter:2800,music:.13}
+  };
+
+  function create(_asset,{context:prepared}={}) {
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    let context, output, effects, noise, roomTone, roomFilter, celestialTone, suspension, resumePending;
+    let feet;
+    let mix='closed', muted=false, hidden=false, disposed=false, stepCount=0;
+    const transients=new Set();
+
+    function release(source,at) {
+      transients.add(source);
+      source.onended=()=>transients.delete(source);
+      source.stop(at);
+    }
+
+    function filteredNoise(at,length,level,from,to=from,{type='bandpass',q=.75,attack=.007,bus=effects}={}) {
+      const source=context.createBufferSource();
+      const filter=context.createBiquadFilter();
+      const envelope=context.createGain();
+      filter.type=type;
+      filter.Q.value=q;
+      filter.frequency.setValueAtTime(from,at);
+      if(to!==from) filter.frequency.exponentialRampToValueAtTime(to,at+length);
+      envelope.gain.setValueAtTime(floor,at);
+      envelope.gain.exponentialRampToValueAtTime(level,at+Math.min(length*.4,attack));
+      envelope.gain.exponentialRampToValueAtTime(floor,at+length);
+      source.buffer=noise;
+      source.connect(filter).connect(envelope).connect(bus);
+      source.start(at,Math.random()*Math.min(.85,noise.duration-length));
+      release(source,at+length+.012);
+    }
+
+    function resonance(at,frequency,duration,level,{end=frequency,wave='sine',attack=.005,bus=effects}={}) {
+      const source=context.createOscillator();
+      const envelope=context.createGain();
+      source.type=wave;
+      source.frequency.setValueAtTime(frequency,at);
+      if(end!==frequency) source.frequency.exponentialRampToValueAtTime(end,at+duration);
+      envelope.gain.setValueAtTime(floor,at);
+      envelope.gain.exponentialRampToValueAtTime(level,at+Math.min(duration*.4,attack));
+      envelope.gain.exponentialRampToValueAtTime(floor,at+duration);
+      source.connect(envelope).connect(bus);
+      source.start(at);
+      release(source,at+duration+.012);
+    }
+
+    function footprint(at,data) {
+      const hard=data?.surface==='wall'||data?.surface==='rotated';
+      const weight=Math.min(1.25,Math.max(.55,data?.weight||1));
+      const alternate=stepCount++%2===0?.91:1.06;
+      filteredNoise(at,hard?.19:.15,.12*weight,hard?640:410,hard?230:130,{q:1.24});
+      filteredNoise(at+.013,.065,.068*weight,hard?2460:1420,hard?1280:670);
+      resonance(at,hard?139:102,.16,.11*weight,{end:(hard?85:63)*alternate});
+      if (hard) resonance(at+.014,283*alternate,.13,.028*weight);
+    }
+
+    function stoneBody(at,heavy) {
+      filteredNoise(at,heavy?1.12:.62,heavy?.29:.20,heavy?950:390,105,{type:'lowpass',q:1.05,attack:.005});
+      resonance(at,heavy?88:62,heavy?.73:.48,heavy?.28:.22,{end:heavy?37:31});
+      filteredNoise(at,.29,heavy?.34:.12,heavy?1850:710,160,{q:.8,attack:.004});
+      filteredNoise(at+.057,heavy?.31:.13,heavy?.10:.075,1120,330);
+    }
+
+    function dustRoom(next) {
+      mix=next;
+      if(!context) return;
+      const {air,filter,music}=roomMix[next];
+      const now=context.currentTime;
+      roomTone.gain.setTargetAtTime(air,now,next==='dust'?.07:.42);
+      roomFilter.frequency.setTargetAtTime(filter,now,.33);
+      celestialTone.gain.setTargetAtTime(music,now,mix==='sky'?1.05:.36);
+    }
+
+    function cue(name,data) {
+      // Track the ambience even when the browser has gated audio before a first gesture.
+      switch(name) {
+        case 'stone-rumble': dustRoom('closed');break;
+        case 'stone-strike':
+        case 'stone-ground': dustRoom('dust');break;
+        case 'dust-brighten':
+        case 'ready':
+        case 'settle': dustRoom('room');break;
+        case 'rotate': dustRoom('turning');break;
+        case 'stars':
+        case 'read': dustRoom('sky');break;
+      }
+      if (!context||muted||hidden||(context.state!=='running'&&!resumePending)) return;
+      const at=context.currentTime;
+      switch(name) {
+        case 'stone-rumble':
+          filteredNoise(at,.27,.082,580,270,{q:1.12,attack:.012});
+          filteredNoise(at,1.57,.19,340,590,{type:'lowpass',q:1.45,attack:.083});
+          resonance(at,59,1.34,.14,{end:40,attack:.16});
+          filteredNoise(at+.34,.86,.086,1080,410,{q:2.3,attack:.31});
+          break;
+        case 'stone-chip': {
+          const pitch=1+Math.random()*.33;
+          filteredNoise(at,.17,.15,pitch*2300,440,{q:1.12,attack:.003});
+          resonance(at,400*pitch,.13,.08,{end:331});
+          filteredNoise(at+.045,.16,.09,1250*pitch,320);
+          break;
+        }
+        case 'stone-strike':
+          stoneBody(at,true);
+          break;
+        case 'stone-ground':
+          stoneBody(at,false);
+          filteredNoise(at+.04,.50,.086,620,210,{type:'lowpass',attack:.053});
+          break;
+        case 'dust-brighten':
+          filteredNoise(at,.95,.045,500,2500,{q:.64,attack:.20});
+          break;
+        case 'step':
+          footprint(at,data);
+          break;
+        case 'pickup':
+          filteredNoise(at,.07,.108,1950,820,{attack:.003});
+          resonance(at,1320,.20,.085);
+          resonance(at+.025,2458,.19,.046);
+          resonance(at+.054,1890,.16,.032);
+          break;
+        case 'place':
+          filteredNoise(at,.12,.15,940,300);
+          resonance(at,554,.20,.082);
+          resonance(at,1628,.18,.044);
+          break;
+        case 'lock':
+          filteredNoise(at,.12,.17,1810,530,{attack:.004});
+          resonance(at,449,.13,.12,{end:288,wave:'triangle'});
+          filteredNoise(at+.085,.12,.16,970,300,{attack:.004});
+          resonance(at+.085,219,.19,.11,{end:94});
+          break;
+        case 'rumble':
+          resonance(at,49,.63,.12,{end:56,attack:.045});
+          filteredNoise(at,.72,.14,510,370,{type:'lowpass',q:1.4,attack:.035});
+          break;
+        case 'rotate':
+          filteredNoise(at,.31,.114,820,320,{q:1.13,attack:.012});
+          filteredNoise(at,1.96,.23,790,270,{type:'lowpass',q:1.12,attack:.21});
+          resonance(at,58,1.86,.18,{end:42,attack:.19});
+          resonance(at+.21,168,.74,.056,{end:103,wave:'triangle',attack:.17});
+          filteredNoise(at+.68,1.14,.105,450,152,{q:1.24,attack:.17});
+          resonance(at+.93,209,.65,.067,{end:139,attack:.17});
+          break;
+        case 'settle':
+          stoneBody(at,false);
+          break;
+        case 'door':
+          filteredNoise(at,.70,.085,460,127,{attack:.048,q:1.65});
+          resonance(at+.016,133,.67,.062,{wave:'triangle',end:92,attack:.037});
+          filteredNoise(at,.15,.074,1670,570,{attack:.004});
+          break;
+        case 'stars':
+          filteredNoise(at,1.10,.061,650,1900,{q:.59,attack:.14});
+          resonance(at,220,1.83,.033,{attack:.32});
+          break;
+        default:
+          return;
+      }
+      return at;
+    }
+
+    function ambientPad() {
+      const notes=[55,82.407,130.813,164.814,246.942];
+      for (const [i,note] of notes.entries()) {
+        const tone=context.createOscillator();
+        const breath=context.createOscillator();
+        const swell=context.createGain();
+        const voice=context.createGain();
+        const position=context.createStereoPanner?.();
+        tone.frequency.value=note;
+        tone.detune.value=[-2,3,-4,4,1][i];
+        breath.frequency.value=.091+i*.017;
+        voice.gain.value=[.15,.108,.073,.052,.027][i];
+        swell.gain.value=voice.gain.value*.31;
+        breath.connect(swell).connect(voice.gain);
+        tone.connect(voice);
+        if (position) {
+          position.pan.value=[0,-.54,.52,.72,-.77][i];
+          voice.connect(position).connect(celestialTone);
+        } else {
+          voice.connect(celestialTone);
+        }
+        tone.start();
+        breath.start();
+      }
+    }
+
+    function setup() {
+      context=prepared&&prepared.state!=='closed'?prepared:new Audio({latencyHint:'interactive'});
+      prepared=null;
+      output=context.createGain();
+      output.gain.value=muted||hidden?0:.78;
+      const headroom=context.createDynamicsCompressor();
+      headroom.threshold.value=-10;
+      headroom.knee.value=19;
+      headroom.ratio.value=3;
+      headroom.attack.value=.004;
+      headroom.release.value=.17;
+      output.connect(headroom).connect(context.destination);
+      effects=context.createGain();
+      effects.connect(output);
+      feet=[-.13,.13].map(pan=>{
+        const position=context.createStereoPanner?.();
+        if(!position) return effects;
+        position.pan.value=pan;
+        position.connect(effects);
+        return position;
+      });
+      const roomReflection=context.createBiquadFilter();
+      roomReflection.type='lowpass';
+      roomReflection.frequency.value=1280;
+      effects.connect(roomReflection);
+      for (const [delay,level] of [[.034,.102],[.069,.062]]) {
+        const bounce=context.createDelay(.09);
+        const reflection=context.createGain();
+        bounce.delayTime.value=delay;
+        reflection.gain.value=level;
+        roomReflection.connect(bounce).connect(reflection).connect(output);
+      }
+      noise=context.createBuffer(1,Math.ceil(context.sampleRate*2.95),context.sampleRate);
+      const grain=noise.getChannelData(0);
+      for(let i=0;i<grain.length;i++) grain[i]=Math.random()*2-1;
+
+      const flow=context.createBuffer(1,Math.ceil(context.sampleRate*6),context.sampleRate);
+      const bed=flow.getChannelData(0);
+      let memory=0;
+      for (let i=0;i<bed.length;i++) {
+        memory=memory*.983+(Math.random()*2-1)*.017;
+        bed[i]=(memory*2+(Math.random()*2-1)*.13)*(.80+Math.sin(i/bed.length*Math.PI*2)*.16);
+      }
+      const room=context.createBufferSource();
+      room.buffer=flow;
+      room.loop=true;
+      roomTone=context.createGain();
+      roomFilter=context.createBiquadFilter();
+      roomFilter.type='lowpass';
+      roomFilter.Q.value=.54;
+      roomTone.gain.value=roomMix[mix].air;
+      roomFilter.frequency.value=roomMix[mix].filter;
+      room.connect(roomFilter).connect(roomTone).connect(output);
+      room.start();
+
+      celestialTone=context.createGain();
+      celestialTone.gain.value=roomMix[mix].music;
+      celestialTone.connect(output);
+      ambientPad();
+    }
+
+    function unlock() {
+      if ((!Audio&&!prepared)||disposed||muted||hidden) return Promise.resolve(false);
+      if (!context) {
+        try {setup();}
+        catch {
+          context?.close().catch(()=>{});
+          context=null;
+          return Promise.resolve(false);
+        }
+      }
+      if(context.state==='running') return Promise.resolve(true);
+      if(!resumePending) {
+        const current=context;
+        resumePending=current.resume().then(()=>current.state==='running',()=>false).finally(()=>{
+          if(context===current) resumePending=null;
+        });
+      }
+      return resumePending;
+    }
+
+    function alterOutput(resume) {
+      clearTimeout(suspension);
+      if (!context) return;
+      const current=context;
+      output.gain.setTargetAtTime(muted||hidden?0:.78,current.currentTime,.042);
+      if (!muted&&!hidden) {
+        if(resume) unlock();
+        return;
+      }
+      // Drop queued echoes and long effects before suspension so they cannot
+      // emerge out of time when the player returns or unmutes.
+      for (const source of transients) source.stop(current.currentTime+.13);
+      suspension=setTimeout(()=>{
+        if(context===current&&(muted||hidden)&&current.state==='running') {
+          current.suspend().then(()=>{
+            if (context===current&&!muted&&!hidden) unlock();
+          }).catch(()=>{});
+        }
+      },300);
+    }
+
+    return {
+      unlock,cue,
+      setMuted(value){if(muted!==value) {muted=value;alterOutput(false);}},
+      pause(value){if(hidden!==value) {hidden=value;alterOutput(true);}},
+      close(){
+        disposed=true;
+        clearTimeout(suspension);
+        (context||prepared)?.close().catch(()=>{});
+        transients.clear();
+        context=prepared=null;
+      }
+    };
+  }
+  return {create};
+})();

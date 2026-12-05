@@ -30,7 +30,7 @@ const spaceDragon = (() => {
     if (scene.viewport(width,height)) scene.world(game,0,{ending:4,time:0,snap:true});
   }
 
-  function create(config,asset,resources,courseId,onClose,preparedCanvas) {
+  function create(config,asset,resources,courseId,onClose,preparedCanvas,handoff) {
     const course=config.course(courseId);
     const dialog=document.createElement('dialog');
     dialog.className='dragon-world';
@@ -81,6 +81,7 @@ const spaceDragon = (() => {
                   <a class="dragon-course-link" target="_blank" rel="noopener noreferrer">打开课程 <span aria-hidden="true">↗</span></a>
                   <button class="dragon-complete" type="button"></button>
                   <button class="dragon-replay" type="button">重新挑战</button>
+                  ${handoff?'<button class="dragon-next" type="button">进入第五课 <span aria-hidden="true">→</span></button>':''}
                 </div>
                 <p class="dragon-save-message" role="status" hidden>此浏览器未能保存学习进度。</p>
               </div>
@@ -115,6 +116,7 @@ const spaceDragon = (() => {
     const joystick=find('stick');
     const cue=find('cue'), battle=find('battle'), marks=find('battle-marks');
     const complete=find('complete');
+    const next=find('next');
     const audio=spaceDragonAudio.create(asset);
     const scene=spaceDragonScene.create(canvas,resources,config.reduce());
     const film=spaceDragonFilm.create(canvas,resources,scene,config.reduce());
@@ -134,7 +136,7 @@ const spaceDragon = (() => {
     find('course-link').href=course.url;
     const keys=new Set();
     const input={move:0,jump:false,attack:false};
-    let joystickId=null, touchAxis=0, phase='', origin, muted=false, disabled=false;
+    let joystickId=null, touchAxis=0, phase='', origin, muted=false, disabled=false, advancing=false;
     let state, frame=0, last, elapsed=0, clock=0, accum=0, panel=0, introSound=0, announced;
 
     try {muted=localStorage.getItem(soundKey)==='true';} catch { /* preference is optional */ }
@@ -284,6 +286,7 @@ const spaceDragon = (() => {
         slab.inert=false;
         setPhase('reading');
         slab.querySelector('[tabindex]').focus({preventScroll:true});
+        handoff?.warm().catch(()=>{});
       };
       if (!source || config.reduce()) {
         done();
@@ -374,6 +377,32 @@ const spaceDragon = (() => {
       newRun();
       audio.score('meadow');
       play();
+    }
+
+    async function advance() {
+      if (!handoff || advancing || phase!=='reading') return;
+      advancing=true;
+      next.setAttribute('aria-busy','true');
+      try {
+        await handoff.advance({
+          dialog,slab,signal:abort.signal,
+          begin:()=>{
+            audio.pause(true);
+            slab.inert=true;
+            setPhase('handoff');
+          }
+        });
+      } catch(error) {
+        if (!disabled && error.name!=='AbortError') {
+          setPhase('reading');
+          slab.inert=false;
+          audio.pause(false);
+          config.notice('第五课暂时无法打开，请重试。');
+        }
+      } finally {
+        advancing=false;
+        next.removeAttribute('aria-busy');
+      }
     }
 
     function open(from) {
@@ -477,6 +506,7 @@ const spaceDragon = (() => {
     listen(find('exit'),'click',()=>close());
     listen(find('restart'),'click',replay);
     listen(find('replay'),'click',replay);
+    if(next) listen(next,'click',advance);
     listen(complete,'click',()=>{
       find('save-message').hidden=config.toggle(courseId);
       refreshStudy();
