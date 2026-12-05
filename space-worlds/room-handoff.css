@@ -1,22 +1,16 @@
-.dragon-world[data-room-handoff] .dragon-book {
-  transform:var(--room-handoff-view,none);
-  transform-origin:50% 51%;
-  will-change:transform;
-}
-
 .dragon-world[data-room-handoff] .dragon-reading {
-  perspective:var(--room-handoff-perspective,1400px);
-  perspective-origin:50% 48%;
+  background:rgb(217 199 166 / var(--room-handoff-reading-wash,.266));
   pointer-events:none;
 }
 
 .dragon-world[data-room-handoff] .dragon-tablet {
+  visibility:var(--room-handoff-face,visible);
+  opacity:var(--room-handoff-flatten,1);
+  clip-path:var(--room-handoff-crop,none);
   transform:var(--room-handoff-tablet,none);
-  transform-origin:50% 86%;
-  will-change:transform;
+  transform-origin:0 0;
+  will-change:transform,opacity;
 }
-
-.dragon-world[data-room-handoff] .dragon-tablet-scroll { overflow:hidden; }
 
 .dragon-world[data-room-handoff] :is(.dragon-header,.dragon-footer) {
   opacity:var(--room-handoff-interface,1);
@@ -24,6 +18,14 @@
 }
 
 .dragon-world[data-room-handoff] .dragon-tools { pointer-events:none; }
+
+.room-handoff-depth {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+}
 
 .room-handoff-dust {
   position:fixed;

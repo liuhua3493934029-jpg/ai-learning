@@ -7,10 +7,13 @@
 | [Wooden Table 02 · Serhii Khromov](https://polyhaven.com/a/wooden_table_02) | 房内的实木桌。保留完整模型，按实际占地和桌面高度调整尺寸。 | `table.glb` |
 | [Painted Wooden Chair 02 · Kirill Sannikov](https://polyhaven.com/a/painted_wooden_chair_02) | 房内的带靠背木椅。保留完整模型、漆面法线与粗糙度。 | `chair.glb` |
 | [Ceramic Vase 01 · James Ray Cock](https://polyhaven.com/a/ceramic_vase_01) | 桌上的白釉花瓶。采用低分辨率贴图，保留造型和光泽。 | `vase.glb` |
-| [White Plaster 02 · Rob Tuytel](https://polyhaven.com/a/white_plaster_02) | 暖色墙面与窗洞石质框架的微表面。 | `plaster.webp`、`plaster-normal.webp` |
-| [Floor Tiles 06 · Rob Tuytel](https://polyhaven.com/a/floor_tiles_06) | 淡化花色后的石质地砖，保留拼缝与表面起伏。 | `floor.webp`、`floor-normal.webp` |
-| [Overcast Soil (Pure Sky) · Sergej Majboroda、Jarod Guest](https://polyhaven.com/a/overcast_soil_puresky) | 实拍全天空全景，用于窗外视图及室内表面反射。 | `daylight.webp` |
+| [White Plaster 02 · Rob Tuytel](https://polyhaven.com/a/white_plaster_02) | 调为浅灰米色，用于石膏墙、窗洞和漆面墙裙的微表面。 | `plaster.webp`、`plaster-normal.webp` |
+| [Marble Tiles 02 · Amal Kumar](https://polyhaven.com/a/marble_tiles_02) | 降低饱和度后铺设地面及东墙，保留石材纹理、拼缝和表面起伏。 | `floor.webp`、`floor-normal.webp` |
+| [Rough Linen · colormass、Rico Cilliers](https://polyhaven.com/a/rough_linen) | 重新配色后用于桌下织物和书封。 | `linen.webp` |
+| [Qwantani Afternoon · Greg Zaal、Jarod Guest](https://polyhaven.com/a/qwantani_afternoon) | 从实拍 HDRI 压缩而来的窗外全景，用于天空、远处的水库和室内材质反射。 | `daylight.webp` |
 
-家具的 glTF 几何未拆解，贴图降采样、重压缩并内嵌为 GLB 文件。地砖、石膏和天空贴图使用 WebP。房间围护结构、窗框、两扇门、钥匙、图框、星空及透视标记由项目原创代码生成。运行时复用仓库已包含的 [Three.js MIT 许可](../space-worlds/vendor/THREE-LICENSE.txt)。
+家具保留原有 glTF 几何，贴图降采样、重压缩并内嵌为 GLB。房间围护结构、窗框、门、黄铜钥匙、建筑版画和星空由项目原创代码生成。`room-light.webp` 是根据拱窗轮廓、窗棂和房间尺寸计算的原创烘焙光照，含软边日照和角落遮蔽。运行时复用仓库已包含的 [Three.js MIT 许可](../space-worlds/vendor/THREE-LICENSE.txt)。
 
-`nebula.webp` 将本课原有的星云算法烘焙为球面贴图，便于在低性能设备即时显示出口外的星空。恒星和发光课程载体继续由实时场景绘制。
+`nebula.webp` 和 `sky-orbit.webp` 分别烘焙自本站原创的星云和行星纹理，恒星、行星环和课程载体由实时场景绘制。NASA 的环带摄影用于研究逆光构图，美术文件来自本站程序。[Rings Around a Crescent](https://science.nasa.gov/photojournal/rings-around-a-crescent/) · [The Day the Earth Smiled](https://science.nasa.gov/resource/the-day-the-earth-smiled/)
+
+室内的超现实尺度和连续空间演出参考了《Superliminal》的公开预告与技术文章。资产、房间设计和机关美术按本站场景尺寸制作。[Steam 预告](https://store.steampowered.com/app/1049410/Superliminal/) · [PlayStation Blog 技术文章](https://blog.playstation.com/2020/07/06/breaking-down-the-tech-behind-superliminals-mind-bending-illusions/)

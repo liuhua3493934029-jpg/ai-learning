@@ -11,6 +11,21 @@ const spaceRoom = (() => {
     catch {return clearedHere;}
   }
 
+  function courseTransform(points,width,height,viewportWidth,viewportHeight) {
+    if(points?.length!==4 || !points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))) return null;
+    const [a,b,c,d]=points.map(({x,y})=>({x:x*viewportWidth,y:y*viewportHeight}));
+    const x1=b.x-c.x,y1=b.y-c.y,x2=d.x-c.x,y2=d.y-c.y;
+    const x3=a.x-b.x+c.x-d.x,y3=a.y-b.y+c.y-d.y;
+    const determinant=x1*y2-x2*y1;
+    if(Math.abs(determinant)<1) return null;
+    const u=(x3*y2-x2*y3)/determinant, v=(x1*y3-x3*y1)/determinant;
+    return 'matrix3d('+[
+      (b.x-a.x+u*b.x)/width,(b.y-a.y+u*b.y)/width,0,u/width,
+      (d.x-a.x+v*d.x)/height,(d.y-a.y+v*d.y)/height,0,v/height,
+      0,0,1,0,a.x,a.y,0,1
+    ].join(',')+')';
+  }
+
   function create(config,asset,courseId,resources,onClose,preparedAudio) {
     const course=config.course(courseId);
     const dialog=document.createElement('dialog');
@@ -23,21 +38,27 @@ const spaceRoom = (() => {
         <div class="room-reticle" aria-hidden="true"></div>
         <div class="room-interface">
           <header class="room-header">
-            <h2 id="room-title">不可能的房间</h2>
-            <nav class="room-tools" aria-label="房间设置">
+            <h2 class="room-sr" id="room-title">不可能的房间</h2>
+            <button type="button" class="room-settings" aria-label="房间设置" aria-expanded="false" aria-controls="room-settings-controls">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                <path d="M9 5.5v3m6 2v3m-5 2v3" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <nav class="room-tools" id="room-settings-controls" aria-label="房间设置" hidden>
+              <button type="button" class="room-lock">锁定视角</button>
               <button type="button" class="room-reset">重置</button>
               <button type="button" class="room-skip">跳过解谜</button>
               <button type="button" class="room-sound" aria-pressed="false">静音</button>
-              <button type="button" class="room-exit" aria-label="返回航线"><span>归航</span><b aria-hidden="true">×</b></button>
+              <button type="button" class="room-exit">返回航线</button>
             </nav>
           </header>
           <div class="room-controls">
             <div class="room-stick" aria-hidden="true"><i></i></div>
-            <p class="room-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 <span>·</span> 鼠标观察
-              <button type="button" class="room-lock">锁定视角</button>
-            </p>
+            <p class="room-keys"></p>
+            <i class="room-marker" aria-hidden="true"></i>
             <p class="room-hint" role="status"></p>
-            <button type="button" class="room-use" aria-disabled="true"><kbd>E</kbd><span>交互</span></button>
+            <button type="button" class="room-use" aria-disabled="true" aria-keyshortcuts="E"><kbd aria-hidden="true">E</kbd><span>交互</span></button>
           </div>
         </div>
         <div class="room-reader" hidden>
@@ -75,6 +96,7 @@ const spaceRoom = (() => {
     const stage=find('stage'), view=find('view'), look=find('look');
     const stick=find('stick'), use=find('use'), useLabel=use.querySelector('span'), hint=find('hint');
     const lock=find('lock'), sound=find('sound'), reader=find('reader'), title=find('study-title');
+    const settings=find('settings'), tools=find('tools'), study=find('course');
     const complete=find('complete'), reset=find('reset'), skip=find('skip');
     const audio=preparedAudio||spaceRoomAudio.create(asset);
     const abort=new AbortController();
@@ -85,7 +107,7 @@ const spaceRoom = (() => {
     const keys=new Set();
     const input={moveX:0,moveY:0,lookX:0,lookY:0};
     let scene, logic, origin, phase='', frame=0, last, closed=false, unavailable=false;
-    let painted;
+    let painted, welcomeUntil=0, promptX, promptY;
     let muted=false, touchId=null, lookPointer=null, mounted=false;
     let axisX=0, axisY=0, touchUse=-Infinity;
 
@@ -96,6 +118,7 @@ const spaceRoom = (() => {
     find('course-note').textContent=course.note;
     find('course-link').href=course.url;
     dialog.toggleAttribute('data-touch',touch.matches);
+    find('keys').textContent=touch.matches?'左侧移动 · 右侧滑动观察':'WASD 移动 · 拖动或锁定鼠标观察';
     view.width=Math.max(1,Math.floor(innerWidth));
     view.height=Math.max(1,Math.floor(innerHeight));
 
@@ -134,22 +157,57 @@ const spaceRoom = (() => {
     const changed=(a,b)=>Math.abs(a-b)>.0001;
     const moved=(a,b)=>a.some((value,i)=>changed(value,b[i]));
 
+    function projectStudy(picture) {
+      if(!['reveal','reading'].includes(picture.phase)||dialog.hasAttribute('data-reader-fallback')) return;
+      const projection=scene.projectCourse?.();
+      if(!projection || projection.opacity<=.007) {
+        reader.removeAttribute('data-projected');
+        reader.hidden=picture.phase==='reveal';
+        return;
+      }
+      const w=stage.clientWidth, h=stage.clientHeight;
+      const portrait=w/Math.max(h,1)<.92;
+      const width=Math.max(1,w*(portrait?.90:.55)), height=Math.max(1,h*(portrait?.66:.56));
+      const transform=courseTransform(projection.points,width,height,w,h);
+      if(!transform) return;
+      study.style.setProperty('--room-carrier-width',width+'px');
+      study.style.setProperty('--room-carrier-height',height+'px');
+      study.style.setProperty('--room-carrier-transform',transform);
+      study.style.setProperty('--room-carrier-opacity',String(projection.opacity));
+      reader.dataset.projected='';
+      reader.toggleAttribute('data-projecting',picture.phase!=='reading');
+      reader.inert=picture.phase!=='reading';
+      reader.hidden=false;
+    }
+
     function paint(picture,force=false) {
       const key=picture.key;
       const earlier=painted?.key;
-      if (force || !painted || picture.phase!==painted.phase ||
+      if (force || !painted || picture.phase!==painted.phase || picture.phase==='reveal' || picture.phase==='turn' ||
           moved(picture.eye,painted.eye) || moved(picture.forward,painted.forward) ||
           moved(picture.up,painted.up) || changed(picture.angle,painted.angle) ||
           changed(picture.smallDoor,painted.smallDoor) || changed(picture.exitDoor,painted.exitDoor) ||
           moved(key.position,earlier.position) || moved(key.direction,earlier.direction) ||
           changed(key.length,earlier.length) || key.held!==earlier.held) {
         scene.render(picture);
+        projectStudy(picture);
         painted=picture;
       }
     }
 
     function releaseLook() {
       if(locked()) document.exitPointerLock?.();
+    }
+
+    function toggleTools(open,{focus=false}={}) {
+      const wasOpen=!tools.hidden;
+      tools.hidden=!open;
+      settings.setAttribute('aria-expanded',String(open));
+      if(open) {
+        clearInput();
+        releaseLook();
+        if(focus) tools.querySelector('button:not([hidden]):not(:disabled)')?.focus();
+      } else if(wasOpen&&focus) settings.focus({preventScroll:true});
     }
 
     function phaseTo(next) {
@@ -160,8 +218,12 @@ const spaceRoom = (() => {
       const reading=phase==='reading';
       reset.hidden=skip.hidden=reading;
       reset.disabled=phase==='rise';
-      lock.hidden=!playable();
-      if(reading) releaseLook();
+      lock.hidden=!playable() || touch.matches;
+      if(reading) {
+        releaseLook();
+        toggleTools(false);
+      }
+      if(next==='explore' && welcomeUntil===0) welcomeUntil=performance.now()+4300;
     }
 
     function cue(name,data) {
@@ -193,7 +255,11 @@ const spaceRoom = (() => {
     function showReader(solved=false,{direct=false}={}) {
       if(solved) rememberClear();
       phaseTo('reading');
-      dialog.toggleAttribute('data-reader-fallback',direct || unavailable);
+      const fallback=direct || unavailable || !reader.hasAttribute('data-projected');
+      dialog.toggleAttribute('data-reader-fallback',fallback);
+      if(fallback) reader.removeAttribute('data-projected');
+      reader.removeAttribute('data-projecting');
+      reader.inert=false;
       reader.hidden=false;
       find('replay').hidden=unavailable;
       refreshStudy();
@@ -206,8 +272,17 @@ const spaceRoom = (() => {
       const enabled=String(!text.possible);
       if(use.getAttribute('aria-disabled')!==enabled) use.setAttribute('aria-disabled',enabled);
       dialog.toggleAttribute('data-target',!!text.possible);
-      const message=text.hint||'';
+      const contextual=text.kind==='lock' || text.kind==='place' || text.kind==='door';
+      const point=text.point && scene.projectPoint?.(text.point);
+      const x=point?Math.min(85,Math.max(15,point.x*100)).toFixed(2)+'%':'';
+      const y=point?Math.min(72,Math.max(20,point.y*100)).toFixed(2)+'%':'';
+      if(x!==promptX) stage.style.setProperty('--room-target-x',promptX=x);
+      if(y!==promptY) stage.style.setProperty('--room-target-y',promptY=y);
+      dialog.toggleAttribute('data-context',contextual);
+      dialog.toggleAttribute('data-marker',!!point && (text.possible || contextual));
+      const message=contextual?text.hint || '':'';
       if(hint.textContent!==message) hint.textContent=message;
+      dialog.toggleAttribute('data-welcome',performance.now()<welcomeUntil && !text.possible && !contextual && !locked());
     }
 
     function draw(now) {
@@ -242,8 +317,14 @@ const spaceRoom = (() => {
         return;
       }
       reader.hidden=true;
+      reader.inert=true;
+      reader.removeAttribute('data-projected');
+      reader.removeAttribute('data-projecting');
       dialog.removeAttribute('data-reader-fallback');
+      toggleTools(false);
       clearInput();
+      if(phase==='explore') welcomeUntil=performance.now()+4300;
+      else welcomeUntil=0;
       if(!rise) audio.cue('ready');
       logic.reset({rise});
       const picture=logic.frame();
@@ -300,14 +381,14 @@ const spaceRoom = (() => {
     }
 
     function interact() {
-      if(!playable()) return;
+      if(!playable()||!tools.hidden) return;
       grabAudio();
       logic.interact();
       showPrompt();
     }
 
     function requestLook() {
-      if(!playable()||touch.matches||locked()||!look.requestPointerLock) return;
+      if(!playable()||!tools.hidden||touch.matches||locked()||!look.requestPointerLock) return;
       grabAudio();
       try {look.requestPointerLock()?.catch(()=>{});} catch { /* Drag look remains available. */ }
     }
@@ -320,6 +401,11 @@ const spaceRoom = (() => {
 
     listen(look,'pointerdown',event=>{
       if(!playable()||event.button!==0) return;
+      if(!tools.hidden) {
+        toggleTools(false);
+        view.focus({preventScroll:true});
+        return;
+      }
       grabAudio();
       if(locked()) {
         interact();
@@ -357,7 +443,11 @@ const spaceRoom = (() => {
       if(locked()) view.focus({preventScroll:true});
       else keys.clear();
     });
-    listen(lock,'click',()=>locked()?releaseLook():requestLook());
+    listen(settings,'click',event=>toggleTools(tools.hidden,{focus:event.detail===0}));
+    listen(lock,'click',()=>{
+      toggleTools(false);
+      requestLook();
+    });
 
     function axis(event) {
       if(touchId!==event.pointerId) return;
@@ -372,7 +462,7 @@ const spaceRoom = (() => {
     }
 
     listen(stick,'pointerdown',event=>{
-      if(!playable()||touchId!==null||event.button!==0) return;
+      if(!playable()||!tools.hidden||touchId!==null||event.button!==0) return;
       event.preventDefault();
       touchId=event.pointerId;
       stick.setPointerCapture(touchId);
@@ -391,6 +481,13 @@ const spaceRoom = (() => {
     }
 
     listen(dialog,'keydown',event=>{
+      if(!tools.hidden) {
+        if(event.code==='Escape') {
+          event.preventDefault();
+          toggleTools(false,{focus:true});
+        }
+        return;
+      }
       if(!playable()||event.ctrlKey||event.altKey||event.metaKey) return;
       if(event.code==='Escape'&&locked()) {
         event.preventDefault();
@@ -406,7 +503,11 @@ const spaceRoom = (() => {
     });
     listen(window,'keyup',event=>keys.delete(event.code));
     listen(window,'blur',clearInput);
-    listen(dialog,'cancel',event=>{event.preventDefault();releaseLook();});
+    listen(dialog,'cancel',event=>{
+      event.preventDefault();
+      if(!tools.hidden) toggleTools(false,{focus:true});
+      releaseLook();
+    });
     listen(use,'pointerdown',event=>{
       if(event.pointerType!=='touch') return;
       event.preventDefault();

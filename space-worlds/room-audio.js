@@ -119,6 +119,16 @@ const spaceRoomAudio = (() => {
         case 'dust-brighten':
           filteredNoise(at,.95,.045,500,2500,{q:.64,attack:.20});
           break;
+        case 'rise-brace':
+          filteredNoise(at,.18,.096,550,210,{q:.68,attack:.013});
+          resonance(at,99,.18,.086,{end:66,attack:.008});
+          filteredNoise(at+.08,.24,.060,1420,530,{q:.56,attack:.034});
+          break;
+        case 'rise-shift':
+          filteredNoise(at,.28,.109,763,328,{q:.75,attack:.038});
+          filteredNoise(at+.14,.13,.042,1735,690,{q:.77,attack:.016});
+          resonance(at+.11,125,.18,.052,{end:79});
+          break;
         case 'step':
           footprint(at,data);
           break;
@@ -144,16 +154,31 @@ const spaceRoomAudio = (() => {
           filteredNoise(at,.72,.14,510,370,{type:'lowpass',q:1.4,attack:.035});
           break;
         case 'rotate':
-          filteredNoise(at,.21,.22,1040,320,{q:1.15,attack:.004});
-          resonance(at,131,.17,.18,{end:72,wave:'triangle',attack:.006});
-          filteredNoise(at,1.96,.23,790,270,{type:'lowpass',q:1.12,attack:.21});
-          resonance(at,58,1.86,.18,{end:42,attack:.19});
-          resonance(at+.21,168,.74,.056,{end:103,wave:'triangle',attack:.17});
-          filteredNoise(at+.68,1.14,.105,450,152,{q:1.24,attack:.17});
-          resonance(at+.93,209,.65,.067,{end:139,attack:.17});
+          filteredNoise(at,.24,.19,960,360,{q:1.15,attack:.004});
+          resonance(at,134,.21,.14,{end:79,wave:'triangle',attack:.009});
+          filteredNoise(at+.24,2.12,.23,540,242,{type:'lowpass',q:1.20,attack:.46});
+          resonance(at+.21,51,2.06,.20,{end:39,attack:.51});
+          filteredNoise(at+.61,1.63,.082,1130,295,{q:1.58,attack:.54});
+          break;
+        case 'roll-drag':
+          filteredNoise(at,1.38,.19,590,1440,{q:1.37,attack:.18});
+          filteredNoise(at+.27,.90,.11,1060,720,{q:2.6,attack:.17});
+          resonance(at+.24,178,.70,.068,{end:121,wave:'triangle',attack:.19});
+          break;
+        case 'roll-drop':
+          filteredNoise(at,.31,.26,1170,240,{q:.92,attack:.004});
+          resonance(at,169,.42,.16,{end:93,wave:'triangle'});
+          resonance(at+.037,410,.24,.060,{end:349,attack:.004});
+          break;
+        case 'roll-rattle':
+          filteredNoise(at,.17,.083,1910,470,{q:1.4,attack:.004});
+          resonance(at,873,.25,.065,{end:826});
+          resonance(at+.041,1269,.16,.034,{end:1172});
           break;
         case 'settle':
-          stoneBody(at,false);
+          footprint(at,{surface:'wall',weight:data?.weight||1.12});
+          filteredNoise(at+.011,.32,.11,432,153,{q:.89,attack:.012});
+          resonance(at,74,.31,.13,{end:41});
           break;
         case 'door':
           filteredNoise(at,.70,.085,460,127,{attack:.048,q:1.65});
@@ -163,6 +188,10 @@ const spaceRoomAudio = (() => {
         case 'stars':
           filteredNoise(at,1.10,.061,650,1900,{q:.59,attack:.14});
           resonance(at,220,1.83,.033,{attack:.32});
+          break;
+        case 'threshold':
+          filteredNoise(at,1.06,.041,1370,3410,{q:.61,attack:.12});
+          resonance(at+.08,329.63,1.45,.025,{attack:.36});
           break;
         default:
           return;

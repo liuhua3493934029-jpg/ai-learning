@@ -14,6 +14,7 @@ const courseUrl = 'https://academy.openai.com/public/videos/september-30-codex-b
 const socket = [1.58, .36, -3.985];
 const keyStart = [-1.48, .84, -.80];
 const exit = [3.55, 5.8, -1.50];
+const roomResource = /\/(room-assets\/|space-worlds\/room(?:[-.]|\/))/;
 
 const sub = (a,b) => a.map((n,i)=>n-b[i]);
 const dot = (a,b) => a.reduce((n,x,i)=>n+x*b[i],0);
@@ -36,27 +37,65 @@ async function observe(context, clearedDragon=false) {
     });
   }
   await context.addInitScript(() => {
-    const report=window.roomReview={scenes:[],turn:[],frames:[],events:[],timeOrigin:performance.timeOrigin};
+    const report=window.roomReview={scenes:[],handoff:[],slate:[],rise:[],turn:[],reveal:[],frames:[],events:[],
+      timeOrigin:performance.timeOrigin};
     let previous;
     let lastRoomPhase;
     let lastDragonPhase;
+    let lastDust;
+    let lastTabletSample;
+    let lastCarrierSample;
+    const readTilt=({style},name)=>style.getPropertyValue('--room-handoff-'+name);
+    function measureCarrier(layer) {
+      const reader=layer.querySelector('.room-reader');
+      const card=reader.querySelector('.room-course');
+      if(reader.hidden) return null;
+      const {x,y,width,height}=card.getBoundingClientRect();
+      return {x,y,width,height,inert:reader.inert||card.inert,projected:reader.hasAttribute('data-projected'),
+        preparing:reader.hasAttribute('data-projecting')};
+    }
     function observeFrame(now) {
       const layer=document.querySelector('.room-world[open]');
       const dragon=document.querySelector('.dragon-world[open]');
+      const dust=document.querySelector('.room-handoff-dust');
       const roomPhase=layer?.dataset.phase;
       const dragonPhase=dragon?.dataset.phase;
       if (roomPhase && roomPhase!==lastRoomPhase) report.scenes.push({phase:roomPhase,at:now});
       if (dragonPhase && dragonPhase!==lastDragonPhase) report.scenes.push({phase:'dragon-'+dragonPhase,at:now});
-      if (roomPhase && roomPhase!=='reading') {
+      const dustState=dust?{phase:dust.dataset.phase,mounted:!!layer}:null;
+      if (dustState?.phase!==lastDust?.phase || dustState?.mounted!==lastDust?.mounted) {
+        const alpha=dustState?.phase==='opaque'&&!lastDust?.mounted?
+          dust.getContext('2d').getImageData(Math.floor(dust.width*.52),Math.floor(dust.height*.43),1,1).data[3]:null;
+        report.handoff.push({at:now,phase:dustState?.phase||'removed',mounted:!!layer,alpha,
+          depth:!!dragon?.querySelector('.room-handoff-depth')});
+      }
+      if (dustState?.phase==='tablet'&&dragon&&(!lastTabletSample||now-lastTabletSample>=65)) {
+        const tablet=readTilt(dragon,'tablet');
+        if(tablet.startsWith('matrix3d(')&&readTilt(dragon,'face')!=='hidden') {
+          const {bottom,width,height}=dragon.querySelector('.dragon-tablet').getBoundingClientRect();
+          report.slate.push({at:now,bottom,width,height,perspective:new DOMMatrixReadOnly(tablet).m24});
+        }
+        lastTabletSample=now;
+      }
+      if (roomPhase&&roomPhase!=='reading') {
         if (previous!=null && lastRoomPhase===roomPhase) report.frames.push({phase:roomPhase,delta:now-previous});
-        if (roomPhase==='turn' && report.engine) {
-          const {angle,eye,up}=report.engine.frame();
-          report.turn.push({at:now,angle,eye,up});
+        if (report.engine) {
+          if (roomPhase==='rise'||roomPhase==='turn') {
+            const {angle,eye,up,forward,gravityUp,smallDoor,roll}=report.engine.frame();
+            report[roomPhase].push({at:now,angle,eye,up,forward,gravityUp,smallDoor,roll,dust:dustState?.phase});
+          }
+          if (roomPhase==='reveal'&&(!lastCarrierSample||now-lastCarrierSample>=65)) {
+            const {exitDoor,eye,reveal}=report.engine.frame();
+            report.reveal.push({at:now,exitDoor,eye,reveal,carrier:measureCarrier(layer)});
+            lastCarrierSample=now;
+          }
         }
       }
+      if (roomPhase==='reading'&&lastRoomPhase!=='reading') report.openReader=measureCarrier(layer);
       previous=now;
       lastRoomPhase=roomPhase;
       lastDragonPhase=dragonPhase;
+      lastDust=dustState;
       requestAnimationFrame(observeFrame);
     }
     requestAnimationFrame(observeFrame);
@@ -95,6 +134,13 @@ async function hit(page,selector,mobile) {
   const el=page.locator(selector);
   if (mobile) await el.tap();
   else await el.click();
+}
+
+async function openTools(page,mobile) {
+  const settings=active(page).locator('.room-settings');
+  if (await settings.getAttribute('aria-expanded')!=='true') await hit(page,`${room} .room-settings`,mobile);
+  assert.equal(await settings.getAttribute('aria-expanded'),'true');
+  assert.ok(await active(page).locator('.room-tools').isVisible(),'Settings expand on request');
 }
 
 async function control(page,mobile) {
@@ -241,7 +287,7 @@ async function journey(page,url,mobile,options={}) {
   const requests=[];
   page.on('pageerror',error=>scriptErrors.push(error.message));
   page.on('response',response=>{
-    if (/\/(room-assets|space-worlds\/room-)/.test(response.url())) {
+    if (roomResource.test(response.url())) {
       requests.push({path:new URL(response.url()).pathname,status:response.status()});
     }
   });
@@ -280,6 +326,7 @@ async function journey(page,url,mobile,options={}) {
     await inputs.lookAt(keyStart,{gentle});
     const targeted=await snapshot(page);
     assert.ok(targeted.prompt.possible,`Reachable tabletop pickup: ${JSON.stringify(targeted.prompt)}`);
+    assert.ok(await active(page).getAttribute('data-marker')!==null,'The contextual prompt is attached to the tabletop key');
     await mark('key-table');
     await inputs.use();
     const held=await snapshot(page);
@@ -361,9 +408,10 @@ async function journey(page,url,mobile,options={}) {
     const scrolling=active(page).locator('.room-study-scroll');
     const readerSize=await scrolling.evaluate(el=>({height:el.clientHeight,content:el.scrollHeight}));
     const exercise=active(page).locator('.room-exercise summary');
-    await exercise.click();
+    const toggleExercise=()=>hit(page,`${room} .room-exercise summary`,mobile);
+    await toggleExercise();
     assert.ok(await exercise.evaluate(el=>!el.parentElement.open),'Exercise can collapse on the integrated reader');
-    await exercise.click();
+    await toggleExercise();
     if(mobile&&readerSize.content>readerSize.height) {
       const b=await scrolling.boundingBox();
       const client=await page.context().newCDPSession(page);
@@ -387,21 +435,58 @@ async function journey(page,url,mobile,options={}) {
   }
   assert.deepEqual(scriptErrors,[]);
   assert.ok(requests.length && requests.every(request=>request.status<400),`Failed room assets: ${JSON.stringify(requests.filter(request=>request.status>=400))}`);
-  const report=await page.evaluate(()=>{
-    const {scenes,turn,frames,events,timeOrigin}=window.roomReview;
-    const sorted=frames.map(row=>row.delta).sort((a,b)=>a-b);
-    const at=q=>sorted[Math.max(0,Math.ceil(sorted.length*q)-1)];
+  const report=await page.evaluate(resourcePattern=>{
+    const {scenes,handoff,slate,rise,turn,reveal,openReader,frames,events,timeOrigin}=window.roomReview;
+    const renderPattern=new RegExp(resourcePattern);
+    const timing=rows=>{
+      const sorted=rows.map(row=>row.delta).sort((a,b)=>a-b);
+      const at=q=>sorted[Math.max(0,Math.ceil(sorted.length*q)-1)];
+      return {samples:sorted.length,median:at(.5),p95:at(.95),slowFrames:sorted.filter(ms=>ms>50).length};
+    };
     const canvas=document.querySelector('.room-view');
-    const assets=performance.getEntriesByType('resource').filter(entry=>/\/(room-assets|space-worlds\/room-)/.test(entry.name));
-    return {scenes,turn,events,timeOrigin,cost:{samples:sorted.length,median:at(.5),p95:at(.95),slowFrames:sorted.filter(ms=>ms>50).length,
-      drawingBuffer:[canvas.width,canvas.height],roomAssetsBytes:assets.reduce((n,a)=>n+a.encodedBodySize,0)}};
-  });
+    const gl=canvas.getContext('webgl2');
+    const debug=gl?.getExtension('WEBGL_debug_renderer_info');
+    const assets=performance.getEntriesByType('resource').filter(entry=>renderPattern.test(entry.name));
+    return {scenes,handoff,slate,rise,turn,reveal,openReader,events,timeOrigin,
+      cost:{...timing(frames),rolling:timing(frames.filter(row=>row.phase==='turn')),
+        portal:timing(frames.filter(row=>row.phase==='reveal')),
+        gpu:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):null,
+        drawingBuffer:[canvas.width,canvas.height],roomAssetsBytes:assets.reduce((n,a)=>n+a.encodedBodySize,0)}};
+  },roomResource.source);
   let trace=0;
   for(const row of report.scenes) {
-    if (row.phase===['dragon-reading','explore','turn','rotated','reveal','reading'][trace]) trace++;
+    if (row.phase===['dragon-reading','rise','explore','turn','rotated','reveal','reading'][trace]) trace++;
   }
-  assert.equal(trace,6,'Handoff, exploration, roll, new gravity, exit and course occur in order');
+  assert.equal(trace,7,'Handoff, low arrival, exploration, roll, new gravity, exit and course occur in order');
+  const dustPhases=report.handoff.map(sample=>sample.phase);
+  for (const expected of ['impact','ground','opaque','clearing','removed']) {
+    assert.ok(dustPhases.includes(expected),`Stone fall reaches ${expected}: ${dustPhases}`);
+  }
+  const loaded=report.handoff.find(sample=>sample.mounted);
+  assert.ok(['opaque','clearing'].includes(loaded?.phase),'The room is already behind dust before the reveal');
+  assert.equal(report.handoff.find(sample=>sample.phase==='opaque'&&sample.alpha!==null)?.alpha,255,
+    'The live dust buffer makes the 2D to 3D cut while fully opaque');
+  assert.ok(report.handoff.find(sample=>sample.phase==='impact')?.depth,'A separate spatial stage carries the pre-cut camera fall');
+  const firstSlate=report.slate[0];
+  assert.ok(firstSlate&&report.slate.some(sample=>Math.abs(sample.perspective)>.0003 &&
+    sample.width>firstSlate.width*1.18&&Math.abs(sample.bottom-firstSlate.bottom)<firstSlate.height*.13),
+    'The top of the live tablet approaches in perspective while the bottom remains at the hinge');
+  const eyes=report.rise;
+  const low=eyes.find(sample=>!sample.dust&&sample.eye[1]<.53);
+  assert.ok(low,'Low first-person vantage is visible after dust clears');
+  assert.ok(eyes.some(sample=>sample.eye[1]>.65&&sample.eye[1]<1.55),'Standing is a continuous rise');
+  assert.ok(eyes.at(-1)?.eye[1]>1.5,'Player stands before receiving control');
   assert.ok(report.turn.some(row=>row.angle<-.4 && row.angle>-1.4),'Rotation advances through intermediate physical angles');
+  assert.ok(report.turn.some(row=>row.smallDoor>.15&&row.smallDoor<.85),'Small door opens progressively after unlocking');
+  const worldTurn=report.turn.map(row=>row.roll).filter(Boolean);
+  assert.ok(worldTurn.some(row=>row.slide>.1&&row.slide<.95)&&worldTurn.some(row=>row.fall>.1&&row.fall<.95),
+    'Furnishings slide and fall in different moments during the roll');
+  assert.ok(report.reveal.some(row=>row.exitDoor>.15&&row.exitDoor<.85),'Ceiling hatch opens progressively');
+  const projections=report.reveal.filter(row=>row.carrier?.preparing&&row.carrier.projected).map(row=>row.carrier);
+  assert.ok(projections.length>=2&&projections.every(row=>row.inert),'A real course surface is projected but inert as it approaches');
+  const area=row=>row.width*row.height;
+  assert.ok(Math.max(...projections.map(area))>Math.min(...projections.map(area))*1.12,'The projected course grows with the approach');
+  assert.ok(report.openReader?.projected&&!report.openReader.inert,'The same projected course becomes interactive in reading');
   return {keepStart,movement,placement,rotation,course,requests,...report};
 }
 
@@ -411,17 +496,20 @@ async function resilience(browser,url,mobile) {
     await observe(context);
     const page=await context.newPage();
     const downloads=[];
-    page.on('request',request=>{if(/\/(room-assets|space-worlds\/room-)/.test(request.url())) downloads.push(request.url());});
+    page.on('request',request=>{if(roomResource.test(request.url())) downloads.push(request.url());});
     await page.goto(url+'?theme=space');
     await page.locator('.room-entry').first().waitFor();
     assert.equal(downloads.length,0,'Course listing does not download the room renderer or assets');
     await page.goto(url+'?theme=space&world=room');
     await phase(page,'explore');
     const controls=await control(page,mobile);
+    assert.equal(await active(page).locator('.room-settings').getAttribute('aria-expanded'),'false');
+    assert.ok(!await active(page).locator('.room-tools').isVisible(),'Settings controls start hidden from the room view');
     let sawPointerLock=false;
     try {
       const initial=await snapshot(page);
       if (!mobile) {
+        await openTools(page,mobile);
         const lock=active(page).locator('.room-lock');
         await lock.click();
         await page.waitForFunction(()=>document.pointerLockElement!=null,null,{timeout:3500});
@@ -443,9 +531,11 @@ async function resilience(browser,url,mobile) {
       await controls.setMove(0,0);
       const stopped=await snapshot(page);
       assert.ok(stopped.eye[2]>=-.255 && stopped.eye[2]<.10,'Walking forward stops at the table collision boundary');
+      await openTools(page,mobile);
       await hit(page,`${room} .room-reset`,mobile);
       await phase(page,'explore');
       assert.ok(norm(sub((await snapshot(page)).eye,initial.eye))<.06,'Reset returns to original spawn');
+      await openTools(page,mobile);
       await hit(page,`${room} .room-sound`,mobile);
       assert.equal(await storage(page,soundKey),'true','Mute preference is shared with previous lessons');
       await hit(page,`${room} .room-skip`,mobile);
@@ -453,10 +543,11 @@ async function resilience(browser,url,mobile) {
       assert.equal(await storage(page,saveKey),null,'Accessibility skip does not claim a solved puzzle');
       await hit(page,`${room} .room-replay`,mobile);
       await phase(page,'explore');
+      await openTools(page,mobile);
       await hit(page,`${room} .room-exit`,mobile);
       await page.locator(room).waitFor({state:'detached'});
     } finally { await controls.close(); }
-    return {reducedMotion:true,pointerLock:sawPointerLock,tableCollision:true,reset:true,mute:true,skip:true,replay:true,exit:true,listingDownloads:0};
+    return {reducedMotion:true,pointerLock:sawPointerLock,settings:true,tableCollision:true,reset:true,mute:true,skip:true,replay:true,exit:true,listingDownloads:0};
   } finally {await context.close();}
 }
 
