@@ -144,7 +144,8 @@ const spaceRoomAudio = (() => {
           filteredNoise(at,.72,.14,510,370,{type:'lowpass',q:1.4,attack:.035});
           break;
         case 'rotate':
-          filteredNoise(at,.31,.114,820,320,{q:1.13,attack:.012});
+          filteredNoise(at,.21,.22,1040,320,{q:1.15,attack:.004});
+          resonance(at,131,.17,.18,{end:72,wave:'triangle',attack:.006});
           filteredNoise(at,1.96,.23,790,270,{type:'lowpass',q:1.12,attack:.21});
           resonance(at,58,1.86,.18,{end:42,attack:.19});
           resonance(at+.21,168,.74,.056,{end:103,wave:'triangle',attack:.17});

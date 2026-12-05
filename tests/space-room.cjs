@@ -436,6 +436,13 @@ async function resilience(browser,url,mobile) {
       await page.waitForTimeout(270);
       await controls.setMove(0,0);
       assert.ok(norm(sub((await snapshot(page)).eye,initial.eye))>.15,'Controls work before reset');
+      await travel(page,controls,[-1.95,1.66,.57],{within:.21});
+      await controls.lookAt([-1.95,0,-1.10],{level:true});
+      await controls.setMove(0,1);
+      await page.waitForTimeout(1450);
+      await controls.setMove(0,0);
+      const stopped=await snapshot(page);
+      assert.ok(stopped.eye[2]>=-.255 && stopped.eye[2]<.10,'Walking forward stops at the table collision boundary');
       await hit(page,`${room} .room-reset`,mobile);
       await phase(page,'explore');
       assert.ok(norm(sub((await snapshot(page)).eye,initial.eye))<.06,'Reset returns to original spawn');
@@ -449,7 +456,7 @@ async function resilience(browser,url,mobile) {
       await hit(page,`${room} .room-exit`,mobile);
       await page.locator(room).waitFor({state:'detached'});
     } finally { await controls.close(); }
-    return {reducedMotion:true,pointerLock:sawPointerLock,reset:true,mute:true,skip:true,replay:true,exit:true,listingDownloads:0};
+    return {reducedMotion:true,pointerLock:sawPointerLock,tableCollision:true,reset:true,mute:true,skip:true,replay:true,exit:true,listingDownloads:0};
   } finally {await context.close();}
 }
 
