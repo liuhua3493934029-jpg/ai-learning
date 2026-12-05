@@ -6,7 +6,7 @@ const spaceRoomScene=(()=>{
     const images=new T.TextureLoader();
     const entries=await Promise.all([
       ...['table','chair','vase'].map(async name=>[name,(await models.loadAsync(asset('room-assets/'+name+'.glb'))).scene]),
-      ...['plaster','plaster-normal','floor','floor-normal','daylight'].map(async name=>[
+      ...['plaster','plaster-normal','floor','floor-normal','daylight','nebula'].map(async name=>[
         name,await images.loadAsync(asset('room-assets/'+name+'.webp'))
       ])
     ]);
@@ -513,31 +513,8 @@ const spaceRoomScene=(()=>{
       mesh.scale.setScalar(object.length);
     }
 
-    const nebula=track(materials,new T.ShaderMaterial({
-      side:T.BackSide,toneMapped:false,depthWrite:false,
-      vertexShader:`varying vec3 sky;void main(){
-        sky=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-      fragmentShader:`varying vec3 sky;
-        float hash(vec3 a){return fract(sin(dot(a,vec3(112.7,67.5,80.2)))*39587.41);}
-        float mist(vec3 pos){
-          vec3 f=fract(pos),p=floor(pos); f=f*f*(3.-2.*f);
-          return mix(mix(mix(hash(p),hash(p+vec3(1,0,0)),f.x),mix(hash(p+vec3(0,1,0)),
-            hash(p+vec3(1,1,0)),f.x),f.y),mix(mix(hash(p+vec3(0,0,1)),hash(p+vec3(1,0,1)),f.x),
-            mix(hash(p+vec3(0,1,1)),hash(p+vec3(1,1,1)),f.x),f.y),f.z);
-        }
-        void main(){
-          vec3 p=normalize(sky);
-          float arch=dot(p,normalize(vec3(.3,.23,-.78)));
-          float band=exp(-11.*abs(arch+.14));
-          float cloud=.62*mist(p*8.)+.38*mist(p*21.);
-          cloud=pow(cloud*band+.025,1.22);
-          vec3 base=vec3(.003,.009,.023)+vec3(.015,.017,.036)*max(.0,p.z);
-          vec3 blue=vec3(.092,.157,.289)*cloud;
-          vec3 plum=vec3(.128,.063,.163)*cloud*max(.0,p.x+.22);
-          gl_FragColor=vec4(base+blue+plum,1.);
-          #include <colorspace_fragment>
-        }`
+    const nebula=track(materials,new T.MeshBasicMaterial({
+      map:texture('nebula'),side:T.BackSide,toneMapped:false,depthWrite:false
     }));
     const dome=make(new T.SphereGeometry(69,26,13),nebula,scene);
     dome.renderOrder=20;

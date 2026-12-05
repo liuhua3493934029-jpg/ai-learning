@@ -12,3 +12,5 @@
 | [Overcast Soil (Pure Sky) · Sergej Majboroda、Jarod Guest](https://polyhaven.com/a/overcast_soil_puresky) | 实拍全天空全景，用于窗外视图及室内表面反射。 | `daylight.webp` |
 
 家具的 glTF 几何未拆解，贴图降采样、重压缩并内嵌为 GLB 文件。地砖、石膏和天空贴图使用 WebP。房间围护结构、窗框、两扇门、钥匙、图框、星空及透视标记由项目原创代码生成。运行时复用仓库已包含的 [Three.js MIT 许可](../space-worlds/vendor/THREE-LICENSE.txt)。
+
+`nebula.webp` 将本课原有的星云算法烘焙为球面贴图，便于在低性能设备即时显示出口外的星空。恒星和发光课程载体继续由实时场景绘制。
