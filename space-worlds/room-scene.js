@@ -5,7 +5,7 @@ const spaceRoomScene=(()=>{
     const models=new T.GLTFLoader();
     const images=new T.TextureLoader();
     const entries=await Promise.all([
-      ...['table','chair','vase'].map(async name=>[name,(await models.loadAsync(asset('room-assets/'+name+'.glb'))).scene]),
+      ...['table','chair','vase','helm'].map(async name=>[name,(await models.loadAsync(asset('room-assets/'+name+'.glb'))).scene]),
       ...['plaster','plaster-normal','floor','floor-normal','linen','room-light','daylight','nebula','sky-orbit'].map(async name=>[
         name,await images.loadAsync(asset('room-assets/'+name+'.webp'))
       ])
@@ -198,7 +198,9 @@ const spaceRoomScene=(()=>{
     const rear=frame(0,0,4.05,Math.PI);
     const east=frame(4.8,0,0,-Math.PI/2);
     const west=frame(-4.8,0,0,Math.PI/2);
-    panel(rectangle(new T.Shape(),-4.8,0,4.8,5.8),wall,front,2.65,1);
+    const frontWall=rectangle(new T.Shape(),-4.8,0,4.8,5.8);
+    frontWall.holes.push(arch(new T.Path(),1.35,.054,.548,.600));
+    panel(frontWall,wall,front,2.65,1);
     panel(rectangle(new T.Shape(),-4.8,0,4.8,5.8),wall,rear,2.65,2);
     const joints=bake(standard({map:plaster,color:0xa5a396,roughness:.94,envMapIntensity:.24}));
     panel(rectangle(new T.Shape(),-4.05,0,4.05,5.8),joints,east,2.65,3);
@@ -385,10 +387,44 @@ const spaceRoomScene=(()=>{
     // The lock and handle sit on the hinged face of the tiny real door.
     const little=frame(1.35,0,-4.029);
     box(.715,.039,.173,stoneEdge,0,.019,.086,little);
-    position(relief(arch(new T.Shape(),0,.012,.657,.675),pocket,.014,.008,little),0,0,0);
     position(archBorder(0,.009,.704,.692,.050,limestone,.044,.008,little),0,0,.004);
     position(archBorder(0,.044,.602,.644,.031,bronze,.042,.006,little),0,0,.013);
-    position(relief(arch(new T.Shape(),0,.054,.548,.600),pocket,.017,0,little),0,0,.000);
+    position(archBorder(0,.042,.580,.615,.018,pocket,.150,.004,little),0,0,-.153);
+    position(relief(arch(new T.Shape(),0,.046,.574,.611),pocket,.007,.002,little),0,0,-.153);
+    const cabinet=new T.Group();
+    const [,helmY,helmZ]=spaceRoomLogic.helmCenter;
+    cabinet.position.set(0,helmY,helmZ-little.position.z);
+    little.add(cabinet);
+    function bearing(outer,inner,length,z,material) {
+      const part=make(new T.CylinderGeometry(outer,inner,length,36),material,cabinet);
+      part.rotation.x=Math.PI/2;
+      part.position.z=z;
+    }
+    bearing(.104,.116,.019,-.104,bronze);
+    bearing(.073,.089,.055,-.074,darkTrim);
+    bearing(.060,.055,.045,-.044,edgeBronze);
+    const scaleMarks=make(new T.RingGeometry(.226,.229,24,1,0,Math.PI/2),bronze,cabinet);
+    scaleMarks.position.z=-.042;
+    for(let step=0;step<=4;step++) {
+      const theta=step*Math.PI/8;
+      const mark=box(step===0||step===4?.021:.011,.0035,.004,edgeBronze,
+        .233*Math.cos(theta),.233*Math.sin(theta),-.040,cabinet);
+      mark.rotation.z=theta;
+    }
+    const wheel=assets.helm.clone(true);
+    cabinet.add(wheel);
+    wheel.scale.setScalar(.311);
+    wheel.traverse(node=>{
+      if(!node.isMesh) return;
+      const stock=node.material;
+      track(geometry,node.geometry);
+      for(const map of [stock.map,stock.normalMap,stock.roughnessMap,stock.metalnessMap]) {
+        if(map) track(textures,map);
+      }
+      node.material=standard({map:stock.map,normalMap:stock.normalMap,roughnessMap:stock.roughnessMap,
+        metalnessMap:stock.metalnessMap,roughness:.88,metalness:.78,envMapIntensity:.55,color:0xdecfc2});
+      node.receiveShadow=true;
+    });
     const miniature=new T.Group();
     miniature.position.set(-.263,.053,.019);
     little.add(miniature);
@@ -725,7 +761,7 @@ const spaceRoomScene=(()=>{
     function render(state) {
       if(disposed) return;
       resize(state.phase==='turn');
-      const {angle=0,eye,forward,up:normal,key:held,time=0,smallDoor=0,exitDoor=0,phase,roll}=state;
+      const {angle=0,eye,forward,up:normal,key:held,time=0,smallDoor=0,exitDoor=0,phase,roll,wheel:helm}=state;
       room.rotation.z=angle;
       room.updateMatrixWorld(true);
       localEye.fromArray(eye);
@@ -738,6 +774,8 @@ const spaceRoomScene=(()=>{
       camera.lookAt(view.add(camera.position));
       camera.updateMatrixWorld(true);
       miniature.rotation.y=-1.30*smallDoor;
+      cabinet.visible=smallDoor>.014;
+      wheel.rotation.z=-(helm?.angle||0);
       hinge.rotation.x=-1.64*exitDoor;
       fitMaterial.emissiveIntensity=(held?.fit||held?.destination?.fit) ? .47 : 0;
       if(held?.position&&held.length>.0){

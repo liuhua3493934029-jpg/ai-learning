@@ -13,6 +13,7 @@ const spaceRoomLogic = (() => {
   const surfaces=[table,seat,chairBack];
   const room={min:[-halfWidth,0,-halfDepth],max:[halfWidth,height,halfDepth]};
   const socket=[1.58,.36,-3.985], entrance=[3.55,height,-1.50];
+  const helmCenter=Object.freeze([1.35,.325,-4.064]);
   const lockNormal=[0,0,1], lockDirection=[1,0,0], floorNormal=[0,1,0];
   const fitRange=[.108,.226], keyReach=2.80;
   const hold=1.01, grabTime=.16, placeTime=.28, insertTime=.30;
@@ -20,7 +21,6 @@ const spaceRoomLogic = (() => {
   const rotatedFoot=[halfWidth,1.89,-.86], rotatedYaw=1.35, rotatedPitch=-.09;
   const readingEye=[3.18,7.10,-1.50];
   const halfTurn=Math.PI/2;
-  const turnContact=3.10, turnEnd=3.88;
   const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
   const mix=(a,b,t)=>a+(b-a)*t;
   const smooth=(a,b,x)=>{
@@ -38,16 +38,6 @@ const spaceRoomLogic = (() => {
     a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]
   ];
   const shortest=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
-
-  function turnMotion(age) {
-    const release=smooth(.64,.86,age)*(1-smooth(1.01,1.46,age));
-    const jolt=Math.sin((age-.22)*27)*smooth(.22,.42,age)*(1-smooth(.52,.80,age));
-    const progress=.08*smooth(.64,1.23,age)+.92*smooth(1.05,2.99,age);
-    const slide=smooth(1.23,2.66,age);
-    const fall=smooth(1.68,2.76,age);
-    const settle=Math.sin((age-2.66)*23)*smooth(2.66,2.72,age)*(1-smooth(2.74,3.18,age));
-    return {progress,jolt,release,slide,fall,settle};
-  }
 
   function axes(yaw,pitch,rollAngle,bank=0) {
     const gravityUp=[-Math.sin(rollAngle),Math.cos(rollAngle),0];
@@ -132,7 +122,8 @@ const spaceRoomLogic = (() => {
 
   function create({emit=()=>{},reduced=false}={}) {
     let phase,time,age,pose,angle,feet,yaw,pitch,velocity,eyeHeight,bob,walked,nextStep,stepSide;
-    let storedKey,grab,release,projection,savedView,inserted,smallDoor,exitDoor,hasTried,turned;
+    let storedKey,grab,release,projection,savedView,inserted,doorAge,smallDoor,exitDoor,hasTried,turned;
+    let wheelAngle,wheelMotion,landing;
     const lessMotion=()=>typeof reduced==='function'?reduced():reduced;
 
     function usePhase(next) {
@@ -144,6 +135,13 @@ const spaceRoomLogic = (() => {
 
     function camera(eye,y,p,roll=0,bank=0) {
       pose={eye,...axes(y,p,roll,bank)};
+    }
+
+    function face(eye,direction,roll,bank=0) {
+      const support=axes(0,0,roll);
+      const aim=unit(direction);
+      camera(eye,Math.atan2(dot(aim,support.levelRight),-aim[2]),
+        Math.asin(clamp(dot(aim,support.gravityUp),-.985,.985)),roll,bank);
     }
 
     function playerCamera(rotated) {
@@ -168,7 +166,8 @@ const spaceRoomLogic = (() => {
       inserted=false;
       hasTried=false;
       turned=false;
-      smallDoor=exitDoor=0;
+      doorAge=smallDoor=exitDoor=wheelAngle=wheelMotion=0;
+      landing=null;
       usePhase(rise&&!lessMotion()?'rise':'explore');
       if (phase==='rise') camera(arrivalEye,arrivalYaw,arrivalPitch,0,arrivalBank);
       else playerCamera(false);
@@ -217,6 +216,7 @@ const spaceRoomLogic = (() => {
     }
 
     function keyInSight() {
+      if(inserted) return false;
       const point=minus(storedKey.position,pose.eye);
       const depth=dot(point,pose.forward);
       const slack=Math.max(.15,storedKey.length*.58);
@@ -259,6 +259,12 @@ const spaceRoomLogic = (() => {
         hit.point[2]>=-2.32&&hit.point[2]<=-.68?hit.point:null;
     }
 
+    function helmInSight() {
+      const hit=crossSection(pose.eye,pose.forward,2,helmCenter[2]);
+      return hit&&hit.depth<2.70&&Math.hypot((hit.point[0]-helmCenter[0])/.31,
+        (hit.point[1]-helmCenter[1])/.30)<=1?hit:null;
+    }
+
     function prompt() {
       if (phase==='explore') {
         if (release) return {label:'',possible:false,hint:''};
@@ -274,6 +280,12 @@ const spaceRoomLogic = (() => {
           }
           return {label:'放下钥匙',possible:Boolean(target),kind:'place',
             hint:'瞄准更远的表面会变大，靠近小门可以缩小',point:target?.position||null};
+        }
+        if(inserted) {
+          const helm=helmInSight();
+          const possible=Boolean(helm&&helm.depth<1.75&&smallDoor===1);
+          return {label:'握住轮盘',kind:'helm',possible,point:helm?helmCenter:null,
+            hint:helm&&smallDoor===1&&!possible?'靠近小门里的轮盘':''};
         }
         const possible=keyInSight();
         const door=crossSection(pose.eye,pose.forward,2,-halfDepth);
@@ -301,6 +313,13 @@ const spaceRoomLogic = (() => {
     function interact() {
       if (phase==='rotated' && exitTarget()) {openExit();return true;}
       if (phase!=='explore' || release) return false;
+      if(inserted) {
+        if(smallDoor!==1||!(helmInSight()?.depth<1.75)) return false;
+        savedView={eye:pose.eye,forward:pose.forward};
+        usePhase('turn');
+        emit('wheel-grip');
+        return true;
+      }
       if (projection===null) {
         if (!keyInSight()) return false;
         const depth=dot(minus(storedKey.position,pose.eye),pose.forward);
@@ -319,12 +338,14 @@ const spaceRoomLogic = (() => {
 
     function unlock() {
       inserted=true;
-      savedView={eye:pose.eye,yaw,pitch};
-      usePhase('turn');
       emit('lock',{position:[...socket],length:storedKey.length});
     }
 
     function updateKey(dt) {
+      if(inserted&&smallDoor<1) {
+        doorAge+=dt;
+        smallDoor=smooth(.045,.57,doorAge);
+      }
       if (grab) {
         grab.age+=dt;
         if (grab.age>=grabTime) grab=null;
@@ -390,50 +411,57 @@ const spaceRoomLogic = (() => {
       playerCamera(true);
     }
 
-    function rotate(previous) {
-      if (lessMotion()) {
-        smallDoor=1;
-        if (age<.32) return;
-        landOnWall();
-        emit('settle',{surface:'wall',weight:.65});
+    function settleTurn(previous) {
+      const duration=lessMotion()?.30:1.04;
+      const contact=duration*.72;
+      const elapsed=age-landing.at;
+      arcCue(previous,landing.at+contact,'settle',{surface:'wall',weight:lessMotion()?.65:1.12});
+      const endEye=plus(rotatedFoot,[-standing,0,0]);
+      const travel=smooth(0,contact,elapsed);
+      const recovery=smooth(contact,duration,elapsed);
+      const impact=lessMotion()?0:.58*travel*(1-recovery);
+      const eye=plus(tween(landing.eye,endEye,travel),[impact,-.09*impact,0]);
+      const tilt=mix(landing.roll,halfTurn,smooth(0,duration,elapsed));
+      const endAim=axes(rotatedYaw,rotatedPitch-.19*impact,halfTurn).forward;
+      const aim=axisBetween(landing.forward,endAim,smooth(0,duration*.94,elapsed));
+      face(eye,aim,tilt,-.10*impact);
+      if(elapsed>=duration) landOnWall();
+    }
+
+    function rotate(dt,previous,input) {
+      if(landing) {
+        wheelMotion=0;
+        settleTurn(previous);
         return;
       }
-      arcCue(previous,.22,'rumble');
-      arcCue(previous,.64,'rotate');
-      arcCue(previous,1.23,'roll-drag');
-      arcCue(previous,2.66,'roll-drop');
-      arcCue(previous,2.76,'roll-rattle');
-      arcCue(previous,turnContact,'settle',{surface:'wall'});
-      smallDoor=smooth(.08,.58,age);
-      const room=turnMotion(age);
-      const strike=Math.sin((age-turnContact)*23)*smooth(turnContact,3.16,age)*(1-smooth(3.24,3.64,age));
-      angle=-halfTurn*room.progress+.011*room.jolt-.016*room.settle;
-
-      const endEye=plus(rotatedFoot,[-standing,0,0]);
-      const stepBack=smooth(.28,1.08,age);
-      const drift=smooth(1.12,2.98,age);
-      const contact=smooth(2.71,turnContact,age)*(1-smooth(turnContact,3.75,age));
-      const eye=tween(plus(savedView.eye,[-.18*stepBack,.16*stepBack,.34*stepBack]),endEye,drift);
-      eye[0]+=.91*contact+strike*.037;
-      eye[1]+=.26*Math.sin(drift*Math.PI)-.15*contact+strike*.025+.011*room.jolt;
-      eye[2]+=.20*Math.sin(drift*Math.PI)-.12*contact;
-
-      const follow=smooth(.93,3.11,age);
-      const headRoll=halfTurn*follow;
-      const support=axes(0,0,headRoll);
-      const glance=smooth(.28,1.38,age);
-      const faceExit=smooth(2.36,3.74,age);
-
-      // Follow the furniture into the new floor, then come back up to the exit.
-      const heading=axes(savedView.yaw,savedView.pitch,0).forward;
-      const desk=axisBetween(heading,minus([-2.62,.56,-1.18],eye),glance);
-      const sliding=axisBetween(desk,minus([4.04,.60,-2.04],eye),smooth(1.58,2.64,age));
-      const exitView=axes(rotatedYaw,rotatedPitch-.32*contact+.03*strike,headRoll).forward;
-      const aim=axisBetween(sliding,exitView,faceExit);
-      const lookYaw=Math.atan2(dot(aim,support.levelRight),-aim[2]);
-      const lookPitch=Math.asin(clamp(dot(aim,support.gravityUp),-.985,.985));
-      camera(eye,lookYaw,lookPitch,headRoll,.15*Math.sin(Math.PI*follow)-.14*contact-.045*strike);
-      if (age>=turnEnd) landOnWall();
+      const prior=wheelAngle/halfTurn;
+      const requested=Number.isFinite(input.turn)?Math.max(0,input.turn):0;
+      const progress=clamp(prior+requested);
+      wheelAngle=progress*halfTurn;
+      angle=0-wheelAngle;
+      const travel=progress-prior;
+      wheelMotion=travel>0?clamp(travel/(Math.max(dt,.012)*1.35),.2,1):wheelMotion*Math.exp(-dt*24);
+      if(wheelMotion<.004) wheelMotion=0;
+      if(travel>0) {
+        if(prior===0) emit('wheel-start');
+        const tooth=Math.floor(progress*10);
+        if(tooth!==Math.floor(prior*10)&&progress<1) emit('wheel-tooth',{tooth});
+        if(prior<.30&&progress>=.30) emit('roll-drag');
+        if(prior<.91&&progress>=.91) emit('roll-drop');
+        if(prior<.96&&progress>=.96) emit('roll-rattle');
+      }
+      const align=smooth(0,lessMotion()?.17:.38,age);
+      const shake=lessMotion()?0:Math.sin(time*37)*wheelMotion;
+      const reach=[1.42,.805+.009*shake,-2.99];
+      const eye=tween(savedView.eye,reach,align);
+      const aim=axisBetween(savedView.forward,minus(helmCenter,eye),align);
+      const headRoll=wheelAngle*.79;
+      face(eye,aim,headRoll,shake*.012);
+      if(progress===1) {
+        landing={at:age,eye:pose.eye,forward:pose.forward,roll:headRoll};
+        wheelMotion=0;
+        emit('wheel-latch');
+      }
     }
 
     function read(skipped=false) {
@@ -475,7 +503,7 @@ const spaceRoomLogic = (() => {
         walk(dt,input,phase==='rotated');
         updateKey(dt);
       } else if (phase==='rise') rise(previous);
-      else if (phase==='turn') rotate(previous);
+      else if (phase==='turn') rotate(dt,previous,input);
       else if (phase==='reveal') reveal(previous);
     }
 
@@ -493,10 +521,16 @@ const spaceRoomLogic = (() => {
         threshold:phase==='reveal'?smooth(5.68,6.15,pose.eye[1]):0,
         approach:phase==='reveal'?smooth(6.03,readingEye[1],pose.eye[1]):0
       };
+      const progress=wheelAngle/halfTurn;
+      const shake=lessMotion()?0:Math.sin(time*36)*wheelMotion;
+      const roll={progress,jolt:shake,release:wheelMotion,slide:smooth(.18,.90,progress),
+        fall:smooth(.37,.94,progress),settle:landing&&!turned&&!lessMotion()?
+          Math.sin((age-landing.at)*28)*Math.exp(-(age-landing.at)*9)*.37:0};
       return {
         eye:pose.eye,forward:pose.forward,up:pose.up,gravityUp:pose.gravityUp,angle,key:{...key,held,
           destination,fit:Boolean(destination?.fit),inserted},
-        smallDoor,exitDoor,time,phase,phaseTime:age,roll:turnMotion(turned?turnEnd:phase==='turn'?age:0),reveal
+        smallDoor,exitDoor,time,phase,phaseTime:age,roll,reveal,
+        wheel:{angle:wheelAngle,motion:wheelMotion,latched:landing!==null}
       };
     }
 
@@ -504,5 +538,5 @@ const spaceRoomLogic = (() => {
     return {update,interact,frame,prompt,reset,skip};
   }
 
-  return {create};
+  return {create,helmCenter};
 })();

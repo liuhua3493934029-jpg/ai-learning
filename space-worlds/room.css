@@ -42,6 +42,35 @@ html[data-theme="space"] .room-world[open] {
 .room-world[data-touch] .room-look { inset-inline-start:43%; }
 .room-world:not(:is([data-phase="explore"],[data-phase="rotated"])) .room-look { pointer-events:none; }
 .room-interface { z-index:2; pointer-events:none; }
+.room-helm-drag {
+  position:absolute;
+  inset:0;
+  z-index:1;
+  cursor:ew-resize;
+  touch-action:none;
+  user-select:none;
+  outline:none;
+}
+.room-helm-drag:active { cursor:grabbing; }
+.room-helm-guide {
+  position:absolute;
+  inset:auto auto max(32px,calc(env(safe-area-inset-bottom) + 18px)) 50%;
+  display:flex;
+  gap:.9em;
+  align-items:center;
+  width:max-content;
+  padding:6px 11px;
+  transform:translateX(-50%);
+  border:1px solid #efd3a554;
+  border-radius:5px;
+  color:#fff3d4;
+  background:#232620e8;
+  box-shadow:0 3px 13px #17170e44;
+  font-size:13px;
+  font-weight:630;
+}
+.room-helm-guide:not([data-latched]) > :first-child::after { content:" →"; }
+.room-helm-angle { color:#e3cda8; font-variant-numeric:tabular-nums; }
 
 .room-header {
   position:absolute;

@@ -12,7 +12,7 @@ const spaceRoomAudio = (() => {
   function create(_asset,{context:prepared}={}) {
     const Audio=window.AudioContext||window.webkitAudioContext;
     let context, output, effects, noise, roomTone, roomFilter, celestialTone, suspension, resumePending;
-    let feet;
+    let feet, wheelBus, wheelTone, wheelLevel=0;
     let mix='closed', muted=false, hidden=false, disposed=false, stepCount=0;
     const transients=new Set();
 
@@ -80,6 +80,16 @@ const spaceRoomAudio = (() => {
       celestialTone.gain.setTargetAtTime(music,now,mix==='sky'?1.05:.36);
     }
 
+    function setWheelMotion(value) {
+      if(!wheelBus) return;
+      const level=muted||hidden?0:value;
+      if(level===wheelLevel || (level>0&&Math.abs(level-wheelLevel)<.02)) return;
+      wheelLevel=level;
+      const now=context.currentTime;
+      wheelBus.gain.setTargetAtTime(level*.27,now,level>.03?.055:.070);
+      wheelTone.frequency.setTargetAtTime(42+level*21,now,.08);
+    }
+
     function cue(name,data) {
       // Track the ambience even when the browser has gated audio before a first gesture.
       switch(name) {
@@ -89,7 +99,8 @@ const spaceRoomAudio = (() => {
         case 'dust-brighten':
         case 'ready':
         case 'settle': dustRoom('room');break;
-        case 'rotate': dustRoom('turning');break;
+        case 'wheel-start': dustRoom('turning');break;
+        case 'wheel-latch': dustRoom('room');break;
         case 'stars':
         case 'read': dustRoom('sky');break;
       }
@@ -149,21 +160,28 @@ const spaceRoomAudio = (() => {
           filteredNoise(at+.085,.12,.16,970,300,{attack:.004});
           resonance(at+.085,219,.19,.11,{end:94});
           break;
-        case 'rumble':
-          resonance(at,49,.63,.12,{end:56,attack:.045});
-          filteredNoise(at,.72,.14,510,370,{type:'lowpass',q:1.4,attack:.035});
+        case 'wheel-grip':
+          filteredNoise(at,.14,.11,770,290,{q:1.2,attack:.009});
+          resonance(at,167,.14,.074,{end:113,wave:'triangle'});
           break;
-        case 'rotate':
-          filteredNoise(at,.24,.19,960,360,{q:1.15,attack:.004});
-          resonance(at,134,.21,.14,{end:79,wave:'triangle',attack:.009});
-          filteredNoise(at+.24,2.12,.23,540,242,{type:'lowpass',q:1.20,attack:.46});
-          resonance(at+.21,51,2.06,.20,{end:39,attack:.51});
-          filteredNoise(at+.61,1.63,.082,1130,295,{q:1.58,attack:.54});
+        case 'wheel-start':
+          filteredNoise(at,.29,.16,820,235,{q:1.23,attack:.006});
+          resonance(at,124,.26,.16,{end:57,wave:'triangle'});
+          break;
+        case 'wheel-tooth': {
+          const pitch=(data?.tooth||0)%2===0?1:.89;
+          filteredNoise(at,.093,.14,1800*pitch,360,{attack:.003,q:1.27});
+          resonance(at,181*pitch,.14,.12,{end:88,wave:'triangle'});
+          break;
+        }
+        case 'wheel-latch':
+          filteredNoise(at,.22,.26,1650,330,{attack:.003,q:1.18});
+          resonance(at,172,.28,.22,{end:63,wave:'triangle'});
+          resonance(at+.03,64,.33,.12,{end:36});
           break;
         case 'roll-drag':
-          filteredNoise(at,1.38,.19,590,1440,{q:1.37,attack:.18});
-          filteredNoise(at+.27,.90,.11,1060,720,{q:2.6,attack:.17});
-          resonance(at+.24,178,.70,.068,{end:121,wave:'triangle',attack:.19});
+          filteredNoise(at,.46,.16,530,1190,{q:1.41,attack:.075});
+          resonance(at,163,.37,.069,{end:109,wave:'triangle',attack:.09});
           break;
         case 'roll-drop':
           filteredNoise(at,.31,.26,1170,240,{q:.92,attack:.004});
@@ -280,6 +298,26 @@ const spaceRoomAudio = (() => {
       room.connect(roomFilter).connect(roomTone).connect(output);
       room.start();
 
+      wheelBus=context.createGain();
+      wheelBus.gain.value=0;
+      wheelBus.connect(effects);
+      wheelTone=context.createOscillator();
+      wheelTone.type='triangle';
+      wheelTone.frequency.value=42;
+      const rumble=context.createGain();
+      rumble.gain.value=.55;
+      wheelTone.connect(rumble).connect(wheelBus);
+      wheelTone.start();
+      const rollers=context.createBufferSource();
+      rollers.buffer=noise;
+      rollers.loop=true;
+      const body=context.createBiquadFilter();
+      body.type='lowpass';
+      body.frequency.value=235;
+      body.Q.value=1.1;
+      rollers.connect(body).connect(wheelBus);
+      rollers.start();
+
       celestialTone=context.createGain();
       celestialTone.gain.value=roomMix[mix].music;
       celestialTone.connect(output);
@@ -315,6 +353,7 @@ const spaceRoomAudio = (() => {
         if(resume) unlock();
         return;
       }
+      setWheelMotion(0);
       // Drop queued echoes and long effects before suspension so they cannot
       // emerge out of time when the player returns or unmutes.
       for (const source of transients) source.stop(current.currentTime+.13);
@@ -328,7 +367,7 @@ const spaceRoomAudio = (() => {
     }
 
     return {
-      unlock,cue,
+      unlock,cue,setWheelMotion,
       setMuted(value){if(muted!==value) {muted=value;alterOutput(false);}},
       pause(value){if(hidden!==value) {hidden=value;alterOutput(true);}},
       close(){

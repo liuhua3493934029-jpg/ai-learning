@@ -12,6 +12,7 @@ const soundKey = 'ai_learning_space_muted';
 const courseId = 'old-11';
 const courseUrl = 'https://academy.openai.com/public/videos/september-30-codex-bootcamp-201-2026-10-01';
 const socket = [1.58, .36, -3.985];
+const helm = [1.35, .325, -4.064];
 const keyStart = [-1.48, .84, -.80];
 const exit = [3.55, 5.8, -1.50];
 const roomResource = /\/(room-assets\/|space-worlds\/room(?:[-.]|\/))/;
@@ -37,7 +38,7 @@ async function observe(context, clearedDragon=false) {
     });
   }
   await context.addInitScript(() => {
-    const report=window.roomReview={scenes:[],handoff:[],slate:[],rise:[],turn:[],reveal:[],frames:[],events:[],
+    const report=window.roomReview={scenes:[],handoff:[],slate:[],rise:[],unlock:[],turn:[],reveal:[],frames:[],events:[],
       timeOrigin:performance.timeOrigin};
     let previous;
     let lastRoomPhase;
@@ -84,8 +85,14 @@ async function observe(context, clearedDragon=false) {
         if (previous!=null && lastRoomPhase===roomPhase) report.frames.push({phase:roomPhase,delta:now-previous});
         if (report.engine) {
           if (roomPhase==='rise'||roomPhase==='turn') {
-            const {angle,eye,up,forward,gravityUp,smallDoor,roll}=report.engine.frame();
-            report[roomPhase].push({at:now,angle,eye,up,forward,gravityUp,smallDoor,roll,dust:dustState?.phase});
+            const {angle,eye,up,forward,gravityUp,smallDoor,roll,wheel}=report.engine.frame();
+            report[roomPhase].push({at:now,angle,eye,up,forward,gravityUp,smallDoor,roll,wheel,dust:dustState?.phase});
+          }
+          if(roomPhase==='explore') {
+            const {key,smallDoor,angle}=report.engine.frame();
+            if(key.inserted && smallDoor!==report.unlock.at(-1)?.smallDoor) {
+              report.unlock.push({at:now,smallDoor,angle});
+            }
           }
           if (roomPhase==='reveal'&&(!lastCarrierSample||now-lastCarrierSample>=65)) {
             const {exitDoor,eye,reveal}=report.engine.frame();
@@ -173,9 +180,9 @@ async function control(page,mobile) {
     stick={...middle,x:middle.x+Math.round(x*b.width*.36),y:middle.y-Math.round(y*b.height*.36)};
     await touch('touchMove',[stick]);
   }
-  async function drag(dx,dy,{steps=3}={}) {
+  async function drag(dx,dy,{steps=3,surface=look,delay=0}={}) {
     if (!dx&&!dy) return;
-    const b=await look.boundingBox();
+    const b=await surface.boundingBox();
     assert.ok(b?.width,'Visible look surface');
     const x=Math.round(b.x+(b.width-dx)/2);
     const y=Math.round(b.y+(b.height-dy)/2);
@@ -186,12 +193,18 @@ async function control(page,mobile) {
       for (let i=1;i<=steps;i++) {
         finger={id:2,x:x+Math.round(dx*i/steps),y:y+Math.round(dy*i/steps)};
         await touch('touchMove',all());
+        if(delay) await page.waitForTimeout(delay);
       }
       await touch('touchEnd',[finger]);
     } else {
       await page.mouse.move(x,y);
       await page.mouse.down();
-      await page.mouse.move(x+dx,y+dy,{steps});
+      if(delay) {
+        for(let i=1;i<=steps;i++) {
+          await page.mouse.move(x+dx*i/steps,y+dy*i/steps);
+          await page.waitForTimeout(delay);
+        }
+      } else await page.mouse.move(x+dx,y+dy,{steps});
       await page.mouse.up();
     }
     await pulse();
@@ -302,7 +315,7 @@ async function journey(page,url,mobile,options={}) {
   await hit(page,'.dragon-world[open] .dragon-next',mobile);
   await phase(page,'explore',22000);
   const inputs=await control(page,mobile);
-  let movement,placement,rotation,course;
+  let movement,placement,steering,rotation,course;
   try {
     const start=await snapshot(page);
     assert.ok(Math.abs(start.angle)<.01,'Original room orientation');
@@ -384,12 +397,41 @@ async function journey(page,url,mobile,options={}) {
     assert.ok(fitted.key.fit,`At the socket, nearby drop distance produces a key that fits: ${JSON.stringify(fitted.key)}`);
     await mark('lock-align');
     await inputs.use();
+    await page.waitForFunction(()=>window.roomReview.engine.frame().smallDoor===1);
+    await phase(page,'explore');
+    const unlocked=await snapshot(page);
+    assert.ok(unlocked.key.inserted&&unlocked.angle===0&&unlocked.wheel.angle===0,
+      'The key opens the little door and leaves the room and wheel stationary');
+    await inputs.lookAt(helm,{gentle});
+    const discovered=await snapshot(page);
+    assert.ok(discovered.prompt.kind==='helm'&&discovered.prompt.possible,'The revealed wheel is an independent nearby interaction');
+    assert.equal(discovered.angle,0,'Looking at the wheel never turns the room');
+    await mark('wheel-discovered');
+    await inputs.use();
     await phase(page,'turn');
-    if(output) await mark('room-rolling');
+    const control=active(page).locator('.room-helm-drag');
+    const box=await control.boundingBox();
+    assert.ok(box?.width,'Wheel has an active drag surface');
+    await mark('wheel-gripped');
+    assert.equal((await snapshot(page)).angle,0,'Gripping alone never starts the roll');
+    const span=Math.max(126,Math.min(285,box.width*.53));
+    await inputs.drag(Math.round(span*.47),0,{surface:control,steps:7,delay:gentle?52:22});
+    const partial=await snapshot(page);
+    assert.ok(partial.wheel.angle>.61&&partial.wheel.angle<.86,'Partial drag advances the wheel by the input distance');
+    assert.equal(partial.angle,-partial.wheel.angle,'Partial wheel and room angles are locked together');
+    await mark('wheel-paused');
+    await page.waitForTimeout(gentle?340:420);
+    const paused=await snapshot(page);
+    assert.equal(paused.wheel.angle,partial.wheel.angle,'Releasing the controls preserves the chosen angle');
+    assert.equal(paused.angle,partial.angle,'The room stays still until the next drag');
+    assert.ok(paused.wheel.motion<.02,'The mechanism loses drive after the drag stops');
+    await inputs.drag(Math.round(span*.59),0,{surface:control,steps:10,delay:gentle?44:16});
     await phase(page,'rotated');
     const from=await snapshot(page);
     assert.ok(Math.abs(from.angle+Math.PI/2)<.018,'The room geometry has rotated 90 degrees');
     assert.ok(from.up[0]<-.98,'The original +X wall now supports a new upright frame');
+    assert.equal(from.wheel.angle,Math.PI/2,'The wheel automatically locks at 90 degrees');
+    assert.ok(from.wheel.latched&&await control.isHidden(),'Normal controls return once the wheel has locked');
     await mark('new-floor');
     if(gentle) {
       await inputs.lookAt([-2.36,.83,-1.52],{gentle});
@@ -435,6 +477,8 @@ async function journey(page,url,mobile,options={}) {
     if(gentle) await page.waitForTimeout(850);
     placement={original:start.key.length,held:held.key.length,near:near.key.destination,far:far.key.destination,
       dropped:placed.key.length,dropPosition:placed.key.position,lockFromFar:distant.key.fit,matched:fitted.key.destination,lockEye:fitted.eye};
+    steering={unlockedAngle:unlocked.angle,engagedAtZero:true,pauseAngle:partial.wheel.angle,
+      pauseDrift:paused.angle-partial.angle,latchedAngle:from.wheel.angle,latched:from.wheel.latched};
     rotation={angle:from.angle,up:from.up,beforeWalk:from.eye,afterWalk:moved.eye};
   } finally {
     await inputs.close();
@@ -442,7 +486,7 @@ async function journey(page,url,mobile,options={}) {
   assert.deepEqual(scriptErrors,[]);
   assert.ok(requests.length && requests.every(request=>request.status<400),`Failed room assets: ${JSON.stringify(requests.filter(request=>request.status>=400))}`);
   const report=await page.evaluate(resourcePattern=>{
-    const {scenes,handoff,slate,rise,turn,reveal,openReader,frames,events,timeOrigin}=window.roomReview;
+    const {scenes,handoff,slate,rise,unlock,turn,reveal,openReader,frames,events,timeOrigin}=window.roomReview;
     const renderPattern=new RegExp(resourcePattern);
     const timing=rows=>{
       const sorted=rows.map(row=>row.delta).sort((a,b)=>a-b);
@@ -453,7 +497,7 @@ async function journey(page,url,mobile,options={}) {
     const gl=canvas.getContext('webgl2');
     const debug=gl?.getExtension('WEBGL_debug_renderer_info');
     const assets=performance.getEntriesByType('resource').filter(entry=>renderPattern.test(entry.name));
-    return {scenes,handoff,slate,rise,turn,reveal,openReader,events,timeOrigin,
+    return {scenes,handoff,slate,rise,unlock,turn,reveal,openReader,events,timeOrigin,
       cost:{...timing(frames),rolling:timing(frames.filter(row=>row.phase==='turn')),
         portal:timing(frames.filter(row=>row.phase==='reveal')),
         gpu:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):null,
@@ -483,7 +527,11 @@ async function journey(page,url,mobile,options={}) {
   assert.ok(eyes.some(sample=>sample.eye[1]>.65&&sample.eye[1]<1.55),'Standing is a continuous rise');
   assert.ok(eyes.at(-1)?.eye[1]>1.5,'Player stands before receiving control');
   assert.ok(report.turn.some(row=>row.angle<-.4 && row.angle>-1.4),'Rotation advances through intermediate physical angles');
-  assert.ok(report.turn.some(row=>row.smallDoor>.15&&row.smallDoor<.85),'Small door opens progressively after unlocking');
+  assert.ok(report.unlock.some(row=>row.smallDoor>.03&&row.smallDoor<.97) &&
+    report.unlock.every(row=>row.angle===0),'Small door opens progressively while the room stays still');
+  assert.ok(report.turn.every(row=>Math.abs(row.angle+row.wheel.angle)<1e-8),
+    'The scene and wheel remain coupled throughout visibly sampled turns');
+  assert.equal(report.events.filter(row=>row.name==='wheel-latch').length,1,'The wheel latches only once');
   const worldTurn=report.turn.map(row=>row.roll).filter(Boolean);
   assert.ok(worldTurn.some(row=>row.slide>.1&&row.slide<.95)&&worldTurn.some(row=>row.fall>.1&&row.fall<.95),
     'Furnishings slide and fall in different moments during the roll');
@@ -493,7 +541,7 @@ async function journey(page,url,mobile,options={}) {
   const area=row=>row.width*row.height;
   assert.ok(Math.max(...projections.map(area))>Math.min(...projections.map(area))*1.12,'The projected course grows with the approach');
   assert.ok(report.openReader?.projected&&!report.openReader.inert,'The same projected course becomes interactive in reading');
-  return {keepStart,movement,placement,rotation,course,requests,...report};
+  return {keepStart,movement,placement,steering,rotation,course,requests,...report};
 }
 
 async function resilience(browser,url,mobile) {

@@ -36,6 +36,8 @@ const spaceRoom = (() => {
         <canvas class="room-view" tabindex="-1" aria-label="可自由观察的三维房间"></canvas>
         <div class="room-look" aria-hidden="true"></div>
         <div class="room-reticle" aria-hidden="true"></div>
+        <div class="room-helm-drag" role="slider" tabindex="0" aria-label="轮盘转角"
+          aria-valuemin="0" aria-valuemax="90" aria-valuenow="0" aria-describedby="room-helm-instruction" hidden></div>
         <div class="room-interface">
           <header class="room-header">
             <h2 class="room-sr" id="room-title">不可能的房间</h2>
@@ -60,6 +62,10 @@ const spaceRoom = (() => {
             <p class="room-hint" role="status"></p>
             <button type="button" class="room-use" aria-disabled="true" aria-keyshortcuts="E"><kbd aria-hidden="true">E</kbd><span>交互</span></button>
           </div>
+          <p class="room-helm-guide" hidden>
+            <span id="room-helm-instruction"></span>
+            <span class="room-helm-angle" aria-hidden="true">0° / 90°</span>
+          </p>
         </div>
         <div class="room-reader" hidden>
           <article class="room-course" aria-labelledby="room-study-title">
@@ -97,6 +103,8 @@ const spaceRoom = (() => {
     const stick=find('stick'), use=find('use'), useLabel=use.querySelector('span'), hint=find('hint');
     const lock=find('lock'), sound=find('sound'), reader=find('reader'), title=find('study-title');
     const settings=find('settings'), tools=find('tools'), study=find('course');
+    const helmDrag=find('helm-drag'), helmGuide=find('helm-guide'), helmAngle=find('helm-angle');
+    const helmInstruction=helmGuide.firstElementChild;
     const complete=find('complete'), reset=find('reset'), skip=find('skip');
     const audio=preparedAudio||spaceRoomAudio.create(asset);
     const abort=new AbortController();
@@ -105,10 +113,10 @@ const spaceRoom = (() => {
     const reduced=config.reduce();
     const compact=touch.matches || Math.min(innerWidth,innerHeight)<530;
     const keys=new Set();
-    const input={moveX:0,moveY:0,lookX:0,lookY:0};
+    const input={moveX:0,moveY:0,lookX:0,lookY:0,turn:0};
     let scene, logic, origin, phase='', frame=0, last, closed=false, unavailable=false;
     let painted, welcomeUntil=0, promptX, promptY;
-    let muted=false, touchId=null, lookPointer=null, mounted=false;
+    let muted=false, touchId=null, lookPointer=null, helmPointer=null, mounted=false;
     let axisX=0, axisY=0, touchUse=-Infinity;
 
     try {muted=localStorage.getItem(soundKey)==='true';} catch { /* Allow a session-only preference. */ }
@@ -139,9 +147,15 @@ const spaceRoom = (() => {
       if (!muted) audio.unlock();
     }
 
+    function releaseHelm() {
+      const pointer=helmPointer?.id;
+      helmPointer=null;
+      if(pointer!=null&&helmDrag.hasPointerCapture(pointer)) helmDrag.releasePointerCapture(pointer);
+    }
+
     function clearInput() {
       keys.clear();
-      input.moveX=input.moveY=input.lookX=input.lookY=0;
+      input.moveX=input.moveY=input.lookX=input.lookY=input.turn=0;
       axisX=axisY=0;
       const joystick=touchId, pointer=lookPointer?.id;
       touchId=null;
@@ -150,6 +164,8 @@ const spaceRoom = (() => {
       stick.style.removeProperty('--stick-y');
       if(joystick!==null&&stick.hasPointerCapture(joystick)) stick.releasePointerCapture(joystick);
       if(pointer!=null&&look.hasPointerCapture(pointer)) look.releasePointerCapture(pointer);
+      releaseHelm();
+      audio.setWheelMotion(0);
     }
 
     const playable=()=>playPhases.includes(phase);
@@ -183,7 +199,7 @@ const spaceRoom = (() => {
     function paint(picture,force=false) {
       const key=picture.key;
       const earlier=painted?.key;
-      if (force || !painted || picture.phase!==painted.phase || picture.phase==='reveal' || picture.phase==='turn' ||
+      if (force || !painted || picture.phase!==painted.phase || picture.phase==='reveal' ||
           moved(picture.eye,painted.eye) || moved(picture.forward,painted.forward) ||
           moved(picture.up,painted.up) || changed(picture.angle,painted.angle) ||
           changed(picture.smallDoor,painted.smallDoor) || changed(picture.exitDoor,painted.exitDoor) ||
@@ -197,6 +213,35 @@ const spaceRoom = (() => {
 
     function releaseLook() {
       if(locked()) document.exitPointerLock?.();
+    }
+
+    function setSteering(enabled) {
+      if(helmDrag.hidden===!enabled) return;
+      const hadFocus=document.activeElement===helmDrag;
+      helmDrag.hidden=!enabled;
+      if(enabled) helmDrag.focus({preventScroll:true});
+      else {
+        releaseHelm();
+        audio.setWheelMotion(0);
+        if(hadFocus) view.focus({preventScroll:true});
+      }
+    }
+
+    function showSteering(picture) {
+      const turning=picture.phase==='turn';
+      const active=turning&&!picture.wheel.latched;
+      setSteering(active);
+      helmGuide.hidden=!turning;
+      if(!turning) return;
+      const label=active?(touch.matches?'向右滑动轮盘':'向右拖动轮盘'):'轮盘已锁定';
+      if(helmInstruction.textContent!==label) helmInstruction.textContent=label;
+      helmGuide.toggleAttribute('data-latched',!active);
+      const degrees=String(Math.round(picture.wheel.angle*180/Math.PI));
+      if(helmDrag.getAttribute('aria-valuenow')!==degrees) {
+        helmDrag.setAttribute('aria-valuenow',degrees);
+        helmAngle.textContent=degrees+'° / 90°';
+      }
+      audio.setWheelMotion(tools.hidden?picture.wheel.motion:0);
     }
 
     function toggleTools(open,{focus=false}={}) {
@@ -219,6 +264,11 @@ const spaceRoom = (() => {
       reset.hidden=skip.hidden=reading;
       reset.disabled=phase==='rise';
       lock.hidden=!playable() || touch.matches;
+      if(next==='turn') releaseLook();
+      else {
+        setSteering(false);
+        helmGuide.hidden=true;
+      }
       if(reading) {
         releaseLook();
         toggleTools(false);
@@ -272,14 +322,16 @@ const spaceRoom = (() => {
       const enabled=String(!text.possible);
       if(use.getAttribute('aria-disabled')!==enabled) use.setAttribute('aria-disabled',enabled);
       dialog.toggleAttribute('data-target',!!text.possible);
-      const contextual=text.kind==='lock' || text.kind==='place' || text.kind==='door';
-      const point=text.point && scene.projectPoint?.(text.point);
+      const contextual=text.kind==='lock' || text.kind==='place' || text.kind==='door' || text.kind==='helm';
+      const anchor=text.point;
+      const labelAt=anchor&&text.kind==='helm'?[anchor[0],anchor[1]-.236,anchor[2]]:anchor;
+      const point=labelAt && scene.projectPoint?.(labelAt);
       const x=point?Math.min(85,Math.max(15,point.x*100)).toFixed(2)+'%':'';
       const y=point?Math.min(72,Math.max(20,point.y*100)).toFixed(2)+'%':'';
       if(x!==promptX) stage.style.setProperty('--room-target-x',promptX=x);
       if(y!==promptY) stage.style.setProperty('--room-target-y',promptY=y);
       dialog.toggleAttribute('data-context',contextual);
-      dialog.toggleAttribute('data-marker',!!point && (text.possible || contextual));
+      dialog.toggleAttribute('data-marker',!!point && text.kind!=='helm' && (text.possible || contextual));
       const message=contextual?text.hint || '':'';
       if(hint.textContent!==message) hint.textContent=message;
       dialog.toggleAttribute('data-welcome',performance.now()<welcomeUntil && !text.possible && !contextual && !locked());
@@ -293,7 +345,7 @@ const spaceRoom = (() => {
       input.moveX=Math.max(-1,Math.min(1,axisX+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'))));
       input.moveY=Math.max(-1,Math.min(1,axisY+Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'))));
       logic.update(dt,input);
-      input.lookX=input.lookY=0;
+      input.lookX=input.lookY=input.turn=0;
       const picture=logic.frame();
       paint(picture);
       if(picture.phase==='reading') {
@@ -301,6 +353,7 @@ const spaceRoom = (() => {
         return;
       }
       phaseTo(picture.phase);
+      showSteering(picture);
       if(playable()) showPrompt();
       schedule();
     }
@@ -383,8 +436,15 @@ const spaceRoom = (() => {
     function interact() {
       if(!playable()||!tools.hidden) return;
       grabAudio();
-      logic.interact();
-      showPrompt();
+      if(logic.interact()) {
+        const picture=logic.frame();
+        if(picture.phase!==phase) {
+          phaseTo(picture.phase);
+          paint(picture);
+          showSteering(picture);
+        }
+      }
+      if(playable()) showPrompt();
     }
 
     function requestLook() {
@@ -449,6 +509,31 @@ const spaceRoom = (() => {
       requestLook();
     });
 
+    function steerPointer(event) {
+      if(event.pointerId!==helmPointer?.id) return;
+      const advance=event.clientX-helmPointer.x;
+      if(advance<=0) return;
+      input.turn+=advance/helmPointer.span;
+      helmPointer.x=event.clientX;
+    }
+
+    listen(helmDrag,'pointerdown',event=>{
+      if(helmDrag.hidden||!tools.hidden||helmPointer||event.button!==0) return;
+      event.preventDefault();
+      helmPointer={id:event.pointerId,x:event.clientX,span:Math.max(126,Math.min(285,stage.clientWidth*.53))};
+      helmDrag.setPointerCapture(event.pointerId);
+      helmDrag.focus({preventScroll:true});
+      grabAudio();
+    });
+    listen(helmDrag,'pointermove',steerPointer);
+    for(const type of ['pointerup','pointercancel','lostpointercapture']) {
+      listen(helmDrag,type,event=>{
+        if(event.pointerId!==helmPointer?.id) return;
+        if(type==='pointerup') steerPointer(event);
+        releaseHelm();
+      });
+    }
+
     function axis(event) {
       if(touchId!==event.pointerId) return;
       const rect=stick.getBoundingClientRect();
@@ -488,7 +573,14 @@ const spaceRoom = (() => {
         }
         return;
       }
-      if(!playable()||event.ctrlKey||event.altKey||event.metaKey) return;
+      if(event.ctrlKey||event.altKey||event.metaKey) return;
+      if(!helmDrag.hidden && ['ArrowRight','ArrowUp'].includes(event.code)) {
+        input.turn+=.125;
+        grabAudio();
+        event.preventDefault();
+        return;
+      }
+      if(!playable()) return;
       if(event.code==='Escape'&&locked()) {
         event.preventDefault();
         releaseLook();
