@@ -465,11 +465,13 @@ const spaceRoomLogic = (() => {
     }
 
     function update(dt,input={}) {
-      dt=clamp(Number.isFinite(dt)?dt:0,0,.08);
+      const walking=phase==='explore'||phase==='rotated';
+      // Keep collision steps small. Camera paths can advance farther in a slow frame.
+      dt=clamp(Number.isFinite(dt)?dt:0,0,walking?.08:.18);
       const previous=age;
       time+=dt;
       age+=dt;
-      if (phase==='explore'||phase==='rotated') {
+      if (walking) {
         walk(dt,input,phase==='rotated');
         updateKey(dt);
       } else if (phase==='rise') rise(previous);

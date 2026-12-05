@@ -288,7 +288,7 @@ const spaceRoom = (() => {
     function draw(now) {
       frame=0;
       if(closed || !scene || document.hidden || phase==='reading') return;
-      const dt=last===undefined?0:Math.min(.08,(now-last)*.001);
+      const dt=last===undefined?0:(now-last)*.001;
       last=now;
       input.moveX=Math.max(-1,Math.min(1,axisX+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'))));
       input.moveY=Math.max(-1,Math.min(1,axisY+Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'))));

@@ -29,7 +29,7 @@ const spaceRoomScene=(()=>{
     const camera=new T.PerspectiveCamera(compact?67:60,1,.033,170);
     const room=new T.Group();
     scene.add(room);
-    let width=0,height=0,disposed=false;
+    let width=0,height=0,lowRaster=false,disposed=false;
     const geometry=new Set(),materials=new Set(),textures=new Set();
     const track=(store,item)=>{store.add(item);return item;};
     function standard(options) {
@@ -667,12 +667,15 @@ const spaceRoomScene=(()=>{
     batchArchitecture();
 
     const localEye=new T.Vector3(),view=new T.Vector3(),up=new T.Vector3(),projected=new T.Vector3();
-    function resize() {
+    function resize(rolling=lowRaster) {
       const nextWidth=canvas.clientWidth||innerWidth;
       const nextHeight=canvas.clientHeight||innerHeight;
-      if(nextWidth===width&&nextHeight===height) return;
+      const lowerResolution=!!software&&rolling;
+      if(nextWidth===width&&nextHeight===height&&lowerResolution===lowRaster) return;
       width=nextWidth;height=nextHeight;
-      const limit=software?350000:compact?860000:1710000;
+      lowRaster=lowerResolution;
+      // Reduce the software renderer's fill cost during the fast roll.
+      const limit=software?(lowRaster?170000:350000):compact?860000:1710000;
       const dpr=Math.max(.46,Math.min(devicePixelRatio||1,compact?1.32:1.60,Math.sqrt(limit/(width*height))));
       renderer.setPixelRatio(dpr);
       renderer.setSize(width,height,false);
@@ -721,7 +724,7 @@ const spaceRoomScene=(()=>{
     }
     function render(state) {
       if(disposed) return;
-      resize();
+      resize(state.phase==='turn');
       const {angle=0,eye,forward,up:normal,key:held,time=0,smallDoor=0,exitDoor=0,phase,roll}=state;
       room.rotation.z=angle;
       room.updateMatrixWorld(true);

@@ -60,7 +60,10 @@ async function observe(context, clearedDragon=false) {
       const dust=document.querySelector('.room-handoff-dust');
       const roomPhase=layer?.dataset.phase;
       const dragonPhase=dragon?.dataset.phase;
-      if (roomPhase && roomPhase!==lastRoomPhase) report.scenes.push({phase:roomPhase,at:now});
+      if (roomPhase && roomPhase!==lastRoomPhase) {
+        const canvas=layer.querySelector('.room-view');
+        report.scenes.push({phase:roomPhase,at:now,drawingBuffer:[canvas.width,canvas.height]});
+      }
       if (dragonPhase && dragonPhase!==lastDragonPhase) report.scenes.push({phase:'dragon-'+dragonPhase,at:now});
       const dustState=dust?{phase:dust.dataset.phase,mounted:!!layer}:null;
       if (dustState?.phase!==lastDust?.phase || dustState?.mounted!==lastDust?.mounted) {
@@ -313,12 +316,15 @@ async function journey(page,url,mobile,options={}) {
     if(mobile) {
       await inputs.setMove(0,.64);
       await page.waitForTimeout(100);
+      const before=await snapshot(page);
       await inputs.drag(25,12);
-      await inputs.setMove(0,0);
       const after=await snapshot(page);
-      assert.ok(norm(sub(start.eye,after.eye))>.04,'Touch joystick changes position');
-      assert.ok(norm(sub(start.forward,after.forward))>.05,'Second touch simultaneously changes view');
-      movement={device:'touch',combinedMove:norm(sub(start.eye,after.eye)),combinedLook:norm(sub(start.forward,after.forward))};
+      await inputs.setMove(0,0);
+      const distance=norm(sub(before.eye,after.eye));
+      const viewChange=norm(sub(before.forward,after.forward));
+      assert.ok(distance>.02,'Touch joystick moves during the second touch');
+      assert.ok(viewChange>.05,'Second touch simultaneously changes view');
+      movement={device:'touch',combinedMove:distance,combinedLook:viewChange};
     } else {
       movement={device:'keyboard and mouse'};
     }
