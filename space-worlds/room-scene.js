@@ -24,23 +24,37 @@ const spaceRoomScene=(()=>{
     renderer.toneMappingExposure=1.0;
     renderer.shadowMap.enabled=realtimeShadows;
     renderer.shadowMap.type=T.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate=false;
+    // Let closer opaque surfaces write depth before the room's larger planes.
+    if(software) renderer.setOpaqueSort((a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||
+      a.z-b.z||a.material.id-b.material.id||a.id-b.id);
     const scene=new T.Scene();
     scene.background=new T.Color(0x111626);
     const camera=new T.PerspectiveCamera(compact?67:60,1,.033,170);
     const room=new T.Group();
     scene.add(room);
+    const lighting=software?spaceRoomRendering.vertexLighting(T,camera,room):null;
+    const resolve=spaceRoomRendering.edgeResolve(T,renderer);
     let width=0,height=0,lowRaster=false,disposed=false;
-    const geometry=new Set(),materials=new Set(),textures=new Set();
+    const geometry=new Set(),materials=new Set(),textures=new Set(),unusedModelMaps=new Set();
     const track=(store,item)=>{store.add(item);return item;};
+    function ownModelMesh(mesh) {
+      const material=mesh.material;
+      track(geometry,mesh.geometry);
+      if(!software) track(materials,material);
+      for(const value of Object.values(material)) {
+        if(!value?.isTexture) continue;
+        (software&&value!==material.map?unusedModelMaps:textures).add(value);
+      }
+      return material;
+    }
     function standard(options) {
       if(!software) return track(materials,new T.MeshStandardMaterial(options));
       const {color,map,emissive,emissiveIntensity,side}=options;
-      const simple={color:color??0xffffff};
+      const simple={color:color??0xffffff,side:side??T.FrontSide};
       if(map) simple.map=map;
-      if(emissive!=null) simple.emissive=emissive;
-      if(emissiveIntensity!=null) simple.emissiveIntensity=emissiveIntensity;
-      if(side!=null) simple.side=side;
-      return track(materials,new T.MeshLambertMaterial(simple));
+      return track(materials,emissive==null?lighting.material(simple):
+        new T.MeshLambertMaterial({...simple,emissive,emissiveIntensity}));
     }
     const make=(data,material,parent=room)=>{
       track(geometry,data);
@@ -69,7 +83,7 @@ const spaceRoomScene=(()=>{
       const tex=track(textures,assets[name].clone());
       tex.colorSpace=options.normal?T.NoColorSpace:T.SRGBColorSpace;
       if (options.repeat) tex.wrapS=tex.wrapT=T.RepeatWrapping;
-      tex.anisotropy=Math.min(compact?2:8,renderer.capabilities.getMaxAnisotropy());
+      tex.anisotropy=Math.min(compact||software?2:8,renderer.capabilities.getMaxAnisotropy());
       tex.needsUpdate=true;
       return tex;
     }
@@ -83,9 +97,9 @@ const spaceRoomScene=(()=>{
     washContext.fillStyle='rgba(238,238,234,.59)';
     washContext.fillRect(0,0,wash.width,wash.height);
     plaster.image=wash;
-    const plasterNormal=texture('plaster-normal',{normal:true,repeat:true});
+    const plasterNormal=software?null:texture('plaster-normal',{normal:true,repeat:true});
     const tiles=texture('floor',{repeat:true});
-    const tileNormal=texture('floor-normal',{normal:true,repeat:true});
+    const tileNormal=software?null:texture('floor-normal',{normal:true,repeat:true});
     const fabric=texture('linen',{repeat:true});
     const lightAtlas=texture('room-light',{normal:true});
     const lightTurn={value:0};
@@ -102,7 +116,9 @@ const spaceRoomScene=(()=>{
     if(!software) scene.environment=environment;
     // Static bounce and the soft projection of the real window use one atlas on every GPU.
     function bake(material) {
+      const lightShader=material.onBeforeCompile;
       material.onBeforeCompile=shader=>{
+        lightShader.call(material,shader);
         shader.uniforms.roomLight={value:lightAtlas};
         shader.uniforms.lightTurn=lightTurn;
         shader.vertexShader='attribute vec2 bakedUV; varying vec2 bakedCoord;\n'+shader.vertexShader.replace(
@@ -199,12 +215,14 @@ const spaceRoomScene=(()=>{
     const east=frame(4.8,0,0,-Math.PI/2);
     const west=frame(-4.8,0,0,Math.PI/2);
     const frontWall=rectangle(new T.Shape(),-4.8,0,4.8,5.8);
-    frontWall.holes.push(arch(new T.Path(),1.35,.054,.548,.600));
-    panel(frontWall,wall,front,2.65,1);
-    panel(rectangle(new T.Shape(),-4.8,0,4.8,5.8),wall,rear,2.65,2);
-    const joints=bake(standard({map:plaster,color:0xa5a396,roughness:.94,envMapIntensity:.24}));
-    panel(rectangle(new T.Shape(),-4.05,0,4.05,5.8),joints,east,2.65,3);
+    const rearWall=rectangle(new T.Shape(),-4.8,0,4.8,5.8);
     const westWall=rectangle(new T.Shape(),-4.05,0,4.05,5.8);
+    for(const [wallShape,half] of [[frontWall,4.8],[rearWall,4.8],[westWall,4.05]]) {
+      wallShape.holes.push(rectangle(new T.Path(),-half+.026,.082,half-.026,.808));
+    }
+    panel(frontWall,wall,front,2.65,1);
+    panel(rearWall,wall,rear,2.65,2);
+    const joints=bake(standard({map:plaster,color:0xa5a396,roughness:.94,envMapIntensity:.24}));
     westWall.holes.push(arch(new T.Path(),1.08,.86,3.70,4.94));
     panel(westWall,wall,west,2.65,4);
 
@@ -293,16 +311,17 @@ const spaceRoomScene=(()=>{
       strip(tracery,darkTrim,.017,west).castShadow=true;
     }
     const dayMaterial=track(materials,new T.ShaderMaterial({
-      uniforms:{day:{value:day},viewer:{value:new T.Vector3()},skyRoll:{value:0}},
+      uniforms:{day:{value:day},viewer:{value:new T.Vector3()},skyRoll:{value:new T.Vector2(1,0)}},
       side:T.DoubleSide,toneMapped:false,
-      vertexShader:`varying vec3 local;
-        void main(){local=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-      fragmentShader:`varying vec3 local;uniform sampler2D day;uniform vec3 viewer;uniform float skyRoll;
+      vertexShader:`uniform vec3 viewer;uniform vec2 skyRoll;varying vec3 direction;
         void main(){
-          vec3 point=vec3(-5.36,local.y,-local.x);
-          vec3 ray=normalize(point-viewer);
-          float s=sin(skyRoll),c=cos(skyRoll);
-          ray.xy=mat2(c,s,-s,c)*ray.xy;
+          vec3 ray=vec3(-5.36,position.y,-position.x)-viewer;
+          direction=vec3(mat2(skyRoll.x,skyRoll.y,-skyRoll.y,skyRoll.x)*ray.xy,ray.z);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader:`varying vec3 direction;uniform sampler2D day;
+        void main(){
+          vec3 ray=normalize(direction);
           vec2 uv=vec2(atan(ray.z,ray.x)/6.2831853+.5,asin(ray.y)/3.14159265+.5);
           uv.x=fract(uv.x+.552);uv.y=clamp(uv.y-.039,0.0,1.0);
           vec3 photo=texture2D(day,uv).rgb;
@@ -318,13 +337,16 @@ const spaceRoomScene=(()=>{
     })));
     const seam=standard({color:0x909389,roughness:.90,envMapIntensity:.20});
     const wallMedal=standard({color:0xb1a078,roughness:.59,metalness:.41,envMapIntensity:.65,side:T.DoubleSide});
+    const eastBacking=rectangle(new T.Shape(),-4.05,0,4.05,5.8);
     for(let row=0;row<4;row++){
       for(let col=0;col<7;col++){
         const x0=-3.90+col*1.115,y0=.14+row*1.39;
         const panelShape=rectangle(new T.Shape(),x0,y0,x0+1.098,y0+1.369);
         panel(panelShape,panelTone[(row+col*2+row*col)%3],east,4.28,3).position.z=.010;
+        eastBacking.holes.push(rectangle(new T.Path(),x0+.012,y0+.012,x0+1.086,y0+1.357));
       }
     }
+    panel(eastBacking,joints,east,2.65,3);
     for(const y of [.19,5.62]) box(7.83,.021,.006,seam,0,y,.015,east);
     for(const x of [-3.85,3.85]) box(.017,5.46,.006,seam,x,2.90,.015,east);
     for(const [outer,inner] of [[1.03,1.014],[.87,.858],[.37,.353]]) {
@@ -416,11 +438,7 @@ const spaceRoomScene=(()=>{
     wheel.scale.setScalar(.311);
     wheel.traverse(node=>{
       if(!node.isMesh) return;
-      const stock=node.material;
-      track(geometry,node.geometry);
-      for(const map of [stock.map,stock.normalMap,stock.roughnessMap,stock.metalnessMap]) {
-        if(map) track(textures,map);
-      }
+      const stock=ownModelMesh(node);
       node.material=standard({map:stock.map,normalMap:stock.normalMap,roughnessMap:stock.roughnessMap,
         metalnessMap:stock.metalnessMap,roughness:.88,metalness:.78,envMapIntensity:.55,color:0xdecfc2});
       node.receiveShadow=true;
@@ -486,9 +504,9 @@ const spaceRoomScene=(()=>{
       place.position.set(x,y,z);
       model.traverse(node=>{
         if(!node.isMesh) return;
-        const original=node.material;
+        const original=ownModelMesh(node);
         const color=original.color.clone().multiply(new T.Color(tint));
-        node.material=software?track(materials,new T.MeshLambertMaterial({color,map:original.map,side:original.side})):
+        node.material=software?standard({color,map:original.map,side:original.side}):
           track(materials,original.clone());
         node.material.color.copy(color);
         node.castShadow=true;
@@ -556,7 +574,7 @@ const spaceRoomScene=(()=>{
       mesh.rotation.x=-Math.PI/2;
       return mesh;
     }
-    contact(-1.93,.010,-1.074,2.24,1.62);
+    const tableShades=[contact(-1.93,.010,-1.074,2.24,1.62)];
     const chairShade=track(materials,bounce.clone());
     const chairGround=contact(-3.12,.012,-1.074,1.06,1.15,room,chairShade);
     const chairWallShade=track(materials,bounce.clone());
@@ -566,7 +584,7 @@ const spaceRoomScene=(()=>{
     const journalShadow=contact(-1.93,.806,-1.375,.41,.46);
     const linenShadow=contact(-2.35,.808,-.86,.29,.34);
     for(const x of [-2.66,-1.29]) {
-      for(const z of [-1.48,-.64]) contact(x,.011,z,.35,.37);
+      for(const z of [-1.48,-.64]) tableShades.push(contact(x,.011,z,.35,.37));
     }
     const keyShadowMaterial=track(materials,bounce.clone());
     const keyShadow=contact(0,.81,0,1.26,.60,room,keyShadowMaterial);
@@ -589,6 +607,7 @@ const spaceRoomScene=(()=>{
     room.add(fill,fill.target);
     const apertureLight=new T.PointLight(0xc3e8ff,0,6,1.9);
     apertureLight.position.set(3.52,5.51,-1.52);
+    apertureLight.visible=false;
     room.add(apertureLight);
 
     const bow=new T.Shape();
@@ -669,38 +688,51 @@ const spaceRoomScene=(()=>{
     }
     const dustMaterial=dust();
 
-    function batchArchitecture() {
-      room.updateMatrixWorld(true);
+    function batch(parent,parts) {
       const batches=new Map();
-      for (const wallSide of [front,rear,east,west,top,floorFrame]) {
-        wallSide.traverse(mesh=>{
-          if(!mesh.isMesh || mesh.material.transparent || mesh.material.isShaderMaterial || Array.isArray(mesh.material)) return;
-          for(let part=mesh.parent;part!==room;part=part.parent) {
-            if(part===hinge||part===miniature) return;
-          }
-          const layout=Object.keys(mesh.geometry.attributes).sort().join(',');
-          const id=[mesh.material.uuid,mesh.castShadow,mesh.receiveShadow,layout].join('|');
-          if(!batches.has(id)) batches.set(id,[]);
-          batches.get(id).push(mesh);
-        });
+      for(const mesh of parts) {
+        if(!mesh.isMesh || mesh.material.isShaderMaterial || Array.isArray(mesh.material)) continue;
+        const layout=Object.keys(mesh.geometry.attributes).sort().join(',');
+        const id=[mesh.material.uuid,mesh.castShadow,mesh.receiveShadow,!!mesh.geometry.index,layout].join('|');
+        if(!batches.has(id)) batches.set(id,[]);
+        batches.get(id).push(mesh);
       }
+      const inverse=parent.matrixWorld.clone().invert();
+      const transform=new T.Matrix4();
       for(const meshes of batches.values()) {
         if(meshes.length<2) continue;
-        const pieces=meshes.map(mesh=>{
-          const data=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone();
-          return data.applyMatrix4(mesh.matrixWorld);
-        });
+        const pieces=meshes.map(mesh=>mesh.geometry.clone().applyMatrix4(
+          transform.multiplyMatrices(inverse,mesh.matrixWorld)));
         const combined=T.mergeGeometries(pieces);
         pieces.forEach(data=>data.dispose());
         if(!combined) continue;
         const prior=meshes[0];
-        const mesh=make(combined,prior.material);
+        const mesh=make(combined,prior.material,parent);
         mesh.castShadow=prior.castShadow;
         mesh.receiveShadow=prior.receiveShadow;
-        meshes.forEach(item=>item.removeFromParent());
+        for(const item of meshes) {
+          item.removeFromParent();
+          geometry.delete(item.geometry);
+          item.geometry.dispose();
+        }
       }
     }
-    batchArchitecture();
+    room.updateMatrixWorld(true);
+    // Collect only direct, fixed parts. A door, book or cabinet still moves as a unit.
+    batch(room,[front,rear,east,west,top,floorFrame].flatMap(side=>side.children));
+    for(const group of [little,miniature,cabinet,hinge,vase,journal,linen,key]) batch(group,group.children);
+    batch(room,tableShades);
+    if(software) {
+      const keptImages=new Set(Array.from(textures,tex=>tex.image));
+      const unneededImages=new Set();
+      for(const map of unusedModelMaps) {
+        if(textures.has(map)) continue;
+        if(!keptImages.has(map.image)&&typeof map.image?.close==='function') unneededImages.add(map.image);
+        map.dispose();
+      }
+      for(const image of unneededImages) image.close();
+      unusedModelMaps.clear();
+    }
 
     const localEye=new T.Vector3(),view=new T.Vector3(),up=new T.Vector3(),projected=new T.Vector3();
     function resize(rolling=lowRaster) {
@@ -710,11 +742,10 @@ const spaceRoomScene=(()=>{
       if(nextWidth===width&&nextHeight===height&&lowerResolution===lowRaster) return;
       width=nextWidth;height=nextHeight;
       lowRaster=lowerResolution;
-      // Reduce the software renderer's fill cost during the fast roll.
-      const limit=software?(lowRaster?170000:350000):compact?860000:1710000;
+      const limit=software?(lowRaster?232000:360000):compact?940000:2073600;
       const dpr=Math.max(.46,Math.min(devicePixelRatio||1,compact?1.32:1.60,Math.sqrt(limit/(width*height))));
-      renderer.setPixelRatio(dpr);
-      renderer.setSize(width,height,false);
+      renderer.setDrawingBufferSize(width,height,dpr);
+      resolve.resize(canvas.width,canvas.height);
       dustMaterial.uniforms.dpr.value=dpr;
       camera.aspect=width/height;
       camera.fov=compact?Math.min(88,Math.max(66,2*Math.atan(Math.tan(23*Math.PI/180)/camera.aspect)*180/Math.PI)):60;
@@ -758,15 +789,21 @@ const spaceRoomScene=(()=>{
       if(Math.abs(projected.z)>1||Math.abs(projected.x)>1||Math.abs(projected.y)>1) return null;
       return {x:(projected.x+1)*.5,y:(1-projected.y)*.5};
     }
+    let shadowAngle=Infinity,shadowDoor=-1,shadowFurnished=-1, atRollResolution=false;
+    const keyYaw=new T.Quaternion();
     function render(state) {
       if(disposed) return;
-      resize(state.phase==='turn');
+      const rolling=!!software&&state.phase==='turn';
+      if(!width||atRollResolution!==rolling) {
+        resize(rolling);
+        atRollResolution=rolling;
+      }
       const {angle=0,eye,forward,up:normal,key:held,time=0,smallDoor=0,exitDoor=0,phase,roll,wheel:helm}=state;
       room.rotation.z=angle;
-      room.updateMatrixWorld(true);
+      room.updateWorldMatrix(false,false);
       localEye.fromArray(eye);
       dayMaterial.uniforms.viewer.value.copy(localEye);
-      dayMaterial.uniforms.skyRoll.value=angle;
+      dayMaterial.uniforms.skyRoll.value.set(Math.cos(angle),Math.sin(angle));
       camera.position.copy(localEye).applyMatrix4(room.matrixWorld);
       view.fromArray(forward).transformDirection(room.matrixWorld);
       up.fromArray(normal).transformDirection(room.matrixWorld);
@@ -788,7 +825,7 @@ const spaceRoomScene=(()=>{
           key.position.applyAxisAngle(zAxis.set(0,1,0),miniature.rotation.y);
           key.position.x+=hx;
           key.position.add(little.position);
-          key.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(zAxis,miniature.rotation.y));
+          key.quaternion.premultiply(keyYaw.setFromAxisAngle(zAxis,miniature.rotation.y));
         }
       } else key.visible=false;
       keyShadow.visible=false;
@@ -820,21 +857,41 @@ const spaceRoomScene=(()=>{
       sun.intensity=1.79-(.73*tilt);
       fill.intensity=.73+.35*tilt;
       apertureLight.intensity=exitDoor*18;
+      apertureLight.visible=!software&&exitDoor>.0001;
+      lighting?.update(ambient,sun,fill,apertureLight);
       dustMaterial.uniforms.clock.value=time;
       celestial.update(state);
-      renderer.shadowMap.autoUpdate=realtimeShadows&&phase==='turn';
-      if(realtimeShadows&&angle!==render.angle) renderer.shadowMap.needsUpdate=true;
-      render.angle=angle;
+      const furnitureShift=(roll?.slide||0)+(roll?.fall||0);
+      if(realtimeShadows && (Math.abs(angle-shadowAngle)>.04 || Math.abs(exitDoor-shadowDoor)>.08 ||
+        Math.abs(furnitureShift-shadowFurnished)>.075 || (phase==='rotated'&&shadowAngle!==angle))) {
+        renderer.shadowMap.needsUpdate=true;
+        shadowAngle=angle;
+        shadowDoor=exitDoor;
+        shadowFurnished=furnitureShift;
+      }
       renderer.render(scene,camera);
+      // After clearing the hatch, the stars and carrier already have soft edges.
+      if((state.reveal?.threshold??0)<1) resolve.draw();
     }
     celestial.prewarm(renderer);
+    if(!software) {
+      apertureLight.visible=true;
+      renderer.compile(scene,camera);
+      apertureLight.visible=false;
+    }
     function dispose() {
       if(disposed) return;
       disposed=true;
       celestial.dispose();
+      resolve.dispose();
       for(const thing of geometry) thing.dispose();
       for(const material of materials) material.dispose();
-      for(const tex of textures) tex.dispose();
+      const bitmaps=new Set();
+      for(const tex of textures) {
+        if(typeof tex.image?.close==='function') bitmaps.add(tex.image);
+        tex.dispose();
+      }
+      for(const bitmap of bitmaps) bitmap.close();
       sun.shadow.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

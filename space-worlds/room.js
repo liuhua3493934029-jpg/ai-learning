@@ -294,6 +294,8 @@ const spaceRoom = (() => {
         console.warn('Room 3D unavailable',error);
         unavailable=true;
         find('graphics-message').hidden=false;
+      } finally {
+        resources=null;
       }
     }
 

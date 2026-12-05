@@ -80,7 +80,7 @@ const spaceWorlds = (() => {
       const sheets=['room','room-handoff'].map(name=>{
         const sheet=document.createElement('link');
         sheet.rel='stylesheet';
-        sheet.href=asset('space-worlds/'+name+'.css?v=3');
+        sheet.href=asset('space-worlds/'+name+'.css?v=4');
         return sheet;
       });
       const styled=sheets.map(sheet=>new Promise((resolve,reject)=>{
@@ -88,9 +88,9 @@ const spaceWorlds = (() => {
         sheet.onerror=reject;
         document.head.append(sheet);
       }));
-      const scripts=['room-celestial','room-scene','room-logic','room-audio','room-handoff','room'];
+      const scripts=['room-rendering','room-celestial','room-scene','room-logic','room-audio','room-handoff','room'];
       const modules=loadScript('space-worlds/vendor/three-gltf.min.js').catch(()=>{}).then(()=>
-        Promise.all(scripts.map(name=>loadScript('space-worlds/'+name+'.js?v=3'))));
+        Promise.all(scripts.map(name=>loadScript('space-worlds/'+name+'.js?v=4'))));
       roomLibrary=Promise.all([...styled,modules]).catch(error=>{
         sheets.forEach(sheet=>sheet.remove());
         roomLibrary=null;
