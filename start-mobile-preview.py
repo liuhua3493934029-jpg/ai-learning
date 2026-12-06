@@ -19,13 +19,13 @@ ROOT = Path(__file__).resolve().parent
 ASSETS = frozenset((
     'index.html', 'space.css', 'space.js', 'space-worlds.js', 'form.css', 'form.js',
     'form-performance.css', 'form-performance.js', 'form-renderer.js',
-    'form-render-worker.js', 'terrain.css', 'terrain.js', 'weft.css', 'weft.js',
+    'form-render-worker.js', 'terrain.css', 'terrain.js', 'weft.css', 'weft.js', 'dusk-classroom/index.html',
 ))
 ASSETS |= frozenset(
     file.relative_to(ROOT).as_posix()
-    for directory in ('space-assets', 'space-worlds', 'space-world-assets', 'comic-assets', 'dragon-assets')
+    for directory in ('space-assets', 'space-worlds', 'space-world-assets', 'comic-assets', 'dragon-assets', 'room-assets', 'dusk-classroom')
     for file in (ROOT / directory).rglob('*')
-    if file.is_file() and file.suffix in {'.js', '.css', '.json', '.webp', '.glb', '.gz', '.mp3', '.mp4', '.woff2'}
+    if file.is_file() and file.suffix in {'.js', '.css', '.json', '.webp', '.glb', '.gz', '.mp3', '.mp4', '.woff', '.woff2'}
 )
 
 
@@ -51,6 +51,8 @@ def main():
             name = path[len(prefix):] if path.startswith(prefix) else None
             if name == '':
                 name = 'index.html'
+            elif name == 'dusk-classroom/':
+                name += 'index.html'
             if name not in ASSETS:
                 self.send_error(404)
                 return

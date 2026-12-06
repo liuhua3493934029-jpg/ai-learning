@@ -13,7 +13,7 @@ const spaceRoomAudio = (() => {
     const Audio=window.AudioContext||window.webkitAudioContext;
     let context, output, effects, noise, roomTone, roomFilter, celestialTone, suspension, resumePending;
     let feet, wheelBus, wheelTone, wheelLevel=0;
-    let mix='closed', muted=false, hidden=false, disposed=false, stepCount=0;
+    let mix='closed', muted=false, hidden=false, disposed=false, fading=false, stepCount=0;
     const transients=new Set();
 
     function release(source,at) {
@@ -348,7 +348,10 @@ const spaceRoomAudio = (() => {
       clearTimeout(suspension);
       if (!context) return;
       const current=context;
-      output.gain.setTargetAtTime(muted||hidden?0:.78,current.currentTime,.042);
+      const gain=output.gain;
+      const time=current.currentTime;
+      gain.cancelScheduledValues(time);
+      gain.setTargetAtTime(muted||hidden||fading?0:.78,time,.042);
       if (!muted&&!hidden) {
         if(resume) unlock();
         return;
@@ -368,6 +371,16 @@ const spaceRoomAudio = (() => {
 
     return {
       unlock,cue,setWheelMotion,
+      fadeOut(duration){
+        fading=true;
+        if(!context || muted || hidden) return;
+        const now=context.currentTime;
+        const gain=output.gain;
+        if(gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now);
+        else gain.setValueAtTime(gain.value,now);
+        gain.linearRampToValueAtTime(0,now+duration/1000);
+      },
+      restore(){if(fading) {fading=false;alterOutput(false);}},
       setMuted(value){if(muted!==value) {muted=value;alterOutput(false);}},
       pause(value){if(hidden!==value) {hidden=value;alterOutput(true);}},
       close(){

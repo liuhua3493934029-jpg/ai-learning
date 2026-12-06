@@ -90,9 +90,11 @@ const spaceRoom = (() => {
                 <a class="room-course-link" target="_blank" rel="noopener noreferrer">打开课程 <span aria-hidden="true">↗</span></a>
                 <button type="button" class="room-complete" aria-pressed="false"></button>
                 <button type="button" class="room-replay">重新探索</button>
+                <button type="button" class="room-next">进入第六课</button>
               </div>
               <p class="room-save-message" role="status" hidden>此浏览器未能保存学习进度。</p>
               <p class="room-graphics-message" role="status" hidden>三维画面暂时无法运行，课程仍可继续阅读。</p>
+              <p class="room-dusk-message" role="status" hidden>教室暂时无法打开，请重试。</p>
             </div>
           </article>
         </div>
@@ -134,6 +136,12 @@ const spaceRoom = (() => {
       audio.setMuted(muted);
       sound.textContent=muted?'开启声音':'静音';
       sound.setAttribute('aria-pressed',String(muted));
+    }
+
+    function setSoundMuted(value) {
+      muted=value;
+      try {localStorage.setItem(soundKey,String(muted));} catch { /* Session preference still works. */ }
+      dispatchEvent(new CustomEvent('spaceaudiochange',{detail:muted}));
     }
 
     function refreshStudy() {
@@ -316,6 +324,7 @@ const spaceRoom = (() => {
       find('replay').hidden=unavailable;
       refreshStudy();
       title.focus({preventScroll:true});
+      dusk.prepare();
     }
 
     function showPrompt() {
@@ -365,6 +374,8 @@ const spaceRoom = (() => {
     }
 
     function start(rise=false) {
+      dusk.discard();
+      find('dusk-message').hidden=true;
       build();
       if(!scene) {
         audio.cue('read');
@@ -626,9 +637,7 @@ const spaceRoom = (() => {
       refreshStudy();
     });
     listen(sound,'click',()=>{
-      muted=!muted;
-      try {localStorage.setItem(soundKey,String(muted));} catch { /* Session preference still works. */ }
-      dispatchEvent(new CustomEvent('spaceaudiochange',{detail:muted}));
+      setSoundMuted(!muted);
       if(!muted) grabAudio();
     });
     listen(window,'spaceaudiochange',event=>{muted=!!event.detail;refreshSound();});
@@ -659,6 +668,30 @@ const spaceRoom = (() => {
     const observer=new MutationObserver(refreshStudy);
     observer.observe(config.courses,{childList:true});
     abort.signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+    const roomInterface=find('interface');
+    const dusk=spaceRoomDusk.create({
+      dialog,url:asset('dusk-classroom/index.html?v=sakura-2'),button:find('next'),message:find('dusk-message'),
+      canOpen:()=>phase==='reading'&&!closed,isMuted:()=>muted,signal:abort.signal,
+      onOpen(){reader.inert=roomInterface.inert=true;},
+      onFade:duration=>audio.fadeOut(duration),
+      onCover(){
+        cancelAnimationFrame(frame);
+        frame=0;
+        audio.close();
+        scene?.dispose();
+        scene=null;
+        stage.hidden=true;
+        phaseTo('classroom');
+        dialog.removeAttribute('aria-labelledby');
+        dialog.setAttribute('aria-label','黄昏教室');
+      },
+      onCancel(){
+        reader.inert=roomInterface.inert=false;
+        audio.restore();
+        find('next').focus({preventScroll:true});
+      },
+      onMute:setSoundMuted,onLeave:close,
+    });
     refreshSound();
     return {prepare,open,close,get active(){return dialog.open&&!closed;}};
   }

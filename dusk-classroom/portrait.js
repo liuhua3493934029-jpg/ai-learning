@@ -8,7 +8,7 @@ void main() {
   uv = point;
   vec2 pixel = point * vec2(1024.0, 1536.0);
   float head = 1.0 - smoothstep(413.0, 637.0, pixel.y);
-  vec2 neck = pixel - vec2(523.0, 470.0);
+  vec2 neck = pixel - vec2(548.0, 462.0);
   float a = motion.x;
   vec2 rotated = vec2(cos(a) * neck.x - sin(a) * neck.y, sin(a) * neck.x + cos(a) * neck.y);
   pixel += head * (rotated - neck + vec2(motion.y, motion.z));
@@ -17,17 +17,18 @@ void main() {
   pixel += upper * vec2(movement.x, -4.8 * motion.w);
   pixel.x += (point.x - 0.5) * motion.w * 4.0;
 
-  float sleeve = smoothstep(495.0, 665.0, point.x * 1024.0) *
-    smoothstep(743.0, 996.0, point.y * 1536.0) *
-    (1.0 - smoothstep(1185.0, 1280.0, point.y * 1536.0));
-  pixel += sleeve * movement.y * vec2(13.0, -51.0);
+  float sleeve = smoothstep(545.0, 661.0, point.x * 1024.0) *
+    smoothstep(648.0, 820.0, point.y * 1536.0) *
+    (1.0 - smoothstep(935.0, 1070.0, point.y * 1536.0));
+  pixel += sleeve * movement.y * vec2(12.0, -41.0);
 
-  float freeHand = (1.0 - smoothstep(240.0, 326.0, point.x * 1024.0)) * smoothstep(835.0, 1510.0, point.y * 1536.0);
+  float freeHand = (1.0 - smoothstep(208.0, 318.0, point.x * 1024.0)) * smoothstep(925.0, 1325.0, point.y * 1536.0);
   pixel += freeHand * movement.z * vec2(21.0, -14.0);
 
-  float hair = smoothstep(638.0, 757.0, point.x * 1024.0) * smoothstep(485.0, 738.0, point.y * 1536.0) *
-    (1.0 - smoothstep(750.0, 822.0, point.y * 1536.0));
-  pixel.x += hair * (6.0 * motion.w + movement.x * 0.7);
+  float hairLeft = 1.0 - smoothstep(240.0, 385.0, point.x * 1024.0);
+  float hairRight = smoothstep(665.0, 800.0, point.x * 1024.0);
+  float hair = smoothstep(400.0, 650.0, point.y * 1536.0) * (1.0 - smoothstep(675.0, 770.0, point.y * 1536.0));
+  pixel.x += (hairLeft * .9 + hairRight) * hair * (6.0 * motion.w + movement.x * 0.7);
 
   vec2 framed = (pixel + vec2(24.0, 28.0)) / vec2(1072.0, 1584.0);
   gl_Position = vec4(framed * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
@@ -47,7 +48,7 @@ vec3 withPatch(vec3 color, vec2 face, float row, float amount) {
 
 void main() {
   vec4 base = texture2D(portrait, uv);
-  vec2 face = (uv * vec2(1024.0, 1536.0) - vec2(384.0, 203.0)) / vec2(256.0, 192.0);
+  vec2 face = (uv * vec2(1024.0, 1536.0) - vec2(412.0, 192.0)) / vec2(260.0, 192.0);
   if (face.x > 0.0 && face.x < 1.0 && face.y > 0.0 && face.y < 1.0) {
     base.rgb = withPatch(base.rgb, face, 1.0, expression.y * (1.0 - expression.x));
     base.rgb = withPatch(base.rgb, face, 0.0, expression.x);
@@ -171,15 +172,18 @@ export function createPortrait(onReady) {
     document.querySelector('#actor-face').append(patch);
     return patch;
   });
-  atlas.src = new URL('assets/xu-zhi-face.webp', import.meta.url);
+  atlas.src = new URL('assets/xu-zhi-sakura-face.webp', import.meta.url);
 
   let renderer;
-  Promise.all([still.decode(), atlas.decode()]).then(() => {
-    renderer = meshRenderer(canvas, still, atlas);
-    if (!renderer) return;
-    actor.dataset.renderer = 'mesh';
-    renderer.resize();
-  }).catch(() => {}).then(onReady);
+  const ready = Promise.all([still.decode(), atlas.decode()]).then(() => {
+    try { renderer = meshRenderer(canvas, still, atlas); }
+    catch { renderer = null; }
+    if (renderer) {
+      actor.dataset.renderer = 'mesh';
+      renderer.resize();
+    }
+    onReady();
+  });
 
   canvas.addEventListener('webglcontextlost', () => {
     renderer = null;
@@ -202,6 +206,7 @@ export function createPortrait(onReady) {
   let syllable = 0;
 
   return {
+    ready,
     reset(now) {
       target = poses.warm;
       pose = { ...target };

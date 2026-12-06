@@ -103,11 +103,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffe0a7; outline-offs
   height: 96.9697%;
 }
 .actor img { object-fit: fill; }
-.actor-face { inset: 14.5833% auto auto 38.0597%; width: 23.8806%; height: 12.1212%; }
+.actor-face { inset: 13.8889% auto auto 40.6716%; width: 24.2537%; height: 12.1212%; }
 .actor-face i {
   position: absolute;
   inset: 0;
-  background: url("assets/xu-zhi-face.webp") 0 var(--face-position) / 100% 400%;
+  background: url("assets/xu-zhi-sakura-face.webp") 0 var(--face-position) / 100% 400%;
 }
 .actor canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
 .actor[data-renderer="mesh"] canvas { display: block; }
@@ -122,6 +122,17 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffe0a7; outline-offs
   55% { opacity: 1; }
   to { opacity: 1; transform: translateX(-50%); }
 }
+
+.classroom-handoff, .classroom-handoff body { background: transparent; }
+.classroom-handoff #classroom:not([data-passage="classroom"]) :is(.stage, .hud) { opacity: 0; pointer-events: none; }
+.classroom-handoff #classroom:not([data-passage="classroom"]) .hud { visibility: hidden; }
+.classroom-handoff #classroom:not([data-scene="opening"]) .actor { animation: none; }
+#classroom[data-passage="prelude"] .dialogue { animation: show-prelude 430ms ease-out both; }
+@keyframes show-prelude {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+.whiteout { position: absolute; z-index: 10; inset: 0; background: #fff; opacity: 0; }
 
 .hud {
   position: absolute;
@@ -383,6 +394,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffe0a7; outline-offs
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .actor, .dust i, .room-light, .cue span { animation: none !important; }
+  .actor, .dust i, .room-light, .cue span, #classroom[data-passage="prelude"] .dialogue { animation: none !important; }
   .dust { display: none; }
 }

@@ -19,6 +19,11 @@ const log = get('log');
 const logButton = get('show-log');
 const logLines = get('log-lines');
 const announcement = get('announcement');
+const roomArt = get('room-art');
+const whiteout = get('whiteout');
+const hud = stage.querySelector('.hud');
+const embedded = window.parent !== window &&
+  (location.hash === '#handoff' || document.documentElement.hasAttribute('data-classroom-handoff'));
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = classroomSound();
@@ -36,8 +41,18 @@ let history = [];
 let branchChosen = false;
 let visitor;
 let writer;
+let crossing = false;
+
+function signalParent(type, detail) {
+  window.parent.postMessage({ type: `dusk:${type}`, detail }, window.origin === 'null' ? '*' : window.origin);
+}
+
+function inClassroom() {
+  return !embedded || stage.dataset.passage === 'classroom';
+}
 
 function schedule() {
+  if (!inClassroom() && !writer) return;
   if (!frame && !document.hidden && !pausedAt) frame = requestAnimationFrame(tick);
 }
 
@@ -52,9 +67,11 @@ function tick(now) {
     nextSound = null;
   }
   if (writer && now >= writer.at) write(now);
-  drawRoom(now, motion.matches);
-  if (stage.dataset.scene !== 'opening') portrait.draw(now, motion.matches);
-  if (!motion.matches || arrival || writer || nextSound) schedule();
+  if (inClassroom()) {
+    drawRoom(now, motion.matches);
+    if (stage.dataset.scene !== 'opening') portrait.draw(now, motion.matches);
+  }
+  if ((!motion.matches && inClassroom()) || arrival || writer || nextSound) schedule();
 }
 
 function write(now) {
@@ -142,7 +159,7 @@ for (const [index, reply] of replies.entries()) {
   choices.append(option);
 }
 
-function begin() {
+function begin(prelude = false, keyboard = false) {
   if (stage.dataset.scene !== 'opening') return;
   const now = performance.now();
   queue = [...opening];
@@ -153,6 +170,12 @@ function begin() {
   introduction.hidden = true;
   logButton.hidden = false;
   portrait.reset(now);
+  if (prelude) {
+    stage.dataset.passage = 'prelude';
+    showNext(now);
+    if (keyboard) advance.focus({ preventScroll: true });
+    return;
+  }
   sound.begin();
   sound.effect('entrance');
   if (motion.matches) showNext(now);
@@ -160,14 +183,62 @@ function begin() {
   schedule();
 }
 
+async function enterClassroom() {
+  const reduced = motion.matches;
+  const keyboard = advance.matches(':focus-visible');
+  const coverTime = reduced ? 160 : 875;
+  const revealTime = reduced ? 200 : 1125;
+  crossing = true;
+  dialogue.inert = hud.inert = true;
+  whiteout.hidden = false;
+  sound.begin({ delay: coverTime / 1000 * .62, fade: (revealTime + coverTime * .38) / 1000 });
+  signalParent('fading', coverTime);
+
+  // Keep the same text and controls mounted while white covers both scenes.
+  const cover = whiteout.animate([{ opacity: 0 }, { opacity: 1 }], {
+    duration: coverTime, easing: 'ease-in-out', fill: 'forwards',
+  });
+  try {
+    await Promise.all([cover.finished, roomArt.decode()]);
+  } catch {
+    sound.rewind();
+    signalParent('failed');
+    return;
+  }
+  whiteout.style.opacity = '1';
+  cover.cancel();
+  stage.dataset.passage = 'classroom';
+  const now = performance.now();
+  portrait.reset(now);
+  portrait.act(visitor.pose, visitor.gesture, now);
+  drawRoom(now, reduced);
+  portrait.draw(now, reduced);
+  schedule();
+  signalParent('covered');
+  await new Promise(resolve => setTimeout(resolve, reduced ? 30 : 115));
+
+  const reveal = whiteout.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: revealTime, easing: 'ease-in-out', fill: 'forwards',
+  });
+  await reveal.finished;
+  whiteout.hidden = true;
+  whiteout.style.opacity = '';
+  reveal.cancel();
+  crossing = false;
+  dialogue.inert = hud.inert = false;
+  if (keyboard) advance.focus({ preventScroll: true });
+}
+
 function continueDialogue() {
-  if (stage.dataset.scene !== 'dialogue' || log.open) return;
+  if (stage.dataset.scene !== 'dialogue' || log.open || crossing) return;
   const now = performance.now();
   if (now < advanceAfter) return;
   sound.effect('advance');
   if (writer) {
     portrait.quiet();
     finishLine(now);
+  } else if (stage.dataset.passage === 'prelude') {
+    enterClassroom();
   } else {
     showNext(now);
   }
@@ -222,22 +293,38 @@ function resume() {
   schedule();
 }
 
-start.addEventListener('click', begin);
+start.addEventListener('click', () => begin());
 advance.addEventListener('click', continueDialogue);
 replay.addEventListener('click', reset);
 logButton.addEventListener('click', showLog);
 get('close-log').addEventListener('click', () => log.close());
-soundButton.addEventListener('click', () => soundButton.setAttribute('aria-pressed', String(sound.toggle())));
+soundButton.addEventListener('click', () => {
+  const enabled = sound.toggle();
+  soundButton.setAttribute('aria-pressed', String(enabled));
+  if (embedded) signalParent('muted', !enabled);
+});
 motion.addEventListener('change', () => {
   if (motion.matches && writer) finishLine(performance.now());
   schedule();
 });
-window.addEventListener('pagehide', suspend);
+window.addEventListener('pagehide', event => {
+  suspend();
+  if (!event.persisted) sound.close();
+});
 window.addEventListener('pageshow', resume);
 document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume());
 
 document.addEventListener('keydown', event => {
   if (log.open || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (crossing) {
+    event.preventDefault();
+    return;
+  }
+  if (embedded && event.key === 'Escape') {
+    event.preventDefault();
+    signalParent(inClassroom() ? 'leave' : 'cancel');
+    return;
+  }
   const scene = stage.dataset.scene;
   if (scene === 'choice' && /^[12]$/.test(event.key) && !event.repeat) {
     event.preventDefault();
@@ -258,5 +345,31 @@ document.addEventListener('keydown', event => {
     if (scene === 'dialogue') continueDialogue();
   }
 });
+
+if (embedded) {
+  document.documentElement.classList.add('classroom-handoff');
+  stage.dataset.passage = 'waiting';
+  introduction.hidden = true;
+  hud.querySelector('.return-link').addEventListener('click', event => {
+    event.preventDefault();
+    signalParent('leave');
+  });
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent || event.origin !== window.origin) return;
+    if (event.data?.type === 'dusk:begin' && stage.dataset.passage === 'waiting') {
+      const { muted, keyboard } = event.data.detail;
+      const enabled = !muted;
+      sound.setEnabled(enabled);
+      soundButton.setAttribute('aria-pressed', String(enabled));
+      if (enabled) sound.prepare();
+      begin(true, keyboard);
+    }
+  });
+  const font = document.fonts.load('17px "Classroom Song"', '许栀').catch(() => {});
+  Promise.all([roomArt.decode(), portrait.ready, font])
+    .then(() => signalParent('ready'), () => signalParent('failed'));
+} else {
+  portrait.ready.catch(() => {});
+}
 
 schedule();

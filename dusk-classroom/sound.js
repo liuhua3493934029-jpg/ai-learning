@@ -1,4 +1,5 @@
 export function classroomSound() {
+  const volume = 0.9;
   let context;
   let mix;
   let noise;
@@ -6,19 +7,25 @@ export function classroomSound() {
   let enabled = true;
   let playing = false;
 
-  function init() {
-    if (context) return true;
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContext) return false;
-    context = new AudioContext();
-    mix = context.createGain();
-    mix.gain.value = 0.9;
-    mix.connect(context.destination);
-
+  function prepare() {
+    if (music) return;
     music = document.createElement('audio');
     music.loop = true;
     music.preload = 'auto';
     music.src = new URL('assets/classroom-theme.mp3', import.meta.url);
+  }
+
+  function init() {
+    if (context) return true;
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return false;
+    try { context = new AudioContext(); }
+    catch { return false; }
+    mix = context.createGain();
+    mix.gain.value = volume;
+    mix.connect(context.destination);
+
+    prepare();
     context.createMediaElementSource(music).connect(mix);
 
     noise = context.createBuffer(1, Math.ceil(context.sampleRate / 3), context.sampleRate);
@@ -30,8 +37,20 @@ export function classroomSound() {
   function resume() {
     if (!enabled || !playing || document.hidden || !init()) return;
     context.resume().catch(() => {});
-    mix.gain.setTargetAtTime(0.9, context.currentTime, 0.055);
     music.play().catch(() => {});
+  }
+
+  function setEnabled(value) {
+    if (enabled === value) return value;
+    enabled = value;
+    if (context) {
+      const now = context.currentTime;
+      mix.gain.cancelScheduledValues(now);
+      mix.gain.setTargetAtTime(value ? volume : 0, now, 0.045);
+    }
+    if (value) resume();
+    else music?.pause();
+    return value;
   }
 
   function tap(time, frequency, length, level, type = 'sine') {
@@ -63,7 +82,20 @@ export function classroomSound() {
   }
 
   return {
-    begin() { playing = true; resume(); },
+    prepare,
+    setEnabled,
+    begin({ delay = 0, fade = 0 } = {}) {
+      playing = true;
+      if (!enabled || !init()) return;
+      const now = context.currentTime;
+      mix.gain.cancelScheduledValues(now);
+      mix.gain.setValueAtTime(fade ? 0 : volume, now);
+      if (fade) {
+        mix.gain.setValueAtTime(0, now + delay);
+        mix.gain.linearRampToValueAtTime(volume, now + delay + fade);
+      }
+      resume();
+    },
     pause() { music?.pause(); context?.suspend().catch(() => {}); },
     resume,
     rewind() {
@@ -71,17 +103,18 @@ export function classroomSound() {
       if (!music) return;
       music.pause();
       music.currentTime = 0;
-      context.suspend().catch(() => {});
+      context?.suspend().catch(() => {});
     },
-    toggle() {
-      enabled = !enabled;
-      if (enabled) resume();
-      else if (context) {
-        mix.gain.setTargetAtTime(0, context.currentTime, 0.035);
+    close() {
+      playing = false;
+      if (music) {
         music.pause();
+        music.removeAttribute('src');
+        music.load();
       }
-      return enabled;
+      context?.close().catch(() => {});
     },
+    toggle() { return setEnabled(!enabled); },
     effect(name) {
       if (!enabled || !playing || !context || document.hidden) return;
       const now = context.currentTime;

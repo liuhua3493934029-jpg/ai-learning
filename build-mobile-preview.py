@@ -11,6 +11,35 @@ import re
 ROOT = Path(__file__).resolve().parent
 
 
+def data_url(media, body):
+    return f'data:{media};base64,{b64encode(body).decode("ascii")}'
+
+
+def offline_classroom():
+    """Package the isolated dialogue frame for the single-file preview."""
+    folder = ROOT / 'dusk-classroom'
+
+    def media(path):
+        return data_url(guess_type(path)[0] or 'application/octet-stream', (folder / path).read_bytes())
+
+    css = re.sub(r'url\("(assets/[^\"]+)"\)', lambda match: 'url("' + media(match[1]) + '")',
+                 (folder / 'classroom.css').read_text())
+    modules = []
+    for name in ('story', 'portrait', 'room', 'sound', 'classroom'):
+        source = (folder / (name + '.js')).read_text()
+        source = re.sub(r'^import .*;\n', '', source, flags=re.M)
+        source = re.sub(r'^export ', '', source, flags=re.M)
+        source = re.sub(r"new URL\('(assets/[^']+)', import\.meta\.url\)", lambda match: json.dumps(media(match[1])), source)
+        modules.append(source)
+
+    html = (folder / 'index.html').read_text()
+    html = re.sub(r'(\b(?:src|srcset)=")(assets/[^\"]+)"', lambda match: match[1] + media(match[2]) + '"', html)
+    html = html.replace('<link rel="stylesheet" href="classroom.css">', '<style>\n' + css + '\n</style>')
+    html = html.replace('<script type="module" src="classroom.js"></script>',
+                        '<script type="module">\n' + '\n'.join(modules) + '\n</script>')
+    return html.replace('<html lang="zh-CN">', '<html lang="zh-CN" data-classroom-handoff>', 1)
+
+
 def build():
     parser = argparse.ArgumentParser(description='生成学习手记单文件手机预览')
     parser.add_argument('output', type=Path)
@@ -59,8 +88,8 @@ def build():
             for path in files:
                 media = {'js': 'text/javascript', 'glb': 'model/gltf-binary'}.get(
                     path.rsplit('.', 1)[1], guess_type(path)[0] or 'application/octet-stream')
-                data = b64encode((ROOT / path).read_bytes()).decode('ascii')
-                embedded[path] = f'data:{media};base64,{data}'
+                embedded[path] = data_url(media, (ROOT / path).read_bytes())
+            embedded['dusk-classroom/index.html'] = offline_classroom()
             source = 'globalThis.spaceEmbeddedAssets = ' + json.dumps(embedded) + ';\n' + source
         if name == 'space.js':
             def embed_room(asset):

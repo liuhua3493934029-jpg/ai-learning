@@ -8,8 +8,8 @@ from scipy.ndimage import map_coordinates
 from scipy.optimize import minimize
 
 
-FACE = (384, 203, 256, 192)
-REFERENCE = (255, 35, 518, 510)
+FACE = (412, 192, 260, 192)
+REFERENCE = (255, 20, 530, 530)
 
 
 def face_sheet(still, sources):
@@ -24,9 +24,9 @@ def face_sheet(still, sources):
         return alpha * alpha * (3 - 2 * alpha)
 
     # Register against the nose, chin, and unaltered parts of the cheeks and hair.
-    unchanged = (feather(508, 318, 23, 34) + feather(593, 301, 19, 24) +
-                 feather(472, 309, 23, 24) + feather(510, 235, 45, 20) +
-                 feather(544, 378, 28, 13)) > .5
+    unchanged = (feather(545, 306, 24, 24) + feather(639, 306, 20, 30) +
+                 feather(491, 313, 25, 21) + feather(543, 215, 29, 19) +
+                 feather(558, 376, 32, 12)) > .5
 
     def register(name):
         edited = Image.open(sources / name).convert('RGB')
@@ -46,8 +46,8 @@ def face_sheet(still, sources):
         patch = warped(shift)
         return np.clip(patch + np.median(base[unchanged] - patch[unchanged], axis=0), 0, 255)
 
-    eyes = np.maximum(feather(449, 271, 46, 26, .42), feather(565, 253, 46, 28, .43))
-    lips = feather(520, 353, 53, 25, .40)
+    eyes = np.maximum(feather(475, 264, 52, 31, .43), feather(596, 240, 51, 31, .43))
+    lips = feather(554, 337, 43, 23, .40)
     closed = register('xu-zhi-laugh.png')
     glance = register('xu-zhi-glance.png')
 
@@ -67,8 +67,8 @@ def main():
         with Image.open(args.sources / f'{name}.png') as plate:
             plate.save(assets / f'{name}.webp', quality=88, method=6)
     with Image.open(args.sources / 'xu-zhi.png') as portrait:
-        portrait.save(assets / 'xu-zhi.webp', quality=91, method=6, exact=True)
-        face_sheet(portrait, args.sources).save(assets / 'xu-zhi-face.webp', quality=94, alpha_quality=100, method=6, exact=True)
+        portrait.save(assets / 'xu-zhi-sakura.webp', quality=91, method=6, exact=True)
+        face_sheet(portrait, args.sources).save(assets / 'xu-zhi-sakura-face.webp', quality=94, alpha_quality=100, method=6, exact=True)
 
 
 if __name__ == '__main__':
