@@ -12,7 +12,7 @@ export function classroomSound() {
     music = document.createElement('audio');
     music.loop = true;
     music.preload = 'auto';
-    music.src = new URL('assets/classroom-theme.mp3', import.meta.url);
+    music.src = new URL('assets/classroom-golden-theme.mp3', import.meta.url);
   }
 
   function init() {

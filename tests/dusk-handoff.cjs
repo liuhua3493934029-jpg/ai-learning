@@ -52,6 +52,8 @@ async function checkHandoff(browser, url, { width, height, touch, reduced, cance
     assert.equal(await page.locator(room).getAttribute('data-phase'), 'reading');
     assert.equal(await page.locator('.room-course').isVisible(), true);
     assert.equal(await frame.locator('.stage').evaluate(node => getComputedStyle(node).opacity), '0');
+    assert(await page.locator('.room-dusk-frame').evaluate(node =>
+      getComputedStyle(node).colorScheme === getComputedStyle(node.contentDocument.documentElement).colorScheme));
     const before = await frame.locator('#dialogue').evaluate(box => {
       window.preludeBox = box;
       return box.getBoundingClientRect().toJSON();
@@ -102,7 +104,7 @@ async function checkRetry(browser) {
   let release;
   const gate = new Promise(resolve => { release = resolve; });
   try {
-    await page.route('**/xu-zhi-sakura.webp', async route => {
+    await page.route('**/xu-zhi-golden.webp', async route => {
       await gate;
       await route.abort();
     }, { times: 1 });

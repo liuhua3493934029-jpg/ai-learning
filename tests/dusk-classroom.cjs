@@ -64,7 +64,7 @@ async function profile(page) {
       medianFrameMs: frameTimes[Math.floor(frameTimes.length * 0.5)],
       p95FrameMs: frameTimes[Math.floor(frameTimes.length * 0.95)],
       contentfulPaintMs: performance.getEntriesByName('first-contentful-paint')[0]?.startTime,
-      artAndPageBytes: resources.filter(row => !row.name.endsWith('classroom-theme.mp3'))
+      artAndPageBytes: resources.filter(row => !row.name.endsWith('classroom-golden-theme.mp3'))
         .reduce((sum, row) => sum + row.encodedBodySize, 0),
       externalRequests: resources.filter(row => new URL(row.name).origin !== location.origin).length,
     };
@@ -77,7 +77,7 @@ async function play(browser, width, height, touch, branch) {
   const errors = [];
   const musicRequests = [];
   page.on('request', request => {
-    if (request.url().endsWith('classroom-theme.mp3')) musicRequests.push(request);
+    if (request.url().endsWith('classroom-golden-theme.mp3')) musicRequests.push(request);
   });
   page.on('pageerror', error => errors.push(error.message));
   page.on('response', response => {
@@ -88,7 +88,7 @@ async function play(browser, width, height, touch, branch) {
     await page.evaluate(([key, data]) => localStorage.setItem(key, data), [progress, saved]);
     assert.equal(musicRequests.length, 0);
     const [music] = await Promise.all([
-      page.waitForResponse(response => response.url().endsWith('classroom-theme.mp3')),
+      page.waitForResponse(response => response.url().endsWith('classroom-golden-theme.mp3')),
       activate(page, '#start', touch),
     ]);
     assert(music.ok());

@@ -199,6 +199,11 @@ async function control(page,mobile) {
     } else {
       await page.mouse.move(x,y);
       await page.mouse.down();
+      // Keep fine camera corrections above the game's click-to-interact threshold.
+      if (surface===look && Math.hypot(dx,dy)<5) {
+        await page.mouse.move(x+8,y);
+        await pulse();
+      }
       if(delay) {
         for(let i=1;i<=steps;i++) {
           await page.mouse.move(x+dx*i/steps,y+dy*i/steps);
@@ -384,7 +389,7 @@ async function journey(page,url,mobile,options={}) {
     const candidates=[-2.90,-3.22,-3.46,-3.62,-3.04,-2.64,-2.32];
     let fitted=distant;
     for(const z of candidates) {
-      if(fitted.key.fit) break;
+      if(fitted.key.fit || fitted.key.inserted) break;
       await travel(page,inputs,[1.59,1.66,z],{gentle,within:.11});
       await inputs.lookAt(socket,{gentle});
       fitted=await snapshot(page);
@@ -394,9 +399,9 @@ async function journey(page,url,mobile,options={}) {
         fitted=await snapshot(page);
       }
     }
-    assert.ok(fitted.key.fit,`At the socket, nearby drop distance produces a key that fits: ${JSON.stringify(fitted.key)}`);
+    assert.ok(fitted.key.fit || fitted.key.inserted,`At the socket, nearby drop distance produces a key that fits: ${JSON.stringify(fitted.key)}`);
     await mark('lock-align');
-    await inputs.use();
+    if (!fitted.key.inserted) await inputs.use();
     await page.waitForFunction(()=>window.roomReview.engine.frame().smallDoor===1);
     await phase(page,'explore');
     const unlocked=await snapshot(page);
@@ -476,7 +481,8 @@ async function journey(page,url,mobile,options={}) {
     course={...await completeCourse(page,mobile),readerSize};
     if(gentle) await page.waitForTimeout(850);
     placement={original:start.key.length,held:held.key.length,near:near.key.destination,far:far.key.destination,
-      dropped:placed.key.length,dropPosition:placed.key.position,lockFromFar:distant.key.fit,matched:fitted.key.destination,lockEye:fitted.eye};
+      dropped:placed.key.length,dropPosition:placed.key.position,lockFromFar:distant.key.fit,
+      matched:fitted.key.destination||unlocked.key,lockEye:fitted.eye};
     steering={unlockedAngle:unlocked.angle,engagedAtZero:true,pauseAngle:partial.wheel.angle,
       pauseDrift:paused.angle-partial.angle,latchedAngle:from.wheel.angle,latched:from.wheel.latched};
     rotation={angle:from.angle,up:from.up,beforeWalk:from.eye,afterWalk:moved.eye};

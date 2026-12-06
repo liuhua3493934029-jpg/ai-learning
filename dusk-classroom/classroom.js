@@ -1,7 +1,7 @@
-import { opening, replies, closing } from './story.js';
-import { createPortrait } from './portrait.js?v=sakura-3';
-import { createRoom } from './room.js?v=sakura-3';
-import { classroomSound } from './sound.js?v=sakura-3';
+import { opening, replies, closing } from './story.js?v=golden-4';
+import { createPortrait } from './portrait.js?v=golden-4';
+import { createRoom } from './room.js?v=golden-4';
+import { classroomSound } from './sound.js?v=golden-4';
 
 const get = id => document.getElementById(id);
 const stage = get('classroom');
@@ -210,7 +210,7 @@ async function enterClassroom() {
   stage.dataset.passage = 'classroom';
   const now = performance.now();
   portrait.reset(now);
-  portrait.act(visitor.pose, visitor.gesture, now);
+  portrait.act(visitor.pose, visitor.gesture, now + revealTime * .65);
   drawRoom(now, reduced);
   portrait.draw(now, reduced);
   schedule();
@@ -367,7 +367,7 @@ if (embedded) {
   });
   const font = document.fonts.load('17px "Classroom Song"', '许栀').catch(() => {});
   const ornament = new Image();
-  ornament.src = new URL('assets/sakura-ornament.webp', import.meta.url);
+  ornament.src = new URL('assets/bow-ornament.webp', import.meta.url);
   Promise.all([roomArt.decode(), portrait.ready, font, ornament.decode().catch(() => {})])
     .then(() => signalParent('ready'), () => signalParent('failed'));
 } else {

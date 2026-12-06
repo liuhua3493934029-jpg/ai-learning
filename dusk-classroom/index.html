@@ -3,25 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#59485f">
+  <meta name="theme-color" content="#faf0d6">
   <title>黄昏教室 · 学习手记</title>
-  <link rel="stylesheet" href="classroom.css?v=sakura-3">
-  <script type="module" src="classroom.js?v=sakura-3"></script>
+  <link rel="stylesheet" href="classroom.css?v=golden-4">
+  <script type="module" src="classroom.js?v=golden-4"></script>
 </head>
 <body>
   <main id="classroom" data-scene="opening" aria-label="黄昏教室">
     <div class="stage" aria-hidden="true">
       <picture class="room">
-        <source media="(max-aspect-ratio: 4/5)" srcset="assets/classroom-sakura-portrait.webp">
-        <img id="room-art" src="assets/classroom-sakura-wide.webp" alt="" fetchpriority="high">
+        <source media="(max-aspect-ratio: 4/5)" srcset="assets/classroom-golden-portrait.webp">
+        <img id="room-art" src="assets/classroom-golden-wide.webp" alt="" fetchpriority="high">
       </picture>
       <canvas id="curtain" class="curtain" hidden></canvas>
       <div class="room-light"></div>
       <div id="dust" class="dust"></div>
-      <div id="petals" class="petals"></div>
       <div class="actor" id="actor" data-renderer="image">
         <div id="actor-static" class="actor-static">
-          <img id="actor-art" src="assets/xu-zhi-sakura.webp" alt="" decoding="async">
+          <img id="actor-art" src="assets/xu-zhi-golden.webp" alt="" decoding="async">
           <div id="actor-face" class="actor-face"></div>
         </div>
         <canvas id="actor-mesh"></canvas>
@@ -47,6 +46,7 @@
     <section id="choices" class="choices" aria-label="你的回应" hidden></section>
 
     <section id="dialogue" class="dialogue" aria-label="对白" hidden>
+      <span class="window-bow" aria-hidden="true"></span>
       <div id="speaker" class="speaker" aria-hidden="true"></div>
       <p id="line" class="line" aria-hidden="true"></p>
       <button id="advance" class="advance" type="button" aria-label="继续对白"></button>

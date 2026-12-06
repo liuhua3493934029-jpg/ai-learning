@@ -4,10 +4,10 @@ const you = '你';
 export const opening = [
   { speaker: zhi, text: '你还没走？来，帮我评评。这是猫吧？', pose: 'board', gesture: 'show' },
   { speaker: you, text: '黑板右下角那只？', pose: 'watch' },
-  { speaker: zhi, text: '对。后排说像发了芽的土豆。我说那两根是耳朵。', pose: 'wry', gesture: 'nod' },
+  { speaker: zhi, text: '对呀！后排说像发了芽的土豆。你看，那两根明明是耳朵。', pose: 'wry', gesture: 'nod' },
   { speaker: you, text: '我第一眼就看出来了。', pose: 'watch' },
-  { speaker: zhi, text: '你刚刚那一眼可真够长的。', pose: 'laugh', gesture: 'laugh' },
-  { speaker: zhi, text: '板擦都拿起来了……要不，给它留点什么再走？', pose: 'board', gesture: 'show' },
+  { speaker: zhi, text: '你刚刚那一眼可真够长的！', pose: 'laugh', gesture: 'laugh' },
+  { speaker: zhi, text: '板擦都拿起来了。哎，要不先给它留点什么？', pose: 'board', gesture: 'show' },
 ];
 
 export const replies = [
@@ -15,7 +15,7 @@ export const replies = [
     label: '画一顶王冠',
     lines: [
       { speaker: you, text: '给它画顶王冠。明天谁来擦黑板，都得先请示它。', pose: 'watch' },
-      { speaker: zhi, text: '行，我画歪一点。长得像土豆也可以当国王。', pose: 'laugh', gesture: 'laugh' },
+      { speaker: zhi, text: '好嘞！王冠画歪一点。长得像土豆也可以当国王。', pose: 'laugh', gesture: 'laugh' },
     ],
   },
   {

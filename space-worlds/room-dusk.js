@@ -26,6 +26,8 @@ const spaceRoomDusk = (() => {
       if(handoff || !canOpen()) return;
       const frame=document.createElement('iframe');
       frame.className='room-dusk-frame';
+      // Match the light document in the frame so its transparent canvas stays clear over the dark reader.
+      frame.style.colorScheme='light';
       frame.title='黄昏教室';
       frame.allow='autoplay';
       frame.tabIndex=-1;

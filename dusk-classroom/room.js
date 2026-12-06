@@ -1,6 +1,6 @@
 const cloth = {
-  wide: [610, 145, 150, 350],
-  portrait: [306, 456, 94, 294],
+  wide: [575, 60, 232, 435],
+  portrait: [192, 202, 115, 561],
 };
 
 export function createRoom() {
@@ -8,24 +8,15 @@ export function createRoom() {
   const curtain = document.querySelector('#curtain');
   const context = curtain.getContext('2d', { alpha: false });
   const dust = document.querySelector('#dust');
-  const petals = document.querySelector('#petals');
   let region;
   let lastDraw = -Infinity;
 
-  for (let index = 0; index < 20; index++) {
+  for (let index = 0; index < 17; index++) {
     const speck = document.createElement('i');
-    speck.style.cssText = `--x:${3 + (index * 19.17) % 66}%;--y:${13 + (index * 31.23) % 68}%;` +
-      `--period:${10 + index % 9}s;--delay:-${(index * 2.34) % 13}s;--size:${index % 5 ? 2 : 3}px;` +
-      `--shine:${0.22 + (index % 7) * 0.052};--drift:${17 + index % 4 * 11}px;`;
+    speck.style.cssText = `--x:${4 + (index * 19.17) % 69}%;--y:${17 + (index * 31.23) % 61}%;` +
+      `--period:${10 + index % 8}s;--delay:-${(index * 2.34) % 12}s;--size:${index % 5 ? 2 : 3}px;` +
+      `--shine:${0.26 + (index % 7) * 0.056};--drift:${17 + index % 4 * 11}px;`;
     dust.append(speck);
-  }
-
-  for (let index = 0; index < 7; index++) {
-    const petal = document.createElement('i');
-    petal.style.cssText = `--x:${2 + (index * 8.3) % 38}%;--y:${11 + (index * 6.7) % 37}%;` +
-      `--period:${11 + index * 1.8}s;--delay:-${(index * 4.9) % 16}s;--size:${7 + index % 4 * 2}px;` +
-      `--drift:${28 + index % 4 * 17}px;--turn:${index % 2 ? -96 : 84}deg;--shine:${0.5 + index % 4 * .11};`;
-    petals.append(petal);
   }
 
   function alignCurtain() {

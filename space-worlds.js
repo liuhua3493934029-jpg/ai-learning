@@ -90,7 +90,7 @@ const spaceWorlds = (() => {
       }));
       const scripts=['room-rendering','room-celestial','room-scene','room-logic','room-audio','room-handoff','room-dusk','room'];
       const modules=loadScript('space-worlds/vendor/three-gltf.min.js').catch(()=>{}).then(()=>
-        Promise.all(scripts.map(name=>loadScript('space-worlds/'+name+'.js?v='+(name==='room'?6:5)))));
+        Promise.all(scripts.map(name=>loadScript('space-worlds/'+name+'.js?v='+(name==='room'||name==='room-dusk'?7:5)))));
       roomLibrary=Promise.all([...styled,modules]).catch(error=>{
         sheets.forEach(sheet=>sheet.remove());
         roomLibrary=null;

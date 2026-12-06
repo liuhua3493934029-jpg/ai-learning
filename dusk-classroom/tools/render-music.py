@@ -1,4 +1,4 @@
-"""Render the original sixteen-bar felt-piano loop with NumPy, SciPy and FFmpeg."""
+"""Render the original piano and celesta loop with NumPy, SciPy and FFmpeg."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -9,29 +9,34 @@ from scipy.io import wavfile
 
 
 RATE = 44100
-BEAT = 1.0
-LENGTH = int(64 * BEAT * RATE)
+BEAT = 60 / 86
 TONE = 2 * np.pi
 
 # Root, mid-register voicing, and melody (beat, MIDI note, hold length).
 SCORE = (
-    (38, (50, 57, 61, 64, 66), ((0.85, 78, 1.6), (2.18, 76, 0.8), (3.16, 74, 1.2))),
-    (37, (49, 57, 59, 64), ((0.45, 69, 1.45), (2.64, 76, 1.44))),
-    (35, (47, 54, 57, 62, 66), ((0.04, 74, 1.7), (2.04, 78, 1.3), (3.34, 76, 0.7))),
-    (43, (50, 55, 57, 59, 66), ((0.6, 74, 1.9), (2.8, 71, 1.18))),
-    (40, (47, 55, 62, 66), ((1.04, 71, 0.66), (1.86, 74, 0.68), (2.71, 78, 1.4))),
-    (42, (50, 57, 62, 64, 66), ((0.50, 76, 1.25), (2.12, 74, 1.45))),
-    (43, (50, 59, 62, 64), ((0.97, 71, 1.65), (2.92, 76, 1.35))),
-    (45, (52, 57, 59, 61, 67), ((0.56, 73, 1.38), (2.82, 69, 1.04))),
-    (38, (50, 57, 61, 64, 66), ((0.08, 78, 1.45), (1.49, 81, 0.93), (2.78, 76, 1.05))),
-    (42, (49, 54, 57, 61, 64), ((0.55, 73, 1.6), (2.77, 76, 1.33))),
-    (35, (47, 54, 57, 62, 66), ((0.07, 78, 1.35), (1.64, 74, 1.85))),
-    (43, (50, 55, 59, 62, 66), ((0.64, 71, 1.5), (2.9, 69, 0.95))),
-    (40, (47, 55, 59, 62, 66), ((0.6, 74, 1.32), (2.3, 78, 0.68), (3.14, 76, 0.97))),
-    (45, (52, 55, 57, 61, 64), ((0.47, 73, 1.3), (2.7, 69, 1.0))),
-    (38, (50, 57, 59, 62, 66), ((0.13, 74, 2.7), (3.09, 66, 0.83))),
-    (45, (52, 57, 61, 64), ((0.64, 69, 1.5),)),
+    (38, (54, 57, 62, 66), ((.54, 74, .46), (1.04, 78, .70), (2.49, 76, .40), (3.03, 74, .76))),
+    (42, (54, 57, 61, 64), ((.54, 69, .58), (1.58, 73, .44), (2.05, 76, 1.16))),
+    (43, (55, 59, 62, 66), ((.50, 71, .48), (1.04, 74, .68), (2.00, 78, .44), (2.55, 81, .87))),
+    (45, (52, 57, 61, 64), ((.17, 76, .80), (1.60, 73, .44), (2.14, 74, .76))),
+    (35, (54, 57, 62, 66), ((.10, 74, .53), (.65, 78, .52), (1.27, 81, .70), (2.52, 83, .41), (3.10, 81, .76))),
+    (42, (54, 57, 61, 64), ((.58, 78, .53), (1.31, 76, .52), (2.06, 73, 1.21))),
+    (40, (52, 55, 59, 66), ((.50, 71, .43), (1.08, 74, .47), (1.61, 78, .86), (3.17, 76, .52))),
+    (45, (55, 57, 61, 64), ((.51, 73, .57), (1.55, 69, .65), (2.72, 76, .54))),
+    (43, (54, 59, 62, 67), ((.17, 79, .63), (1.12, 83, .82), (2.54, 81, .48), (3.07, 78, .70))),
+    (38, (54, 57, 62, 66), ((.54, 74, .63), (1.54, 78, 1.09), (3.09, 76, .48))),
+    (40, (55, 59, 62, 66), ((.13, 71, .68), (1.12, 74, .55), (1.74, 76, .66), (2.96, 78, .63))),
+    (45, (55, 57, 61, 64), ((.55, 76, .92), (2.08, 73, 1.06))),
+    (38, (54, 57, 62, 64), ((.17, 74, .48), (.73, 78, .59), (1.72, 81, 1.04), (3.12, 78, .61))),
+    (42, (54, 57, 61, 64), ((.53, 73, .55), (1.57, 76, 1.16), (3.12, 74, .60))),
+    (43, (54, 59, 62, 66), ((.16, 71, .73), (1.16, 74, .51), (1.77, 78, 1.07))),
+    (45, (55, 57, 61, 64), ((.58, 76, .72), (2.04, 73, .70), (3.24, 69, .49))),
+    (35, (54, 57, 62, 66), ((.54, 74, .58), (1.23, 78, .76), (2.54, 83, .49), (3.12, 81, .57))),
+    (43, (55, 59, 62, 64), ((.58, 79, .72), (1.62, 76, .68), (2.63, 74, .68))),
+    (45, (52, 55, 57, 61), ((.15, 76, .55), (1.09, 73, .67), (2.62, 69, .68))),
+    (38, (54, 57, 62, 66), ((.20, 74, 1.78), (2.51, 78, .51), (3.19, 69, .38))),
 )
+
+LENGTH = round(len(SCORE) * 4 * BEAT * RATE)
 
 
 def felt_piano(note, hold, velocity, generator):
@@ -51,25 +56,39 @@ def felt_piano(note, hold, velocity, generator):
     return (sound + hammer) * attack * release * velocity
 
 
+def celesta(note, hold, velocity):
+    time = np.arange(round((hold + .78) * RATE)) / RATE
+    pitch = TONE * 440 * 2 ** ((note - 69) / 12)
+    chime = (np.sin(pitch * time) * np.exp(-time / .37) +
+             .21 * np.sin(2.01 * pitch * time) * np.exp(-time / .17) +
+             .09 * np.sin(4.03 * pitch * time) * np.exp(-time / .076))
+    return chime * (1 - np.exp(-time / .006)) * np.exp(-np.maximum(time - hold, 0) / .17) * velocity
+
+
 def arrange():
-    generator = np.random.default_rng(421)
+    generator = np.random.default_rng(632)
     dry = np.zeros((LENGTH, 2))
 
-    def add(beat, note, hold, velocity):
+    def add(beat, note, hold, velocity, bell=False):
         panned = np.clip((note - 60) / 85, -.42, .42)
-        tone = felt_piano(note, hold * BEAT, velocity, generator)
+        tone = (celesta(note, hold * BEAT, velocity) if bell else
+                felt_piano(note, hold * BEAT, velocity, generator))
         start = round(beat * BEAT * RATE)
         placement = (start + np.arange(tone.size)) % LENGTH
         dry[placement] += tone[:, None] * np.sqrt([(1 - panned) / 2, (1 + panned) / 2])
 
     for bar, (root, chord, melody) in enumerate(SCORE):
         start = bar * 4
-        add(start + .02, root, 2.52, .053)
-        for beat, index, velocity in ((.13, 0, .034), (.64, 1, .029), (1.27, 2, .026),
-                                     (1.89, -1, .032), (2.55, 1, .027), (3.42, -2, .024)):
-            add(start + beat + generator.uniform(-.024, .024), chord[index], 1.48, velocity)
+        add(start + .02, root, 1.56, .057)
+        add(start + 2.53, root + 12, .69, .027)
+        for beat, index, velocity in ((.17, 0, .031), (.62, 1, .027), (1.30, 2, .028),
+                                     (1.78, -1, .037), (2.26, 1, .027), (3.42, -2, .024)):
+            add(start + beat + generator.uniform(-.014, .014), chord[index], .62, velocity)
         for position, note, hold in melody:
-            add(start + position, note, hold, generator.uniform(.049, .068))
+            add(start + position, note, hold, generator.uniform(.052, .069))
+        if bar % 4 in (0, 2):
+            position, note, hold = melody[-1]
+            add(start + position + .02, note + 12, hold, .026, bell=True)
 
     wet = dry.copy()
     softened = signal.sosfilt(signal.butter(2, 3250, fs=RATE, output='sos'), dry, axis=0)
@@ -79,15 +98,15 @@ def arrange():
     air = signal.sosfilt(signal.butter(2, (180, 630), btype='bandpass', fs=RATE, output='sos'),
                          generator.normal(0, 1, (LENGTH, 2)), axis=0)
     phase = np.arange(LENGTH) / LENGTH
-    wet += air * (.019 + .008 * np.sin(phase * TONE * 4))[:, None]
+    wet += air * (.014 + .005 * np.sin(phase * TONE * 4))[:, None]
     return np.int16(np.clip(wet * 1.84, -1, 1) * 32767)
 
 
 if __name__ == '__main__':
-    destination = Path(__file__).resolve().parents[1] / 'assets' / 'classroom-theme.mp3'
+    destination = Path(__file__).resolve().parents[1] / 'assets' / 'classroom-golden-theme.mp3'
     with tempfile.TemporaryDirectory() as directory:
         wave = Path(directory) / 'classroom.wav'
         wavfile.write(wave, RATE, arrange())
         subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', str(wave),
-                        '-codec:a', 'libmp3lame', '-q:a', '6', '-metadata', 'title=After Class',
+                        '-codec:a', 'libmp3lame', '-q:a', '6', '-metadata', 'title=Chalk Cat After School',
                         str(destination)], check=True)

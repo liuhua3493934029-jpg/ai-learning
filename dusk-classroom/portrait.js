@@ -7,28 +7,26 @@ varying vec2 uv;
 void main() {
   uv = point;
   vec2 pixel = point * vec2(1024.0, 1536.0);
-  float head = 1.0 - smoothstep(413.0, 637.0, pixel.y);
-  vec2 neck = pixel - vec2(548.0, 462.0);
+  float head = 1.0 - smoothstep(480.0, 663.0, pixel.y);
+  vec2 neck = pixel - vec2(552.0, 528.0);
   float a = motion.x;
   vec2 rotated = vec2(cos(a) * neck.x - sin(a) * neck.y, sin(a) * neck.x + cos(a) * neck.y);
   pixel += head * (rotated - neck + vec2(motion.y, motion.z));
 
-  float upper = 1.0 - smoothstep(445.0, 1400.0, point.y * 1536.0);
+  float upper = 1.0 - smoothstep(538.0, 1400.0, point.y * 1536.0);
   pixel += upper * vec2(movement.x, -4.8 * motion.w);
   pixel.x += (point.x - 0.5) * motion.w * 4.0;
 
-  float sleeve = smoothstep(545.0, 661.0, point.x * 1024.0) *
-    smoothstep(648.0, 820.0, point.y * 1536.0) *
-    (1.0 - smoothstep(935.0, 1070.0, point.y * 1536.0));
-  pixel += sleeve * movement.y * vec2(12.0, -41.0);
+  float fist = (1.0 - smoothstep(274.0, 392.0, point.x * 1024.0)) *
+    (1.0 - smoothstep(565.0, 935.0, point.y * 1536.0));
+  pixel += fist * movement.y * vec2(9.0, -33.0);
 
-  float freeHand = (1.0 - smoothstep(208.0, 318.0, point.x * 1024.0)) * smoothstep(925.0, 1325.0, point.y * 1536.0);
-  pixel += freeHand * movement.z * vec2(21.0, -14.0);
+  float eraserHand = smoothstep(738.0, 890.0, point.x * 1024.0) * smoothstep(1010.0, 1355.0, point.y * 1536.0);
+  pixel += eraserHand * movement.z * vec2(-17.0, -16.0);
 
-  float hairLeft = 1.0 - smoothstep(240.0, 385.0, point.x * 1024.0);
-  float hairRight = smoothstep(665.0, 800.0, point.x * 1024.0);
-  float hair = smoothstep(400.0, 650.0, point.y * 1536.0) * (1.0 - smoothstep(675.0, 770.0, point.y * 1536.0));
-  pixel.x += (hairLeft * .9 + hairRight) * hair * (6.0 * motion.w + movement.x * 0.7);
+  float tail = smoothstep(718.0, 900.0, point.x * 1024.0) * smoothstep(254.0, 638.0, point.y * 1536.0) *
+    (1.0 - smoothstep(787.0, 980.0, point.y * 1536.0));
+  pixel += tail * vec2(8.5 * motion.w - movement.x * .68, -2.1 * motion.w);
 
   vec2 framed = (pixel + vec2(24.0, 28.0)) / vec2(1072.0, 1584.0);
   gl_Position = vec4(framed * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
@@ -48,11 +46,11 @@ vec3 withPatch(vec3 color, vec2 face, float row, float amount) {
 
 void main() {
   vec4 base = texture2D(portrait, uv);
-  vec2 face = (uv * vec2(1024.0, 1536.0) - vec2(412.0, 192.0)) / vec2(260.0, 192.0);
+  vec2 face = (uv * vec2(1024.0, 1536.0) - vec2(396.0, 267.0)) / vec2(292.0, 192.0);
   if (face.x > 0.0 && face.x < 1.0 && face.y > 0.0 && face.y < 1.0) {
     base.rgb = withPatch(base.rgb, face, 1.0, expression.y * (1.0 - expression.x));
     base.rgb = withPatch(base.rgb, face, 0.0, expression.x);
-    base.rgb = withPatch(base.rgb, face, 2.0, expression.z);
+    base.rgb = withPatch(base.rgb, face, 2.0, expression.z * (1.0 - expression.w));
     base.rgb = withPatch(base.rgb, face, 3.0, expression.w);
   }
   gl_FragColor = base;
@@ -144,19 +142,19 @@ function meshRenderer(canvas, still, atlas) {
 
 const poses = {
   warm: { tilt: -0.025, lean: -2, arm: 0.03, gaze: 0 },
-  board: { tilt: 0.035, lean: 3, arm: 0.27, gaze: 1 },
-  watch: { tilt: -0.012, lean: 1, arm: 0.08, gaze: 0 },
-  wry: { tilt: -0.054, lean: -5, arm: 0.16, gaze: 0 },
-  laugh: { tilt: 0.032, lean: 5, arm: 0.04, gaze: 0 },
-  startled: { tilt: -0.038, lean: -2, arm: 0.06, gaze: 0.75 },
+  board: { tilt: 0.034, lean: 4, arm: 0.26, gaze: 0 },
+  watch: { tilt: -0.014, lean: 1, arm: 0.04, gaze: 0 },
+  wry: { tilt: -0.048, lean: -5, arm: 0.16, gaze: 1 },
+  laugh: { tilt: 0.029, lean: 5, arm: 0.26, gaze: 0 },
+  startled: { tilt: -0.032, lean: -3, arm: -0.09, gaze: 1 },
 };
 
-const duration = { show: 1150, nod: 580, laugh: 910, pocket: 1050 };
+const duration = { show: 880, nod: 580, laugh: 910, pocket: 1050 };
 const clamp = x => Math.max(0, Math.min(1, x));
 const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 
 function blinkAt(elapsed) {
-  return smooth(elapsed / 64) * (1 - smooth((elapsed - 82) / 113));
+  return smooth(elapsed / 59) * (1 - smooth((elapsed - 77) / 105));
 }
 
 export function createPortrait(onReady) {
@@ -172,7 +170,7 @@ export function createPortrait(onReady) {
     document.querySelector('#actor-face').append(patch);
     return patch;
   });
-  atlas.src = new URL('assets/xu-zhi-sakura-face.webp', import.meta.url);
+  atlas.src = new URL('assets/xu-zhi-golden-face.webp', import.meta.url);
 
   let renderer;
   const ready = Promise.all([still.decode(), atlas.decode()]).then(() => {
@@ -211,7 +209,7 @@ export function createPortrait(onReady) {
       target = poses.warm;
       pose = { ...target };
       last = now;
-      nextBlink = now + 1700;
+      nextBlink = now + 1180;
       speechAt = gestureAt = -Infinity;
     },
     act(name, action, now) {
@@ -231,31 +229,34 @@ export function createPortrait(onReady) {
       last = now;
       const follow = reduced ? 1 : 1 - Math.exp(-dt / 147);
       for (const part of Object.keys(pose)) pose[part] += (target[part] - pose[part]) * follow;
-      if (now > nextBlink + 205) nextBlink = now + 2600 + Math.random() * 2500;
+      if (now > nextBlink + 185) nextBlink = now + 2350 + Math.random() * 2280;
       const elapsed = now - gestureAt;
       const action = duration[gesture] ? Math.sin(clamp(elapsed / duration[gesture]) * Math.PI) : 0;
       const amusement = gesture === 'laugh' ? smooth(elapsed / 139) * (1 - smooth((elapsed - 545) / 200)) : 0;
       const blink = reduced ? 0 : Math.max(blinkAt(now - nextBlink), amusement);
-      const breath = reduced ? 0 : Math.sin(now / 572);
+      const breath = reduced ? 0 : Math.sin(now / 605);
       const nod = !reduced && gesture === 'nod' ? action : 0;
-      const lift = !reduced && gesture === 'show' ? action : 0;
-      const hand = !reduced && gesture === 'pocket' ? action : 0;
       const chuckle = reduced ? 0 : amusement;
+      const lift = !reduced && gesture === 'show' ? action : chuckle * .36;
+      const hand = !reduced && gesture === 'pocket' ? action : 0;
+      const gaze = smooth((pose.gaze - .44) / .15);
+      const greeting = gesture === 'show' && !reduced
+        ? smooth((elapsed - 72) / 134) * (1 - smooth((elapsed - 575) / 230)) : 0;
 
       const syllableAge = now - speechAt;
       const pulse = reduced ? 0 : smooth(syllableAge / 27) * (1 - smooth((syllableAge - 46) / 71));
       const round = speechShape === 0 ? pulse * 0.92 : 0;
-      const smile = Math.max(chuckle * 0.57, speechShape === 1 ? pulse : 0);
+      const smile = Math.max(greeting, chuckle, speechShape === 1 ? pulse : 0);
       const tilt = reduced ? 0 : pose.tilt + Math.sin(now / 2040) * .012 + nod * .053 - chuckle * .038;
       const drift = reduced ? 0 : pose.lean + Math.sin(now / 1460) * 3.3;
       const headX = drift * .8 + lift * 4;
-      const headY = nod * 5 - chuckle * Math.sin(now / 69) * 3;
+      const headY = nod * 6 - lift * 5 - chuckle * Math.sin(elapsed / 63) * 2.2;
 
       if (renderer) {
-        renderer.draw(tilt, headX, headY, breath, drift, pose.arm + lift, hand, blink, pose.gaze, round, smile);
+        renderer.draw(tilt, headX, headY, breath, drift, pose.arm + lift, hand, blink, gaze, round, smile);
       } else {
         fallback.style.transform = `translate(${drift / 3.2}px, ${-breath * 1.5}px) rotate(${tilt * 40}deg)`;
-        for (const [index, opacity] of [blink, pose.gaze * (1 - blink), round, smile].entries()) {
+        for (const [index, opacity] of [blink, gaze * (1 - blink), round * (1 - smile), smile].entries()) {
           patches[index].style.opacity = opacity.toFixed(3);
         }
       }
