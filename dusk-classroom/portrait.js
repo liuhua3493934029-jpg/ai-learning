@@ -1,265 +1,195 @@
-const vertexSource = `
-attribute vec2 point;
-uniform vec4 motion;
-uniform vec3 movement;
-varying vec2 uv;
+import { createActingTrack } from './acting.js?v=acting-1';
+import { actorArt } from './actor-art.js?v=acting-1';
 
-void main() {
-  uv = point;
-  vec2 pixel = point * vec2(1024.0, 1536.0);
-  float head = 1.0 - smoothstep(480.0, 663.0, pixel.y);
-  vec2 neck = pixel - vec2(552.0, 528.0);
-  float a = motion.x;
-  vec2 rotated = vec2(cos(a) * neck.x - sin(a) * neck.y, sin(a) * neck.x + cos(a) * neck.y);
-  pixel += head * (rotated - neck + vec2(motion.y, motion.z));
+const sheetWidth = 1320;
+const sheetHeight = 1584;
+const referenceOffset = [148, 28];
+const neckJoint = [552, 527];
+const weightCenter = [548, 1058];
+const shoulders = [[316, 595], [742, 648]];
+const length = [[339, 313], [366, 324]];
+const radians = degrees => degrees * Math.PI / 180;
+const degrees = turns => turns * 180 / Math.PI;
+const limit = value => Math.min(1, Math.max(0, value));
 
-  float upper = 1.0 - smoothstep(538.0, 1400.0, point.y * 1536.0);
-  pixel += upper * vec2(movement.x, -4.8 * motion.w);
-  pixel.x += (point.x - 0.5) * motion.w * 4.0;
-
-  float fist = (1.0 - smoothstep(274.0, 392.0, point.x * 1024.0)) *
-    (1.0 - smoothstep(565.0, 935.0, point.y * 1536.0));
-  pixel += fist * movement.y * vec2(9.0, -33.0);
-
-  float eraserHand = smoothstep(738.0, 890.0, point.x * 1024.0) * smoothstep(1010.0, 1355.0, point.y * 1536.0);
-  pixel += eraserHand * movement.z * vec2(-17.0, -16.0);
-
-  float tail = smoothstep(718.0, 900.0, point.x * 1024.0) * smoothstep(254.0, 638.0, point.y * 1536.0) *
-    (1.0 - smoothstep(787.0, 980.0, point.y * 1536.0));
-  pixel += tail * vec2(8.5 * motion.w - movement.x * .68, -2.1 * motion.w);
-
-  vec2 framed = (pixel + vec2(24.0, 28.0)) / vec2(1072.0, 1584.0);
-  gl_Position = vec4(framed * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
-}`;
-
-const fragmentSource = `
-precision mediump float;
-uniform sampler2D portrait;
-uniform sampler2D sheet;
-uniform vec4 expression;
-varying vec2 uv;
-
-vec3 withPatch(vec3 color, vec2 face, float row, float amount) {
-  vec4 patch = texture2D(sheet, vec2(face.x, (face.y + row) / 4.0));
-  return mix(color, patch.rgb, patch.a * amount);
+function childOf([x, y], size, degrees) {
+  const angle = radians(degrees);
+  return [x + Math.cos(angle) * size, y + Math.sin(angle) * size];
 }
 
-void main() {
-  vec4 base = texture2D(portrait, uv);
-  vec2 face = (uv * vec2(1024.0, 1536.0) - vec2(396.0, 267.0)) / vec2(292.0, 192.0);
-  if (face.x > 0.0 && face.x < 1.0 && face.y > 0.0 && face.y < 1.0) {
-    base.rgb = withPatch(base.rgb, face, 1.0, expression.y * (1.0 - expression.x));
-    base.rgb = withPatch(base.rgb, face, 0.0, expression.x);
-    base.rgb = withPatch(base.rgb, face, 2.0, expression.z * (1.0 - expression.w));
-    base.rgb = withPatch(base.rgb, face, 3.0, expression.w);
-  }
-  gl_FragColor = base;
-}`;
+function moveAround(context, [x, y], [dx, dy, degrees]) {
+  context.translate(x + dx, y + dy);
+  context.rotate(radians(degrees));
+  context.translate(-x, -y);
+}
 
-function meshRenderer(canvas, still, atlas) {
-  const gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: false });
-  if (!gl) return null;
+function blinkAt(now) {
+  return limit(now / 65) * limit((179 - now) / 88);
+}
 
-  const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]]) {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      gl.deleteShader(shader);
-      gl.deleteProgram(program);
-      return null;
-    }
-    gl.attachShader(program, shader);
-    gl.deleteShader(shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    gl.deleteProgram(program);
-    return null;
-  }
-  gl.useProgram(program);
+export function createPortrait(onReady) {
+  const element = document.querySelector('#actor');
+  const still = document.querySelector('#actor-art');
+  const canvas = document.querySelector('#actor-mesh');
+  const context = canvas.getContext('2d', { alpha: true });
+  const narrow = matchMedia('(max-aspect-ratio: 4/5)');
+  const paintings = new Image();
+  const face = new Image();
+  const track = createActingTrack();
+  let handLimit = Infinity;
 
-  for (const [unit, uniform, image] of [[0, 'portrait', still], [1, 'sheet', atlas]]) {
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-    gl.uniform1i(gl.getUniformLocation(program, uniform), unit);
-  }
-
-  const columns = 24;
-  const rows = 36;
-  const vertices = [];
-  const indices = [];
-  for (let row = 0; row <= rows; row++) {
-    for (let col = 0; col <= columns; col++) {
-      vertices.push(col / columns, row / rows);
-      if (row === rows || col === columns) continue;
-      const top = row * (columns + 1) + col;
-      const bottom = top + columns + 1;
-      indices.push(top, top + 1, bottom, top + 1, bottom + 1, bottom);
-    }
-  }
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
-  const point = gl.getAttribLocation(program, 'point');
-  gl.enableVertexAttribArray(point);
-  gl.vertexAttribPointer(point, 2, gl.FLOAT, false, 0, 0);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
-
-  const motion = gl.getUniformLocation(program, 'motion');
-  const movement = gl.getUniformLocation(program, 'movement');
-  const expression = gl.getUniformLocation(program, 'expression');
+  paintings.src = new URL('assets/actor-performance.webp', import.meta.url);
+  face.src = new URL('assets/xu-zhi-golden-face.webp', import.meta.url);
+  const ready = Promise.all([still.decode(), paintings.decode(), face.decode()]).then(() => {
+    if (context) element.dataset.renderer = 'rig';
+    resize();
+    onReady();
+  });
 
   function resize() {
     const height = canvas.clientHeight;
     if (!height) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, 1.5, 1100 / height);
-    const width = Math.round(canvas.clientWidth * ratio);
-    const scaledHeight = Math.round(height * ratio);
-    if (canvas.width === width && canvas.height === scaledHeight) return;
-    canvas.width = width;
-    canvas.height = scaledHeight;
-    gl.viewport(0, 0, width, scaledHeight);
+    const bounds = canvas.getBoundingClientRect();
+    const stageRight = element.parentElement.getBoundingClientRect().right;
+    handLimit = narrow.matches ? (stageRight - 8 - bounds.left) * sheetWidth / bounds.width - referenceOffset[0] : Infinity;
+    const density = Math.min(window.devicePixelRatio || 1, 1.35, 1030 / height);
+    const width = Math.round(canvas.clientWidth * density);
+    const pixels = Math.round(height * density);
+    if (canvas.width !== width || canvas.height !== pixels) {
+      canvas.width = width;
+      canvas.height = pixels;
+    }
   }
 
-  return {
-    resize,
-    draw(tilt, headX, headY, breath, lean, arm, hand, blink, gaze, round, smile) {
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.uniform4f(motion, tilt, headX, headY, breath);
-      gl.uniform3f(movement, lean, arm, hand);
-      gl.uniform4f(expression, blink, gaze, round, smile);
-      gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
-    },
-  };
-}
-
-const poses = {
-  warm: { tilt: -0.025, lean: -2, arm: 0.03, gaze: 0 },
-  board: { tilt: 0.034, lean: 4, arm: 0.26, gaze: 0 },
-  watch: { tilt: -0.014, lean: 1, arm: 0.04, gaze: 0 },
-  wry: { tilt: -0.048, lean: -5, arm: 0.16, gaze: 1 },
-  laugh: { tilt: 0.029, lean: 5, arm: 0.26, gaze: 0 },
-  startled: { tilt: -0.032, lean: -3, arm: -0.09, gaze: 1 },
-};
-
-const duration = { show: 880, nod: 580, laugh: 910, pocket: 1050 };
-const clamp = x => Math.max(0, Math.min(1, x));
-const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
-
-function blinkAt(elapsed) {
-  return smooth(elapsed / 59) * (1 - smooth((elapsed - 77) / 105));
-}
-
-export function createPortrait(onReady) {
-  const actor = document.querySelector('#actor');
-  const still = document.querySelector('#actor-art');
-  const canvas = document.querySelector('#actor-mesh');
-  const fallback = document.querySelector('#actor-static');
-  const atlas = new Image();
-  const patches = Array.from({ length: 4 }, (_, index) => {
-    const patch = document.createElement('i');
-    patch.style.setProperty('--face-position', `${index / 3 * 100}%`);
-    patch.style.opacity = '0';
-    document.querySelector('#actor-face').append(patch);
-    return patch;
-  });
-  atlas.src = new URL('assets/xu-zhi-golden-face.webp', import.meta.url);
-
-  let renderer;
-  const ready = Promise.all([still.decode(), atlas.decode()]).then(() => {
-    try { renderer = meshRenderer(canvas, still, atlas); }
-    catch { renderer = null; }
-    if (renderer) {
-      actor.dataset.renderer = 'mesh';
-      renderer.resize();
-    }
-    onReady();
-  });
-
-  canvas.addEventListener('webglcontextlost', () => {
-    renderer = null;
-    actor.dataset.renderer = 'image';
-    onReady();
-  });
   new ResizeObserver(() => {
-    renderer?.resize();
+    resize();
     onReady();
-  }).observe(actor);
+  }).observe(element);
+  window.addEventListener('resize', resize);
 
-  let target = poses.warm;
-  let pose = { ...target };
-  let gesture;
-  let gestureAt = -Infinity;
-  let last = 0;
-  let nextBlink = Infinity;
-  let speechAt = -Infinity;
-  let speechShape = 0;
-  let syllable = 0;
+  function fitProp(arm, wrist, current, roll) {
+    if (!Number.isFinite(handLimit)) return arm;
+    const art = actorArt['eraser-approved'];
+    const [x, y] = art.pivot;
+    const [, , width, height] = art.rect;
+    const tilt = radians(roll);
+    const angle = radians(roll + current.right[1] + current.right[2] - art.axis);
+    const cosine = Math.cos(angle);
+    const sine = Math.sin(angle);
+    const reach = Math.max(-x * cosine, (width - x) * cosine) + Math.max(y * sine, (y - height) * sine);
+    const projected = weightCenter[0] + current.body[0] + (wrist[0]-weightCenter[0])*Math.cos(tilt)
+      - (wrist[1]-weightCenter[1])*Math.sin(tilt) + reach;
+    if (projected <= handLimit) return arm;
+    // This changes only the upper-arm rotation. The elbow, forearm and prop
+    // follow at their original lengths while the wrist angle stays in character.
+    const outer = Math.cos(radians(arm + roll)) - (projected - handLimit) / length[1][0];
+    return Math.min(arm + 22, degrees(Math.acos(Math.max(-1, outer))) - roll);
+  }
+
+  function painting(name, x, y) {
+    const [left, top, width, height] = actorArt[name].rect;
+    context.drawImage(paintings, left, top, width, height, x, y, width, height);
+  }
+
+  function atOrigin(name) {
+    painting(name, ...actorArt[name].origin);
+  }
+
+  function pivot(name, joint, degrees) {
+    const [px, py] = actorArt[name].pivot;
+    context.save();
+    context.translate(...joint);
+    context.rotate(radians(degrees));
+    painting(name, -px, -py);
+    context.restore();
+  }
+
+  function facePatch(row, amount) {
+    if (amount <= .015) return;
+    context.globalAlpha = amount;
+    context.drawImage(face, 0, row * 192, 292, 192, 396, 267, 292, 192);
+    context.globalAlpha = 1;
+  }
+
+  let nextBlink = 0;
+  let speakingAt = -Infinity;
+  let fallbackShape = 0;
+  let syllables = 0;
+
+  function render(now, reduced, speech) {
+    if (element.dataset.renderer !== 'rig' || !canvas.clientHeight) return;
+    const { current, follow, amused } = track.sample(now, reduced);
+    const breath = reduced ? 0 : Math.sin(now / 610) * 2.5;
+    const elastic = reduced ? 0 : Math.sin(now / 1040) * .55;
+    if (now > nextBlink + 180) nextBlink = now + 2200 + Math.random() * 2100;
+    const blink = reduced ? 0 : amused ? 1 : blinkAt(now - nextBlink);
+    const elapsed = now - speakingAt;
+    const typePulse = limit(elapsed / 25) * limit((123 - elapsed) / 71);
+    const mouth = reduced ? 0 : speech ?? typePulse;
+    const [gaze, grin] = current.expression;
+    const smile = Math.max(grin * (amused ? 1 : .78), speakingAt === -Infinity || fallbackShape ? mouth : mouth * .55);
+    const round = mouth * (1 - smile);
+    const [leftTop, leftBend, leftRoll, hand] = current.left;
+    const [rightAngle, rightBend, rightRoll] = current.right;
+    const bodyRoll = current.body[2] + elastic;
+    const proposed = childOf(childOf(shoulders[1], length[1][0], rightAngle), length[1][1], rightBend);
+    const rightTop = fitProp(rightAngle, proposed, current, bodyRoll);
+    const leftElbow = childOf(shoulders[0], length[0][0], leftTop);
+    const rightElbow = childOf(shoulders[1], length[1][0], rightTop);
+    const leftWrist = childOf(leftElbow, length[0][1], leftBend);
+    const rightWrist = childOf(rightElbow, length[1][1], rightBend);
+    const scaleX = canvas.width / sheetWidth;
+    const scaleY = canvas.height / sheetHeight;
+
+    context.resetTransform();
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.setTransform(scaleX, 0, 0, scaleY, referenceOffset[0]*scaleX, referenceOffset[1]*scaleY);
+    moveAround(context, weightCenter, [current.body[0], current.body[1] - breath, bodyRoll]);
+
+    // Shoulders tuck under the sweater. Elbows and cuffs overlap like separate
+    // cels in a cutout rig, so a hand never inherits a stretch from its sleeve.
+    pivot('leftElbow', leftElbow, leftTop - 90);
+    pivot('rightElbow', rightElbow, rightTop - 90);
+    pivot('leftUpper', shoulders[0], leftTop - 90);
+    pivot('rightUpper', shoulders[1], rightTop - 90);
+    atOrigin('body');
+
+    context.save();
+    moveAround(context, neckJoint, [follow.neck[0], follow.neck[1], follow.neck[2] * .45 - elastic]);
+    atOrigin('locks');
+    context.restore();
+
+    context.save();
+    moveAround(context, neckJoint, [current.neck[0], current.neck[1] - breath * .24, current.neck[2]]);
+    atOrigin('head');
+    facePatch(1, gaze * (1 - blink));
+    facePatch(0, blink);
+    facePatch(2, round);
+    facePatch(3, smile);
+    context.restore();
+
+    pivot('rightLower', rightElbow, rightBend - 90);
+    pivot('eraser-approved', rightWrist, rightBend + rightRoll - actorArt['eraser-approved'].axis);
+    pivot('leftLower', leftElbow, leftBend - 90);
+    pivot(hand, leftWrist, leftBend + leftRoll - actorArt[hand].axis);
+  }
 
   return {
     ready,
     reset(now) {
-      target = poses.warm;
-      pose = { ...target };
-      last = now;
-      nextBlink = now + 1180;
-      speechAt = gestureAt = -Infinity;
+      track.reset(now);
+      nextBlink = now + 1390;
+      speakingAt = -Infinity;
     },
-    act(name, action, now) {
-      target = poses[name];
-      gesture = action;
-      gestureAt = now;
-    },
+    act(name, now) { track.play(name, now); },
+    shift(ms) { track.shift(ms); speakingAt += ms; nextBlink += ms; },
     syllable(character, now) {
-      if (now - speechAt < 94) return;
-      syllable++;
-      speechAt = now;
-      speechShape = target === poses.laugh || (!/[哦口走都不]/.test(character) && syllable % 3 !== 0) ? 1 : 0;
+      if (now - speakingAt < 94) return;
+      syllables++;
+      speakingAt = now;
+      fallbackShape = !/[哦口走都不]/.test(character) && syllables % 3 !== 0;
     },
-    quiet() { speechAt = -Infinity; },
-    draw(now, reduced) {
-      const dt = Math.min(60, now - last);
-      last = now;
-      const follow = reduced ? 1 : 1 - Math.exp(-dt / 147);
-      for (const part of Object.keys(pose)) pose[part] += (target[part] - pose[part]) * follow;
-      if (now > nextBlink + 185) nextBlink = now + 2350 + Math.random() * 2280;
-      const elapsed = now - gestureAt;
-      const action = duration[gesture] ? Math.sin(clamp(elapsed / duration[gesture]) * Math.PI) : 0;
-      const amusement = gesture === 'laugh' ? smooth(elapsed / 139) * (1 - smooth((elapsed - 545) / 200)) : 0;
-      const blink = reduced ? 0 : Math.max(blinkAt(now - nextBlink), amusement);
-      const breath = reduced ? 0 : Math.sin(now / 605);
-      const nod = !reduced && gesture === 'nod' ? action : 0;
-      const chuckle = reduced ? 0 : amusement;
-      const lift = !reduced && gesture === 'show' ? action : chuckle * .36;
-      const hand = !reduced && gesture === 'pocket' ? action : 0;
-      const gaze = smooth((pose.gaze - .44) / .15);
-      const greeting = gesture === 'show' && !reduced
-        ? smooth((elapsed - 72) / 134) * (1 - smooth((elapsed - 575) / 230)) : 0;
-
-      const syllableAge = now - speechAt;
-      const pulse = reduced ? 0 : smooth(syllableAge / 27) * (1 - smooth((syllableAge - 46) / 71));
-      const round = speechShape === 0 ? pulse * 0.92 : 0;
-      const smile = Math.max(greeting, chuckle, speechShape === 1 ? pulse : 0);
-      const tilt = reduced ? 0 : pose.tilt + Math.sin(now / 2040) * .012 + nod * .053 - chuckle * .038;
-      const drift = reduced ? 0 : pose.lean + Math.sin(now / 1460) * 3.3;
-      const headX = drift * .8 + lift * 4;
-      const headY = nod * 6 - lift * 5 - chuckle * Math.sin(elapsed / 63) * 2.2;
-
-      if (renderer) {
-        renderer.draw(tilt, headX, headY, breath, drift, pose.arm + lift, hand, blink, gaze, round, smile);
-      } else {
-        fallback.style.transform = `translate(${drift / 3.2}px, ${-breath * 1.5}px) rotate(${tilt * 40}deg)`;
-        for (const [index, opacity] of [blink, gaze * (1 - blink), round * (1 - smile), smile].entries()) {
-          patches[index].style.opacity = opacity.toFixed(3);
-        }
-      }
-    },
+    quiet() { speakingAt = -Infinity; },
+    draw: render,
   };
 }

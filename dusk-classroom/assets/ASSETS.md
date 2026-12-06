@@ -24,3 +24,12 @@
 | `xu-zhi-glance.png` | `353084b7504c8cb537517f55574bb7f2f51e9707354603d857120182c557317b` |
 | `xu-zhi-smile.png` | `55a2aa592bbd71876cf190f60476c7966329610e4d998c8c6b0a20517432f89b` |
 | `bow-ornament.png` | `0970eb0299524ab670ecc5cc6f80ea6efbfa5d37b78b266145710087c8c11780` |
+
+## 角色动作与 A 声线
+
+| 新增资源 | 来源与制作 | 授权记录 |
+| --- | --- | --- |
+| `actor-performance.webp` 与 `actor-art.js` | 由已验收透明原画、ImageGen 衣袖原画（`exec-3ecec8c0-4b8f-4617-bf61-0ffe7a6493a6.png`）和独立手势打包。举拳、板擦与握持手直接取自已验收原画。放松、思考、张掌和拢掌重绘自同一原画。 | 用户提供角色设计。增补图像为本任务生成输出，适用 OpenAI 对应条款。 [OpenAI 使用条款](https://openai.com/policies/terms-of-use/) |
+| `voice-dusk-*.mp3` 与 `voice.js` | 本任务的九句日语对白，通过 AivisSpeech Engine 1.3.1 和官方 AIVMX v1.0.0 生成。由原声计算 60 Hz 嘴部开合值。 | 模型采用 ACML 1.0。声音由上戸恵里提供，模型由こずかた学園项目及 Aivis Project 制作。署名采用 `AivisSpeech: みちのくあいり`。 [官方模型卡](https://hub.aivis-project.com/aivm-models/1b2830f4-8cf1-4184-a0d9-3a1bace3a844) · [ACML 1.0](https://github.com/Aivis-Project/ACML/blob/master/ACML-1.0.md) |
+
+随动作用的 `dusk-motion-sources.zip` 提供原画、关节配准图、四类新手势与语音原档及台词。可用 `python3 dusk-classroom/tools/prepare-performance.py <已验收立绘> <衣袖原画> <手势素材目录>` 重建动作图集。现有背景与对白框素材的来源见上表。

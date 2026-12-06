@@ -670,7 +670,7 @@ const spaceRoom = (() => {
     abort.signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
     const roomInterface=find('interface');
     const dusk=spaceRoomDusk.create({
-      dialog,url:asset('dusk-classroom/index.html?v=golden-4'),button:find('next'),message:find('dusk-message'),
+      dialog,url:asset('dusk-classroom/index.html?v=acting-1'),button:find('next'),message:find('dusk-message'),
       canOpen:()=>phase==='reading'&&!closed,isMuted:()=>muted,signal:abort.signal,
       onOpen(){reader.inert=roomInterface.inert=true;},
       onFade:duration=>audio.fadeOut(duration),

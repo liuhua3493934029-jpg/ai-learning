@@ -89,7 +89,7 @@ async function checkHandoff(browser, url, { width, height, touch, reduced, cance
     await frame.locator('#dialogue[data-writing="false"]').waitFor();
     assert.equal(await frame.locator('#line').innerText(), '黑板右下角那只？');
     await activate(frame.locator('#sound'), touch);
-    assert.equal(await page.evaluate(() => localStorage.getItem('ai_learning_space_muted')), 'true');
+    await page.waitForFunction(() => localStorage.getItem('ai_learning_space_muted') === 'true');
     await activate(frame.locator('.return-link'), touch);
     await page.locator(room).waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(() => localStorage.getItem('ai_learning_tracker_v2')), progress);

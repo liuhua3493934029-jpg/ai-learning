@@ -1,7 +1,8 @@
-import { opening, replies, closing } from './story.js?v=golden-4';
-import { createPortrait } from './portrait.js?v=golden-4';
-import { createRoom } from './room.js?v=golden-4';
-import { classroomSound } from './sound.js?v=golden-4';
+import { opening, replies, closing } from './story.js?v=acting-1';
+import { createPortrait } from './portrait.js?v=acting-1';
+import { createRoom } from './room.js?v=acting-1';
+import { classroomSound } from './sound.js?v=acting-1';
+import { voiceLines } from './voice.js?v=acting-1';
 
 const get = id => document.getElementById(id);
 const stage = get('classroom');
@@ -69,7 +70,7 @@ function tick(now) {
   if (writer && now >= writer.at) write(now);
   if (inClassroom()) {
     drawRoom(now, motion.matches);
-    if (stage.dataset.scene !== 'opening') portrait.draw(now, motion.matches);
+    if (stage.dataset.scene !== 'opening') portrait.draw(now, motion.matches, sound.mouth());
   }
   if ((!motion.matches && inClassroom()) || arrival || writer || nextSound) schedule();
 }
@@ -80,7 +81,7 @@ function write(now) {
     const character = writer.characters[writer.count++];
     if (!punctuation.test(character)) lastSpoken = character;
     const pause = /[。！？]/.test(character) ? 180 : /[，、…]/.test(character) ? 77 : 0;
-    writer.at += (visitor.pose === 'laugh' ? 46 : 53) + pause;
+    writer.at += (visitor.acting === 'laugh' ? 46 : 53) + pause;
   }
   line.textContent = writer.characters.slice(0, writer.count).join('');
   if (lastSpoken && visitor.speaker === '许栀') portrait.syllable(lastSpoken, now);
@@ -124,7 +125,10 @@ function showNext(now) {
   advance.setAttribute('aria-label', '显示整句');
   advanceAfter = now + 145;
   portrait.quiet();
-  portrait.act(visitor.pose, visitor.gesture, now);
+  portrait.act(visitor.acting, now);
+  sound.speak(voiceLines[visitor.voice]);
+  const nextVoice = queue.find(beat => beat.voice);
+  if (nextVoice) sound.prefetchVoice(voiceLines[nextVoice.voice]);
   nextSound = visitor.sound ? { name: visitor.sound, at: now + 420 } : null;
   writer = { characters: [...visitor.text], count: 0, at: now + 88 };
   if (motion.matches) finishLine(now);
@@ -170,6 +174,7 @@ function begin(prelude = false, keyboard = false) {
   introduction.hidden = true;
   logButton.hidden = false;
   portrait.reset(now);
+  sound.prefetchVoice(voiceLines['opening-0']);
   if (prelude) {
     stage.dataset.passage = 'prelude';
     showNext(now);
@@ -210,9 +215,9 @@ async function enterClassroom() {
   stage.dataset.passage = 'classroom';
   const now = performance.now();
   portrait.reset(now);
-  portrait.act(visitor.pose, visitor.gesture, now + revealTime * .65);
+  portrait.act(visitor.acting, now + revealTime * .44);
   drawRoom(now, reduced);
-  portrait.draw(now, reduced);
+  portrait.draw(now, reduced, sound.mouth());
   schedule();
   signalParent('covered');
   await new Promise(resolve => setTimeout(resolve, reduced ? 30 : 115));
@@ -287,6 +292,7 @@ function resume() {
     if (arrival) arrival += pause;
     if (nextSound) nextSound.at += pause;
     advanceAfter += pause;
+    portrait.shift(pause);
     pausedAt = 0;
   }
   sound.resume();

@@ -95,7 +95,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   opacity: 0;
   visibility: hidden;
 }
-.actor-static { position: absolute; inset: 0; transform-origin: 50% 48%; }
+.actor-static { position: absolute; inset: 0; }
 .actor img {
   position: absolute;
   inset: 1.7677% 2.2388% 1.2626%;
@@ -103,29 +103,17 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   height: 96.9697%;
   object-fit: fill;
 }
-.actor-face { position: absolute; inset: 18.6237% auto auto 39.1791%; width: 27.2388%; height: 12.1212%; }
-.actor-face i {
-  position: absolute;
-  inset: 0;
-  background: url("assets/xu-zhi-golden-face.webp") 0 var(--face-position) / 100% 400%;
-}
-.actor canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
-.actor[data-renderer="mesh"] canvas { display: block; }
-.actor[data-renderer="mesh"] .actor-static { visibility: hidden; }
+.actor canvas { position: absolute; top: 0; left: -11.567%; width: 123.134%; height: 100%; display: none; }
+.actor[data-renderer="rig"] canvas { display: block; }
+.actor[data-renderer="rig"] .actor-static { visibility: hidden; }
 #classroom:not([data-scene="opening"]) .actor {
   opacity: 1;
   visibility: visible;
-  animation: enter-frame 780ms cubic-bezier(.16,.73,.31,1) both;
-}
-@keyframes enter-frame {
-  from { opacity: 0; transform: translateX(calc(-50% + 29px)) translateY(8px) scale(.982); }
-  to { opacity: 1; transform: translateX(-50%); }
 }
 
 .classroom-handoff, .classroom-handoff body { background: transparent; }
 .classroom-handoff #classroom:not([data-passage="classroom"]) :is(.stage, .hud) { opacity: 0; pointer-events: none; }
 .classroom-handoff #classroom:not([data-passage="classroom"]) .hud { visibility: hidden; }
-.classroom-handoff #classroom:not([data-scene="opening"]) .actor { animation: none; }
 #classroom[data-passage="prelude"] .dialogue { animation: show-prelude 430ms ease-out both; }
 @keyframes show-prelude {
   from { opacity: 0; translate: 0 8px; }
@@ -405,7 +393,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
     --tag: 31px;
   }
   .room img { object-position: 100% 47%; }
-  .actor { left: 42%; top: 12.6%; height: min(88%, 153vw); }
+  .actor { left: 43.5%; top: 14.6%; height: min(88%, 146vw); }
   .opening { left: 8%; top: auto; right: 6%; bottom: max(15%, var(--bottom) + 48px); transform: none; }
   .opening h1 { font-size: clamp(45px, 12vw, 75px); margin-bottom: 19px; }
   .opening h1::after { margin-top: 12px; width: 95px; }
@@ -428,7 +416,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
 }
 
 @media (max-aspect-ratio: 4/5) and (min-height: 700px) {
-  .actor { height: min(88%, 161vw); }
+  .actor { height: min(88%, 152vw); }
 }
 
 @media (max-height: 510px) and (min-aspect-ratio: 4/5) {

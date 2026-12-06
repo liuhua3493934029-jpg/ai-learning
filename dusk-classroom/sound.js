@@ -2,10 +2,15 @@ export function classroomSound() {
   const volume = 0.9;
   let context;
   let mix;
+  let output;
+  let accompaniment;
   let noise;
   let music;
   let enabled = true;
   let playing = false;
+  let spoken;
+  const buffered = new Map();
+  const voiceRequests = new AbortController();
 
   function prepare() {
     if (music) return;
@@ -21,12 +26,16 @@ export function classroomSound() {
     if (!AudioContext) return false;
     try { context = new AudioContext(); }
     catch { return false; }
+    output = context.createGain();
+    output.gain.value = enabled ? 1 : 0;
+    output.connect(context.destination);
     mix = context.createGain();
     mix.gain.value = volume;
-    mix.connect(context.destination);
+    mix.connect(output);
 
     prepare();
-    context.createMediaElementSource(music).connect(mix);
+    accompaniment = context.createGain();
+    context.createMediaElementSource(music).connect(accompaniment).connect(mix);
 
     noise = context.createBuffer(1, Math.ceil(context.sampleRate / 3), context.sampleRate);
     const samples = noise.getChannelData(0);
@@ -35,9 +44,62 @@ export function classroomSound() {
   }
 
   function resume() {
-    if (!enabled || !playing || document.hidden || !init()) return;
+    if (!enabled || (!playing && !spoken) || document.hidden || !init()) return;
     context.resume().catch(() => {});
-    music.play().catch(() => {});
+    if (playing) music.play().catch(() => {});
+  }
+
+  function prefetchVoice(clip) {
+    if (!enabled || !clip || buffered.has(clip)) return;
+    const request = fetch(clip.source, { signal: voiceRequests.signal }).then(response =>
+      response.ok ? response.arrayBuffer() : null).catch(() => null);
+    buffered.set(clip, request);
+    request.then(data => { if (!data) buffered.delete(clip); });
+  }
+
+  function duck(value) {
+    if (accompaniment) accompaniment.gain.setTargetAtTime(value ? .39 : 1, context.currentTime, .064);
+  }
+
+  function stopVoice() {
+    const previous = spoken;
+    spoken = null;
+    if (previous?.source && context.state !== 'closed') {
+      const now = context.currentTime;
+      previous.gain.gain.setTargetAtTime(0, now, .013);
+      previous.source.stop(now + .043);
+    }
+    duck(false);
+  }
+
+  function speak(clip) {
+    stopVoice();
+    if (!enabled || !clip || !init()) return;
+    prefetchVoice(clip);
+    const take = { clip };
+    spoken = take;
+    resume();
+    buffered.get(clip).then(data => {
+      if (spoken === take && data) return context.decodeAudioData(data.slice(0));
+      return null;
+    }).then(wave => {
+      if (spoken !== take) return;
+      if (!wave) { stopVoice(); return; }
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      source.buffer = wave;
+      source.connect(gain).connect(output);
+      take.started = context.currentTime + .012;
+      take.source = source;
+      take.gain = gain;
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+        if (spoken === take) { spoken = null; duck(false); }
+      };
+      source.start(take.started);
+      duck(true);
+    }).catch(() => { if (spoken === take) stopVoice(); });
   }
 
   function setEnabled(value) {
@@ -45,11 +107,10 @@ export function classroomSound() {
     enabled = value;
     if (context) {
       const now = context.currentTime;
-      mix.gain.cancelScheduledValues(now);
-      mix.gain.setTargetAtTime(value ? volume : 0, now, 0.045);
+      output.gain.setTargetAtTime(value ? 1 : 0, now, .04);
     }
     if (value) resume();
-    else music?.pause();
+    else { stopVoice(); music?.pause(); }
     return value;
   }
 
@@ -83,6 +144,19 @@ export function classroomSound() {
 
   return {
     prepare,
+    prefetchVoice,
+    speak,
+    mouth() {
+      if (!spoken) return null;
+      if (!spoken.source || context.state !== 'running') return 0;
+      const elapsed = context.currentTime - spoken.started;
+      if (elapsed < 0 || elapsed >= spoken.clip.duration) return 0;
+      const exact = elapsed * 60;
+      const index = Math.floor(exact);
+      const levels = spoken.clip.openings;
+      const current = levels[index] ?? 0;
+      return (current + ((levels[index + 1] ?? 0) - current) * (exact - index)) / 100;
+    },
     setEnabled,
     begin({ delay = 0, fade = 0 } = {}) {
       playing = true;
@@ -100,6 +174,7 @@ export function classroomSound() {
     resume,
     rewind() {
       playing = false;
+      stopVoice();
       if (!music) return;
       music.pause();
       music.currentTime = 0;
@@ -107,6 +182,9 @@ export function classroomSound() {
     },
     close() {
       playing = false;
+      stopVoice();
+      voiceRequests.abort();
+      buffered.clear();
       if (music) {
         music.pause();
         music.removeAttribute('src');

@@ -64,7 +64,9 @@ async function profile(page) {
       medianFrameMs: frameTimes[Math.floor(frameTimes.length * 0.5)],
       p95FrameMs: frameTimes[Math.floor(frameTimes.length * 0.95)],
       contentfulPaintMs: performance.getEntriesByName('first-contentful-paint')[0]?.startTime,
-      artAndPageBytes: resources.filter(row => !row.name.endsWith('classroom-golden-theme.mp3'))
+      artAndPageBytes: resources.filter(row => !row.name.endsWith('.mp3'))
+        .reduce((sum, row) => sum + row.encodedBodySize, 0),
+      voiceBytes: resources.filter(row => row.name.includes('/assets/voice-dusk-'))
         .reduce((sum, row) => sum + row.encodedBodySize, 0),
       externalRequests: resources.filter(row => new URL(row.name).origin !== location.origin).length,
     };
@@ -76,11 +78,13 @@ async function play(browser, width, height, touch, branch) {
   const page = await context.newPage();
   const errors = [];
   const musicRequests = [];
+  const voiceRequests = new Set();
   page.on('request', request => {
     if (request.url().endsWith('classroom-golden-theme.mp3')) musicRequests.push(request);
   });
   page.on('pageerror', error => errors.push(error.message));
   page.on('response', response => {
+    if (response.ok() && response.url().includes('/assets/voice-dusk-')) voiceRequests.add(new URL(response.url()).pathname);
     if (!response.ok() && response.url().includes('/dusk-classroom/')) errors.push(`${response.status()} ${response.url()}`);
   });
   try {
@@ -101,6 +105,7 @@ async function play(browser, width, height, touch, branch) {
     assert.match(await page.locator('#line').innerText(), /^你还没走/);
     for (let index = 0; index < 5; index++) await advance(page, touch);
     assert.equal(await page.locator(scene).getAttribute('data-scene'), 'choice');
+    assert.equal(await page.locator('#actor').getAttribute('data-renderer'), 'rig');
     assert(await fits(page));
     if (output) await page.screenshot({ path: path.join(output, touch ? 'phone.png' : 'desktop.png') });
     const performance = await profile(page);
@@ -116,6 +121,9 @@ async function play(browser, width, height, touch, branch) {
     for (let index = 0; index < 4; index++) await advance(page, touch);
     assert.equal(await page.locator(scene).getAttribute('data-scene'), 'close');
     assert.equal(await page.locator('#line').innerText(), '那还来得及。递我一支粉笔？');
+    await page.waitForFunction(() => performance.getEntriesByType('resource')
+      .some(entry => entry.name.endsWith('voice-dusk-closing-3.mp3')));
+    assert.equal(voiceRequests.size, 8);
 
     await activate(page, '#show-log', touch);
     assert.equal(await page.locator('#log-lines li').count(), 12);
@@ -141,7 +149,7 @@ async function reducedViewport(browser, width, height) {
     await page.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
-        return kind === 'webgl' ? null : original.call(this, kind, ...args);
+        return kind === '2d' && this.id === 'actor-mesh' ? null : original.call(this, kind, ...args);
       };
     });
     await page.goto(url);
