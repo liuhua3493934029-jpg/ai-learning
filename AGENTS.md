@@ -1,6 +1,6 @@
 # 项目协作说明
 
-本仓库是静态学习网站「学习手记」：原生 HTML / CSS / JavaScript，无构建步骤、无第三方运行资源，通过 GitHub Pages 发布。站点结构、五套主题、数据模型与测试方式见 `README.md`，历史验证记录见 `VALIDATION.md`、`FIVE_THEME_VALIDATION.md`。
+本仓库是静态学习网站「学习手记」：原生 HTML / CSS / JavaScript，无构建步骤、无第三方运行资源，通过 GitHub Pages 发布。站点结构、三套主题、数据模型与测试方式见 `README.md`，历史验证记录见 `VALIDATION.md`、`FIVE_THEME_VALIDATION.md`。
 
 ## 技能（Skills）
 
@@ -15,8 +15,8 @@
 - 何时不用：纯功能或数据逻辑改动、纯 bug 修复、仅调整既有主题的少量间距或文案时不需要动用该技能。
 - 调用方式：技能列表中已出现 `frontend-design` 时，直接按其指令执行；如果当前客户端没有自动发现该技能，就先完整读取 `.agents/skills/frontend-design/SKILL.md`，再把其中要求当作本次任务的设计约束，而不是可选建议。
 - 与本项目的配合：
-  - 五套主题（`classic`、`space`、`terrain`、`weft`、`form`）是既有视觉资产。除任务明确要求外，不替换主题的基色、字体体系与标志性构图。
-  - 改动某个主题前先读对应的 CSS / JS（`space.css`、`space.js`、`terrain.css`、`weft.css`、`form.css`、`form-performance.css` 等），沿用其命名、变量与层级约定。
+  - 三套主题（`classic`、`space`、`form`）是既有视觉资产。除任务明确要求外，不替换主题的基色、字体体系与标志性构图。
+  - 改动某个主题前先读对应的 CSS / JS（`space.css`、`space.js`、`form.css`、`form-performance.css` 等），沿用其命名、变量与层级约定。
   - 保持「无构建步骤」：不引入打包器、前端框架、远程字体或远程运行资源，站点只提供原生静态文件。
   - 保留既有存储键与学习数据（`ai_learning_tracker_v2`、`ai_learning_visual_theme`、`ai_learning_form_cover`），不重置用户进度。
   - 改完在 `tests/` 下运行相关回归脚本（命令见 README「运行测试」），并说明哪些浏览器路径已验证、哪些未验证。

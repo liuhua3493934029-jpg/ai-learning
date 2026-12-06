@@ -18,15 +18,15 @@ def main():
     root = Path(__file__).resolve().parent.parent
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
-    assets = ['index.html', 'space.css', 'space.js', 'terrain.css', 'terrain.js',
-              'weft.css', 'weft.js', 'form.css', 'form.js', 'form-performance.css',
-              'form-performance.js', 'form-renderer.js', 'form-render-worker.js']
+    assets = ['index.html', 'space.css', 'space.js', 'form.css', 'form.js',
+              'form-performance.css', 'form-performance.js', 'form-renderer.js',
+              'form-render-worker.js']
 
     def hashes():
         return {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in assets}
 
     initial = hashes()
-    published = [('chromium', name) for name in ['space-smoke', 'weft-smoke', 'interaction-smoke']]
+    published = [('chromium', name) for name in ['space-smoke', 'interaction-smoke']]
     matrix = [(engine, 'five-theme-integration') for engine in ['chromium', 'webkit']]
     form = [(engine, name) for name in [
         'form-route-framing', 'form-course-pace', 'form-course-keyboard',
@@ -63,7 +63,7 @@ def main():
         assert hashes() == initial, 'Runtime changed during verification'
         if result.returncode:
             raise SystemExit(result.returncode)
-    print(f'PASS {len(results)} release groups; all 13 runtime hashes unchanged.', flush=True)
+    print(f'PASS {len(results)} release groups; all 9 runtime hashes unchanged.', flush=True)
 
 
 if __name__ == '__main__':

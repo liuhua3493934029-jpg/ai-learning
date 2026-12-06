@@ -2,7 +2,7 @@
 const pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 (async()=>{
  const engine=process.env.BROWSER||'chromium',root=path.join(__dirname,'..'),out=process.env.FORM_REVIEW_DIR,rows=[],errors=[];
- const assets=new Set(['index.html','space.css','space.js','terrain.css','terrain.js','weft.css','weft.js','form.css','form.js','form-performance.css','form-performance.js','form-renderer.js','form-render-worker.js']);
+ const assets=new Set(['index.html','space.css','space.js','form.css','form.js','form-performance.css','form-performance.js','form-renderer.js','form-render-worker.js']);
  const server=http.createServer((req,res)=>{const n=new URL(req.url,'http://local').pathname.slice(1)||'index.html';if(!assets.has(n)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',n.endsWith('.js')?'application/javascript':n.endsWith('.css')?'text/css':'text/html;charset=utf-8');res.end(fs.readFileSync(path.join(root,n)));});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
  try{

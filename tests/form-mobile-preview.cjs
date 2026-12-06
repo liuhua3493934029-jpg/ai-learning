@@ -42,8 +42,7 @@ const { execFileSync } = require('node:child_process');
     }
     await p.locator('#performance-play').tap();
     await p.waitForFunction(() => document.querySelector('#form-poster').dataset.performanceAct === '1');
-    for (const theme of ['classic', 'space', 'terrain', 'weft', 'form']) {
-      if (await p.locator('.weft-theme-menu').isVisible()) await p.locator('.weft-theme-menu').tap();
+    for (const theme of ['classic', 'space', 'form']) {
       await p.locator(`[data-theme-choice="${theme}"]`).tap();
       assert.equal(await p.locator('html').getAttribute('data-theme'), theme);
     }

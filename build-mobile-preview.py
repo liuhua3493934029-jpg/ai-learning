@@ -24,13 +24,13 @@ def build():
 
     def css(match):
         name = match.group(1).split('?')[0]
-        assert name in {'space.css', 'weft.css', 'terrain.css', 'form.css', 'form-performance.css'}, name
+        assert name in {'space.css', 'form.css', 'form-performance.css'}, name
         marker = ' data-form-styles' if name.startswith('form') else ''
         return '<style' + marker + '>\n' + (ROOT / name).read_text() + '\n</style>'
 
     def script(match):
         name = match.group(1).split('?')[0]
-        assert name in {'space.js', 'terrain.js', 'weft.js', 'form.js', 'form-renderer.js', 'form-performance.js'}, name
+        assert name in {'space.js', 'form.js', 'form-renderer.js', 'form-performance.js'}, name
         source = (ROOT / name).read_text()
         if name == 'form-performance.js':
             expression = 'URL.createObjectURL(new Blob([' + json.dumps(worker) + '],{type:"text/javascript"}))'
@@ -40,7 +40,7 @@ def build():
 
     html, styles = re.subn(r'<link rel="stylesheet" href="([^"]+)"(?: data-form-styles)?\s*/?>', css, html)
     html, scripts = re.subn(r'<script src="([^"]+)"></script>', script, html)
-    assert (styles, scripts) == (5, 6), (styles, scripts)
+    assert (styles, scripts) == (3, 4), (styles, scripts)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(html)
     print(f'生成单文件预览：{args.output} ({args.output.stat().st_size:,} bytes)')

@@ -5,9 +5,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const root = path.join(__dirname, '..');
-const themes = ['classic', 'space', 'terrain', 'weft', 'form'];
-const colors = ['#f6f6f0', '#080d17', '#e4e4da', '#e7e8e1', '#f3f0e8'];
-const assets = new Set(['index.html', 'space.css', 'space.js', 'terrain.css', 'terrain.js', 'weft.css', 'weft.js', 'form.css', 'form.js', 'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js']);
+const themes = ['classic', 'space', 'form'];
+const colors = ['#f6f6f0', '#080d17', '#f3f0e8'];
+const assets = new Set(['index.html', 'space.css', 'space.js', 'form.css', 'form.js', 'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js']);
 
 (async () => {
   const engine = process.env.BROWSER || 'chromium';
@@ -40,7 +40,6 @@ const assets = new Set(['index.html', 'space.css', 'space.js', 'terrain.css', 't
       await p.goto(url);
       const settled = () => p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const select = async theme => {
-        if (await p.getAttribute('html', 'data-theme') === 'weft' && width < 581 && await p.locator('.theme-switch').isHidden()) await p.locator('.weft-theme-menu').click();
         await p.locator(`[data-theme-choice=${theme}]`).click();
         await settled();
         assert.equal(await p.getAttribute('html', 'data-theme'), theme);
@@ -52,7 +51,7 @@ const assets = new Set(['index.html', 'space.css', 'space.js', 'terrain.css', 't
       const progress = await p.evaluate(() => localStorage.getItem('ai_learning_tracker_v2'));
       assert.equal(await p.locator('#pct').textContent(), '40%');
 
-      // Exercise all 20 directed pairs through the actual selector, from a
+      // Exercise all 6 directed pairs through the actual selector, from a
       // selected horizontal page in FIELDWORK or the same original card elsewhere.
       for (const from of themes) for (const to of themes) {
         if (from === to) continue;
@@ -87,7 +86,7 @@ const assets = new Set(['index.html', 'space.css', 'space.js', 'terrain.css', 't
       // Multiple choices within one paint keep the original reading anchor.
       const rapidBefore = await p.locator('[data-course-id=old-6]').boundingBox();
       await p.evaluate(() => {
-        for (const theme of ['classic', 'weft', 'terrain', 'space', 'form']) document.querySelector(`[data-theme-choice=${theme}]`).click();
+        for (const theme of ['classic', 'space', 'form']) document.querySelector(`[data-theme-choice=${theme}]`).click();
       });
       await settled();
       const rapidAfter = await p.locator('[data-course-id=old-6]').boundingBox();
@@ -96,17 +95,16 @@ const assets = new Set(['index.html', 'space.css', 'space.js', 'terrain.css', 't
 
       for (const theme of themes) {
         await select(theme);
-        if (theme === 'weft' && width < 581) await p.locator('.weft-theme-menu').click();
-        assert.ok(await p.locator('[data-theme-choice=form]').isVisible(), 'fifth theme reachable');
-        if (width < 600 && (theme === 'form' || theme === 'weft')) {
+        assert.ok(await p.locator('[data-theme-choice=form]').isVisible(), 'form theme reachable');
+        if (width < 600 && theme === 'form') {
           const targets = await p.locator('[data-theme-choice]').evaluateAll(nodes => nodes.map(n => { const r = n.getBoundingClientRect(); return {x:r.x, right:r.right, width:r.width, height:r.height}; }));
           for (const target of targets) {
             assert.ok(target.width >= 44 && target.height >= 44, `${theme} touch target ${JSON.stringify(target)}`);
-            assert.ok(target.x >= 0 && target.right <= width, 'five options fit the viewport');
+            assert.ok(target.x >= 0 && target.right <= width, 'three options fit the viewport');
           }
         }
         await p.reload();
-        assert.equal(await p.getAttribute('html', 'data-theme'), theme, 'all five saved preferences reload');
+        assert.equal(await p.getAttribute('html', 'data-theme'), theme, 'all three saved preferences reload');
         assert.equal(await p.locator('#pct').textContent(), '40%');
         for (const [tab, count] of Object.entries({core:10, optional:6, archive:4, skipped:2, all:22})) {
           await p.locator(`[data-tab=${tab}]`).click();
@@ -146,9 +144,9 @@ const assets = new Set(['index.html', 'space.css', 'space.js', 'terrain.css', 't
     assert.deepEqual(missing, []);
     if (process.env.FORM_REVIEW_DIR) {
       fs.mkdirSync(process.env.FORM_REVIEW_DIR, {recursive:true});
-      fs.writeFileSync(path.join(process.env.FORM_REVIEW_DIR, `${engine}-five-theme.json`), JSON.stringify({engine, records, errors, missing}, null, 2));
+      fs.writeFileSync(path.join(process.env.FORM_REVIEW_DIR, `${engine}-three-theme.json`), JSON.stringify({engine, records, errors, missing}, null, 2));
     }
-    console.log(`PASS ${engine}: 60 directed transitions at desktop/390/320, retained reading position, all five saved themes, shared completion/undo/backup/import/cancel, 22 original entries and inactive-renderer isolation.`);
+    console.log(`PASS ${engine}: 18 directed transitions (6 per viewport) at desktop/390/320, retained reading position, all three saved themes, shared completion/undo/backup/import/cancel, 22 original entries and inactive-renderer isolation.`);
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

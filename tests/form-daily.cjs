@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const http=require('node:http');
 (async()=>{
- const files={'/':'index.html','/index.html':'index.html','/space.css':'space.css','/space.js':'space.js','/terrain.css':'terrain.css','/terrain.js':'terrain.js','/weft.css':'weft.css','/weft.js':'weft.js','/form.css':'form.css','/form.js':'form.js','/form-performance.css':'form-performance.css','/form-performance.js':'form-performance.js','/form-renderer.js':'form-renderer.js','/form-render-worker.js':'form-render-worker.js'};
+ const files={'/':'index.html','/index.html':'index.html','/space.css':'space.css','/space.js':'space.js','/form.css':'form.css','/form.js':'form.js','/form-performance.css':'form-performance.css','/form-performance.js':'form-performance.js','/form-renderer.js':'form-renderer.js','/form-render-worker.js':'form-render-worker.js'};
  const server=http.createServer((req,res)=>{
   const file=files[new URL(req.url,'http://localhost').pathname];if(!file){res.writeHead(404);return res.end();}
   res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html; charset=utf-8');res.end(fs.readFileSync(path.join(__dirname,'..',file)));

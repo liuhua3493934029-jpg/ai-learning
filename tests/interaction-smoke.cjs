@@ -15,7 +15,7 @@ function percentile(values, p) {
 
 (async () => {
   fs.mkdirSync(screenshots, {recursive: true});
-  const names = ['index.html', 'space.css', 'space.js', 'terrain.css', 'terrain.js', 'weft.css', 'weft.js', 'form.css', 'form.js', 'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js'];
+  const names = ['index.html', 'space.css', 'space.js', 'form.css', 'form.js', 'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js'];
   const files = Object.fromEntries(names.map(name => ['/' + name, name]));
   files['/'] = 'index.html';
   const server = http.createServer((request, response) => {
@@ -38,13 +38,8 @@ function percentile(values, p) {
     observe(page);
     const url = `http://127.0.0.1:${server.address().port}`;
     await page.goto(url);
-    await page.locator('[data-theme-choice=weft]').tap();
-    await page.close();
-    page = await context.newPage();
-    observe(page);
-    await page.goto(url);
 
-    // A real keyboard path: skip link, all five themes and the backup link.
+    // A real keyboard path: skip link, all three themes and the backup link.
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => document.activeElement.classList.contains('skip-link')), true);
     const focusOutline = await page.evaluate(() => {
@@ -53,11 +48,7 @@ function percentile(values, p) {
     });
     assert.equal(focusOutline.style, 'solid');
     assert.ok(focusOutline.width >= 2);
-    await page.screenshot({path:path.join(screenshots, 'weft-390-focus.png'), animations:'disabled'});
-    await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('weft-theme-menu')), true);
-    await page.keyboard.press('Enter');
-    assert.equal(await page.locator('.weft-theme-menu').getAttribute('aria-expanded'), 'true');
+    await page.screenshot({path:path.join(screenshots, 'focus-390.png'), animations:'disabled'});
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => document.activeElement.dataset.themeChoice), 'classic');
     await page.keyboard.press('Enter');
@@ -68,34 +59,19 @@ function percentile(values, p) {
     assert.equal(await page.getAttribute('html', 'data-theme'), 'space');
     await page.waitForFunction(() => document.documentElement.dataset.spaceReady === 'true');
     await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement.dataset.themeChoice), 'terrain');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.themeChoice), 'form');
     await page.keyboard.press('Enter');
-    assert.equal(await page.getAttribute('html', 'data-theme'), 'terrain');
-    await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement.dataset.themeChoice), 'weft');
-    await page.keyboard.press('Enter');
-    assert.equal(await page.getAttribute('html', 'data-theme'), 'weft');
+    assert.equal(await page.getAttribute('html', 'data-theme'), 'form');
     assert.equal(await page.locator('[data-theme-choice][aria-pressed=true]').count(), 1);
-    assert.equal(await page.locator('[data-theme-choice=weft]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('[data-theme-choice=form]').getAttribute('aria-pressed'), 'true');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'form-quick');
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => document.activeElement.classList.contains('text-link')), true);
     await page.locator('.skip-link').focus();
     await page.keyboard.press('Enter');
     assert.equal(new URL(page.url()).hash, '#learning-library');
     await page.waitForTimeout(750);
-    await page.locator('.weft-theme-menu').click();
-    await page.locator('.intro-copy').click();
-    assert.equal(await page.locator('.weft-theme-menu').getAttribute('aria-expanded'), 'false');
-    await page.locator('.weft-theme-menu').click();
-    await page.keyboard.press('Escape');
-    assert.equal(await page.locator('.weft-theme-menu').getAttribute('aria-expanded'), 'false');
-    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('weft-theme-menu')), true);
-    await page.locator('.weft-theme-menu').click();
-    await page.setViewportSize({width:768, height:844});
-    assert.equal(await page.locator('.weft-theme-menu').getAttribute('aria-expanded'), 'false');
-    assert.equal(await page.locator('.theme-switch').isVisible(), true);
-    await page.setViewportSize({width:390, height:844});
-    assert.equal(await page.locator('.theme-switch').isVisible(), false);
 
     // Every visible operation, including skip link, summary and reset, has a touch-sized target.
     await page.locator('.backup-details summary').tap();
@@ -126,7 +102,7 @@ function percentile(values, p) {
     // Synchronous handler timings expose accidental layout/render regressions.
     await page.setViewportSize({width:1440, height:900});
     const timings = await page.evaluate(() => {
-      const result = {courseToggleMs:[], classicWeftRoundTripMs:[]};
+      const result = {courseToggleMs:[], classicSpaceRoundTripMs:[]};
       for (let index = 0; index < 6; index++) {
         const button = document.querySelector('[data-course-id=old-5] [data-action=toggle]');
         const start = performance.now();
@@ -136,8 +112,8 @@ function percentile(values, p) {
       for (let index = 0; index < 6; index++) {
         const start = performance.now();
         document.querySelector('[data-theme-choice=classic]').click();
-        document.querySelector('[data-theme-choice=weft]').click();
-        result.classicWeftRoundTripMs.push(performance.now() - start);
+        document.querySelector('[data-theme-choice=space]').click();
+        result.classicSpaceRoundTripMs.push(performance.now() - start);
       }
       return result;
     });
@@ -145,13 +121,13 @@ function percentile(values, p) {
       browser:browser.version(),
       viewport:'1440x900',
       courseToggleP95Ms:Number(percentile(timings.courseToggleMs, .95).toFixed(2)),
-      classicWeftRoundTripP95Ms:Number(percentile(timings.classicWeftRoundTripMs, .95).toFixed(2)),
+      classicSpaceRoundTripP95Ms:Number(percentile(timings.classicSpaceRoundTripMs, .95).toFixed(2)),
       samples:timings,
       note:'In-page synchronous handler timings; excludes protocol overhead and is not a substitute for device-level input latency measurement.'
     };
     fs.writeFileSync(path.join(reviewDir, 'interaction-performance.json'), JSON.stringify(report, null, 2) + '\n');
     assert.ok(report.courseToggleP95Ms < 32, `course update exceeds two frames: ${report.courseToggleP95Ms}ms`);
-    assert.ok(report.classicWeftRoundTripP95Ms < 50, `theme round trip exceeds three frames: ${report.classicWeftRoundTripP95Ms}ms`);
+    assert.ok(report.classicSpaceRoundTripP95Ms < 50, `theme round trip exceeds three frames: ${report.classicSpaceRoundTripP95Ms}ms`);
 
     await page.setViewportSize({width:390, height:844});
 
@@ -170,7 +146,7 @@ function percentile(values, p) {
       return {id:button.id, width:rect.width, height:rect.height};
     }));
     for (const target of dialogTargets) assert.ok(target.width >= 44 && target.height >= 44);
-    await page.screenshot({path:path.join(screenshots, 'weft-390-dialog.png'), animations:'disabled'});
+    await page.screenshot({path:path.join(screenshots, 'dialog-390.png'), animations:'disabled'});
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'confirm-reset');
     await page.keyboard.press('Shift+Tab');
@@ -194,14 +170,12 @@ function percentile(values, p) {
     const touchPage = await touchContext.newPage();
     observe(touchPage);
     await touchPage.goto(url);
-    await touchPage.locator('[data-theme-choice=weft]').tap();
-    await touchPage.locator('.weft-theme-menu').tap();
-    assert.equal(await touchPage.locator('.weft-theme-menu').getAttribute('aria-expanded'), 'true');
+    await touchPage.locator('[data-theme-choice=space]').tap();
+    assert.equal(await touchPage.getAttribute('html', 'data-theme'), 'space');
     await touchPage.locator('[data-theme-choice=classic]').tap();
     assert.equal(await touchPage.getAttribute('html', 'data-theme'), 'classic');
-    await touchPage.locator('[data-theme-choice=weft]').tap();
-    assert.equal(await touchPage.getAttribute('html', 'data-theme'), 'weft');
-    assert.equal(await touchPage.locator('.weft-theme-menu').getAttribute('aria-expanded'), 'false');
+    await touchPage.locator('[data-theme-choice=form]').tap();
+    assert.equal(await touchPage.getAttribute('html', 'data-theme'), 'form');
     await touchPage.locator('[data-course-id=old-5] [data-action=toggle]').tap();
     assert.equal(await touchPage.locator('#pct').textContent(), '40%');
     await touchPage.locator('[data-course-id=old-5] [data-action=toggle]').tap();
@@ -215,35 +189,21 @@ function percentile(values, p) {
       Storage.prototype.setItem = function() { throw new DOMException('Denied for test', 'SecurityError'); };
     });
     await denied.goto(url);
-    await denied.locator('[data-theme-choice=weft]').click();
-    assert.equal(await denied.getAttribute('html', 'data-theme'), 'weft');
+    await denied.locator('[data-theme-choice=form]').click();
+    assert.equal(await denied.getAttribute('html', 'data-theme'), 'form');
     await denied.locator('[data-course-id=old-5] [data-action=toggle]').click();
     assert.equal(await denied.locator('#pct').textContent(), '40%');
     assert.match(await denied.locator('#toast').textContent(), /本地保存失败/);
     await denied.close();
 
-    // WEFT closes its mobile menu after selection. Reopen it before reaching
-    // the fifth option, preserving the author's focus-return behavior.
-    await page.locator('.weft-theme-menu').focus();
-    await page.keyboard.press('Enter');
-    await page.locator('[data-theme-choice=weft]').focus();
-    await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement.dataset.themeChoice), 'form');
-    await page.keyboard.press('Enter');
-    assert.equal(await page.getAttribute('html', 'data-theme'), 'form');
-    await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'form-quick');
-    await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('text-link')), true);
-    await page.locator('[data-theme-choice=weft]').click();
+    await page.locator('[data-theme-choice=classic]').click();
 
-    // Final human-review set: both original themes and every WEFT course group.
+    // Final human-review set: both original themes and the FIELDWORK edition.
     const visual = await context.newPage();
     observe(visual);
     await visual.goto(url);
     for (const [width, height] of [[1440,1000], [390,844]]) {
       await visual.setViewportSize({width, height});
-      if (await visual.locator('.weft-theme-menu').isVisible()) await visual.locator('.weft-theme-menu').click();
       await visual.locator('[data-theme-choice=classic]').click();
       await visual.evaluate(() => scrollTo({top:0, behavior:'instant'}));
       await visual.waitForTimeout(100);
@@ -256,25 +216,12 @@ function percentile(values, p) {
       await visual.evaluate(() => document.getElementById('space-end').scrollIntoView({behavior:'instant'}));
       await visual.waitForTimeout(100);
       await visual.screenshot({path:path.join(screenshots, `space-${width}-learning.png`), animations:'disabled'});
-      await visual.locator('[data-theme-choice=weft]').click();
-      await visual.locator('[data-tab=all]').click();
-      await visual.evaluate(() => scrollTo({top:0, behavior:'instant'}));
-      await visual.waitForTimeout(750);
-      await visual.screenshot({path:path.join(screenshots, `weft-${width}-all-full.png`), fullPage:true, animations:'disabled'});
-      if (width === 390) {
-        for (const tab of ['optional', 'archive', 'skipped']) {
-          await visual.locator(`[data-tab=${tab}]`).click();
-          await visual.evaluate(() => scrollTo({top:0, behavior:'instant'}));
-          await visual.waitForTimeout(80);
-          await visual.screenshot({path:path.join(screenshots, `weft-390-${tab}-full.png`), fullPage:true, animations:'disabled'});
-        }
-      }
     }
     await visual.close();
 
     assert.deepEqual(errors, []);
     console.log('PASS: 44px targets, visible keyboard focus, keyboard theme switching, course focus restoration, dialog keyboard/focus handling, real touch input, denied-storage fallback and interaction timings.');
-    console.log('INTERACTION:', JSON.stringify({courseToggleP95Ms:report.courseToggleP95Ms, classicWeftRoundTripP95Ms:report.classicWeftRoundTripP95Ms}));
+    console.log('INTERACTION:', JSON.stringify({courseToggleP95Ms:report.courseToggleP95Ms, classicSpaceRoundTripP95Ms:report.classicSpaceRoundTripP95Ms}));
     await context.close();
   } finally {
     if (browser) await browser.close();

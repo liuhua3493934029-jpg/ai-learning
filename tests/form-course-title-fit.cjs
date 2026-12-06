@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
   const engine = process.env.BROWSER || 'chromium';
   const out = process.env.FORM_REVIEW_DIR;
   const records = [], errors = [];
-  const assets = new Set(['index.html', 'space.css', 'space.js','terrain.css','terrain.js','weft.css','weft.js', 'form.css', 'form.js', 'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js']);
+  const assets = new Set(['index.html', 'space.css', 'space.js','form.css', 'form.js', 'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js']);
   const server = http.createServer((req, res) => {
     const name = new URL(req.url, 'http://local').pathname.slice(1) || 'index.html';
     if (!assets.has(name)) { res.writeHead(404); return res.end(); }

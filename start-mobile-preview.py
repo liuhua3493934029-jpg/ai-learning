@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent
 ASSETS = frozenset((
     'index.html', 'space.css', 'space.js', 'form.css', 'form.js',
     'form-performance.css', 'form-performance.js', 'form-renderer.js',
-    'form-render-worker.js', 'terrain.css', 'terrain.js', 'weft.css', 'weft.js',
+    'form-render-worker.js',
 ))
 
 

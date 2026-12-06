@@ -402,7 +402,7 @@
     if (theme === 'form') document.dispatchEvent(new CustomEvent('formthemeinit'));
     if (theme === 'form' && anchor?.element.dataset.courseId) document.dispatchEvent(new CustomEvent('formcoursereadinganchor', {detail: {id: anchor.element.dataset.courseId}}));
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === 'space' ? '#080d17' : theme === 'terrain' ? '#e4e4da' : theme === 'weft' ? '#e7e8e1' : theme === 'form' ? '#f3f0e8' : '#f6f6f0';
+    if (meta) meta.content = theme === 'space' ? '#080d17' : theme === 'form' ? '#f3f0e8' : '#f6f6f0';
     document.dispatchEvent(new CustomEvent('visualthemechange', {detail: theme}));
     choices.forEach(button => {
       const pressed = String(button.dataset.themeChoice === theme);
@@ -459,5 +459,5 @@
   });
   addEventListener('pagehide', () => { cancelAnimationFrame(frame); frame = 0; });
   addEventListener('pageshow', () => { last = 0; resize(); schedule(); });
-  select(['classic', 'space', 'terrain', 'weft', 'form'].includes(root.dataset.theme) ? root.dataset.theme : 'classic', false);
+  select(['classic', 'space', 'form'].includes(root.dataset.theme) ? root.dataset.theme : 'classic', false);
 })();
