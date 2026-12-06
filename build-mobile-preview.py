@@ -34,9 +34,10 @@ def offline_classroom():
 
     html = (folder / 'index.html').read_text()
     html = re.sub(r'(\b(?:src|srcset)=")(assets/[^\"]+)"', lambda match: match[1] + media(match[2]) + '"', html)
-    html = html.replace('<link rel="stylesheet" href="classroom.css">', '<style>\n' + css + '\n</style>')
-    html = html.replace('<script type="module" src="classroom.js"></script>',
-                        '<script type="module">\n' + '\n'.join(modules) + '\n</script>')
+    html = re.sub(r'<link rel="stylesheet" href="classroom\.css(?:\?[^\"]+)?">',
+                  lambda _: '<style>\n' + css + '\n</style>', html)
+    html = re.sub(r'<script type="module" src="classroom\.js(?:\?[^\"]+)?"></script>',
+                  lambda _: '<script type="module">\n' + '\n'.join(modules) + '\n</script>', html)
     return html.replace('<html lang="zh-CN">', '<html lang="zh-CN" data-classroom-handoff>', 1)
 
 

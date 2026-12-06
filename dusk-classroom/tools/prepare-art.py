@@ -63,12 +63,18 @@ def main():
     parser.add_argument('sources', type=Path, help='Directory extracted from the original art archive')
     args = parser.parse_args()
     assets = Path(__file__).resolve().parents[1] / 'assets'
-    for name in ('classroom-wide', 'classroom-portrait'):
-        with Image.open(args.sources / f'{name}.png') as plate:
-            plate.save(assets / f'{name}.webp', quality=88, method=6)
+    for framing in ('wide', 'portrait'):
+        with Image.open(args.sources / f'classroom-{framing}.png') as plate:
+            plate.save(assets / f'classroom-sakura-{framing}.webp', quality=89, method=6)
     with Image.open(args.sources / 'xu-zhi.png') as portrait:
         portrait.save(assets / 'xu-zhi-sakura.webp', quality=91, method=6, exact=True)
         face_sheet(portrait, args.sources).save(assets / 'xu-zhi-sakura-face.webp', quality=94, alpha_quality=100, method=6, exact=True)
+    for name, size in (('sakura-ornament', (416, 150)), ('sakura-petal', (72, 72))):
+        with Image.open(args.sources / f'{name}.png') as painting:
+            bounds = painting.getchannel('A').point(lambda alpha: 255 if alpha > 30 else 0).getbbox()
+            art = painting.crop(bounds)
+            art.thumbnail(size, Image.Resampling.LANCZOS)
+            art.save(assets / f'{name}.webp', quality=93, alpha_quality=100, method=6, exact=True)
 
 
 if __name__ == '__main__':

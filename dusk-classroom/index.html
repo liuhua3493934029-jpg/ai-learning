@@ -3,21 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#2b202b">
+  <meta name="theme-color" content="#59485f">
   <title>黄昏教室 · 学习手记</title>
-  <link rel="stylesheet" href="classroom.css">
-  <script type="module" src="classroom.js"></script>
+  <link rel="stylesheet" href="classroom.css?v=sakura-3">
+  <script type="module" src="classroom.js?v=sakura-3"></script>
 </head>
 <body>
   <main id="classroom" data-scene="opening" aria-label="黄昏教室">
     <div class="stage" aria-hidden="true">
       <picture class="room">
-        <source media="(max-aspect-ratio: 4/5)" srcset="assets/classroom-portrait.webp">
-        <img id="room-art" src="assets/classroom-wide.webp" alt="" fetchpriority="high">
+        <source media="(max-aspect-ratio: 4/5)" srcset="assets/classroom-sakura-portrait.webp">
+        <img id="room-art" src="assets/classroom-sakura-wide.webp" alt="" fetchpriority="high">
       </picture>
       <canvas id="curtain" class="curtain" hidden></canvas>
       <div class="room-light"></div>
       <div id="dust" class="dust"></div>
+      <div id="petals" class="petals"></div>
       <div class="actor" id="actor" data-renderer="image">
         <div id="actor-static" class="actor-static">
           <img id="actor-art" src="assets/xu-zhi-sakura.webp" alt="" decoding="async">

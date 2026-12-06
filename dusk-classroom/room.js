@@ -8,6 +8,7 @@ export function createRoom() {
   const curtain = document.querySelector('#curtain');
   const context = curtain.getContext('2d', { alpha: false });
   const dust = document.querySelector('#dust');
+  const petals = document.querySelector('#petals');
   let region;
   let lastDraw = -Infinity;
 
@@ -17,6 +18,14 @@ export function createRoom() {
       `--period:${10 + index % 9}s;--delay:-${(index * 2.34) % 13}s;--size:${index % 5 ? 2 : 3}px;` +
       `--shine:${0.22 + (index % 7) * 0.052};--drift:${17 + index % 4 * 11}px;`;
     dust.append(speck);
+  }
+
+  for (let index = 0; index < 7; index++) {
+    const petal = document.createElement('i');
+    petal.style.cssText = `--x:${2 + (index * 8.3) % 38}%;--y:${11 + (index * 6.7) % 37}%;` +
+      `--period:${11 + index * 1.8}s;--delay:-${(index * 4.9) % 16}s;--size:${7 + index % 4 * 2}px;` +
+      `--drift:${28 + index % 4 * 17}px;--turn:${index % 2 ? -96 : 84}deg;--shine:${0.5 + index % 4 * .11};`;
+    petals.append(petal);
   }
 
   function alignCurtain() {

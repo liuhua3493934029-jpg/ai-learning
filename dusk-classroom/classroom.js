@@ -1,7 +1,7 @@
 import { opening, replies, closing } from './story.js';
-import { createPortrait } from './portrait.js';
-import { createRoom } from './room.js';
-import { classroomSound } from './sound.js';
+import { createPortrait } from './portrait.js?v=sakura-3';
+import { createRoom } from './room.js?v=sakura-3';
+import { classroomSound } from './sound.js?v=sakura-3';
 
 const get = id => document.getElementById(id);
 const stage = get('classroom');
@@ -357,7 +357,7 @@ if (embedded) {
   window.addEventListener('message', event => {
     if (event.source !== window.parent || event.origin !== window.origin) return;
     if (event.data?.type === 'dusk:begin' && stage.dataset.passage === 'waiting') {
-      const { muted, keyboard } = event.data.detail;
+      const { muted, keyboard } = event.data.detail ?? {};
       const enabled = !muted;
       sound.setEnabled(enabled);
       soundButton.setAttribute('aria-pressed', String(enabled));
@@ -366,7 +366,9 @@ if (embedded) {
     }
   });
   const font = document.fonts.load('17px "Classroom Song"', '许栀').catch(() => {});
-  Promise.all([roomArt.decode(), portrait.ready, font])
+  const ornament = new Image();
+  ornament.src = new URL('assets/sakura-ornament.webp', import.meta.url);
+  Promise.all([roomArt.decode(), portrait.ready, font, ornament.decode().catch(() => {})])
     .then(() => signalParent('ready'), () => signalParent('failed'));
 } else {
   portrait.ready.catch(() => {});
