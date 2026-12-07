@@ -8,6 +8,7 @@
 
 - `tests/space-smoke.cjs`：课程完整性、进度、v1 迁移、备份往返、非法导入拒绝、主题持久化、阅读位置、图形资源复用、减少动态效果、响应式、WebGL 降级与恢复。
 - `tests/interaction-smoke.cjs`：44px 目标、可见键盘焦点、键盘三主题切换、课程重绘后的焦点恢复、弹窗键盘路径、真实触控、存储拒绝降级与交互耗时。
+- `tests/theme-legacy-fallback.cjs`：**已删主题的兼容性回归**（95 项断言）。覆盖存储值 `terrain`/`weft`、外链 `?theme=terrain|weft`、两者混合、8 种损坏/未知值（空串、大小写错、尾随空格、`null`/`undefined`/`0`）——均静默回退 classic、存储归一化、地址栏参数清除、零报错；首次访问无偏好时不写存储；打包版静态 `data-theme="form"` 被保留；打包版遇上旧存储值仍回退 classic；三套有效值照常生效。已纳入 `tests/run-regression.py` 的 `published` 组，可复跑。
 - `tests/five-theme-integration.cjs`：三主题有向切换矩阵（classic / space / form 共 6 组往返，1440 / 390 / 320 三视口合计 18 组）、共享进度、阅读位置、备份/导入/取消、绘图隔离与无横向溢出。
 - `tests/form-*.cjs`：构形课程、封面、键盘、长标题、短横屏、原生缩放、离线单文件预览等回归主体通过。
 

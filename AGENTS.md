@@ -1,6 +1,6 @@
 # 项目协作说明
 
-本仓库是静态学习网站「学习手记」：原生 HTML / CSS / JavaScript，无构建步骤、无第三方运行资源，通过 GitHub Pages 发布。站点结构、三套主题、数据模型与测试方式见 `README.md`，历史验证记录见 `VALIDATION.md`、`FIVE_THEME_VALIDATION.md`。
+本仓库是静态学习网站「学习手记」：原生 HTML / CSS / JavaScript，无构建步骤、无第三方运行资源，通过 GitHub Pages 发布。站点结构、三套主题、数据模型与测试方式以 `AGENTS.md`（本文）、`VALIDATION.md`、`FIVE_THEME_VALIDATION.md` 为准；`README.md` 是面向公开仓库的精简说明，只有一行，不含站点文档。
 
 ## 技能（Skills）
 
@@ -19,7 +19,7 @@
   - 改动某个主题前先读对应的 CSS / JS（`space.css`、`space.js`、`form.css`、`form-performance.css` 等），沿用其命名、变量与层级约定。
   - 保持「无构建步骤」：不引入打包器、前端框架、远程字体或远程运行资源，站点只提供原生静态文件。
   - 保留既有存储键与学习数据（`ai_learning_tracker_v2`、`ai_learning_visual_theme`、`ai_learning_form_cover`），不重置用户进度。
-  - 改完在 `tests/` 下运行相关回归脚本（命令见 README「运行测试」），并说明哪些浏览器路径已验证、哪些未验证。
+  - 改完在 `tests/` 下运行相关回归脚本（逐套 `node tests/<name>.cjs`，需设 `CHROMIUM_PATH=/path/to/chromium`；批量入口为 `python3 tests/run-regression.py <输出目录>`），并说明哪些浏览器路径已验证、哪些未验证。
 
 ## 维护约定
 

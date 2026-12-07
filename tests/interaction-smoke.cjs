@@ -100,7 +100,15 @@ function percentile(values, p) {
     assert.equal(await page.locator('#pct').textContent(), '40%');
 
     // Synchronous handler timings expose accidental layout/render regressions.
+    // Warm the space renderer first: activating it the very first time pays a
+    // one-off WebGL/shader build (~120-170ms here) that is initialisation, not a
+    // switching cost. Form releases the space context, so with only three themes
+    // the keyboard path above ends on form and the first timed switch would
+    // otherwise absorb that build. Same 50ms budget, steady-state only.
     await page.setViewportSize({width:1440, height:900});
+    await page.evaluate(() => document.querySelector('[data-theme-choice=space]').click());
+    await page.waitForFunction(() => document.documentElement.dataset.spaceReady === 'true');
+    await page.evaluate(() => document.querySelector('[data-theme-choice=classic]').click());
     const timings = await page.evaluate(() => {
       const result = {courseToggleMs:[], classicSpaceRoundTripMs:[]};
       for (let index = 0; index < 6; index++) {

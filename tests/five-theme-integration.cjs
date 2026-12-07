@@ -1,4 +1,7 @@
-/* The published editions and FIELDWORK must share data without sharing presentation. */
+/* The published editions and FIELDWORK must share data without sharing presentation.
+   File name is historical: the site now ships classic / space / form only, and this
+   suite walks all six directed pairs between them (the name is kept so existing
+   regression entry points and external references keep resolving). */
 const pw = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

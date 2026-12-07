@@ -26,7 +26,8 @@ def main():
         return {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in assets}
 
     initial = hashes()
-    published = [('chromium', name) for name in ['space-smoke', 'interaction-smoke']]
+    published = [('chromium', name) for name in
+                 ['space-smoke', 'interaction-smoke', 'theme-legacy-fallback']]
     matrix = [(engine, 'five-theme-integration') for engine in ['chromium', 'webkit']]
     form = [(engine, name) for name in [
         'form-route-framing', 'form-course-pace', 'form-course-keyboard',

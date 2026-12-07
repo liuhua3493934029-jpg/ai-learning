@@ -1,7 +1,7 @@
 /* A scroll-scrubbed stage: continuous surface → exploded sections → ascending helix.
    A bounded mesh uses GPU satin where available, with a Canvas fallback. No external assets or perpetual idle loop. */
 (() => {
-  const workerURL=new URL("form-render-worker.js?v=five-theme-q19-1",document.currentScript.src);
+  const workerURL=new URL("form-render-worker.js?v=three-theme-2026-12",document.currentScript.src);
   let initialized=false;
   function initialize(){
     if(initialized)return;

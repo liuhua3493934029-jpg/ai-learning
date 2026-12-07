@@ -1,7 +1,7 @@
 /* The placeholder canvas commits worker drawing directly; no per-frame bitmap copy. */
 'use strict';
 try{
-  importScripts('form-renderer.js?v=five-theme-q19-1');
+  importScripts('form-renderer.js?v=three-theme-2026-12');
   if(!new OffscreenCanvas(1,1).getContext('2d'))throw new Error('Worker Canvas 2D unavailable');
   let renderer;
   self.onmessage=({data})=>{
