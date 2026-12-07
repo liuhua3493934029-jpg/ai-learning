@@ -32,8 +32,8 @@ const assert = require('node:assert/strict');
       await page.goto(`http://127.0.0.1:${server.address().port}/?theme=form`);
       const saved = await page.evaluate(() => localStorage.getItem('ai_learning_tracker_v2'));
       await page.locator('[data-tab="all"]').click();
-      await page.waitForFunction(() => document.querySelectorAll('[data-course-gallery]').length === 4);
-      assert.equal(await page.locator('.card[data-course-id]').count(), 22);
+      await page.waitForFunction(() => document.querySelectorAll('[data-course-gallery]').length === 5);
+      assert.equal(await page.locator('.card[data-course-id]').count(), 27);
       for (const id of ['new-spec', 'new-mcp', 'new-smol', 'old-4']) {
         const grid = page.locator(`[data-course-id="${id}"]`).locator('..');
         const book = grid.locator('..');

@@ -53,10 +53,10 @@ const pw=require('playwright'),fs=require('fs'),path=require('path'),http=requir
     await grid.evaluate(g=>g.style.removeProperty('scroll-snap-type'));
   }
   await grid.evaluate(g=>g.scrollTo({left:9*g.clientWidth,behavior:'instant'}));await page.waitForFunction(()=>+document.querySelector('[data-course-gallery]').dataset.coursePosition===9);
-  await page.locator('[data-tab="all"]').click();await page.waitForFunction(()=>document.querySelectorAll('.course-art[data-course-surface]').length===4);
-  assert.equal(await page.locator('#courses .card').count(),22);
+  await page.locator('[data-tab="all"]').click();await page.waitForFunction(()=>document.querySelectorAll('.course-art[data-course-surface]').length===5);
+  assert.equal(await page.locator('#courses .card').count(),27);
   for(let i=0;i<3;i++){await page.locator('[data-tab="optional"]').click();await page.locator('[data-tab="all"]').click();}
-  await page.waitForFunction(()=>document.querySelectorAll('.course-art[data-course-surface]').length===4);
+  await page.waitForFunction(()=>document.querySelectorAll('.course-art[data-course-surface]').length===5);
   if(backend==='ribbon-webgl')assert.equal(await page.evaluate(()=>ribbonContexts.length),1,'four galleries and rerenders share a single GPU context');
   const second=page.locator('.course-art').nth(1);const before=await second.getAttribute('data-morph-position');
   await page.locator('.course-pager button[aria-label="上一课"]').first().click();await page.waitForFunction(()=>Math.abs(+document.querySelector('[data-course-gallery]').dataset.coursePosition-8)<.002);

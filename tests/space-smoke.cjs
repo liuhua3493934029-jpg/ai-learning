@@ -34,11 +34,11 @@ const root = path.resolve(__dirname, '..');
     const url = `http://127.0.0.1:${server.address().port}`;
     await page.goto(url);
     assert.equal(await page.locator('#pct').textContent(), '30%');
-    for (const [tab, count] of Object.entries({core:10, optional:6, archive:4, skipped:2, all:22})) {
+    for (const [tab, count] of Object.entries({core:10, optional:6, eng:5, archive:4, skipped:2, all:27})) {
       await page.locator(`[data-tab="${tab}"]`).click();
       assert.equal(await page.locator('#courses .card').count(), count);
     }
-    assert.equal(await page.locator('#courses a[target="_blank"][rel="noopener noreferrer"]').count(), 22);
+    assert.equal(await page.locator('#courses a[target="_blank"][rel="noopener noreferrer"]').count(), 27);
     await page.locator('[data-tab=core]').click();
     await page.locator('[data-course-id=old-5] [data-action=toggle]').click();
     assert.equal(await page.locator('#pct').textContent(), '40%');

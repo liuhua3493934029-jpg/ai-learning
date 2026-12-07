@@ -27,10 +27,10 @@ const path=require('node:path');
  await p.waitForFunction(n=>window.formPaints>n,paints);
  await p.waitForFunction(before=>document.querySelector('#form-canvas').toDataURL()!==before,before);
  assert.notEqual(await p.locator('#form-canvas').evaluate(c=>c.toDataURL()),before,'keyboard rotation changes sculpture');
- for(const [tab,count] of Object.entries({core:10,optional:6,archive:4,skipped:2,all:22})){
+ for(const [tab,count] of Object.entries({core:10,optional:6,eng:5,archive:4,skipped:2,all:27})){
   await p.locator(`[data-tab=${tab}]`).click();assert.equal(await p.locator('#courses .card').count(),count);
  }
- assert.equal(await p.locator('#courses a[target="_blank"][rel="noopener noreferrer"]').count(),22);
+ assert.equal(await p.locator('#courses a[target="_blank"][rel="noopener noreferrer"]').count(),27);
  await p.locator('[data-tab=core]').click();
  await p.locator('[data-course-id=old-5] [data-action=toggle]').click();
  assert.equal(await p.locator('#pct').textContent(),'40%');
@@ -125,6 +125,6 @@ const path=require('node:path');
  assert.notEqual(await mobile.locator('#form-angle').inputValue(),startAngle,'horizontal touch rotates sculpture');
  await mobile.close(); }
  assert.deepEqual(errors,[]);
- console.log('PASS: folded route navigation/import sync, completion feedback, sculpture bounds/settling, native touch gestures, three themes, persistence, reading anchors, 22 courses, completion/undo, backups, reset/cancel, 21 responsive layouts, keyboard sculpture, idle rendering, reduced motion, graphics/storage failure.');
+ console.log('PASS: folded route navigation/import sync, completion feedback, sculpture bounds/settling, native touch gestures, three themes, persistence, reading anchors, 27 courses, completion/undo, backups, reset/cancel, 21 responsive layouts, keyboard sculpture, idle rendering, reduced motion, graphics/storage failure.');
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

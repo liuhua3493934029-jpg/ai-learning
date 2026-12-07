@@ -330,9 +330,10 @@
       <aside class="sidebar"><p class="sidebar-label">我的课程 / LIBRARY</p><nav class="chips" aria-label="课程分类">
         <button class="filter active" data-tab="core" aria-pressed="true"><svg aria-hidden="true"><use href="#i-path"/></svg><span>主线必修</span><span class="filter-count">10</span></button>
         <button class="filter" data-tab="optional" aria-pressed="false"><svg aria-hidden="true"><use href="#i-spark"/></svg><span>进阶选修</span><span class="filter-count">6</span></button>
+        <button class="filter" data-tab="eng" aria-pressed="false"><svg aria-hidden="true"><use href="#i-note"/></svg><span>AI 工程</span><span class="filter-count">5</span></button>
         <button class="filter" data-tab="archive" aria-pressed="false"><svg aria-hidden="true"><use href="#i-archive"/></svg><span>去重归档</span><span class="filter-count">4</span></button>
         <button class="filter" data-tab="skipped" aria-pressed="false"><svg aria-hidden="true"><use href="#i-skip"/></svg><span>已跳过</span><span class="filter-count">2</span></button>
-        <button class="filter" data-tab="all" aria-pressed="false"><svg aria-hidden="true"><use href="#i-grid"/></svg><span>全部课程</span><span class="filter-count">22</span></button>
+        <button class="filter" data-tab="all" aria-pressed="false"><svg aria-hidden="true"><use href="#i-grid"/></svg><span>全部课程</span><span class="filter-count">27</span></button>
       </nav><div class="sidebar-note"><svg aria-hidden="true"><use href="#i-leaf"/></svg><p><strong>把时间留给真正想学的。</strong><br>仅主线课程计入完成率。<br>选修与归档，按需探索。</p></div></aside>
       <div class="form-library-opening" aria-labelledby="form-library-title"><div><p class="form-kicker">01 / THE PRACTICE</p><h2 id="form-library-title">把看过的，变成做过的。</h2></div><p>从一项工具，到一套自己的工作流。<br>认真学，然后亲手做。</p></div>
       <div id="courses"></div>
@@ -372,10 +373,15 @@ const courses=[
 {id:'old-10',group:'archive',title:'Codex Bootcamp 101',source:'OpenAI Academy · 官方录播',desc:'Agentic Coding 基础。',note:'可靠但基础重复，可从 201 开始。',url:'https://academy.openai.com/public/videos/september-23-codex-bootcamp-101-2026-09-24'},
 {id:'old-13',group:'archive',title:'从零开始的 AI 游戏开发',source:'B 站 · 约 11 分钟',desc:'AI 游戏开发演示。',note:'你已有游戏项目经验，按兴趣回看即可。',url:'https://www.bilibili.com/video/BV11xFxzhEHv/'},
 {id:'old-4',group:'skipped',title:'90 分钟 Codex 入门到进阶：22 个案例',source:'GenJi · B 站',desc:'原第 4 门。',note:'收费，跳过，不计进度。',url:'https://www.bilibili.com/video/BV19W8M69ELt'},
-{id:'old-14',group:'skipped',title:'Shiki 实验室：Codex 工作流',source:'B 站 · 约 27 分钟',desc:'原第 14 门。',note:'音量太小，跳过，不计进度。',url:'https://www.bilibili.com/video/BV1fmKc6DEWk/'}];
+{id:'old-14',group:'skipped',title:'Shiki 实验室：Codex 工作流',source:'B 站 · 约 27 分钟',desc:'原第 14 门。',note:'音量太小，跳过，不计进度。',url:'https://www.bilibili.com/video/BV1fmKc6DEWk/'},
+{id:'eng-fluency',group:'eng',title:'构建者的 AI 素养 · AI Fluency for Builders',source:'Anthropic × CodePath · 9 节 · 约 3 小时 · 免费',desc:'用 4D 框架（委派、描述、判断、尽责）走完从用户问题到产品交付的全过程：判断 AI 能力边界、拆解任务、先写验收标准、再评估 AI 产出。',note:'建议先修 AI Fluency: Framework & Foundations。含 1 次测验与完成徽章。英文。',url:'https://academy.claude.com/courses/ai-fluency-for-builders'},
+{id:'eng-ms-agents',group:'eng',title:'AI 智能体入门 · AI Agents for Beginners',source:'Microsoft · 18 课 · 开源 · 免费',desc:'从智能体概念与设计模式，到工具调用、Agentic RAG、多智能体、上下文工程、记忆、计算机使用与生产部署，每课配 Python 代码示例。',note:'需 Python 基础；示例基于 Microsoft Foundry / Azure OpenAI，第 17 课可全本地运行。官方中文 README 覆盖前 10 课。无证书。',url:'https://github.com/microsoft/ai-agents-for-beginners'},
+{id:'eng-hf-agents',group:'eng',title:'AI 智能体课程 · AI Agents Course',source:'Hugging Face · Unit 0–4 + 3 个附加单元 · 免费',desc:'从智能体基础到 smolagents、LlamaIndex、LangGraph 三大框架，再做 Agentic RAG 用例、最终基准挑战，以及函数调用微调与可观测性。',note:'需 Python 与 LLM 基础。完成 Unit 1 得基础证书，加用例作业与最终挑战得完成证书。官方提供简体中文版。',url:'https://huggingface.co/learn/agents-course/zh-CN/unit0/introduction'},
+{id:'eng-hf-context',group:'eng',title:'上下文工程 · The Context Course',source:'Hugging Face · 6 个单元 · 每单元 2–3 小时 · 免费',desc:'面向代码智能体的上下文工程：构建可移植的 Agent Skills、用 MCP 接入工具、打包插件、编排子智能体、以 Hooks 控制生命周期，最后从零实现最小智能体循环。',note:'需 Python 基础并已装 Claude Code / Codex / OpenCode 之一。Unit 1–2 或 1–5 测验达标可获两级证书。英文。',url:'https://huggingface.co/learn/context-course/en/unit0/introduction'},
+{id:'eng-n8n',group:'eng',title:'n8n Academy 自动化课程',source:'n8n · 4 门免费课程 · 共约 12–19 小时',desc:'Quickstart 搭建首个工作流与 AI 智能体；Essentials 掌握节点、触发器与数据流；Integrations 打通 API、Webhook 与凭据；In Practice 做 AI 工作流、调试与生产化。',note:'无需编程基础即可起步，AI 部分需自备模型 API Key。每门课有证书与可验证徽章，完成三门 Foundations 得项目证书。英文。',url:'https://n8n.io/education/'}];
 const oldIds=['old-1','old-2','old-3','old-4','old-5','old-6','old-7','old-8','old-9','old-10','old-11','old-12','old-13','old-14'];
 const defaults={'old-1':'done','old-2':'done','old-3':'done','old-4':'skip','old-14':'skip'};
-const groups={core:['主线必修','从 Skills 到 Agent 评估，按顺序建立完整的工作流。'],optional:['进阶选修','根据具体项目选学，不影响主线进度。'],archive:['去重归档','保留链接和学习记录，不建议重复学习。'],skipped:['已跳过','因收费和音量原因跳过，不视为完成。']};
+const groups={core:['主线必修','从 Skills 到 Agent 评估，按顺序建立完整的工作流。'],optional:['进阶选修','根据具体项目选学，不影响主线进度。'],eng:['AI 工程','从协作判断到智能体框架、上下文工程与自动化落地的系统学习线，按前置依赖排序。'],archive:['去重归档','保留链接和学习记录，不建议重复学习。'],skipped:['已跳过','因收费和音量原因跳过，不视为完成。']};
 const key='ai_learning_tracker_v2',legacyKey='ai_learning_tracker_v1';let state,tab='core';
 function fromLegacy(arr){const s={...defaults};if(!Array.isArray(arr)||arr.some(i=>!Number.isInteger(i)||i<0||i>=oldIds.length))throw Error('格式错误');arr.forEach(i=>{if(Number.isInteger(i)&&i>=0&&i<oldIds.length&&i!==3&&i!==13)s[oldIds[i]]='done'});return s}
 function normalize(s){if(!s||typeof s!=='object'||Array.isArray(s))throw Error('格式错误');const r={...defaults};for(const [id,v] of Object.entries(s)){if(!courses.some(c=>c.id===id)||!['done','todo','skip'].includes(v))throw Error('格式错误');r[id]=v}r['old-4']='skip';r['old-14']='skip';return r}
@@ -415,10 +421,15 @@ function icon(name) {
 }
 function platform(course) {
   const host = new URL(course.url).hostname;
+  if (course.url.includes('microsoft/ai-agents-for-beginners')) return 'MICROSOFT';
   if (host.includes('bilibili')) return 'BILIBILI';
   if (host.includes('youtube')) return 'YOUTUBE';
   if (host.includes('deeplearning')) return 'DEEPLEARNING.AI';
   if (host.includes('openai')) return 'OPENAI ACADEMY';
+  if (host.includes('huggingface')) return 'HUGGING FACE';
+  if (host.includes('microsoft')) return 'MICROSOFT';
+  if (host.includes('n8n')) return 'N8N ACADEMY';
+  if (host.includes('claude')) return 'ANTHROPIC';
   return 'ANTHROPIC';
 }
 function render() {
@@ -463,7 +474,7 @@ function render() {
     titleLine.append(title, node('span', 'section-count', items.length + ' 门'));
     headingBody.append(titleLine, node('p', 'section-info', groups[group][1]));
     const groupDone = items.filter(c => state[c.id] === 'done').length;
-    heading.append(headingBody, node('span', 'section-progress', group === 'skipped' ? '不计入进度' : groupDone + ' 门已完成'));
+    heading.append(headingBody, node('span', 'section-progress', group === 'skipped' ? '不计入进度' : group === 'eng' ? '已完成 ' + groupDone + ' / ' + items.length : groupDone + ' 门已完成'));
     section.append(heading);
     const grid = node('div', 'course-grid');
     items.forEach((course, index) => {
@@ -475,7 +486,7 @@ function render() {
       const top = node('div', 'card-top');
       const badge = node('span', 'badge' + (status === 'done' ? ' success' : status === 'skip' ? ' warn' : isNext ? ' current' : ''));
       if (status === 'done') badge.append(icon('check'));
-      badge.append(document.createTextNode(status === 'done' ? '已完成' : status === 'skip' ? '已跳过' : isNext ? '下一课' : group === 'optional' ? '选修' : group === 'archive' ? '已归档' : '待学习'));
+      badge.append(document.createTextNode(status === 'done' ? '已完成' : status === 'skip' ? '已跳过' : isNext ? '下一课' : group === 'optional' ? '选修' : group === 'archive' ? '已归档' : group === 'eng' ? '未学习' : '待学习'));
       top.append(node('span', 'step', String(index + 1).padStart(2, '0')), node('span', 'platform', platform(course)), badge);
       const title = node('h3', '', course.title);
       title.id = 'course-' + course.id;

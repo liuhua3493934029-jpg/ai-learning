@@ -40,7 +40,7 @@ const pw=require('playwright'),fs=require('fs'),path=require('path'),http=requir
   await page.locator('[data-theme-choice="classic"]').click();assert.ok(Math.abs((await grid.locator('[data-course-id="old-11"]').boundingBox()).y-readingY)<3,'current course reading anchor survives classic: '+JSON.stringify({before:readingY,after:(await grid.locator('[data-course-id="old-11"]').boundingBox()).y,scroll:await page.evaluate(()=>scrollY)}));assert.equal(await grid.evaluate(g=>getComputedStyle(g).display),'grid');assert.equal(await page.locator('.course-pager').isVisible(),false);
   await page.locator('[data-theme-choice="space"]').click();assert.equal(await page.locator('.course-pager').isVisible(),false);
   await page.locator('[data-theme-choice="form"]').click();await page.waitForFunction(()=>document.querySelector('[data-course-gallery]').dataset.currentCourse==='old-11');
-  await page.locator('[data-tab="all"]').click();assert.equal(await page.locator('#courses .card').count(),22);assert.equal(await page.locator('.course-pager').count(),4);
+  await page.locator('[data-tab="all"]').click();assert.equal(await page.locator('#courses .card').count(),27);assert.equal(await page.locator('.course-pager').count(),5);
   for(const width of [320,568,1024,1440]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no page overflow at '+width);}
   await page.emulateMedia({reducedMotion:'reduce'});await page.locator('[data-tab="core"]').click();await next.click();
   await page.waitForFunction(()=>document.querySelector('[data-course-gallery] .card').style.getPropertyValue('--course-fold')==='0');

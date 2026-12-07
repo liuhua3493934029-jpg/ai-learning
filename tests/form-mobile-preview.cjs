@@ -47,7 +47,7 @@ const { execFileSync } = require('node:child_process');
       assert.equal(await p.locator('html').getAttribute('data-theme'), theme);
     }
     await p.locator('[data-tab="all"]').tap();
-    assert.equal(await p.locator('#courses .card').count(), 22);
+    assert.equal(await p.locator('#courses .card').count(), 27);
     await p.locator('[data-tab="core"]').tap();
     await p.locator('[data-course-id="old-5"] [data-action="toggle"]').tap();
     assert.equal(await p.locator('#pct').innerText(), '40%');
@@ -58,7 +58,7 @@ const { execFileSync } = require('node:child_process');
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
     assert.deepEqual(dependencies, []);
-    console.log(`PASS ${engine}: self-contained preview, native touch chapters/play/themes, 22 courses, progress reload/undo, no overflow or external dependencies. ${engine === 'webkit' ? 'File URL tested.' : 'HTTP used; file navigation blocked by managed browser policy.'}`);
+    console.log(`PASS ${engine}: self-contained preview, native touch chapters/play/themes, 27 courses, progress reload/undo, no overflow or external dependencies. ${engine === 'webkit' ? 'File URL tested.' : 'HTTP used; file navigation blocked by managed browser policy.'}`);
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

@@ -48,7 +48,7 @@ const pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),h
    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    const current=await grid.getAttribute('data-current-course'),classicTitle=await p.locator(`[data-course-id="${current}"] h3`).boundingBox();assert.ok(classicTitle.y>=0&&classicTitle.y+classicTitle.height<height-60,JSON.stringify({width,current,classicTitle})+' theme interruption preserves a visible current title');
    await p.locator('[data-theme-choice="form"]').tap();await p.emulateMedia({reducedMotion:'reduce'});
-   await p.locator('[data-tab="all"]').click();assert.equal(await p.locator('#courses .card').count(),22);const optional=p.locator('[data-course-gallery]').nth(1),optionalNav=p.locator('.course-pager').nth(1);
+   await p.locator('[data-tab="all"]').click();assert.equal(await p.locator('#courses .card').count(),27);const optional=p.locator('[data-course-gallery]').nth(1),optionalNav=p.locator('.course-pager').nth(1);
    await optional.locator('.card').first().evaluate(card=>scrollTo({top:card.getBoundingClientRect().top+scrollY+card.querySelector('h3').offsetTop-70,behavior:'instant'}));
    assert.equal(await optionalNav.locator('[aria-label="下一课"]').evaluate(button=>{const r=button.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===button;}),true,'other group pager is not covered by a stale sticky pager');
    await optionalNav.locator('[aria-label="下一课"]').tap();await p.waitForFunction(()=>document.querySelectorAll('[data-course-gallery]')[1].dataset.currentCourse==='new-claude');assert.ok(Math.abs((await p.locator('[data-course-id="new-claude"] h3').boundingBox()).y-70)<3);

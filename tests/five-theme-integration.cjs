@@ -109,11 +109,11 @@ const assets = new Set(['index.html', 'space.css', 'space.js', 'form.css', 'form
         await p.reload();
         assert.equal(await p.getAttribute('html', 'data-theme'), theme, 'all three saved preferences reload');
         assert.equal(await p.locator('#pct').textContent(), '40%');
-        for (const [tab, count] of Object.entries({core:10, optional:6, archive:4, skipped:2, all:22})) {
+        for (const [tab, count] of Object.entries({core:10, optional:6, eng:5, archive:4, skipped:2, all:27})) {
           await p.locator(`[data-tab=${tab}]`).click();
           assert.equal(await p.locator('#courses .card').count(), count);
         }
-        assert.equal(await p.locator('#courses a[target=_blank][rel="noopener noreferrer"]').count(), 22);
+        assert.equal(await p.locator('#courses a[target=_blank][rel="noopener noreferrer"]').count(), 27);
         await p.locator('[data-tab=core]').click();
         await p.locator('[data-course-id=old-5] [data-action=toggle]').click();
         assert.equal(await p.locator('#pct').textContent(), '30%');

@@ -50,7 +50,7 @@ const pw=require('playwright'),fs=require('fs'),path=require('path'),http=requir
   await page.waitForFunction(()=>!document.querySelector('[data-course-gallery]').dataset.confirming);
   await page.waitForTimeout(150);
   const mutations=await art.evaluate(a=>new Promise(resolve=>{let count=0;const observer=new MutationObserver(records=>count+=records.length);observer.observe(a,{attributes:true,subtree:true});setTimeout(()=>{observer.disconnect();resolve(count);},300);}));assert.equal(mutations,0,'idle gallery does not redraw the sculpture');
-  await page.locator('[data-tab="all"]').click();assert.equal(await page.locator('.course-art').count(),4);assert.equal(await page.locator('.course-art-canvas').count(),4);assert.equal(await page.locator('#courses .card').count(),22);
+  await page.locator('[data-tab="all"]').click();assert.equal(await page.locator('.course-art').count(),5);assert.equal(await page.locator('.course-art-canvas').count(),5);assert.equal(await page.locator('#courses .card').count(),27);
   assert.deepEqual(errors,[]);console.log(`PASS ${engine}: shared reversible morph, rapid and opposing navigation, actual mouse drag, text selection, theme/motion/resize interruption, route override, progress preservation, idle redraw and 22 courses.`);
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
