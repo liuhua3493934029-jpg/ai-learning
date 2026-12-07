@@ -5,25 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#faf0d6">
   <title>黄昏教室 · 学习手记</title>
-  <link rel="stylesheet" href="classroom.css?v=acting-1">
-  <script type="module" src="classroom.js?v=acting-1"></script>
+  <link rel="stylesheet" href="classroom.css?v=staging-1">
+  <script type="module" src="classroom.js?v=staging-1"></script>
 </head>
 <body>
   <main id="classroom" data-scene="opening" aria-label="黄昏教室">
     <div class="stage" aria-hidden="true">
-      <picture class="room">
-        <source media="(max-aspect-ratio: 4/5)" srcset="assets/classroom-golden-portrait.webp">
-        <img id="room-art" src="assets/classroom-golden-wide.webp" alt="" fetchpriority="high">
-      </picture>
-      <canvas id="curtain" class="curtain" hidden></canvas>
-      <div class="room-light"></div>
-      <div id="dust" class="dust"></div>
-      <div class="actor" id="actor" data-renderer="image">
-        <div id="actor-static" class="actor-static">
-          <img id="actor-art" src="assets/xu-zhi-golden.webp" alt="" decoding="async">
-        </div>
-        <canvas id="actor-mesh"></canvas>
+      <div class="classroom-set">
+        <picture class="room">
+          <source media="(max-aspect-ratio: 4/5)" srcset="assets/classroom-golden-portrait.webp">
+          <img id="room-art" src="assets/classroom-golden-wide.webp" alt="" fetchpriority="high">
+        </picture>
+        <canvas id="curtain" class="curtain" hidden></canvas>
+        <div class="room-light"></div>
+        <div id="dust" class="dust"></div>
       </div>
+      <div class="actor" id="actor" data-renderer="cels">
+        <img id="actor-art" src="assets/xu-zhi-golden.webp" alt="" decoding="async">
+        <canvas id="actor-face" width="292" height="192" hidden></canvas>
+      </div>
+      <div id="stage-insert" class="stage-insert" hidden><img alt="" decoding="async"></div>
       <div class="vignette"></div>
     </div>
 

@@ -14,14 +14,14 @@ export const replies = [
   {
     label: '画一顶王冠',
     lines: [
-      { speaker: you, text: '给它画顶王冠。明天谁来擦黑板，都得先请示它。', acting: 'weigh' },
+      { speaker: you, text: '给它画顶王冠。明天谁来擦黑板，都得先请示它。', acting: 'crown-sketch' },
       { speaker: zhi, text: '好嘞！王冠画歪一点。长得像土豆也可以当国王。', acting: 'crown', voice: 'reply-crown' },
     ],
   },
   {
     label: '写上「值日班长」',
     lines: [
-      { speaker: you, text: '写「值日班长」。明天有人问，就说今天是它擦的。', acting: 'weigh' },
+      { speaker: you, text: '写「值日班长」。明天有人问，就说今天是它擦的。', acting: 'monitor-sketch' },
       { speaker: zhi, text: '好主意。那桌子没擦干净，也算它头上。', acting: 'monitor', voice: 'reply-monitor' },
     ],
   },

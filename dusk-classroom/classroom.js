@@ -1,8 +1,8 @@
-import { opening, replies, closing } from './story.js?v=acting-1';
-import { createPortrait } from './portrait.js?v=acting-1';
-import { createRoom } from './room.js?v=acting-1';
-import { classroomSound } from './sound.js?v=acting-1';
-import { voiceLines } from './voice.js?v=acting-1';
+import { opening, replies, closing } from './story.js';
+import { createStaging } from './staging.js?v=staging-1';
+import { createRoom } from './room.js';
+import { classroomSound } from './sound.js?v=staging-1';
+import { voiceLines } from './voice.js';
 
 const get = id => document.getElementById(id);
 const stage = get('classroom');
@@ -29,7 +29,7 @@ const embedded = window.parent !== window &&
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = classroomSound();
 const drawRoom = createRoom();
-const portrait = createPortrait(schedule);
+const performanceStage = createStaging(stage);
 const punctuation = /[，。！？…、『』「」]/;
 
 let frame = 0;
@@ -69,8 +69,8 @@ function tick(now) {
   }
   if (writer && now >= writer.at) write(now);
   if (inClassroom()) {
-    drawRoom(now, motion.matches);
-    if (stage.dataset.scene !== 'opening') portrait.draw(now, motion.matches, sound.mouth());
+    drawRoom(now, motion.matches || !performanceStage.showsRoom());
+    if (stage.dataset.scene !== 'opening') performanceStage.draw(now, motion.matches, sound.mouth());
   }
   if ((!motion.matches && inClassroom()) || arrival || writer || nextSound) schedule();
 }
@@ -84,7 +84,7 @@ function write(now) {
     writer.at += (visitor.acting === 'laugh' ? 46 : 53) + pause;
   }
   line.textContent = writer.characters.slice(0, writer.count).join('');
-  if (lastSpoken && visitor.speaker === '许栀') portrait.syllable(lastSpoken, now);
+  if (lastSpoken && visitor.speaker === '许栀') performanceStage.syllable(lastSpoken, now);
   if (writer.count === writer.characters.length) finishLine(now);
 }
 
@@ -124,8 +124,9 @@ function showNext(now) {
   dialogue.dataset.writing = 'true';
   advance.setAttribute('aria-label', '显示整句');
   advanceAfter = now + 145;
-  portrait.quiet();
-  portrait.act(visitor.acting, now);
+  performanceStage.quiet();
+  performanceStage.act(visitor.acting, now, motion.matches);
+  performanceStage.warm(queue.slice(0, 2).map(beat => beat.acting));
   sound.speak(voiceLines[visitor.voice]);
   const nextVoice = queue.find(beat => beat.voice);
   if (nextVoice) sound.prefetchVoice(voiceLines[nextVoice.voice]);
@@ -139,6 +140,7 @@ function showChoices() {
   stage.dataset.scene = 'choice';
   advance.hidden = cue.hidden = true;
   choices.hidden = false;
+  performanceStage.warm(replies.flatMap(reply => reply.lines.map(beat => beat.acting)));
   if (!log.open) choices.firstElementChild.focus({ preventScroll: true });
 }
 
@@ -173,7 +175,8 @@ function begin(prelude = false, keyboard = false) {
   start.blur();
   introduction.hidden = true;
   logButton.hidden = false;
-  portrait.reset(now);
+  performanceStage.reset(now);
+  performanceStage.warm(opening.slice(0, 3).map(beat => beat.acting));
   sound.prefetchVoice(voiceLines['opening-0']);
   if (prelude) {
     stage.dataset.passage = 'prelude';
@@ -214,10 +217,10 @@ async function enterClassroom() {
   cover.cancel();
   stage.dataset.passage = 'classroom';
   const now = performance.now();
-  portrait.reset(now);
-  portrait.act(visitor.acting, now + revealTime * .44);
+  performanceStage.reset(now);
+  performanceStage.act(visitor.acting, now + revealTime * .44, motion.matches);
   drawRoom(now, reduced);
-  portrait.draw(now, reduced, sound.mouth());
+  performanceStage.draw(now, reduced, sound.mouth());
   schedule();
   signalParent('covered');
   await new Promise(resolve => setTimeout(resolve, reduced ? 30 : 115));
@@ -240,7 +243,7 @@ function continueDialogue() {
   if (now < advanceAfter) return;
   sound.effect('advance');
   if (writer) {
-    portrait.quiet();
+    performanceStage.quiet();
     finishLine(now);
   } else if (stage.dataset.passage === 'prelude') {
     enterClassroom();
@@ -251,6 +254,7 @@ function continueDialogue() {
 
 function reset() {
   sound.rewind();
+  performanceStage.reset(performance.now());
   stage.dataset.scene = 'opening';
   logButton.hidden = dialogue.hidden = choices.hidden = true;
   introduction.hidden = false;
@@ -292,7 +296,7 @@ function resume() {
     if (arrival) arrival += pause;
     if (nextSound) nextSound.at += pause;
     advanceAfter += pause;
-    portrait.shift(pause);
+    performanceStage.shift(pause);
     pausedAt = 0;
   }
   sound.resume();
@@ -374,10 +378,10 @@ if (embedded) {
   const font = document.fonts.load('17px "Classroom Song"', '许栀').catch(() => {});
   const ornament = new Image();
   ornament.src = new URL('assets/bow-ornament.webp', import.meta.url);
-  Promise.all([roomArt.decode(), portrait.ready, font, ornament.decode().catch(() => {})])
+  Promise.all([roomArt.decode(), performanceStage.ready, font, ornament.decode().catch(() => {})])
     .then(() => signalParent('ready'), () => signalParent('failed'));
 } else {
-  portrait.ready.catch(() => {});
+  performanceStage.ready.catch(() => {});
 }
 
 schedule();

@@ -8,6 +8,7 @@ export function classroomSound() {
   let music;
   let enabled = true;
   let playing = false;
+  let ducked = false;
   let spoken;
   const buffered = new Map();
   const voiceRequests = new AbortController();
@@ -58,26 +59,40 @@ export function classroomSound() {
   }
 
   function duck(value) {
-    if (accompaniment) accompaniment.gain.setTargetAtTime(value ? .39 : 1, context.currentTime, .064);
+    if (!accompaniment || context.state === 'closed' || ducked === value) return;
+    ducked = value;
+    const now = context.currentTime;
+    const gain = accompaniment.gain;
+    const held = gain.value;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(held, now);
+    gain.setTargetAtTime(ducked ? .39 : 1, now, ducked ? .045 : .16);
   }
 
-  function stopVoice() {
+  function stopVoice(restoreMusic = true) {
     const previous = spoken;
     spoken = null;
     if (previous?.source && context.state !== 'closed') {
       const now = context.currentTime;
-      previous.gain.gain.setTargetAtTime(0, now, .013);
-      previous.source.stop(now + .043);
+      const gain = previous.gain.gain;
+      gain.setValueAtTime(gain.value, now);
+      gain.linearRampToValueAtTime(0, now + .032);
+      previous.source.stop(now + .036);
     }
-    duck(false);
+    if (restoreMusic) duck(false);
   }
 
   function speak(clip) {
-    stopVoice();
-    if (!enabled || !clip || !init()) return;
+    if (!enabled || !clip || !init()) {
+      stopVoice();
+      return;
+    }
+    stopVoice(false);
     prefetchVoice(clip);
     const take = { clip };
     spoken = take;
+    // Keep music under the next voice while its recording is being decoded.
+    duck(true);
     resume();
     buffered.get(clip).then(data => {
       if (spoken === take && data) return context.decodeAudioData(data.slice(0));
@@ -98,7 +113,6 @@ export function classroomSound() {
         if (spoken === take) { spoken = null; duck(false); }
       };
       source.start(take.started);
-      duck(true);
     }).catch(() => { if (spoken === take) stopVoice(); });
   }
 

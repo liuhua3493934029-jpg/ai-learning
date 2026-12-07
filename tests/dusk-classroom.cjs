@@ -105,7 +105,8 @@ async function play(browser, width, height, touch, branch) {
     assert.match(await page.locator('#line').innerText(), /^你还没走/);
     for (let index = 0; index < 5; index++) await advance(page, touch);
     assert.equal(await page.locator(scene).getAttribute('data-scene'), 'choice');
-    assert.equal(await page.locator('#actor').getAttribute('data-renderer'), 'rig');
+    assert.equal(await page.locator('#actor').getAttribute('data-renderer'), 'cels');
+    await page.waitForSelector('#classroom[data-shot="medium"] #actor[data-pose="lower"]');
     assert(await fits(page));
     if (output) await page.screenshot({ path: path.join(output, touch ? 'phone.png' : 'desktop.png') });
     const performance = await profile(page);
@@ -116,11 +117,17 @@ async function play(browser, width, height, touch, branch) {
     if (touch) await page.locator('.choice').nth(branch).tap();
     else await page.keyboard.press(String(branch + 1));
     await reading(page);
+    const sketch = branch === 0 ? 'crown-sketch' : 'monitor-sketch';
+    await page.waitForSelector(`#classroom[data-insert="${sketch}"] #stage-insert img`);
     await advance(page, touch);
     assert.match(await page.locator('#line').innerText(), branch === 0 ? /也可以当国王/ : /也算它头上/);
     for (let index = 0; index < 4; index++) await advance(page, touch);
     assert.equal(await page.locator(scene).getAttribute('data-scene'), 'close');
     assert.equal(await page.locator('#line').innerText(), '那还来得及。递我一支粉笔？');
+    await page.waitForSelector('#classroom[data-shot="cg"][data-insert="ask"] #stage-insert img');
+    await page.locator('#stage-insert img').evaluate(image => image.decode());
+    assert.match(await page.locator('#stage-insert img').getAttribute('src'), touch ? /ask-phone\.webp$/ : /ask-wide\.webp$/);
+    assert(await fits(page));
     await page.waitForFunction(() => performance.getEntriesByType('resource')
       .some(entry => entry.name.endsWith('voice-dusk-closing-3.mp3')));
     assert.equal(voiceRequests.size, 8);
@@ -149,7 +156,7 @@ async function reducedViewport(browser, width, height) {
     await page.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
-        return kind === '2d' && this.id === 'actor-mesh' ? null : original.call(this, kind, ...args);
+        return kind === '2d' && this.id === 'actor-face' ? null : original.call(this, kind, ...args);
       };
     });
     await page.goto(url);
@@ -157,7 +164,8 @@ async function reducedViewport(browser, width, height) {
     await page.locator('#start').tap();
     await reading(page);
     for (let i = 0; i < 5; i++) await advance(page, true);
-    assert.equal(await page.locator('#actor').getAttribute('data-renderer'), 'image');
+    assert.equal(await page.locator('#actor').getAttribute('data-renderer'), 'cels');
+    assert.equal(await page.locator('#actor-face').isHidden(), true);
     assert(await fits(page));
     assert(!(await page.evaluate(() => performance.getEntriesByType('resource').some(row => row.name.endsWith('.mp3')))));
     if (output) await page.screenshot({ path: path.join(output, `${width}x${height}.png`) });
