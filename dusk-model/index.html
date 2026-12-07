@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5e7cc">
+  <title>许栀 · 黄昏教室</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./stage.css">
+</head>
+<body>
+  <main id="stage" class="stage" data-state="loading">
+    <picture class="room" aria-hidden="true">
+      <source media="(max-aspect-ratio: 1/1)" srcset="../dusk-classroom/assets/classroom-golden-portrait.webp">
+      <img id="room-image" src="../dusk-classroom/assets/classroom-golden-wide.webp" alt="" fetchpriority="high">
+    </picture>
+    <div class="animated-figure" role="img" aria-label="许栀，黄昏教室中的可动人物"></div>
+    <header class="stage-header">
+      <div class="nameplate">
+        <img src="../dusk-classroom/assets/bow-ornament.webp" alt="" width="47" height="30">
+        <div>
+          <h1>黄昏教室</h1>
+          <p>许栀的动作演示</p>
+        </div>
+      </div>
+      <button class="sound" id="mute-toggle" type="button" aria-pressed="false">声音开启</button>
+    </header>
+    <section class="transport" aria-label="回放控制">
+      <p class="spoken" id="spoken" aria-live="off" hidden><b>许栀</b>那还来得及。递我一支粉笔？</p>
+      <div class="transport-inner">
+        <div class="transport-row">
+          <button id="play-toggle" class="play" type="button" disabled>播放</button>
+          <input type="range" id="timeline" min="0" max="16" step="0.008333333333333" value="0" aria-label="演示时间" disabled>
+          <span id="timecode" aria-hidden="true">0:00 / 0:16</span>
+        </div>
+        <div class="markers" aria-label="动作片段">
+          <button type="button" id="mark-look" data-time="0.62" disabled>看向黑板</button>
+          <button type="button" id="mark-offer" data-time="7.35" disabled>伸手要粉笔</button>
+          <button type="button" id="mark-rest" data-time="11.88" disabled>收手</button>
+        </div>
+      </div>
+    </section>
+    <p id="model-status" class="model-status" role="status">正在准备立绘…</p>
+    <noscript><p class="model-status">此演示需要开启 JavaScript。</p></noscript>
+    <audio id="voice" data-source="../dusk-classroom/assets/voice-dusk-closing-3.mp3" preload="auto"></audio>
+  </main>
+  <script type="module" src="./vendor/model-viewer.js"></script>
+</body>
+</html>
