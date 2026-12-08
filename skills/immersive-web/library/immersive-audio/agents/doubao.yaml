@@ -1,0 +1,7 @@
+interface:
+  display_name: "沉浸音频设计"
+  short_description: "实现网页音乐环境音与声画同步"
+  default_prompt: "使用 $immersive-audio 帮我完成……"
+
+policy:
+  allow_implicit_invocation: true

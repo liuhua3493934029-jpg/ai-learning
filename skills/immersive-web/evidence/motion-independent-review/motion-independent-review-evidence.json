@@ -1,0 +1,226 @@
+{
+  "startedAt": "2026-12-07T15:03:38.541Z",
+  "harness": "http://127.0.0.1:8792",
+  "scenarios": [
+    {
+      "name": "normal-desktop",
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 (File not found)"
+      ],
+      "requestFailures": [],
+      "screenshots": {
+        "playing": "normal-02-playing.png",
+        "scene2": "normal-03-scene2.png",
+        "scene3": "normal-04-scene3.png",
+        "replay": "normal-05-replay.png"
+      },
+      "steps": [],
+      "metrics": {
+        "afterStart": {
+          "initialized": true,
+          "interactions": 0,
+          "playing": true,
+          "sceneIndex": 0,
+          "sceneTitle": "湖面雾廊",
+          "progress": 0,
+          "timelineDuration": 23.5,
+          "actCount": 3,
+          "reducedMotion": false,
+          "degraded": false,
+          "lastAction": "start"
+        },
+        "fpsPlaying": {
+          "samples": 2,
+          "averageFps": 1.6,
+          "averageFrameMs": 641.65,
+          "p95FrameMs": 750,
+          "framesOver50ms": 2
+        },
+        "afterPause": {
+          "initialized": true,
+          "interactions": 1,
+          "playing": false,
+          "sceneIndex": 0,
+          "sceneTitle": "湖面雾廊",
+          "progress": 0.0722,
+          "timelineDuration": 23.5,
+          "actCount": 3,
+          "reducedMotion": false,
+          "degraded": false,
+          "lastAction": "pause"
+        },
+        "pauseStatus": "已暂停：湖面雾廊",
+        "progressFrozenAfterPause": {
+          "before": 0.0722,
+          "after": 0.0722,
+          "frozen": true
+        },
+        "afterNext1": {
+          "initialized": true,
+          "interactions": 2,
+          "playing": false,
+          "sceneIndex": 1,
+          "sceneTitle": "俯冲穿越门框",
+          "progress": 0.4043,
+          "timelineDuration": 23.5,
+          "actCount": 3,
+          "reducedMotion": false,
+          "degraded": false,
+          "lastAction": "next:1"
+        },
+        "scene1Label": "幕 02俯冲穿越门框",
+        "afterNext2": {
+          "initialized": true,
+          "interactions": 3,
+          "playing": false,
+          "sceneIndex": 2,
+          "sceneTitle": "星光档案厅",
+          "progress": 0.6596,
+          "timelineDuration": 23.5,
+          "actCount": 3,
+          "reducedMotion": false,
+          "degraded": false,
+          "lastAction": "next:2"
+        },
+        "scene2Label": "幕 03星光档案厅",
+        "afterReplay": {
+          "initialized": true,
+          "interactions": 4,
+          "playing": true,
+          "sceneIndex": 0,
+          "sceneTitle": "湖面雾廊",
+          "progress": 0,
+          "timelineDuration": 23.5,
+          "actCount": 3,
+          "reducedMotion": false,
+          "degraded": false,
+          "lastAction": "start"
+        },
+        "replayInteractionsDelta": 1,
+        "afterStop": {
+          "initialized": true,
+          "interactions": 4,
+          "playing": false,
+          "sceneIndex": 0,
+          "sceneTitle": "湖面雾廊",
+          "progress": 0.0302,
+          "timelineDuration": 23.5,
+          "actCount": 3,
+          "reducedMotion": false,
+          "degraded": false,
+          "lastAction": "stop"
+        },
+        "progressFrozenAfterStop": {
+          "before": 0.0302,
+          "after": 0.0302,
+          "frozen": true
+        },
+        "singleListenerCheck": {
+          "interactionsBefore": 4,
+          "afterOneClick": 5,
+          "delta": 1,
+          "boundOnce": true
+        },
+        "metricsSerializable": true
+      },
+      "checks": {
+        "gsapLoaded": true,
+        "gsapVersion": "3.13.0",
+        "controller": true,
+        "methods": [
+          "init",
+          "start",
+          "stop",
+          "reset",
+          "getMetrics"
+        ]
+      }
+    },
+    {
+      "name": "reduced-motion",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "requestFailures": [],
+      "screenshots": [
+        "reduced-01.png"
+      ],
+      "metrics": {
+        "afterStart": {
+          "initialized": true,
+          "interactions": 0,
+          "playing": true,
+          "sceneIndex": 0,
+          "sceneTitle": "湖面雾廊",
+          "progress": 0,
+          "timelineDuration": 17,
+          "actCount": 3,
+          "reducedMotion": true,
+          "degraded": false,
+          "lastAction": "start"
+        },
+        "speedlinesOpacityAttr": "0",
+        "act1Transform": "matrix(1, 0, 0, 1, 0, 0)",
+        "afterInteractions": {
+          "initialized": true,
+          "interactions": 3,
+          "playing": true,
+          "sceneIndex": 0,
+          "sceneTitle": "湖面雾廊",
+          "progress": 0,
+          "timelineDuration": 17,
+          "actCount": 3,
+          "reducedMotion": true,
+          "degraded": false,
+          "lastAction": "start"
+        }
+      }
+    },
+    {
+      "name": "degraded-no-gsap",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "requestFailures": [],
+      "screenshots": [
+        "degraded-01.png"
+      ],
+      "metrics": {
+        "afterInit": {
+          "initialized": true,
+          "interactions": 0,
+          "playing": false,
+          "sceneIndex": 0,
+          "sceneTitle": "湖面雾廊",
+          "progress": 0,
+          "timelineDuration": 21,
+          "actCount": 3,
+          "reducedMotion": false,
+          "degraded": true,
+          "lastAction": "degraded"
+        },
+        "fallbackVisible": true,
+        "buttonsDisabled": {
+          "play": true,
+          "next": true,
+          "replay": true
+        },
+        "afterForcedClick": {
+          "initialized": true,
+          "interactions": 0,
+          "playing": false,
+          "sceneIndex": 0,
+          "sceneTitle": "湖面雾廊",
+          "progress": 0,
+          "timelineDuration": 21,
+          "actCount": 3,
+          "reducedMotion": false,
+          "degraded": true,
+          "lastAction": "degraded"
+        }
+      }
+    }
+  ],
+  "checks": {},
+  "browser": "136.0.7103.25",
+  "finishedAt": "2026-12-07T15:03:59.275Z"
+}

@@ -1,0 +1,140 @@
+{
+  "startedAt": "2026-12-07T15:53:49.577Z",
+  "scenarios": [
+    {
+      "name": "story-graph",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "steps": {},
+      "metrics": {
+        "atChoice1": {
+          "initialized": true,
+          "interactions": 5,
+          "active": true,
+          "nodeId": "choice1",
+          "expression": "calm",
+          "expressionLabel": "平静",
+          "speaker": "narration",
+          "choiceCount": 0,
+          "branchPath": [],
+          "ended": false,
+          "progress": 0.4,
+          "nodeCount": 10,
+          "reducedMotion": false,
+          "typing": true,
+          "lastAction": "next"
+        },
+        "atOffer": {
+          "initialized": true,
+          "interactions": 8,
+          "active": true,
+          "nodeId": "offer",
+          "expression": "calm",
+          "expressionLabel": "平静",
+          "speaker": "lan",
+          "choiceCount": 1,
+          "branchPath": [
+            "问灯的来历"
+          ],
+          "ended": false,
+          "progress": 0.6,
+          "nodeCount": 10,
+          "reducedMotion": false,
+          "typing": true,
+          "lastAction": "next"
+        },
+        "atEcho": {
+          "initialized": true,
+          "interactions": 11,
+          "active": true,
+          "nodeId": "echo",
+          "expression": "soft",
+          "expressionLabel": "柔和",
+          "speaker": "narration",
+          "choiceCount": 2,
+          "branchPath": [
+            "问灯的来历",
+            "未说出口的告别"
+          ],
+          "ended": true,
+          "progress": 1,
+          "nodeCount": 10,
+          "reducedMotion": false,
+          "typing": true,
+          "lastAction": "next"
+        },
+        "afterReplay": {
+          "initialized": true,
+          "interactions": 12,
+          "active": true,
+          "nodeId": "intro",
+          "expression": "calm",
+          "expressionLabel": "平静",
+          "speaker": "narration",
+          "choiceCount": 0,
+          "branchPath": [],
+          "ended": false,
+          "progress": 0.1,
+          "nodeCount": 10,
+          "reducedMotion": false,
+          "typing": true,
+          "lastAction": "replay"
+        }
+      }
+    },
+    {
+      "name": "game-pause-freeze",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "checks": {
+        "pause": {
+          "status": "paused",
+          "running": false,
+          "timeBefore": 44.4,
+          "timeAfter": 44.37,
+          "timeFrozen": false,
+          "score": 0,
+          "lives": 3
+        },
+        "restart": {
+          "status": "playing",
+          "score": 0,
+          "lives": 3,
+          "running": true
+        }
+      },
+      "metrics": {
+        "final": {
+          "initialized": true,
+          "running": true,
+          "interactions": 4,
+          "status": "playing",
+          "score": 0,
+          "lives": 3,
+          "timeLeft": 44.82,
+          "coresCollected": 0,
+          "obstaclesHit": 0,
+          "player": {
+            "x": 480,
+            "y": 432
+          },
+          "entities": {
+            "cores": 0,
+            "obstacles": 0,
+            "particles": 0
+          },
+          "frame": {
+            "lastFrameMs": 16.7,
+            "avgFrameMs": 16.01,
+            "frames": 51
+          },
+          "seed": 20260711,
+          "reducedMotion": false,
+          "degraded": false,
+          "lastAction": "start"
+        }
+      }
+    }
+  ],
+  "finishedAt": "2026-12-07T15:54:12.100Z"
+}

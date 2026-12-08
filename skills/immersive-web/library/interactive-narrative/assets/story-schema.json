@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Portable branching narrative",
+  "type": "object",
+  "required": ["start", "expressions", "nodes"],
+  "properties": {
+    "start": {"type": "string"},
+    "expressions": {"type": "array", "minItems": 2, "items": {"type": "string"}, "uniqueItems": true},
+    "nodes": {"type": "object", "minProperties": 1, "additionalProperties": {
+      "type": "object", "required": ["text"],
+      "properties": {
+        "text": {"type": "string", "minLength": 1},
+        "speaker": {"type": "string"},
+        "expression": {"type": "string"},
+        "camera": {"type": "string"},
+        "next": {"type": "string"},
+        "ending": {"type": "boolean"},
+        "choices": {"type": "array", "items": {"type": "object", "required": ["label", "next"], "properties": {"label": {"type": "string"}, "next": {"type": "string"}}}}
+      }
+    }}
+  }
+}

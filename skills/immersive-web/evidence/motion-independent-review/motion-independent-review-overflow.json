@@ -1,0 +1,32 @@
+{
+  "viewports": [
+    {
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "overflow": false,
+      "stageBox": {
+        "w": 1280,
+        "h": 800
+      },
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "pageErrors": []
+    },
+    {
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflow": false,
+      "stageBox": {
+        "w": 390,
+        "h": 844
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "pageErrors": []
+    }
+  ]
+}

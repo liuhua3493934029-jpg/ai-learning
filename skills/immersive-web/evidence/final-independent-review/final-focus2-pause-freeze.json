@@ -1,0 +1,15 @@
+{
+  "pageErrors": [],
+  "pause": {
+    "status": "paused",
+    "running": false,
+    "timeT0": 44.38,
+    "timeT1": 44.38,
+    "clockFrozenAfterPause": true,
+    "playerXT0": 480,
+    "playerXT1": 480,
+    "playerFrozen": true,
+    "score": 0,
+    "lives": 3
+  }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "GSAP基础"
+  short_description: "官方 GSAP 补间、缓动与基础动画规范"
+  default_prompt: "使用 $gsap-core 优化这个 GSAP 动画"

@@ -1,0 +1,1 @@
+[{"id":"research","reads":["sources"],"writes":["research/report.md"],"deliverable":"research/report.md","acceptance":["URLs verified"]},{"id":"implementation","reads":["research/report.md"],"writes":["lab/module.html"],"deliverable":"lab/module.html","acceptance":["browser tested"]}]

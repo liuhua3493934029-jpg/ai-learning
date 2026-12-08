@@ -1,0 +1,809 @@
+<section class="view" id="view-motion" aria-label="电影转场实验：雾境档案馆 · 从湖面长廊进入记忆剧场">
+  <style>
+    /* 模块样式全部限定在 #view-motion 作用域内，不做全局重置 */
+    #view-motion {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 480px;
+      overflow: hidden;
+      background: #0a1a1e;
+      color: #e9f1ee;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    #view-motion .motion-shell {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #view-motion .motion-stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+      background: #0a1a1e;
+    }
+
+    #view-motion .motion-stage svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #view-motion .motion-cam {
+      transform-origin: 640px 400px;
+      will-change: transform, filter;
+    }
+
+    #view-motion .motion-veil,
+    #view-motion .motion-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    #view-motion .motion-veil {
+      background: radial-gradient(ellipse at center, rgba(233, 241, 238, 0.95) 0%, rgba(190, 216, 212, 0.7) 55%, rgba(233, 241, 238, 0.9) 100%);
+      opacity: 0;
+      mix-blend-mode: normal;
+    }
+
+    #view-motion .motion-vignette {
+      background: radial-gradient(ellipse at center, transparent 52%, rgba(4, 12, 14, 0.55) 100%);
+    }
+
+    /* HUD 顶部信息 */
+    #view-motion .motion-hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 22px clamp(18px, 4vw, 40px);
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 3;
+    }
+
+    #view-motion .motion-scene {
+      font-size: clamp(15px, 2vw, 20px);
+      letter-spacing: 0.18em;
+      color: #f4f1e6;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+    }
+
+    #view-motion .motion-scene-index {
+      color: #e8c987;
+      margin-right: 10px;
+      font-weight: 600;
+    }
+
+    #view-motion .motion-camera {
+      font-size: clamp(12px, 1.4vw, 14px);
+      color: rgba(233, 241, 238, 0.72);
+      letter-spacing: 0.06em;
+      max-width: 620px;
+    }
+
+    /* 底部控制区 */
+    #view-motion .motion-controls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 18px clamp(18px, 4vw, 40px) 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 3;
+    }
+
+    #view-motion .motion-progress {
+      position: relative;
+      width: 100%;
+      height: 4px;
+      background: rgba(233, 241, 238, 0.14);
+      border-radius: 999px;
+      overflow: visible;
+    }
+
+    #view-motion .motion-progress-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3f7d82, #c9a86a);
+    }
+
+    #view-motion .motion-ticks {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    #view-motion .motion-ticks i {
+      width: 1px;
+      height: 10px;
+      background: rgba(233, 241, 238, 0.35);
+      margin-top: -3px;
+    }
+
+    #view-motion .motion-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    #view-motion button.motion-btn {
+      appearance: none;
+      border: 1px solid rgba(201, 168, 106, 0.55);
+      background: rgba(18, 43, 49, 0.6);
+      color: #f4f1e6;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    #view-motion button.motion-btn:hover {
+      background: rgba(31, 66, 72, 0.8);
+      border-color: #c9a86a;
+    }
+
+    #view-motion button.motion-btn:focus-visible {
+      outline: 2px solid #e8c987;
+      outline-offset: 2px;
+    }
+
+    #view-motion button.motion-btn[aria-pressed="true"] {
+      background: rgba(201, 168, 106, 0.18);
+    }
+
+    #view-motion .motion-status {
+      margin: 0;
+      font-size: 12px;
+      color: rgba(233, 241, 238, 0.6);
+      letter-spacing: 0.05em;
+    }
+
+    #view-motion .motion-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      color: #e9f1ee;
+      background: #0a1a1e;
+      z-index: 5;
+    }
+
+    #view-motion.motion-degraded .motion-fallback {
+      display: flex;
+    }
+
+    @media (max-width: 560px) {
+      #view-motion .motion-controls { padding-bottom: 16px; }
+      #view-motion button.motion-btn { padding: 8px 14px; font-size: 12px; }
+    }
+  </style>
+
+  <div class="motion-shell" data-state="idle">
+    <div class="motion-stage" data-testid="motion-stage">
+      <svg viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice" role="img" aria-label="三幕转场场景：湖面雾廊、穿越门框、星光档案厅">
+        <defs>
+          <linearGradient id="motion-grad-lake" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0a1c20" />
+            <stop offset="55%" stop-color="#17383e" />
+            <stop offset="100%" stop-color="#0c2025" />
+          </linearGradient>
+          <linearGradient id="motion-grad-water" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#1c464d" stop-opacity="0.9" />
+            <stop offset="100%" stop-color="#0a1a1e" stop-opacity="1" />
+          </linearGradient>
+          <radialGradient id="motion-grad-door" cx="50%" cy="50%" r="60%">
+            <stop offset="0%" stop-color="#e8c987" stop-opacity="0.9" />
+            <stop offset="45%" stop-color="#5b7d7a" stop-opacity="0.5" />
+            <stop offset="100%" stop-color="#08161a" stop-opacity="1" />
+          </radialGradient>
+          <radialGradient id="motion-grad-arch" cx="50%" cy="35%" r="70%">
+            <stop offset="0%" stop-color="#e8c987" stop-opacity="0.75" />
+            <stop offset="55%" stop-color="#3d6266" stop-opacity="0.35" />
+            <stop offset="100%" stop-color="#0d2024" stop-opacity="0" />
+          </radialGradient>
+          <filter id="motion-blur-soft" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="10" />
+          </filter>
+          <filter id="motion-blur-water" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="4" />
+          </filter>
+        </defs>
+
+        <g class="motion-cam">
+
+          <!-- 第一幕：湖面雾廊 -->
+          <g class="motion-act1" data-act="0">
+            <rect width="1280" height="800" fill="url(#motion-grad-lake)" />
+            <ellipse class="motion-fog-a" cx="640" cy="330" rx="560" ry="110" fill="#bfe0dc" opacity="0.07" filter="url(#motion-blur-soft)" />
+            <ellipse class="motion-fog-b" cx="640" cy="430" rx="620" ry="80" fill="#e9f1ee" opacity="0.08" filter="url(#motion-blur-soft)" />
+
+            <!-- 湖面 -->
+            <rect class="motion-water" x="0" y="430" width="1280" height="370" fill="url(#motion-grad-water)" opacity="0.75" />
+            <g class="motion-water-streaks" stroke="#e8c987" stroke-width="2" opacity="0.18" filter="url(#motion-blur-water)">
+              <line x1="330" y1="500" x2="380" y2="500" />
+              <line x1="250" y1="560" x2="320" y2="560" />
+              <line x1="430" y1="620" x2="490" y2="620" />
+              <line x1="870" y1="500" x2="930" y2="500" />
+              <line x1="960" y1="560" x2="1030" y2="560" />
+              <line x1="790" y1="620" x2="850" y2="620" />
+            </g>
+
+            <!-- 两侧廊柱（透视汇聚至消失点 640,360） -->
+            <g class="motion-colonnade" fill="#122b31" stroke="#2f565c" stroke-width="1.5">
+              <polygon class="pillar" points="120,800 190,800 360,380 330,380" />
+              <polygon class="pillar" points="250,800 300,800 430,380 410,380" />
+              <polygon class="pillar" points="360,800 395,800 490,380 478,380" />
+              <polygon class="pillar" points="445,800 470,800 530,380 522,380" />
+              <polygon class="pillar" points="1160,800 1090,800 920,380 950,380" />
+              <polygon class="pillar" points="1030,800 980,800 850,380 870,380" />
+              <polygon class="pillar" points="920,800 885,800 790,380 802,380" />
+              <polygon class="pillar" points="835,800 810,800 750,380 758,380" />
+            </g>
+
+            <!-- 廊灯 -->
+            <g class="motion-lanterns" fill="#e8c987">
+              <circle cx="205" cy="560" r="7" opacity="0.9" />
+              <circle cx="315" cy="520" r="5" opacity="0.7" />
+              <circle cx="405" cy="490" r="4" opacity="0.6" />
+              <circle cx="1075" cy="560" r="7" opacity="0.9" />
+              <circle cx="965" cy="520" r="5" opacity="0.7" />
+              <circle cx="875" cy="490" r="4" opacity="0.6" />
+            </g>
+
+            <ellipse class="motion-fog-c" cx="640" cy="600" rx="700" ry="70" fill="#e9f1ee" opacity="0.05" filter="url(#motion-blur-soft)" />
+          </g>
+
+          <!-- 第二幕：俯冲穿越门框 -->
+          <g class="motion-act2" data-act="1" opacity="0">
+            <rect width="1280" height="800" fill="#08161a" />
+            <g class="motion-speedlines" id="motion-speedlines" opacity="0" stroke-linecap="round"></g>
+            <g class="motion-frame" transform-origin="640px 400px">
+              <rect class="motion-frame-glow" x="510" y="200" width="260" height="490" fill="url(#motion-grad-door)" opacity="0.35" />
+              <rect class="motion-jamb-l" x="395" y="110" width="115" height="590" fill="#122b31" stroke="#c9a86a" stroke-width="3" />
+              <rect class="motion-jamb-r" x="770" y="110" width="115" height="590" fill="#122b31" stroke="#c9a86a" stroke-width="3" />
+              <rect class="motion-lintel" x="395" y="110" width="490" height="92" fill="#16343a" stroke="#c9a86a" stroke-width="3" />
+              <line x1="510" y1="202" x2="770" y2="202" stroke="#e8c987" stroke-width="1.5" opacity="0.5" />
+            </g>
+          </g>
+
+          <!-- 第三幕：星光档案厅 -->
+          <g class="motion-act3" data-act="2" opacity="0">
+            <rect width="1280" height="800" fill="#0d2024" />
+            <rect class="motion-arch-glow" x="520" y="170" width="240" height="540" fill="url(#motion-grad-arch)" opacity="0.5" rx="6" />
+
+            <!-- 穹顶光柱 -->
+            <g class="motion-beams" opacity="0.2">
+              <polygon points="560,0 600,0 470,800 380,800" fill="#e8c987" />
+              <polygon points="660,0 700,0 820,800 730,800" fill="#e8c987" />
+              <polygon points="620,0 650,0 650,800 580,800" fill="#f4f1e6" opacity="0.55" />
+            </g>
+
+            <!-- 两侧档案书架 -->
+            <g class="motion-shelves-l" stroke="#2f565c" stroke-width="2" fill="none">
+              <rect x="40" y="180" width="220" height="520" />
+              <line x1="40" y1="280" x2="260" y2="280" />
+              <line x1="40" y1="380" x2="260" y2="380" />
+              <line x1="40" y1="480" x2="260" y2="480" />
+              <line x1="40" y1="580" x2="260" y2="580" />
+              <g fill="#c9a86a" opacity="0.35">
+                <rect x="60" y="210" width="14" height="60" /><rect x="84" y="220" width="12" height="50" />
+                <rect x="120" y="205" width="16" height="65" /><rect x="150" y="225" width="12" height="45" />
+                <rect x="70" y="310" width="14" height="60" /><rect x="100" y="320" width="12" height="50" />
+                <rect x="140" y="305" width="16" height="65" /><rect x="180" y="315" width="12" height="55" />
+                <rect x="60" y="410" width="14" height="60" /><rect x="95" y="420" width="12" height="50" />
+                <rect x="130" y="405" width="16" height="65" /><rect x="170" y="415" width="12" height="55" />
+                <rect x="70" y="510" width="14" height="60" /><rect x="105" y="520" width="12" height="50" />
+                <rect x="145" y="505" width="16" height="65" /><rect x="185" y="515" width="12" height="55" />
+              </g>
+            </g>
+            <g class="motion-shelves-r" stroke="#2f565c" stroke-width="2" fill="none">
+              <rect x="1020" y="180" width="220" height="520" />
+              <line x1="1020" y1="280" x2="1240" y2="280" />
+              <line x1="1020" y1="380" x2="1240" y2="380" />
+              <line x1="1020" y1="480" x2="1240" y2="480" />
+              <line x1="1020" y1="580" x2="1240" y2="580" />
+              <g fill="#c9a86a" opacity="0.35">
+                <rect x="1050" y="210" width="14" height="60" /><rect x="1080" y="220" width="12" height="50" />
+                <rect x="1120" y="205" width="16" height="65" /><rect x="1160" y="225" width="12" height="45" />
+                <rect x="1060" y="310" width="14" height="60" /><rect x="1095" y="320" width="12" height="50" />
+                <rect x="1135" y="305" width="16" height="65" /><rect x="1175" y="315" width="12" height="55" />
+                <rect x="1050" y="410" width="14" height="60" /><rect x="1085" y="420" width="12" height="50" />
+                <rect x="1125" y="405" width="16" height="65" /><rect x="1165" y="415" width="12" height="55" />
+                <rect x="1060" y="510" width="14" height="60" /><rect x="1095" y="520" width="12" height="50" />
+                <rect x="1135" y="505" width="16" height="65" /><rect x="1175" y="515" width="12" height="55" />
+              </g>
+            </g>
+
+            <!-- 浮尘 / 星光粒子（由脚本填充） -->
+            <g id="motion-particles"></g>
+          </g>
+
+        </g>
+      </svg>
+
+      <div class="motion-veil" aria-hidden="true"></div>
+      <div class="motion-vignette" aria-hidden="true"></div>
+
+      <div class="motion-fallback" role="alert">
+        <p>动画依赖（GSAP）未能加载，转场模块以静态画面降级展示。请检查网络后刷新。</p>
+      </div>
+    </div>
+
+    <header class="motion-hud">
+      <span class="motion-scene" data-testid="motion-scene">
+        <span class="motion-scene-index">幕 01</span><span class="motion-scene-title">湖面雾廊</span>
+      </span>
+      <span class="motion-camera" data-testid="motion-camera">镜头：平视缓推，雾带横向漂移，倒影随微波轻晃。</span>
+    </header>
+
+    <footer class="motion-controls">
+      <div class="motion-progress" data-testid="motion-progress" role="progressbar" aria-label="转场播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="motion-progress-fill"></div>
+        <div class="motion-ticks" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+      <div class="motion-buttons">
+        <button type="button" class="motion-btn" data-testid="motion-play" aria-pressed="false">暂停</button>
+        <button type="button" class="motion-btn" data-testid="motion-next">下一幕</button>
+        <button type="button" class="motion-btn" data-testid="motion-replay">重播</button>
+      </div>
+      <p class="motion-status" aria-live="polite">就绪：三幕转场 · 湖面雾廊 → 门框穿越 → 星光档案厅</p>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var root = document.getElementById('view-motion');
+      if (!root) return;
+
+      window.Labs = window.Labs || {};
+      window.__LAB_METRICS__ = window.__LAB_METRICS__ || {};
+
+      var NS = 'http://www.w3.org/2000/svg';
+
+      var ACTS = [
+        { title: '湖面雾廊', camera: '镜头：平视缓推，雾带横向漂移，倒影随微波轻晃。' },
+        { title: '俯冲穿越门框', camera: '镜头：急速俯冲，门框迎面放大，速度线放射，景深短暂虚化。' },
+        { title: '星光档案厅', camera: '镜头：穿门后镜头缓抬，尘埃浮升，暖金光柱自穹顶落下。' }
+      ];
+      // 场景入口标签是唯一调度数据源：时间轴注册标签，跳转与幕次判定都从标签时间派生
+      var SCENE_LABELS = ['scene-0', 'scene-1', 'scene-2'];
+
+      var state = {
+        initialized: false,
+        playing: false,
+        sceneIndex: 0,
+        progress: 0,
+        timelineDuration: 0,
+        interactions: 0,
+        replays: 0,
+        reduced: false,
+        lastAction: 'idle',
+        rafId: null,
+        tl: null,
+        listenersBound: false,
+        degraded: false,
+        mq: null
+      };
+
+      var els = {};
+
+      function $(selector) { return root.querySelector(selector); }
+
+      function detectMediaQuery() {
+        if (!window.matchMedia) return null;
+        return window.matchMedia('(prefers-reduced-motion: reduce)');
+      }
+
+      function cacheDom() {
+        els.stage = $('.motion-stage');
+        els.veil = $('.motion-veil');
+        els.cam = $('.motion-cam');
+        els.act1 = $('.motion-act1');
+        els.act2 = $('.motion-act2');
+        els.act3 = $('.motion-act3');
+        els.frame = $('.motion-frame');
+        els.jambL = $('.motion-jamb-l');
+        els.jambR = $('.motion-jamb-r');
+        els.speedlines = $('#motion-speedlines');
+        els.particles = $('#motion-particles');
+        els.beams = $('.motion-beams');
+        els.shelvesL = $('.motion-shelves-l');
+        els.shelvesR = $('.motion-shelves-r');
+        els.archGlow = $('.motion-arch-glow');
+        els.frameGlow = $('.motion-frame-glow');
+        els.playBtn = $('[data-testid="motion-play"]');
+        els.nextBtn = $('[data-testid="motion-next"]');
+        els.replayBtn = $('[data-testid="motion-replay"]');
+        els.sceneLabel = $('[data-testid="motion-scene"]');
+        els.sceneTitle = $('.motion-scene-title');
+        els.cameraNote = $('.motion-camera');
+        els.progressBar = $('[data-testid="motion-progress"]');
+        els.progressFill = $('.motion-progress-fill');
+        els.status = $('.motion-status');
+      }
+
+      function populateParticles() {
+        if (!els.particles || els.particles.childNodes.length) return;
+        var i, c;
+        for (i = 0; i < 26; i += 1) {
+          c = document.createElementNS(NS, 'circle');
+          c.setAttribute('cx', 210 + Math.random() * 860);
+          c.setAttribute('cy', 180 + Math.random() * 560);
+          c.setAttribute('r', (Math.random() * 2 + 0.8).toFixed(2));
+          c.setAttribute('fill', i % 3 === 0 ? '#f4f1e6' : '#e8d9a8');
+          c.setAttribute('opacity', (Math.random() * 0.5 + 0.2).toFixed(2));
+          c.setAttribute('class', 'motion-particle');
+          els.particles.appendChild(c);
+        }
+      }
+
+      function populateSpeedlines() {
+        if (!els.speedlines || els.speedlines.childNodes.length) return;
+        var cx = 640, cy = 400;
+        var i, ang, len, x2, y2, line;
+        for (i = 0; i < 18; i += 1) {
+          ang = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.18;
+          len = 140 + Math.random() * 300;
+          x2 = cx + Math.cos(ang) * len;
+          y2 = cy + Math.sin(ang) * len;
+          line = document.createElementNS(NS, 'line');
+          line.setAttribute('x1', cx + Math.cos(ang) * 60);
+          line.setAttribute('y1', cy + Math.sin(ang) * 60);
+          line.setAttribute('x2', x2);
+          line.setAttribute('y2', y2);
+          line.setAttribute('stroke', i % 3 === 0 ? '#e8c987' : '#e9f1ee');
+          line.setAttribute('stroke-width', (Math.random() * 1.6 + 0.6).toFixed(2));
+          line.setAttribute('opacity', '0.5');
+          els.speedlines.appendChild(line);
+        }
+      }
+
+      function sceneEntryTimes() {
+        if (!state.tl) return [0, Infinity, Infinity];
+        return SCENE_LABELS.map(function (label) { return state.tl.labels[label]; });
+      }
+
+      function actAt(time) {
+        var times = sceneEntryTimes();
+        if (time < times[1]) return 0;
+        if (time < times[2]) return 1;
+        return 2;
+      }
+
+      function render() {
+        var t = state.tl ? state.tl.time() : 0;
+        var dur = state.tl ? state.tl.duration() : 0;
+        var act = actAt(t);
+        state.sceneIndex = act;
+        state.progress = dur > 0 ? Math.min(1, t / dur) : 0;
+
+        els.sceneTitle.textContent = ACTS[act].title;
+        els.sceneLabel.querySelector('.motion-scene-index').textContent = '幕 0' + (act + 1);
+        els.cameraNote.textContent = ACTS[act].camera;
+        els.progressFill.style.width = (state.progress * 100).toFixed(1) + '%';
+        els.progressBar.setAttribute('aria-valuenow', String(Math.round(state.progress * 100)));
+      }
+
+      function setPlayingUI(playing) {
+        state.playing = playing;
+        if (!els.playBtn) return;
+        els.playBtn.textContent = playing ? '暂停' : '播放';
+        els.playBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+      }
+
+      function loop() {
+        render();
+        if (state.tl && state.tl.isActive()) {
+          state.rafId = requestAnimationFrame(loop);
+        } else {
+          state.rafId = null;
+        }
+      }
+
+      function startLoop() {
+        if (state.rafId == null) {
+          state.rafId = requestAnimationFrame(loop);
+        }
+      }
+
+      function buildTimeline() {
+        var tl = gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' } });
+        var reduced = state.reduced;
+
+        // 场景入口标签（唯一调度数据源）：跳转 seek 与幕次判定均从这里派生
+        tl.addLabel(SCENE_LABELS[0], 0);
+
+        // 第一幕：湖面雾廊（0 – 7s）；基线可见，入场用 from 避免暂停首帧空白
+        tl.from(els.act1, { opacity: 0, scale: reduced ? 1 : 1.12, y: reduced ? 0 : 30, duration: reduced ? 1.2 : 2.2 }, 0);
+
+        if (!reduced) {
+          tl.to('.motion-fog-a', { x: -36, duration: 3.4, yoyo: true, repeat: 1 }, 0.2);
+          tl.to('.motion-fog-b', { x: 30, duration: 3.4, yoyo: true, repeat: 1 }, 0.2);
+          tl.to('.motion-lanterns', { opacity: 0.55, duration: 1.6, yoyo: true, repeat: 2 }, 0.4);
+          tl.to('.motion-water', { opacity: 0.5, duration: 2, yoyo: true, repeat: 2 }, 0.3);
+        }
+
+        // 转场一：雾幕遮罩 + 俯冲门框（7 – 9.5s）
+        tl.to(els.act1, { opacity: 0, scale: reduced ? 1 : 0.94, duration: 1.4 }, 7);
+        tl.fromTo(els.veil, { opacity: 0 }, { opacity: 0.9, duration: 0.7 }, 7);
+        tl.to(els.veil, { opacity: 0, duration: 0.7 }, 7.7);
+        tl.fromTo(els.act2, { opacity: 0 }, { opacity: 1, duration: 0.9 }, 7.2);
+
+        if (!reduced) {
+          tl.fromTo(els.frame, { scale: 0.55 }, { scale: 1.32, duration: 2.2, ease: 'power3.in' }, 7.2);
+          tl.fromTo(els.speedlines, { opacity: 0, scale: 0.6 }, { opacity: 0.85, scale: 1, duration: 1.4 }, 7.4);
+          tl.fromTo(els.cam, { filter: 'blur(0px)' }, { filter: 'blur(5px)', duration: 0.9, ease: 'power1.in' }, 7.2);
+          tl.to(els.cam, { filter: 'blur(0px)', duration: 0.8 }, 8.8);
+        } else {
+          tl.fromTo(els.frame, { scale: 1 }, { scale: 1, duration: 0.1 }, 7.2);
+          els.speedlines.setAttribute('opacity', '0');
+        }
+
+        // 第二幕停留：门框光晕渐亮，镜头从俯冲倍率收回
+        tl.addLabel(SCENE_LABELS[1], 9.5);
+        tl.to(els.frame, { scale: 1.05, duration: 1.5 }, 9.4);
+        tl.to(els.frameGlow, { opacity: 0.95, duration: 1.8 }, 9.4);
+
+        // 转场二：门扇向两侧滑开，档案厅推入（12.6 – 14.5s）
+        if (!reduced) {
+          tl.to(els.jambL, { x: -180, duration: 1.6 }, 12.6);
+          tl.to(els.jambR, { x: 180, duration: 1.6 }, 12.6);
+          tl.fromTo(els.shelvesL, { x: -120 }, { x: 0, duration: 1.4 }, 12.9);
+          tl.fromTo(els.shelvesR, { x: 120 }, { x: 0, duration: 1.4 }, 12.9);
+        }
+        tl.to(els.act2, { opacity: 0, duration: 1.2 }, 12.8);
+        tl.fromTo(els.act3, { opacity: 0 }, { opacity: 1, duration: 1.2 }, 12.9);
+
+        // 第三幕：星光档案厅（14.5s 起）
+        tl.addLabel(SCENE_LABELS[2], 15.5);
+        if (!reduced) {
+          tl.to('.motion-particle', { y: '-=60', duration: 3, stagger: { each: 0.12, yoyo: true, repeat: 1 } }, 14.5);
+          tl.to(els.beams, { opacity: 0.16, duration: 2.4, yoyo: true, repeat: 1 }, 15);
+          tl.to(els.cam, { scale: 1.04, duration: 4 }, 14.5);
+        }
+        tl.to(els.archGlow, { opacity: 0.9, duration: 2 }, 15);
+
+        tl.eventCallback('onComplete', function () {
+          setPlayingUI(false);
+          state.lastAction = 'complete';
+          els.status.textContent = '已播完：星光档案厅 · 可重播或切换幕次';
+          writeMetrics();
+        });
+
+        return tl;
+      }
+
+      function writeMetrics() {
+        window.__LAB_METRICS__.motion = {
+          initialized: state.initialized,
+          interactions: state.interactions,
+          replays: state.replays,
+          playing: state.playing,
+          sceneIndex: state.sceneIndex,
+          sceneTitle: ACTS[state.sceneIndex].title,
+          progress: Number(state.progress.toFixed(4)),
+          timelineDuration: Number(state.timelineDuration.toFixed(2)),
+          actCount: ACTS.length,
+          reducedMotion: state.reduced,
+          degraded: state.degraded,
+          lastAction: state.lastAction
+        };
+      }
+
+      function ensureTimeline() {
+        if (!state.tl) {
+          state.tl = buildTimeline();
+          state.timelineDuration = state.tl.duration() || 0;
+        }
+      }
+
+      function rebuildTimeline() {
+        if (state.rafId != null) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        if (state.tl) {
+          state.tl.pause();
+          state.tl.kill();
+          state.tl = null;
+        }
+        ensureTimeline();
+        state.timelineDuration = state.tl.duration() || 0;
+      }
+
+      function play() {
+        if (state.degraded) return;
+        ensureTimeline();
+        if (state.tl.progress() >= 1) { state.tl.restart(); }
+        state.tl.play();
+        setPlayingUI(true);
+        state.lastAction = 'play';
+        els.status.textContent = '播放中：' + ACTS[state.sceneIndex].title;
+        startLoop();
+        state.interactions += 1;
+        writeMetrics();
+      }
+
+      function pause() {
+        if (!state.tl) return;
+        state.tl.pause();
+        setPlayingUI(false);
+        state.lastAction = 'pause';
+        els.status.textContent = '已暂停：' + ACTS[state.sceneIndex].title;
+        state.interactions += 1;
+        writeMetrics();
+      }
+
+      function togglePlay() {
+        if (state.playing) { pause(); } else { play(); }
+      }
+
+      function nextScene() {
+        if (state.degraded) return;
+        ensureTimeline();
+        var next = (state.sceneIndex + 1) % SCENE_LABELS.length;
+        state.tl.seek(SCENE_LABELS[next]);
+        if (!state.playing) { state.tl.pause(); }
+        state.lastAction = 'next:' + next;
+        state.interactions += 1;
+        render();
+        els.status.textContent = '手动切幕：' + ACTS[next].title + (state.playing ? '（播放中）' : '（已暂停）');
+        writeMetrics();
+      }
+
+      function onReducedChange(event) {
+        state.reduced = (typeof event.matches === 'boolean') ? event.matches : (state.mq ? state.mq.matches : false);
+        if (state.degraded || !state.initialized) return;
+        var keepScene = state.sceneIndex;
+        var keepPlaying = state.playing;
+        rebuildTimeline();
+        state.tl.seek(SCENE_LABELS[keepScene]);
+        if (keepPlaying) {
+          state.tl.play();
+          setPlayingUI(true);
+          startLoop();
+        } else {
+          state.tl.pause();
+          setPlayingUI(false);
+        }
+        render();
+        state.lastAction = 'reduced-change';
+        writeMetrics();
+      }
+
+      function bindListeners() {
+        if (state.listenersBound) return;
+        state.listenersBound = true;
+        els.playBtn.addEventListener('click', togglePlay);
+        els.nextBtn.addEventListener('click', nextScene);
+        els.replayBtn.addEventListener('click', function () {
+          state.interactions += 1;
+          state.replays += 1;
+          Labs.motion.reset();
+          Labs.motion.start();
+          state.lastAction = 'replay';
+          writeMetrics();
+        });
+        if (state.mq) {
+          if (state.mq.addEventListener) {
+            state.mq.addEventListener('change', onReducedChange);
+          } else if (state.mq.addListener) {
+            state.mq.addListener(onReducedChange);
+          }
+        }
+      }
+
+      var LabsMotion = {
+        init: function () {
+          if (state.initialized) return;
+          cacheDom();
+          state.mq = detectMediaQuery();
+          state.reduced = !!(state.mq && state.mq.matches);
+
+          if (typeof gsap === 'undefined') {
+            state.degraded = true;
+            root.classList.add('motion-degraded');
+            els.playBtn.disabled = true;
+            els.nextBtn.disabled = true;
+            els.replayBtn.disabled = true;
+            state.initialized = true;
+            state.lastAction = 'degraded';
+            writeMetrics();
+            return;
+          }
+
+          populateParticles();
+          populateSpeedlines();
+          ensureTimeline();
+          bindListeners();
+          render();
+          state.initialized = true;
+          state.lastAction = 'init';
+          writeMetrics();
+        },
+
+        start: function () {
+          if (!state.initialized) { LabsMotion.init(); }
+          if (state.degraded) return;
+          ensureTimeline();
+          if (state.tl.progress() >= 1) { state.tl.restart(); }
+          state.tl.play();
+          setPlayingUI(true);
+          state.lastAction = 'start';
+          els.status.textContent = '播放中：' + ACTS[state.sceneIndex].title;
+          startLoop();
+          writeMetrics();
+        },
+
+        stop: function () {
+          if (state.tl) { state.tl.pause(); }
+          if (state.rafId != null) {
+            cancelAnimationFrame(state.rafId);
+            state.rafId = null;
+          }
+          setPlayingUI(false);
+          state.lastAction = 'stop';
+          writeMetrics();
+        },
+
+        reset: function () {
+          if (state.degraded) return;
+          rebuildTimeline();
+          state.tl.pause();
+          state.playing = false;
+          state.sceneIndex = 0;
+          state.progress = 0;
+          setPlayingUI(false);
+          els.status.textContent = '已重置：回到第一幕 · 湖面雾廊';
+          render();
+          state.lastAction = 'reset';
+          writeMetrics();
+        },
+
+        getMetrics: function () {
+          return window.__LAB_METRICS__.motion || {
+            initialized: state.initialized,
+            interactions: state.interactions,
+            replays: state.replays,
+            playing: state.playing,
+            sceneIndex: state.sceneIndex,
+            progress: state.progress,
+            timelineDuration: state.timelineDuration,
+            reducedMotion: state.reduced,
+            degraded: state.degraded,
+            lastAction: state.lastAction
+          };
+        }
+      };
+
+      window.Labs.motion = LabsMotion;
+      writeMetrics();
+    })();
+  </script>
+</section>

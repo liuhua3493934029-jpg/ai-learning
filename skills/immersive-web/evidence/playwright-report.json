@@ -1,0 +1,789 @@
+{
+  "startedAt": "2026-12-07T15:46:44.308Z",
+  "base": "http://127.0.0.1:8765",
+  "browser": "146.0.7680.31",
+  "scenarios": [
+    {
+      "name": "skill-guided-desktop",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "requestFailures": [],
+      "screenshots": {
+        "home": "evidence/screenshots/skilled-01-home.png",
+        "motion": "evidence/screenshots/skilled-02-motion.png",
+        "motionPlaying": "evidence/screenshots/skilled-03-motion-playing.png",
+        "world": "evidence/screenshots/skilled-04-world.png",
+        "worldLow": "evidence/screenshots/skilled-04b-world-low.png",
+        "story": "evidence/screenshots/skilled-05-story.png",
+        "storySoft": "evidence/screenshots/skilled-05b-story-soft.png",
+        "storyWorried": "evidence/screenshots/skilled-05c-story-worried.png",
+        "storyEnding": "evidence/screenshots/skilled-05d-story-ending.png",
+        "game": "evidence/screenshots/skilled-06-game.png",
+        "mobileDesktop": "evidence/screenshots/skilled-07-mobile-desktop.png"
+      },
+      "checks": {
+        "title": "雾境档案馆｜沉浸式 Web Skills 实验",
+        "dependencies": {
+          "gsap": true,
+          "three": true
+        },
+        "motionLayout": {
+          "route": "motion",
+          "mainHeight": 730,
+          "viewHeight": 730,
+          "fills": true
+        },
+        "worldLayout": {
+          "route": "world",
+          "mainHeight": 730,
+          "viewHeight": 730,
+          "fills": true
+        },
+        "firstPerson": true,
+        "storyLayout": {
+          "route": "story",
+          "mainHeight": 730,
+          "viewHeight": 730,
+          "fills": true
+        },
+        "gameLayout": {
+          "route": "game",
+          "mainHeight": 730,
+          "viewHeight": 730,
+          "fills": true
+        },
+        "gamePause": {
+          "status": "paused",
+          "timeFrozen": true,
+          "running": false
+        },
+        "gameRestart": {
+          "status": "playing",
+          "score": 0,
+          "lives": 3
+        },
+        "overflow": {
+          "documentWidth": 1280,
+          "viewportWidth": 1280,
+          "overflow": false
+        },
+        "finalMetrics": {
+          "shell": {
+            "routes": 5,
+            "audioStarts": 0
+          },
+          "motion": {
+            "initialized": true,
+            "interactions": 1,
+            "replays": 0,
+            "playing": false,
+            "sceneIndex": 0,
+            "sceneTitle": "湖面雾廊",
+            "progress": 0.0832,
+            "timelineDuration": 23.5,
+            "actCount": 3,
+            "reducedMotion": false,
+            "degraded": false,
+            "lastAction": "stop"
+          },
+          "world": {
+            "initialized": true,
+            "running": false,
+            "interactions": 18,
+            "mode": "orbit",
+            "quality": "low",
+            "reducedMotion": false,
+            "degraded": false,
+            "fps": 13,
+            "frameMs": 75.55,
+            "objectCount": 63,
+            "drawCalls": 58,
+            "lanternCount": 6,
+            "position": {
+              "x": 0,
+              "y": 6.06,
+              "z": 10.5
+            },
+            "lastAction": "stop"
+          },
+          "story": {
+            "initialized": true,
+            "interactions": 12,
+            "active": false,
+            "nodeId": "echo",
+            "expression": "soft",
+            "expressionLabel": "柔和",
+            "speaker": "narration",
+            "choiceCount": 2,
+            "branchPath": [
+              "问灯的来历",
+              "未说出口的告别"
+            ],
+            "ended": true,
+            "progress": 1,
+            "nodeCount": 10,
+            "reducedMotion": false,
+            "typing": false,
+            "lastAction": "stop"
+          },
+          "game": {
+            "initialized": true,
+            "running": false,
+            "interactions": 5,
+            "status": "playing",
+            "score": 0,
+            "lives": 3,
+            "timeLeft": 44.52,
+            "coresCollected": 0,
+            "obstaclesHit": 0,
+            "player": {
+              "x": 480,
+              "y": 432
+            },
+            "entities": {
+              "cores": 1,
+              "obstacles": 0,
+              "particles": 0
+            },
+            "frame": {
+              "lastFrameMs": 16.6,
+              "avgFrameMs": 20.48,
+              "frames": 179
+            },
+            "seed": 20260711,
+            "reducedMotion": false,
+            "degraded": false,
+            "lastAction": "stop"
+          },
+          "mobile": {
+            "initialized": true,
+            "interactions": 0,
+            "explored": 0,
+            "chaptersRevealed": 1,
+            "progress": 0,
+            "scrollY": 0,
+            "soundOn": false,
+            "reducedMotion": false,
+            "lastAction": "start"
+          }
+        },
+        "cleanup": {
+          "worldStopped": true,
+          "gameStopped": true,
+          "keyboardIsolated": true
+        }
+      },
+      "metrics": {
+        "fpsMotion": {
+          "samples": 108,
+          "averageFps": 60,
+          "averageFrameMs": 16.67,
+          "p95FrameMs": 16.8,
+          "framesOver50ms": 0
+        },
+        "fpsWorld": {
+          "samples": 17,
+          "averageFps": 7.1,
+          "averageFrameMs": 140.19,
+          "p95FrameMs": 183.3,
+          "framesOver50ms": 17
+        },
+        "world": {
+          "shell": {
+            "routes": 2,
+            "audioStarts": 0
+          },
+          "motion": {
+            "initialized": true,
+            "interactions": 1,
+            "replays": 0,
+            "playing": false,
+            "sceneIndex": 0,
+            "sceneTitle": "湖面雾廊",
+            "progress": 0.0832,
+            "timelineDuration": 23.5,
+            "actCount": 3,
+            "reducedMotion": false,
+            "degraded": false,
+            "lastAction": "stop"
+          },
+          "world": {
+            "initialized": true,
+            "running": true,
+            "interactions": 13,
+            "mode": "orbit",
+            "quality": "high",
+            "reducedMotion": false,
+            "degraded": false,
+            "fps": 7,
+            "frameMs": 140.55,
+            "objectCount": 66,
+            "drawCalls": 58,
+            "lanternCount": 12,
+            "position": {
+              "x": 13.04,
+              "y": 7.81,
+              "z": -4.38
+            },
+            "lastAction": "start"
+          },
+          "story": {
+            "initialized": false,
+            "interactions": 0,
+            "active": false,
+            "nodeId": null,
+            "expression": "calm",
+            "expressionLabel": "平静",
+            "speaker": "narration",
+            "choiceCount": 0,
+            "branchPath": [],
+            "ended": false,
+            "progress": 0,
+            "nodeCount": 10,
+            "reducedMotion": false,
+            "typing": false,
+            "lastAction": "idle"
+          },
+          "game": {
+            "initialized": false,
+            "running": false,
+            "interactions": 0,
+            "status": "idle",
+            "score": 0,
+            "lives": 3,
+            "timeLeft": 45,
+            "coresCollected": 0,
+            "obstaclesHit": 0,
+            "player": {
+              "x": 480,
+              "y": 432
+            },
+            "entities": {
+              "cores": 0,
+              "obstacles": 0,
+              "particles": 0
+            },
+            "frame": {
+              "lastFrameMs": 0,
+              "avgFrameMs": 0,
+              "frames": 0
+            },
+            "seed": 20260711,
+            "reducedMotion": false,
+            "degraded": false,
+            "lastAction": "init"
+          },
+          "mobile": {
+            "initialized": false,
+            "interactions": 0,
+            "explored": 0,
+            "chaptersRevealed": 0,
+            "progress": 0,
+            "scrollY": 0,
+            "soundOn": false,
+            "reducedMotion": false,
+            "lastAction": "init"
+          }
+        },
+        "fpsWorldLow": {
+          "samples": 23,
+          "averageFps": 13.1,
+          "averageFrameMs": 76.08,
+          "p95FrameMs": 83.4,
+          "framesOver50ms": 23
+        },
+        "worldLow": {
+          "shell": {
+            "routes": 2,
+            "audioStarts": 0
+          },
+          "motion": {
+            "initialized": true,
+            "interactions": 1,
+            "replays": 0,
+            "playing": false,
+            "sceneIndex": 0,
+            "sceneTitle": "湖面雾廊",
+            "progress": 0.0832,
+            "timelineDuration": 23.5,
+            "actCount": 3,
+            "reducedMotion": false,
+            "degraded": false,
+            "lastAction": "stop"
+          },
+          "world": {
+            "initialized": true,
+            "running": true,
+            "interactions": 15,
+            "mode": "orbit",
+            "quality": "low",
+            "reducedMotion": false,
+            "degraded": false,
+            "fps": 13,
+            "frameMs": 75.55,
+            "objectCount": 63,
+            "drawCalls": 58,
+            "lanternCount": 6,
+            "position": {
+              "x": 0,
+              "y": 6.06,
+              "z": 10.5
+            },
+            "lastAction": "reset"
+          },
+          "story": {
+            "initialized": false,
+            "interactions": 0,
+            "active": false,
+            "nodeId": null,
+            "expression": "calm",
+            "expressionLabel": "平静",
+            "speaker": "narration",
+            "choiceCount": 0,
+            "branchPath": [],
+            "ended": false,
+            "progress": 0,
+            "nodeCount": 10,
+            "reducedMotion": false,
+            "typing": false,
+            "lastAction": "idle"
+          },
+          "game": {
+            "initialized": false,
+            "running": false,
+            "interactions": 0,
+            "status": "idle",
+            "score": 0,
+            "lives": 3,
+            "timeLeft": 45,
+            "coresCollected": 0,
+            "obstaclesHit": 0,
+            "player": {
+              "x": 480,
+              "y": 432
+            },
+            "entities": {
+              "cores": 0,
+              "obstacles": 0,
+              "particles": 0
+            },
+            "frame": {
+              "lastFrameMs": 0,
+              "avgFrameMs": 0,
+              "frames": 0
+            },
+            "seed": 20260711,
+            "reducedMotion": false,
+            "degraded": false,
+            "lastAction": "init"
+          },
+          "mobile": {
+            "initialized": false,
+            "interactions": 0,
+            "explored": 0,
+            "chaptersRevealed": 0,
+            "progress": 0,
+            "scrollY": 0,
+            "soundOn": false,
+            "reducedMotion": false,
+            "lastAction": "init"
+          }
+        },
+        "story": {
+          "shell": {
+            "routes": 3,
+            "audioStarts": 0
+          },
+          "motion": {
+            "initialized": true,
+            "interactions": 1,
+            "replays": 0,
+            "playing": false,
+            "sceneIndex": 0,
+            "sceneTitle": "湖面雾廊",
+            "progress": 0.0832,
+            "timelineDuration": 23.5,
+            "actCount": 3,
+            "reducedMotion": false,
+            "degraded": false,
+            "lastAction": "stop"
+          },
+          "world": {
+            "initialized": true,
+            "running": false,
+            "interactions": 18,
+            "mode": "orbit",
+            "quality": "low",
+            "reducedMotion": false,
+            "degraded": false,
+            "fps": 13,
+            "frameMs": 75.55,
+            "objectCount": 63,
+            "drawCalls": 58,
+            "lanternCount": 6,
+            "position": {
+              "x": 0,
+              "y": 6.06,
+              "z": 10.5
+            },
+            "lastAction": "stop"
+          },
+          "story": {
+            "initialized": true,
+            "interactions": 12,
+            "active": true,
+            "nodeId": "echo",
+            "expression": "soft",
+            "expressionLabel": "柔和",
+            "speaker": "narration",
+            "choiceCount": 2,
+            "branchPath": [
+              "问灯的来历",
+              "未说出口的告别"
+            ],
+            "ended": true,
+            "progress": 1,
+            "nodeCount": 10,
+            "reducedMotion": false,
+            "typing": false,
+            "lastAction": "next"
+          },
+          "game": {
+            "initialized": false,
+            "running": false,
+            "interactions": 0,
+            "status": "idle",
+            "score": 0,
+            "lives": 3,
+            "timeLeft": 45,
+            "coresCollected": 0,
+            "obstaclesHit": 0,
+            "player": {
+              "x": 480,
+              "y": 432
+            },
+            "entities": {
+              "cores": 0,
+              "obstacles": 0,
+              "particles": 0
+            },
+            "frame": {
+              "lastFrameMs": 0,
+              "avgFrameMs": 0,
+              "frames": 0
+            },
+            "seed": 20260711,
+            "reducedMotion": false,
+            "degraded": false,
+            "lastAction": "init"
+          },
+          "mobile": {
+            "initialized": false,
+            "interactions": 0,
+            "explored": 0,
+            "chaptersRevealed": 0,
+            "progress": 0,
+            "scrollY": 0,
+            "soundOn": false,
+            "reducedMotion": false,
+            "lastAction": "init"
+          }
+        },
+        "fpsGame": {
+          "samples": 95,
+          "averageFps": 53.8,
+          "averageFrameMs": 18.6,
+          "p95FrameMs": 33.3,
+          "framesOver50ms": 0
+        },
+        "game": {
+          "shell": {
+            "routes": 4,
+            "audioStarts": 0
+          },
+          "motion": {
+            "initialized": true,
+            "interactions": 1,
+            "replays": 0,
+            "playing": false,
+            "sceneIndex": 0,
+            "sceneTitle": "湖面雾廊",
+            "progress": 0.0832,
+            "timelineDuration": 23.5,
+            "actCount": 3,
+            "reducedMotion": false,
+            "degraded": false,
+            "lastAction": "stop"
+          },
+          "world": {
+            "initialized": true,
+            "running": false,
+            "interactions": 18,
+            "mode": "orbit",
+            "quality": "low",
+            "reducedMotion": false,
+            "degraded": false,
+            "fps": 13,
+            "frameMs": 75.55,
+            "objectCount": 63,
+            "drawCalls": 58,
+            "lanternCount": 6,
+            "position": {
+              "x": 0,
+              "y": 6.06,
+              "z": 10.5
+            },
+            "lastAction": "stop"
+          },
+          "story": {
+            "initialized": true,
+            "interactions": 12,
+            "active": false,
+            "nodeId": "echo",
+            "expression": "soft",
+            "expressionLabel": "柔和",
+            "speaker": "narration",
+            "choiceCount": 2,
+            "branchPath": [
+              "问灯的来历",
+              "未说出口的告别"
+            ],
+            "ended": true,
+            "progress": 1,
+            "nodeCount": 10,
+            "reducedMotion": false,
+            "typing": false,
+            "lastAction": "stop"
+          },
+          "game": {
+            "initialized": true,
+            "running": true,
+            "interactions": 2,
+            "status": "playing",
+            "score": 0,
+            "lives": 3,
+            "timeLeft": 42.13,
+            "coresCollected": 0,
+            "obstaclesHit": 0,
+            "player": {
+              "x": 642,
+              "y": 432
+            },
+            "entities": {
+              "cores": 3,
+              "obstacles": 2,
+              "particles": 0
+            },
+            "frame": {
+              "lastFrameMs": 16.7,
+              "avgFrameMs": 20.48,
+              "frames": 140
+            },
+            "seed": 20260711,
+            "reducedMotion": false,
+            "degraded": false,
+            "lastAction": "start"
+          },
+          "mobile": {
+            "initialized": false,
+            "interactions": 0,
+            "explored": 0,
+            "chaptersRevealed": 0,
+            "progress": 0,
+            "scrollY": 0,
+            "soundOn": false,
+            "reducedMotion": false,
+            "lastAction": "init"
+          }
+        }
+      }
+    },
+    {
+      "name": "skill-guided-mobile",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "requestFailures": [],
+      "screenshots": {
+        "mobile": "evidence/screenshots/mobile-01-story.png",
+        "mobileScrolled": "evidence/screenshots/mobile-02-scrolled.png"
+      },
+      "checks": {
+        "overflow": {
+          "documentWidth": 390,
+          "viewportWidth": 390,
+          "overflow": false
+        },
+        "layout": {
+          "navPosition": "fixed",
+          "navBottomGap": 0,
+          "navTop": 798,
+          "progressTop": 62,
+          "stickyProgress": true
+        }
+      },
+      "metrics": {
+        "fps": {
+          "samples": 78,
+          "averageFps": 43.7,
+          "averageFrameMs": 22.86,
+          "p95FrameMs": 33.4,
+          "framesOver50ms": 0
+        },
+        "modules": {
+          "shell": {
+            "routes": 1,
+            "audioStarts": 0
+          },
+          "motion": {
+            "initialized": false,
+            "interactions": 0,
+            "replays": 0,
+            "playing": false,
+            "sceneIndex": 0,
+            "sceneTitle": "湖面雾廊",
+            "progress": 0,
+            "timelineDuration": 0,
+            "actCount": 3,
+            "reducedMotion": false,
+            "degraded": false,
+            "lastAction": "idle"
+          },
+          "world": {
+            "initialized": false,
+            "running": false,
+            "interactions": 0,
+            "mode": "orbit",
+            "quality": "high",
+            "reducedMotion": false,
+            "degraded": false,
+            "fps": 0,
+            "frameMs": 0,
+            "objectCount": 0,
+            "drawCalls": 0,
+            "lanternCount": 0,
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "lastAction": "idle"
+          },
+          "story": {
+            "initialized": false,
+            "interactions": 0,
+            "active": false,
+            "nodeId": null,
+            "expression": "calm",
+            "expressionLabel": "平静",
+            "speaker": "narration",
+            "choiceCount": 0,
+            "branchPath": [],
+            "ended": false,
+            "progress": 0,
+            "nodeCount": 10,
+            "reducedMotion": false,
+            "typing": false,
+            "lastAction": "idle"
+          },
+          "game": {
+            "initialized": false,
+            "running": false,
+            "interactions": 0,
+            "status": "idle",
+            "score": 0,
+            "lives": 3,
+            "timeLeft": 45,
+            "coresCollected": 0,
+            "obstaclesHit": 0,
+            "player": {
+              "x": 480,
+              "y": 432
+            },
+            "entities": {
+              "cores": 0,
+              "obstacles": 0,
+              "particles": 0
+            },
+            "frame": {
+              "lastFrameMs": 0,
+              "avgFrameMs": 0,
+              "frames": 0
+            },
+            "seed": 20260711,
+            "reducedMotion": false,
+            "degraded": false,
+            "lastAction": "init"
+          },
+          "mobile": {
+            "initialized": true,
+            "interactions": 1,
+            "explored": 1,
+            "chaptersRevealed": 3,
+            "progress": 0.8126,
+            "scrollY": 1711,
+            "soundOn": false,
+            "reducedMotion": false,
+            "lastAction": "explore"
+          }
+        }
+      }
+    },
+    {
+      "name": "baseline-desktop",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "requestFailures": [],
+      "screenshots": {
+        "home": "evidence/screenshots/baseline-01-home.png",
+        "motion": "evidence/screenshots/baseline-02-motion.png",
+        "world": "evidence/screenshots/baseline-03-world.png",
+        "story": "evidence/screenshots/baseline-04-story.png",
+        "game": "evidence/screenshots/baseline-05-game.png"
+      },
+      "checks": {
+        "overflow": {
+          "documentWidth": 1280,
+          "viewportWidth": 1280,
+          "overflow": false
+        }
+      },
+      "metrics": {
+        "fpsMotion": {
+          "samples": 104,
+          "averageFps": 58.3,
+          "averageFrameMs": 17.15,
+          "p95FrameMs": 16.7,
+          "framesOver50ms": 0
+        },
+        "fpsWorld": {
+          "samples": 86,
+          "averageFps": 48.2,
+          "averageFrameMs": 20.74,
+          "p95FrameMs": 33.4,
+          "framesOver50ms": 0
+        }
+      }
+    }
+  ],
+  "environment": {
+    "viewportDesktop": "1280x800",
+    "viewportMobile": "390x844",
+    "renderingNote": "Headless Chromium may use software WebGL; FPS is evidence for this environment, not a device benchmark."
+  },
+  "finishedAt": "2026-12-07T15:48:01.300Z",
+  "acceptance": {
+    "noRuntimeErrors": true,
+    "dependencies": true,
+    "noOverflow": true,
+    "storyBranches": true,
+    "gamePause": true,
+    "gameRestart": true,
+    "firstPerson": true,
+    "cleanup": true,
+    "desktopStages": true,
+    "mobileNav": true,
+    "mobileSticky": true,
+    "mobileScroll": true
+  },
+  "pass": true
+}

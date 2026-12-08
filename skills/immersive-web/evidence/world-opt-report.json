@@ -1,0 +1,67 @@
+{
+  "environment": "headless Chromium SwiftShader (software WebGL; FPS 非真机基准)",
+  "high": {
+    "fps": {
+      "samples": 20,
+      "averageFps": 8.8,
+      "averageFrameMs": 114.16,
+      "p95FrameMs": 166.6
+    },
+    "metrics": {
+      "initialized": true,
+      "running": true,
+      "interactions": 0,
+      "mode": "orbit",
+      "quality": "high",
+      "reducedMotion": false,
+      "degraded": false,
+      "fps": 8,
+      "frameMs": 127.77,
+      "objectCount": 66,
+      "drawCalls": 59,
+      "lanternCount": 12,
+      "position": {
+        "x": 0,
+        "y": 6.06,
+        "z": 10.5
+      },
+      "lastAction": "start"
+    }
+  },
+  "low": {
+    "fps": {
+      "samples": 38,
+      "averageFps": 15.4,
+      "averageFrameMs": 64.91,
+      "p95FrameMs": 116.6
+    },
+    "metrics": {
+      "initialized": true,
+      "running": true,
+      "interactions": 1,
+      "mode": "orbit",
+      "quality": "low",
+      "reducedMotion": false,
+      "degraded": false,
+      "fps": 15,
+      "frameMs": 65,
+      "objectCount": 63,
+      "drawCalls": 56,
+      "lanternCount": 6,
+      "position": {
+        "x": 0,
+        "y": 6.06,
+        "z": 10.5
+      },
+      "lastAction": "quality:low"
+    }
+  },
+  "afterStop": {
+    "running": false,
+    "lastAction": "stop",
+    "probe": {
+      "probeFired": true
+    }
+  },
+  "errors": []
+}

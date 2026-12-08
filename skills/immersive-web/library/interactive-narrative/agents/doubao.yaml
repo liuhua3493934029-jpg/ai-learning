@@ -1,0 +1,7 @@
+interface:
+  display_name: "互动叙事演出"
+  short_description: "制作角色表情与镜头配合的互动叙事"
+  default_prompt: "使用 $interactive-narrative 帮我完成……"
+
+policy:
+  allow_implicit_invocation: true

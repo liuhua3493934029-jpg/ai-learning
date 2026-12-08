@@ -1,0 +1,7 @@
+interface:
+  display_name: "电影网页动效"
+  short_description: "制作电影级网页转场与滚动动画"
+  default_prompt: "使用 $cinematic-web-motion 帮我完成……"
+
+policy:
+  allow_implicit_invocation: true

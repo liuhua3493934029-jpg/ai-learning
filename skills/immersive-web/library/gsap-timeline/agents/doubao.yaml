@@ -1,0 +1,4 @@
+interface:
+  display_name: "GSAP时间轴"
+  short_description: "官方 GSAP 时间轴、标签、嵌套与播放控制"
+  default_prompt: "使用 $gsap-timeline 编排这个多段动画"

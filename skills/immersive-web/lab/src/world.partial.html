@@ -1,0 +1,1210 @@
+<section class="view" id="view-world" aria-label="三维场景实验：雾境档案馆 · 天灯庭，月光下的石庭、水面与漂浮天灯">
+  <style>
+    /* 模块样式全部限定在 #view-world 作用域内，不做全局重置 */
+    #view-world {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 480px;
+      overflow: hidden;
+      background: #071916;
+      color: #e9f1ee;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    #view-world .world-shell {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #view-world .world-stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+      background: #071916;
+    }
+
+    #view-world canvas#world-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #view-world canvas#world-canvas:active { cursor: grabbing; }
+
+    /* 顶部 HUD */
+    #view-world .world-hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 18px clamp(16px, 4vw, 32px);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    #view-world .world-title {
+      font-size: clamp(15px, 2vw, 19px);
+      letter-spacing: 0.22em;
+      color: #f4f1e6;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.65);
+    }
+
+    #view-world .world-title em {
+      font-style: normal;
+      color: #e8c987;
+      margin-right: 10px;
+    }
+
+    #view-world .world-status {
+      font-size: 12px;
+      color: rgba(233, 241, 238, 0.72);
+      letter-spacing: 0.05em;
+      max-width: 640px;
+    }
+
+    /* 指标条 */
+    #view-world .world-metrics {
+      position: absolute;
+      top: 74px;
+      left: clamp(16px, 4vw, 32px);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #9cb4a8;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    #view-world .world-metrics b {
+      color: #e8c987;
+      font-weight: 600;
+    }
+
+    /* 操作说明 */
+    #view-world .world-help {
+      position: absolute;
+      left: clamp(16px, 4vw, 32px);
+      bottom: 96px;
+      max-width: 420px;
+      font-size: 12px;
+      line-height: 1.8;
+      color: rgba(217, 229, 220, 0.62);
+      letter-spacing: 0.04em;
+      pointer-events: none;
+      z-index: 3;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    /* 底部控制区 */
+    #view-world .world-controls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 16px clamp(16px, 4vw, 32px) 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      z-index: 4;
+    }
+
+    #view-world button.world-btn {
+      appearance: none;
+      border: 1px solid rgba(201, 168, 106, 0.55);
+      background: rgba(18, 43, 49, 0.62);
+      color: #f4f1e6;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    #view-world button.world-btn:hover {
+      background: rgba(31, 66, 72, 0.82);
+      border-color: #c9a86a;
+    }
+
+    #view-world button.world-btn:focus-visible {
+      outline: 2px solid #e8c987;
+      outline-offset: 2px;
+    }
+
+    #view-world button.world-btn[aria-pressed="true"] {
+      background: rgba(201, 168, 106, 0.18);
+    }
+
+    #view-world button.world-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* 屏幕方向按钮（移动端移步 / 桌面环绕） */
+    #view-world .world-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(2, 40px);
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    #view-world .world-pad button {
+      appearance: none;
+      border: 1px solid rgba(147, 170, 158, 0.4);
+      background: rgba(16, 39, 34, 0.6);
+      color: #d9e5dc;
+      border-radius: 12px;
+      font-size: 15px;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    #view-world .world-pad button:focus-visible {
+      outline: 2px solid #e8c987;
+      outline-offset: 2px;
+    }
+
+    #view-world .world-pad button[aria-pressed="true"] {
+      background: rgba(201, 168, 106, 0.22);
+      border-color: #c9a86a;
+    }
+
+    #view-world .pad-up { grid-column: 2; grid-row: 1; }
+    #view-world .pad-left { grid-column: 1; grid-row: 2; }
+    #view-world .pad-down { grid-column: 2; grid-row: 2; }
+    #view-world .pad-right { grid-column: 3; grid-row: 2; }
+
+    /* 加载遮罩 */
+    #view-world .world-loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #071916;
+      z-index: 5;
+      font-size: 13px;
+      letter-spacing: 0.2em;
+      color: #9cb4a8;
+      transition: opacity 0.4s ease;
+    }
+
+    #view-world .world-loading.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* 降级提示 */
+    #view-world .world-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      text-align: center;
+      color: #e9f1ee;
+      background: #071916;
+      z-index: 6;
+    }
+
+    #view-world.world-degraded .world-fallback { display: flex; }
+    #view-world.world-degraded .world-loading { display: none; }
+
+    #view-world .world-fallback p {
+      max-width: 420px;
+      line-height: 1.9;
+      color: #b4c8bd;
+      font-size: 14px;
+    }
+
+    @media (max-width: 560px) {
+      #view-world .world-controls { padding-bottom: 16px; gap: 10px; }
+      #view-world button.world-btn { padding: 8px 14px; font-size: 12px; }
+      #view-world .world-help { bottom: 118px; font-size: 11px; }
+      #view-world .world-pad { grid-template-columns: repeat(3, 40px); grid-template-rows: repeat(2, 36px); }
+      #view-world .world-metrics { top: 66px; gap: 12px; }
+    }
+  </style>
+
+  <div class="world-shell">
+    <div class="world-stage" id="world-stage">
+      <canvas id="world-canvas" data-testid="world-canvas" role="img" aria-label="天灯庭三维场景：月光下的石庭、水面、拱廊石柱与漂浮天灯"></canvas>
+
+      <div class="world-loading" data-testid="world-loading" aria-live="polite">正在构筑天灯庭 …</div>
+
+      <div class="world-fallback" role="alert">
+        <p>三维依赖（Three.js）未能加载或当前环境不支持 WebGL，天灯庭以降级状态展示。请联网后刷新页面以恢复漫游体验。</p>
+      </div>
+
+      <header class="world-hud">
+        <span class="world-title"><em>庭 02</em>天灯庭</span>
+        <span class="world-status" data-testid="world-status" aria-live="polite">就绪：等待场景初始化。</span>
+      </header>
+
+      <div class="world-metrics" aria-hidden="true">
+        <span>FPS <b id="world-metric-fps">--</b></span>
+        <span>帧间隔 <b id="world-metric-ms">--</b> ms</span>
+        <span>对象 <b id="world-metric-objects">--</b></span>
+        <span>绘制调用 <b id="world-metric-calls">--</b></span>
+        <span>画质 <b id="world-metric-quality">--</b></span>
+      </div>
+
+      <p class="world-help" id="world-help">
+        拖动环视 · 滚轮缩放 · WASD / 方向键漫游；环绕模式下方向按钮旋转与缩放，第一人称下移步。
+      </p>
+
+      <footer class="world-controls">
+        <button type="button" class="world-btn" data-testid="world-enter" id="world-enter" aria-pressed="false">进入第一人称</button>
+        <button type="button" class="world-btn" data-testid="world-quality" id="world-quality" aria-pressed="false">画质：高</button>
+        <button type="button" class="world-btn" data-testid="world-reset" id="world-reset">重置视角</button>
+
+        <div class="world-pad" aria-label="屏幕方向按钮">
+          <button type="button" class="pad-up" data-dir="up" data-testid="world-dir-up" aria-label="向前">▲</button>
+          <button type="button" class="pad-left" data-dir="left" data-testid="world-dir-left" aria-label="向左">◀</button>
+          <button type="button" class="pad-down" data-dir="down" data-testid="world-dir-down" aria-label="向后">▼</button>
+          <button type="button" class="pad-right" data-dir="right" data-testid="world-dir-right" aria-label="向右">▶</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var root = document.getElementById('view-world');
+      if (!root) return;
+
+      window.Labs = window.Labs || {};
+      window.__LAB_METRICS__ = window.__LAB_METRICS__ || {};
+
+      /* ---------- 内部状态 ---------- */
+      var state = {
+        initialized: false,
+        running: false,
+        degraded: false,
+        loading: true,
+        mode: 'orbit',            // orbit | fps
+        quality: 'high',          // high | low
+        reduced: false,
+        isMobile: false,
+        interactions: 0,
+        lastAction: 'idle',
+        // 轨道相机
+        yaw: 0,
+        pitch: 0.26,
+        radius: 15,
+        target: { x: 0, y: 2.2, z: -4 },
+        // 第一人称
+        fpsPos: { x: 0, y: 1.7, z: 8 },
+        fpsYaw: 0,
+        fpsPitch: 0,
+        keys: { forward: false, back: false, left: false, right: false },
+        // 循环与指标
+        rafId: null,
+        lastTime: 0,
+        fpsLast: 0,
+        elapsed: 0,
+        fpsSamples: [],
+        fps: 0,
+        frameMs: 0,
+        objectCount: 0,
+        drawCalls: 0,
+        lanternActive: 0,
+        listenersBound: false,
+        firstFrame: false
+      };
+
+      var els = {};
+      var renderer = null;
+      var scene = null;
+      var camera = null;
+      var clockDelta = 0;
+
+      // 场景对象分组（按画质开关可见性）
+      var groups = {
+        highParticles: null,
+        lowParticles: null,
+        highMist: [],
+        lowMist: [],
+        shadowLights: []
+      };
+      var floatingLanterns = [];
+      var lanternPaper = null;   // InstancedMesh：灯身
+      var lanternCaps = null;    // InstancedMesh：灯顶/灯底
+      var LANTERN_MAX = 12;
+      var _m4 = null, _q = null, _v3 = null, _s3 = null;
+
+      var ORBIT_INIT = { yaw: 0, pitch: 0.26, radius: 15 };
+      var FPS_INIT = { x: 0, y: 1.7, z: 8, yaw: 0, pitch: 0 };
+
+      function $(selector) { return root.querySelector(selector); }
+
+      function detectReduced() {
+        return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      }
+
+      function detectMobile() {
+        if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return true;
+        return window.innerWidth < 600;
+      }
+
+      function cacheDom() {
+        els.stage = $('#world-stage');
+        els.canvas = $('#world-canvas');
+        els.loading = $('.world-loading');
+        els.status = $('[data-testid="world-status"]');
+        els.enterBtn = $('[data-testid="world-enter"]');
+        els.qualityBtn = $('[data-testid="world-quality"]');
+        els.resetBtn = $('[data-testid="world-reset"]');
+        els.metricFps = $('#world-metric-fps');
+        els.metricMs = $('#world-metric-ms');
+        els.metricObjects = $('#world-metric-objects');
+        els.metricCalls = $('#world-metric-calls');
+        els.metricQuality = $('#world-metric-quality');
+        els.padButtons = root.querySelectorAll('.world-pad button');
+      }
+
+      /* ---------- 程序化纹理 ---------- */
+      function makeSoftTexture(center, edge) {
+        var c = document.createElement('canvas');
+        c.width = 64; c.height = 64;
+        var ctx = c.getContext('2d');
+        var g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        g.addColorStop(0, center);
+        g.addColorStop(1, edge);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 64);
+        return new THREE.CanvasTexture(c);
+      }
+
+      /* ---------- 场景构筑 ---------- */
+      function dprFor() {
+        if (state.quality === 'low') return 1;
+        var cap = state.isMobile ? 1.5 : 2;
+        return Math.min(window.devicePixelRatio || 1, cap);
+      }
+
+      function buildScene() {
+        renderer = new THREE.WebGLRenderer({
+          canvas: els.canvas,
+          antialias: state.quality === 'high',
+          alpha: false,
+          powerPreference: 'high-performance'
+        });
+        renderer.setPixelRatio(dprFor());
+        renderer.shadowMap.enabled = state.quality === 'high';
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+
+        _m4 = new THREE.Matrix4();
+        _q = new THREE.Quaternion();
+        _v3 = new THREE.Vector3();
+        _s3 = new THREE.Vector3();
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a201d);
+        scene.fog = new THREE.FogExp2(0x0c2622, 0.024);
+
+        camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
+
+        /* 灯光：月光 + 半球环境 + 单盏神龛暖光（漂浮灯仅靠自发光与光晕，不挂点光源） */
+        var hemi = new THREE.HemisphereLight(0xaecfc9, 0x24382f, 0.85);
+        scene.add(hemi);
+
+        var moon = new THREE.DirectionalLight(0xc6dcea, 1.1);
+        moon.position.set(18, 26, -12);
+        moon.castShadow = state.quality === 'high';
+        if (moon.castShadow) {
+          moon.shadow.mapSize.set(512, 512);
+          moon.shadow.camera.left = -16;
+          moon.shadow.camera.right = 16;
+          moon.shadow.camera.top = 16;
+          moon.shadow.camera.bottom = -16;
+          moon.shadow.camera.near = 2;
+          moon.shadow.camera.far = 60;
+          moon.shadow.bias = -0.0008;
+        }
+        scene.add(moon);
+        groups.shadowLights.push(moon);
+
+        var shrineLight = new THREE.PointLight(0xffb46a, 1.1, 16, 1.6);
+        shrineLight.position.set(0, 3.2, -9);
+        scene.add(shrineLight);
+
+        buildGround();
+        buildColonnade();
+        buildGateway();
+        buildShrine();
+        buildMoon();
+        buildLanterns();
+        buildParticles();
+        buildMist();
+        buildDistantHills();
+
+        applyQualityVisibility();
+        // 建筑与投影光源均静止，阴影只按画质变化更新；漂浮灯不投影
+        renderer.shadowMap.autoUpdate = false;
+        renderer.shadowMap.needsUpdate = true;
+        resize();
+      }
+
+      function shadowConfig(mesh) {
+        mesh.castShadow = state.quality === 'high';
+        mesh.receiveShadow = state.quality === 'high';
+        return mesh;
+      }
+
+      function buildGround() {
+        var waterMat = new THREE.MeshStandardMaterial({
+          color: 0x14383f, roughness: 0.3, metalness: 0.3
+        });
+        var water = new THREE.Mesh(new THREE.PlaneGeometry(150, 150), waterMat);
+        water.rotation.x = -Math.PI / 2;
+        water.position.y = 0;
+        water.receiveShadow = state.quality === 'high';
+        scene.add(water);
+
+        var stoneMat = new THREE.MeshStandardMaterial({ color: 0x3d565a, roughness: 0.9, metalness: 0.05 });
+        var plaza = new THREE.Mesh(new THREE.BoxGeometry(18, 0.5, 30), stoneMat);
+        plaza.position.set(0, 0.25, -3);
+        shadowConfig(plaza);
+        scene.add(plaza);
+
+        var pathMat = new THREE.MeshStandardMaterial({ color: 0x486468, roughness: 0.85 });
+        for (var i = 0; i < 3; i += 1) {
+          var step = new THREE.Mesh(new THREE.BoxGeometry(6 - i * 0.6, 0.22, 1.4), pathMat);
+          step.position.set(0, 0.55 + i * 0.18, -7.6 - i * 1.3);
+          shadowConfig(step);
+          scene.add(step);
+        }
+      }
+
+      function buildColonnade() {
+        var stoneMat = new THREE.MeshStandardMaterial({ color: 0x385357, roughness: 0.92, metalness: 0.04 });
+        var darkMat = new THREE.MeshStandardMaterial({ color: 0x2a4043, roughness: 0.95 });
+        var zCols = [-16, -11, -6, -1, 4, 9];
+
+        [-1, 1].forEach(function (side) {
+          var x = side * 7.5;
+          zCols.forEach(function (z) {
+            var base = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 1.7), darkMat);
+            base.position.set(x, 0.55, z);
+            shadowConfig(base);
+            scene.add(base);
+
+            var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 5.2, 10), stoneMat);
+            shaft.position.set(x, 3.2, z);
+            shadowConfig(shaft);
+            scene.add(shaft);
+
+            var capital = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 1.5), stoneMat);
+            capital.position.set(x, 5.95, z);
+            shadowConfig(capital);
+            scene.add(capital);
+          });
+
+          var beam = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.6, 28), darkMat);
+          beam.position.set(x, 6.5, -3.5);
+          shadowConfig(beam);
+          scene.add(beam);
+        });
+      }
+
+      function buildGateway() {
+        var pylonMat = new THREE.MeshStandardMaterial({ color: 0x31494d, roughness: 0.9 });
+        [-1, 1].forEach(function (side) {
+          var pylon = new THREE.Mesh(new THREE.BoxGeometry(2, 7, 2), pylonMat);
+          pylon.position.set(side * 4, 3.5, -19);
+          shadowConfig(pylon);
+          scene.add(pylon);
+        });
+        var lintel = new THREE.Mesh(new THREE.BoxGeometry(10, 1.2, 2), pylonMat);
+        lintel.position.set(0, 7.2, -19);
+        shadowConfig(lintel);
+        scene.add(lintel);
+
+        // 门后暖光幕
+        var glowMat = new THREE.MeshBasicMaterial({
+          color: 0xe8a85c, transparent: true, opacity: 0.28, side: THREE.DoubleSide
+        });
+        var glow = new THREE.Mesh(new THREE.PlaneGeometry(7, 6), glowMat);
+        glow.position.set(0, 3.4, -20.2);
+        scene.add(glow);
+      }
+
+      function buildShrine() {
+        var woodMat = new THREE.MeshStandardMaterial({ color: 0x37453e, roughness: 0.85 });
+        var postGeo = new THREE.CylinderGeometry(0.14, 0.16, 2.6, 8);
+        [[-1.6, -9.8], [1.6, -9.8], [-1.6, -8.2], [1.6, -8.2]].forEach(function (p) {
+          var post = new THREE.Mesh(postGeo, woodMat);
+          post.position.set(p[0], 1.8, p[1]);
+          shadowConfig(post);
+          scene.add(post);
+        });
+        var roof = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.35, 2.6), woodMat);
+        roof.position.set(0, 3.3, -9);
+        shadowConfig(roof);
+        scene.add(roof);
+
+        var shrineLantern = makeLanternMesh(0.9);
+        shrineLantern.position.set(0, 2.3, -9);
+        scene.add(shrineLantern);
+      }
+
+      function buildMoon() {
+        var moonMesh = new THREE.Mesh(
+          new THREE.CircleGeometry(3, 32),
+          new THREE.MeshBasicMaterial({ color: 0xf2e7bd, fog: false })
+        );
+        moonMesh.position.set(-16, 22, -42);
+        moonMesh.lookAt(camera.position);
+        scene.add(moonMesh);
+
+        var glowTex = makeSoftTexture('rgba(242,231,189,0.85)', 'rgba(242,231,189,0)');
+        var sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowTex, transparent: true, opacity: 0.5, depthWrite: false, fog: false
+        }));
+        sprite.position.set(-16, 22, -42);
+        sprite.scale.set(16, 16, 1);
+        scene.add(sprite);
+      }
+
+      function makeLanternMesh(scale) {
+        var g = new THREE.Group();
+        var paper = new THREE.Mesh(
+          new THREE.BoxGeometry(0.6, 0.8, 0.6),
+          new THREE.MeshStandardMaterial({
+            color: 0x3a2712,
+            emissive: 0xf2a84e,
+            emissiveIntensity: 1.15,
+            roughness: 0.7
+          })
+        );
+        var capMat = new THREE.MeshStandardMaterial({ color: 0x1c2220, roughness: 0.9 });
+        var top = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.34), capMat);
+        top.position.y = 0.46;
+        var bottom = top.clone();
+        bottom.position.y = -0.46;
+        g.add(paper, top, bottom);
+        g.scale.setScalar(scale || 1);
+        return g;
+      }
+
+      function buildLanterns() {
+        // 实例化渲染：所有灯身一次绘制、所有灯盖一次绘制，避免逐灯多网格开销
+        var paperGeo = new THREE.BoxGeometry(0.6, 0.8, 0.6);
+        var capGeo = new THREE.BoxGeometry(0.34, 0.12, 0.34);
+        var paperMat = new THREE.MeshStandardMaterial({
+          color: 0x3a2712, emissive: 0xf2a84e, emissiveIntensity: 1.15, roughness: 0.7
+        });
+        var capMat = new THREE.MeshStandardMaterial({ color: 0x1c2220, roughness: 0.9 });
+
+        lanternPaper = new THREE.InstancedMesh(paperGeo, paperMat, LANTERN_MAX);
+        lanternCaps = new THREE.InstancedMesh(capGeo, capMat, LANTERN_MAX * 2);
+        lanternPaper.frustumCulled = false;
+        lanternCaps.frustumCulled = false;
+
+        for (var i = 0; i < LANTERN_MAX; i += 1) {
+          var px = (Math.random() - 0.5) * 22;
+          var pz = -16 + Math.random() * 24;
+          var py = 2.5 + Math.random() * 5;
+          var scale = 0.7 + Math.random() * 0.4;
+          floatingLanterns.push({
+            x: px, baseX: px, y: py, baseY: py, z: pz, baseZ: pz,
+            speed: 0.18 + Math.random() * 0.22,
+            swayAmp: 0.25 + Math.random() * 0.3,
+            phase: Math.random() * Math.PI * 2,
+            scale: scale
+          });
+        }
+        scene.add(lanternPaper);
+        scene.add(lanternCaps);
+        writeLanternMatrices();
+        applyLanternCount();
+      }
+
+      function applyLanternCount() {
+        if (!lanternPaper || !lanternCaps) return;
+        var n = state.quality === 'high' ? LANTERN_MAX : 6;
+        lanternPaper.count = n;
+        lanternCaps.count = n * 2;
+        state.lanternActive = n;
+      }
+
+      function writeLanternMatrices() {
+        if (!lanternPaper || !lanternCaps) return;
+        for (var i = 0; i < floatingLanterns.length; i += 1) {
+          var l = floatingLanterns[i];
+          _v3.set(l.x, l.y, l.z);
+          _s3.setScalar(l.scale);
+          _m4.compose(_v3, _q.identity(), _s3);
+          lanternPaper.setMatrixAt(i, _m4);
+          _v3.set(l.x, l.y + 0.46 * l.scale, l.z);
+          _m4.compose(_v3, _q.identity(), _s3);
+          lanternCaps.setMatrixAt(i * 2, _m4);
+          _v3.set(l.x, l.y - 0.46 * l.scale, l.z);
+          _m4.compose(_v3, _q.identity(), _s3);
+          lanternCaps.setMatrixAt(i * 2 + 1, _m4);
+        }
+        lanternPaper.instanceMatrix.needsUpdate = true;
+        lanternCaps.instanceMatrix.needsUpdate = true;
+      }
+
+      function buildParticles() {
+        var tex = makeSoftTexture('rgba(232,201,135,0.9)', 'rgba(232,201,135,0)');
+        function makePoints(n, groupSlot) {
+          var geo = new THREE.BufferGeometry();
+          var pos = new Float32Array(n * 3);
+          var speeds = new Float32Array(n);
+          for (var i = 0; i < n; i += 1) {
+            pos[i * 3] = (Math.random() - 0.5) * 30;
+            pos[i * 3 + 1] = Math.random() * 12;
+            pos[i * 3 + 2] = -20 + Math.random() * 32;
+            speeds[i] = 0.1 + Math.random() * 0.25;
+          }
+          geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+          var mat = new THREE.PointsMaterial({
+            size: 0.18, map: tex, transparent: true, opacity: 0.7,
+            color: 0xe8c987, depthWrite: false, blending: THREE.AdditiveBlending
+          });
+          var pts = new THREE.Points(geo, mat);
+          pts.userData = { speeds: speeds, count: n };
+          scene.add(pts);
+          if (groupSlot === 'high') groups.highParticles = pts;
+          else groups.lowParticles = pts;
+          return pts;
+        }
+        makePoints(280, 'high');
+        makePoints(110, 'low');
+      }
+
+      function buildMist() {
+        var tex = makeSoftTexture('rgba(157,184,176,0.5)', 'rgba(157,184,176,0)');
+        function makeMist(i, high) {
+          var sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: tex, transparent: true, opacity: high ? 0.1 : 0.13,
+            depthWrite: false, color: 0x9db8b0
+          }));
+          sprite.position.set((Math.random() - 0.5) * 26, 1 + Math.random() * 1.5, -18 + Math.random() * 26);
+          var s = 12 + Math.random() * 10;
+          sprite.scale.set(s, s * 0.45, 1);
+          sprite.userData = { drift: (Math.random() - 0.5) * 0.3, phase: i };
+          scene.add(sprite);
+          if (high) groups.highMist.push(sprite);
+          else groups.lowMist.push(sprite);
+        }
+        for (var i = 0; i < 5; i += 1) makeMist(i, true);
+        for (var j = 0; j < 2; j += 1) makeMist(j, false);
+      }
+
+      function buildDistantHills() {
+        // 远山同样实例化，12 座山丘合并为一次绘制调用
+        var hillGeo = new THREE.ConeGeometry(6, 10, 6);
+        var hillMat = new THREE.MeshStandardMaterial({ color: 0x163028, roughness: 1 });
+        var hills = new THREE.InstancedMesh(hillGeo, hillMat, 12);
+        hills.frustumCulled = false;
+        for (var i = 0; i < 12; i += 1) {
+          var ang = (i / 12) * Math.PI * 2;
+          var r = 46 + Math.random() * 10;
+          var h = 0.8 + Math.random() * 0.7;
+          _v3.set(Math.cos(ang) * r, 2, Math.sin(ang) * r - 6);
+          _s3.set(1, h, 1);
+          _m4.compose(_v3, _q.identity(), _s3);
+          hills.setMatrixAt(i, _m4);
+        }
+        hills.instanceMatrix.needsUpdate = true;
+        scene.add(hills);
+      }
+
+      /* ---------- 画质 ---------- */
+      function applyQualityVisibility() {
+        var high = state.quality === 'high';
+        if (groups.highParticles) groups.highParticles.visible = high;
+        if (groups.lowParticles) groups.lowParticles.visible = !high;
+        groups.highMist.forEach(function (m) { m.visible = high; });
+        groups.lowMist.forEach(function (m) { m.visible = !high; });
+        applyLanternCount();
+        groups.shadowLights.forEach(function (l) {
+          l.castShadow = high;
+        });
+        if (renderer) {
+          renderer.shadowMap.enabled = high;
+          renderer.shadowMap.needsUpdate = true;
+          renderer.setPixelRatio(dprFor());
+          renderer.setSize(els.stage.clientWidth || 1, els.stage.clientHeight || 1, false);
+        }
+      }
+
+      function setQuality(q) {
+        state.quality = q;
+        state.interactions += 1;
+        state.lastAction = 'quality:' + q;
+        applyQualityVisibility();
+        els.qualityBtn.textContent = q === 'high' ? '画质：高' : '画质：低';
+        els.qualityBtn.setAttribute('aria-pressed', q === 'low' ? 'true' : 'false');
+        writeMetrics();
+      }
+
+      /* ---------- 相机与交互 ---------- */
+      function orbitCamera() {
+        var t = state.target;
+        var cp = Math.cos(state.pitch);
+        camera.position.set(
+          t.x + Math.sin(state.yaw) * cp * state.radius,
+          t.y + Math.sin(state.pitch) * state.radius,
+          t.z + Math.cos(state.yaw) * cp * state.radius
+        );
+        camera.lookAt(t.x, t.y, t.z);
+      }
+
+      function fpsCamera() {
+        camera.position.set(state.fpsPos.x, state.fpsPos.y, state.fpsPos.z);
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y = state.fpsYaw;
+        camera.rotation.x = state.fpsPitch;
+      }
+
+      function updateFpsCamera(dt) {
+        var speed = state.reduced ? 2.2 : 4.6;
+        var sin = Math.sin(state.fpsYaw);
+        var cos = Math.cos(state.fpsYaw);
+        var dx = 0, dz = 0;
+        if (state.keys.forward) { dx -= sin; dz -= cos; }
+        if (state.keys.back) { dx += sin; dz += cos; }
+        if (state.keys.left) { dx -= cos; dz += sin; }
+        if (state.keys.right) { dx += cos; dz -= sin; }
+        var len = Math.sqrt(dx * dx + dz * dz);
+        if (len > 0) {
+          dx /= len; dz /= len;
+          state.fpsPos.x += dx * speed * dt;
+          state.fpsPos.z += dz * speed * dt;
+          state.fpsPos.x = Math.max(-13, Math.min(13, state.fpsPos.x));
+          state.fpsPos.z = Math.max(-18, Math.min(12, state.fpsPos.z));
+        }
+      }
+
+      function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+      function bindListeners() {
+        if (state.listenersBound) return;
+        state.listenersBound = true;
+
+        // 按钮
+        els.enterBtn.addEventListener('click', toggleMode);
+        els.qualityBtn.addEventListener('click', function () {
+          setQuality(state.quality === 'high' ? 'low' : 'high');
+        });
+        els.resetBtn.addEventListener('click', reset);
+
+        // 方向按钮
+        els.padButtons.forEach(function (btn) {
+          var dir = btn.getAttribute('data-dir');
+          var press = function (e) {
+            e.preventDefault();
+            setPadDir(dir, true);
+            btn.setAttribute('aria-pressed', 'true');
+          };
+          var release = function () {
+            setPadDir(dir, false);
+            btn.setAttribute('aria-pressed', 'false');
+          };
+          btn.addEventListener('pointerdown', press);
+          btn.addEventListener('pointerup', release);
+          btn.addEventListener('pointerleave', release);
+          btn.addEventListener('pointercancel', release);
+        });
+
+        // 指针环视（鼠标 / 触屏统一走 Pointer Events）
+        var dragging = false;
+        var lastX = 0, lastY = 0;
+
+        els.canvas.addEventListener('pointerdown', function (e) {
+          if (!state.running || state.degraded) return;
+          dragging = true;
+          lastX = e.clientX; lastY = e.clientY;
+          els.canvas.setPointerCapture(e.pointerId);
+        });
+
+        els.canvas.addEventListener('pointermove', function (e) {
+          if (!dragging || !state.running || state.degraded) return;
+          var dx = e.clientX - lastX;
+          var dy = e.clientY - lastY;
+          lastX = e.clientX; lastY = e.clientY;
+          if (state.mode === 'orbit') {
+            state.yaw -= dx * 0.005;
+            state.pitch = clamp(state.pitch + dy * 0.004, -0.15, 1.2);
+          } else {
+            state.fpsYaw -= dx * 0.003;
+            state.fpsPitch = clamp(state.fpsPitch + dy * 0.003, -1.2, 1.2);
+          }
+          state.interactions += 1;
+        });
+
+        var endDrag = function () { dragging = false; };
+        els.canvas.addEventListener('pointerup', endDrag);
+        els.canvas.addEventListener('pointercancel', endDrag);
+
+        // 滚轮缩放（仅轨道模式）
+        els.canvas.addEventListener('wheel', function (e) {
+          if (!state.running || state.degraded || state.mode !== 'orbit') return;
+          e.preventDefault();
+          state.radius = clamp(state.radius + (e.deltaY > 0 ? 1 : -1) * 1.2, 6, 26);
+          state.interactions += 1;
+        }, { passive: false });
+
+        // 键盘漫游
+        window.addEventListener('keydown', function (e) {
+          if (!state.running || state.degraded) return;
+          if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+          var code = e.code;
+          var handled = true;
+          if (code === 'KeyW' || code === 'ArrowUp') state.keys.forward = true;
+          else if (code === 'KeyS' || code === 'ArrowDown') state.keys.back = true;
+          else if (code === 'KeyA' || code === 'ArrowLeft') state.keys.left = true;
+          else if (code === 'KeyD' || code === 'ArrowRight') state.keys.right = true;
+          else handled = false;
+          if (handled) { e.preventDefault(); state.interactions += 1; }
+        });
+
+        window.addEventListener('keyup', function (e) {
+          var code = e.code;
+          if (code === 'KeyW' || code === 'ArrowUp') state.keys.forward = false;
+          else if (code === 'KeyS' || code === 'ArrowDown') state.keys.back = false;
+          else if (code === 'KeyA' || code === 'ArrowLeft') state.keys.left = false;
+          else if (code === 'KeyD' || code === 'ArrowRight') state.keys.right = false;
+        });
+
+        // 尺寸自适应
+        window.addEventListener('resize', resize);
+        if (typeof ResizeObserver !== 'undefined' && els.stage) {
+          var ro = new ResizeObserver(resize);
+          ro.observe(els.stage);
+        }
+      }
+
+      function setPadDir(dir, on) {
+        if (dir === 'up') state.keys.forward = on;
+        else if (dir === 'down') state.keys.back = on;
+        else if (dir === 'left') state.keys.left = on;
+        else if (dir === 'right') state.keys.right = on;
+        if (on) state.interactions += 1;
+      }
+
+      function toggleMode() {
+        if (state.degraded) return;
+        state.interactions += 1;
+        if (state.mode === 'orbit') {
+          state.mode = 'fps';
+          // 从当前相机位置交接给第一人称
+          state.fpsPos.x = camera.position.x;
+          state.fpsPos.y = 1.7;
+          state.fpsPos.z = camera.position.z;
+          var dir = new THREE.Vector3();
+          camera.getWorldDirection(dir);
+          state.fpsYaw = Math.atan2(-dir.x, -dir.z);
+          state.fpsPitch = Math.asin(clamp(dir.y, -1, 1));
+          els.enterBtn.textContent = '退出第一人称';
+          els.enterBtn.setAttribute('aria-pressed', 'true');
+          state.lastAction = 'enter-fps';
+          els.status.textContent = '第一人称：拖动看向四周，WASD / 方向键或屏幕按钮移步。';
+        } else {
+          state.mode = 'orbit';
+          els.enterBtn.textContent = '进入第一人称';
+          els.enterBtn.setAttribute('aria-pressed', 'false');
+          state.lastAction = 'exit-fps';
+          els.status.textContent = '环绕视角：拖动环视，滚轮缩放。';
+        }
+        writeMetrics();
+      }
+
+      /* ---------- 场景动画 ---------- */
+      function updateScene(dt) {
+        var t = state.elapsed;
+        var reduced = state.reduced;
+
+        // 漂浮天灯：缓升 + 摇摆，写回实例矩阵
+        floatingLanterns.forEach(function (l) {
+          if (!reduced) {
+            l.y += l.speed * dt;
+            l.x += Math.sin(t * 0.6 + l.phase) * l.swayAmp * dt * 0.4;
+            l.z += Math.cos(t * 0.5 + l.phase) * l.swayAmp * dt * 0.3;
+          }
+          if (l.y > 13) {
+            l.y = 2.2;
+            l.x = (Math.random() - 0.5) * 22;
+            l.z = -16 + Math.random() * 24;
+          }
+        });
+        writeLanternMatrices();
+        if (lanternPaper) {
+          var pulse = reduced ? 1 : 1 + Math.sin(t * 1.4) * 0.1;
+          lanternPaper.material.emissiveIntensity = 1.15 * pulse;
+        }
+
+        // 粒子上浮
+        [groups.highParticles, groups.lowParticles].forEach(function (pts) {
+          if (!pts || !pts.visible) return;
+          var attr = pts.geometry.getAttribute('position');
+          var arr = attr.array;
+          var speeds = pts.userData.speeds;
+          for (var i = 0; i < speeds.length; i += 1) {
+            arr[i * 3 + 1] += speeds[i] * dt * (reduced ? 0.3 : 1);
+            if (arr[i * 3 + 1] > 12) arr[i * 3 + 1] = 0;
+          }
+          attr.needsUpdate = true;
+        });
+
+        // 雾气漂移
+        groups.highMist.concat(groups.lowMist).forEach(function (m) {
+          if (!m.visible || reduced) return;
+          m.position.x += m.userData.drift * dt;
+          if (m.position.x > 18) m.position.x = -18;
+          if (m.position.x < -18) m.position.x = 18;
+        });
+      }
+
+      /* ---------- 循环 ---------- */
+      function resize() {
+        if (!renderer || !camera || !els.stage) return;
+        var w = els.stage.clientWidth || 1;
+        var h = els.stage.clientHeight || 1;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+      }
+
+      function updateFps(now) {
+        if (state.fpsLast) {
+          var delta = now - state.fpsLast;
+          if (delta > 0 && delta < 500) {
+            state.fpsSamples.push(delta);
+            if (state.fpsSamples.length > 30) state.fpsSamples.shift();
+          }
+        }
+        state.fpsLast = now;
+        if (state.fpsSamples.length) {
+          var sum = state.fpsSamples.reduce(function (a, b) { return a + b; }, 0);
+          state.frameMs = sum / state.fpsSamples.length;
+          state.fps = Math.round(1000 / state.frameMs);
+        }
+      }
+
+      var hudTimer = 0;
+      function updateHud(dt) {
+        hudTimer += dt;
+        if (hudTimer < 0.25) return;
+        hudTimer = 0;
+        if (els.metricFps) els.metricFps.textContent = String(state.fps || '--');
+        if (els.metricMs) els.metricMs.textContent = state.frameMs ? state.frameMs.toFixed(1) : '--';
+        if (els.metricObjects) els.metricObjects.textContent = String(state.objectCount);
+        if (els.metricCalls) els.metricCalls.textContent = String(state.drawCalls);
+        if (els.metricQuality) els.metricQuality.textContent = state.quality === 'high' ? '高' : '低';
+        writeMetrics();
+      }
+
+      function countObjects() {
+        var n = 0;
+        scene.traverse(function (obj) {
+          if (obj.visible && (obj.isMesh || obj.isPoints || obj.isSprite)) n += 1;
+        });
+        return n;
+      }
+
+      function loop(now) {
+        if (!state.running) return;
+        state.rafId = requestAnimationFrame(loop);
+        var prev = state.lastTime;
+        state.lastTime = now;
+        var dt = prev ? Math.min(0.05, (now - prev) / 1000) : 0.016;
+        state.elapsed += dt;
+
+        if (state.mode === 'fps') {
+          updateFpsCamera(dt);
+          fpsCamera();
+        } else {
+          if (state.keys.left) state.yaw += 1.2 * dt;
+          if (state.keys.right) state.yaw -= 1.2 * dt;
+          if (state.keys.forward) state.radius = clamp(state.radius - 2 * dt, 6, 26);
+          if (state.keys.back) state.radius = clamp(state.radius + 2 * dt, 6, 26);
+          orbitCamera();
+        }
+        updateScene(dt);
+        renderer.render(scene, camera);
+
+        state.drawCalls = renderer.info.render.calls;
+        state.objectCount = countObjects();
+        updateFps(now);
+        updateHud(dt);
+
+        if (!state.firstFrame) {
+          state.firstFrame = true;
+          state.loading = false;
+          if (els.loading) els.loading.classList.add('hidden');
+        }
+      }
+
+      /* ---------- 指标 ---------- */
+      function writeMetrics() {
+        window.__LAB_METRICS__.world = {
+          initialized: state.initialized,
+          running: state.running,
+          interactions: state.interactions,
+          mode: state.mode,
+          quality: state.quality,
+          reducedMotion: state.reduced,
+          degraded: state.degraded,
+          fps: state.fps,
+          frameMs: Number(state.frameMs.toFixed(2)),
+          objectCount: state.objectCount,
+          drawCalls: state.drawCalls,
+          lanternCount: state.lanternActive || floatingLanterns.length,
+          position: {
+            x: Number(camera ? camera.position.x.toFixed(2) : 0),
+            y: Number(camera ? camera.position.y.toFixed(2) : 0),
+            z: Number(camera ? camera.position.z.toFixed(2) : 0)
+          },
+          lastAction: state.lastAction
+        };
+      }
+
+      /* ---------- 控制器 ---------- */
+      function init() {
+        if (state.initialized) return;
+        cacheDom();
+        state.reduced = detectReduced();
+        state.isMobile = detectMobile();
+        bindListeners();
+
+        if (typeof THREE === 'undefined') {
+          state.degraded = true;
+          state.initialized = true;
+          state.lastAction = 'degraded';
+          root.classList.add('world-degraded');
+          els.enterBtn.disabled = true;
+          els.qualityBtn.disabled = true;
+          els.resetBtn.disabled = true;
+          els.status.textContent = '降级：Three.js 未加载，无法构筑场景。';
+          writeMetrics();
+          return;
+        }
+
+        try {
+          buildScene();
+        } catch (err) {
+          state.degraded = true;
+          state.initialized = true;
+          state.lastAction = 'error:' + String(err && err.message || err);
+          root.classList.add('world-degraded');
+          els.enterBtn.disabled = true;
+          els.qualityBtn.disabled = true;
+          els.resetBtn.disabled = true;
+          els.status.textContent = '降级：WebGL 初始化失败，场景不可用。';
+          writeMetrics();
+          return;
+        }
+
+        if (state.reduced) setQuality('low');
+
+        state.initialized = true;
+        state.lastAction = 'init';
+        els.status.textContent = '就绪：环绕视角 · 拖动环视，滚轮缩放。';
+        writeMetrics();
+      }
+
+      function start() {
+        if (!state.initialized) init();
+        if (state.degraded) return;
+        resize();
+        if (!state.running) {
+          state.running = true;
+          state.lastTime = 0;
+          state.rafId = requestAnimationFrame(loop);
+        }
+        state.lastAction = 'start';
+        writeMetrics();
+      }
+
+      function stop() {
+        state.running = false;
+        if (state.rafId != null) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        state.keys.forward = false;
+        state.keys.back = false;
+        state.keys.left = false;
+        state.keys.right = false;
+        state.lastTime = 0;
+        state.fpsLast = 0;
+        state.lastAction = 'stop';
+        writeMetrics();
+      }
+
+      function reset() {
+        if (state.degraded) return;
+        state.interactions += 1;
+        state.mode = 'orbit';
+        state.yaw = ORBIT_INIT.yaw;
+        state.pitch = ORBIT_INIT.pitch;
+        state.radius = ORBIT_INIT.radius;
+        state.fpsPos = { x: FPS_INIT.x, y: FPS_INIT.y, z: FPS_INIT.z };
+        state.fpsYaw = FPS_INIT.yaw;
+        state.fpsPitch = FPS_INIT.pitch;
+        state.keys.forward = false;
+        state.keys.back = false;
+        state.keys.left = false;
+        state.keys.right = false;
+        floatingLanterns.forEach(function (l) {
+          l.x = l.baseX;
+          l.y = l.baseY;
+          l.z = l.baseZ;
+        });
+        writeLanternMatrices();
+        els.enterBtn.textContent = '进入第一人称';
+        els.enterBtn.setAttribute('aria-pressed', 'false');
+        state.lastAction = 'reset';
+        els.status.textContent = '已重置：回到天灯庭入口环绕视角。';
+        if (camera) orbitCamera();
+        writeMetrics();
+      }
+
+      var LabsWorld = {
+        init: init,
+        start: start,
+        stop: stop,
+        reset: reset,
+        getMetrics: function () {
+          return window.__LAB_METRICS__.world || {
+            initialized: state.initialized,
+            interactions: state.interactions,
+            mode: state.mode,
+            quality: state.quality,
+            degraded: state.degraded,
+            lastAction: state.lastAction
+          };
+        }
+      };
+
+      window.Labs.world = LabsWorld;
+      writeMetrics();
+    })();
+  </script>
+</section>

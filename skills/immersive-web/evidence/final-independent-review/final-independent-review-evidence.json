@@ -1,0 +1,432 @@
+{
+  "startedAt": "2026-12-07T15:51:49.961Z",
+  "base": "http://127.0.0.1:8765",
+  "scenarios": [
+    {
+      "name": "desktop-1280x800",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "requestFailures": [],
+      "screenshots": {
+        "home": "fin-01-home.png",
+        "motionPlaying": "fin-02-motion-playing.png",
+        "worldLow": "fin-03-world-low.png",
+        "storyChoices": "fin-04-story-choices.png",
+        "storyEnding": "fin-05-story-ending.png",
+        "game": "fin-06-game.png"
+      },
+      "steps": {},
+      "metrics": {
+        "motionAfterEnter": {
+          "initialized": true,
+          "interactions": 0,
+          "replays": 0,
+          "playing": true,
+          "sceneIndex": 0,
+          "sceneTitle": "湖面雾廊",
+          "progress": 0,
+          "timelineDuration": 23.5,
+          "actCount": 3,
+          "reducedMotion": false,
+          "degraded": false,
+          "lastAction": "start"
+        },
+        "motionPlaying": {
+          "initialized": true,
+          "interactions": 1,
+          "replays": 0,
+          "playing": false,
+          "sceneIndex": 0,
+          "sceneTitle": "湖面雾廊",
+          "progress": 0.0403,
+          "timelineDuration": 23.5,
+          "actCount": 3,
+          "reducedMotion": false,
+          "degraded": false,
+          "lastAction": "pause"
+        },
+        "fpsMotion": {
+          "samples": 90,
+          "averageFps": 60,
+          "averageFrameMs": 16.66,
+          "p95FrameMs": 16.8,
+          "framesOver50ms": 0
+        },
+        "motionNext1": {
+          "initialized": true,
+          "interactions": 2,
+          "replays": 0,
+          "playing": false,
+          "sceneIndex": 1,
+          "sceneTitle": "俯冲穿越门框",
+          "progress": 0.4043,
+          "timelineDuration": 23.5,
+          "actCount": 3,
+          "reducedMotion": false,
+          "degraded": false,
+          "lastAction": "next:1"
+        },
+        "motionNext2": {
+          "initialized": true,
+          "interactions": 3,
+          "replays": 0,
+          "playing": false,
+          "sceneIndex": 2,
+          "sceneTitle": "星光档案厅",
+          "progress": 0.6596,
+          "timelineDuration": 23.5,
+          "actCount": 3,
+          "reducedMotion": false,
+          "degraded": false,
+          "lastAction": "next:2"
+        },
+        "worldOrbit": {
+          "initialized": true,
+          "running": true,
+          "interactions": 0,
+          "mode": "orbit",
+          "quality": "high",
+          "reducedMotion": false,
+          "degraded": false,
+          "fps": 8,
+          "frameMs": 120.85,
+          "objectCount": 66,
+          "drawCalls": 61,
+          "lanternCount": 12,
+          "position": {
+            "x": 0,
+            "y": 6.06,
+            "z": 10.5
+          },
+          "lastAction": "start"
+        },
+        "fpsWorldHigh": {
+          "samples": 16,
+          "averageFps": 8.3,
+          "averageFrameMs": 120.83,
+          "p95FrameMs": 166.6,
+          "framesOver50ms": 16
+        },
+        "worldLow": {
+          "initialized": true,
+          "running": true,
+          "interactions": 15,
+          "mode": "orbit",
+          "quality": "low",
+          "reducedMotion": false,
+          "degraded": false,
+          "fps": 10,
+          "frameMs": 100.55,
+          "objectCount": 63,
+          "drawCalls": 58,
+          "lanternCount": 6,
+          "position": {
+            "x": 0,
+            "y": 6.06,
+            "z": 10.5
+          },
+          "lastAction": "reset"
+        },
+        "fpsWorldLow": {
+          "samples": 24,
+          "averageFps": 16.4,
+          "averageFrameMs": 61.11,
+          "p95FrameMs": 66.7,
+          "framesOver50ms": 17
+        },
+        "story": {
+          "initialized": true,
+          "interactions": 9,
+          "active": true,
+          "nodeId": "offer",
+          "expression": "calm",
+          "expressionLabel": "平静",
+          "speaker": "lan",
+          "choiceCount": 1,
+          "branchPath": [
+            "问灯的来历"
+          ],
+          "ended": false,
+          "progress": 0.6,
+          "nodeCount": 10,
+          "reducedMotion": false,
+          "typing": false,
+          "lastAction": "next"
+        },
+        "gamePlaying": {
+          "initialized": true,
+          "running": true,
+          "interactions": 1,
+          "status": "playing",
+          "score": 0,
+          "lives": 3,
+          "timeLeft": 44.37,
+          "coresCollected": 0,
+          "obstaclesHit": 0,
+          "player": {
+            "x": 647,
+            "y": 432
+          },
+          "entities": {
+            "cores": 1,
+            "obstacles": 0,
+            "particles": 0
+          },
+          "frame": {
+            "lastFrameMs": 16.7,
+            "avgFrameMs": 16.25,
+            "frames": 40
+          },
+          "seed": 20260711,
+          "reducedMotion": false,
+          "degraded": false,
+          "lastAction": "start"
+        },
+        "fpsGame": {
+          "samples": 89,
+          "averageFps": 60,
+          "averageFrameMs": 16.67,
+          "p95FrameMs": 16.8,
+          "framesOver50ms": 0
+        },
+        "mobileDesktop": {
+          "initialized": true,
+          "interactions": 0,
+          "explored": 0,
+          "chaptersRevealed": 1,
+          "progress": 0,
+          "scrollY": 0,
+          "soundOn": false,
+          "reducedMotion": false,
+          "lastAction": "start"
+        },
+        "final": {
+          "shell": {
+            "routes": 5,
+            "audioStarts": 0
+          },
+          "motion": {
+            "initialized": true,
+            "interactions": 3,
+            "replays": 0,
+            "playing": false,
+            "sceneIndex": 2,
+            "sceneTitle": "星光档案厅",
+            "progress": 0.6596,
+            "timelineDuration": 23.5,
+            "actCount": 3,
+            "reducedMotion": false,
+            "degraded": false,
+            "lastAction": "stop"
+          },
+          "world": {
+            "initialized": true,
+            "running": false,
+            "interactions": 18,
+            "mode": "orbit",
+            "quality": "low",
+            "reducedMotion": false,
+            "degraded": false,
+            "fps": 16,
+            "frameMs": 62.22,
+            "objectCount": 63,
+            "drawCalls": 58,
+            "lanternCount": 6,
+            "position": {
+              "x": 0,
+              "y": 6.06,
+              "z": 10.5
+            },
+            "lastAction": "stop"
+          },
+          "story": {
+            "initialized": true,
+            "interactions": 9,
+            "active": false,
+            "nodeId": "offer",
+            "expression": "calm",
+            "expressionLabel": "平静",
+            "speaker": "lan",
+            "choiceCount": 1,
+            "branchPath": [
+              "问灯的来历"
+            ],
+            "ended": false,
+            "progress": 0.6,
+            "nodeCount": 10,
+            "reducedMotion": false,
+            "typing": false,
+            "lastAction": "stop"
+          },
+          "game": {
+            "initialized": true,
+            "running": false,
+            "interactions": 5,
+            "status": "playing",
+            "score": 0,
+            "lives": 3,
+            "timeLeft": 44.33,
+            "coresCollected": 0,
+            "obstaclesHit": 0,
+            "player": {
+              "x": 480,
+              "y": 432
+            },
+            "entities": {
+              "cores": 1,
+              "obstacles": 0,
+              "particles": 0
+            },
+            "frame": {
+              "lastFrameMs": 16.7,
+              "avgFrameMs": 16.5,
+              "frames": 202
+            },
+            "seed": 20260711,
+            "reducedMotion": false,
+            "degraded": false,
+            "lastAction": "stop"
+          },
+          "mobile": {
+            "initialized": true,
+            "interactions": 0,
+            "explored": 0,
+            "chaptersRevealed": 1,
+            "progress": 0,
+            "scrollY": 0,
+            "soundOn": false,
+            "reducedMotion": false,
+            "lastAction": "start"
+          }
+        }
+      },
+      "checks": {
+        "title": "雾境档案馆｜沉浸式 Web Skills 实验",
+        "gsap": true,
+        "three": true,
+        "dependencyBanner": false,
+        "routes": [
+          "motion",
+          "world",
+          "story",
+          "game",
+          "mobile"
+        ],
+        "firstPersonMode": "fps",
+        "gamePause": {
+          "status": "paused",
+          "running": false,
+          "timeFrozen": false,
+          "timeBefore": 44.37,
+          "timeAfter": 42.37
+        },
+        "gameRestart": {
+          "status": "playing",
+          "score": 0,
+          "lives": 3
+        },
+        "overflow": {
+          "documentWidth": 1280,
+          "viewportWidth": 1280,
+          "overflow": false
+        },
+        "cleanup": {
+          "worldStopped": true,
+          "gameStopped": true,
+          "worldLastAction": "stop",
+          "gameLastAction": "stop"
+        },
+        "keyboardIsolated": true
+      }
+    },
+    {
+      "name": "mobile-390x844",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "requestFailures": [],
+      "screenshots": {
+        "mobileScrolled": "fin-07-mobile-scrolled.png"
+      },
+      "checks": {
+        "overflow": {
+          "documentWidth": 390,
+          "viewportWidth": 390,
+          "overflow": false
+        },
+        "layout": {
+          "navPosition": "fixed",
+          "navBottomGap": 0,
+          "navTop": 798,
+          "progressTop": 62,
+          "stickyProgress": true
+        }
+      },
+      "metrics": {
+        "mobile": {
+          "initialized": true,
+          "interactions": 1,
+          "explored": 1,
+          "chaptersRevealed": 3,
+          "progress": 0.8126,
+          "scrollY": 1711,
+          "soundOn": false,
+          "reducedMotion": false,
+          "lastAction": "explore"
+        },
+        "soundAfterToggle": {
+          "initialized": true,
+          "interactions": 2,
+          "explored": 1,
+          "chaptersRevealed": 3,
+          "progress": 0.8126,
+          "scrollY": 1711,
+          "soundOn": true,
+          "reducedMotion": false,
+          "lastAction": "sound:on"
+        },
+        "fps": {
+          "samples": 89,
+          "averageFps": 60,
+          "averageFrameMs": 16.67,
+          "p95FrameMs": 16.8,
+          "framesOver50ms": 0
+        }
+      }
+    },
+    {
+      "name": "baseline-desktop",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "requestFailures": [],
+      "screenshots": {
+        "home": "fin-baseline-home.png"
+      },
+      "checks": {
+        "overflow": {
+          "documentWidth": 1280,
+          "viewportWidth": 1280,
+          "overflow": false
+        }
+      },
+      "metrics": {
+        "fpsMotion": {
+          "samples": 89,
+          "averageFps": 60,
+          "averageFrameMs": 16.67,
+          "p95FrameMs": 16.7,
+          "framesOver50ms": 0
+        },
+        "fpsWorld": {
+          "samples": 89,
+          "averageFps": 60,
+          "averageFrameMs": 16.67,
+          "p95FrameMs": 16.8,
+          "framesOver50ms": 0
+        }
+      }
+    }
+  ],
+  "checks": {},
+  "browser": "146.0.7680.31",
+  "finishedAt": "2026-12-07T15:52:47.021Z"
+}

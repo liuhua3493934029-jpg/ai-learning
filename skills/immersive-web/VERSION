@@ -1,0 +1,10 @@
+archive: immersive-web-skills
+version: 1.0.0
+archived_at: 2026-12-08
+skills: 13
+skill_files: 77
+source_archive: immersive-web-skills-v1.0.0.zip
+gsap_skills_upstream_commit: aed9cfd3277740755f6bfc1155c7aa645403b760
+gsap_runtime: GSAP 3.13.0 (CDN, Webflow Standard "No Charge")
+three_runtime: Three.js 0.160.1 (MIT, CDN)
+license_of_this_archive: 见 LICENSES.md（自研部分未指定对外许可证；第三方部分沿用其原许可）

@@ -1,0 +1,157 @@
+{
+  "pass": true,
+  "images": {
+    "skilled-01-home.png": {
+      "bytes": 824304,
+      "size": [
+        1280,
+        800
+      ]
+    },
+    "skilled-03-motion-playing.png": {
+      "bytes": 887992,
+      "size": [
+        1280,
+        800
+      ]
+    },
+    "skilled-04-world.png": {
+      "bytes": 662131,
+      "size": [
+        1280,
+        800
+      ]
+    },
+    "skilled-04b-world-low.png": {
+      "bytes": 616211,
+      "size": [
+        1280,
+        800
+      ]
+    },
+    "skilled-05-story.png": {
+      "bytes": 827588,
+      "size": [
+        1280,
+        800
+      ]
+    },
+    "skilled-05b-story-soft.png": {
+      "bytes": 811528,
+      "size": [
+        1280,
+        800
+      ]
+    },
+    "skilled-05c-story-worried.png": {
+      "bytes": 804400,
+      "size": [
+        1280,
+        800
+      ]
+    },
+    "skilled-05d-story-ending.png": {
+      "bytes": 791333,
+      "size": [
+        1280,
+        800
+      ]
+    },
+    "skilled-06-game.png": {
+      "bytes": 835607,
+      "size": [
+        1280,
+        800
+      ]
+    },
+    "skilled-07-mobile-desktop.png": {
+      "bytes": 763310,
+      "size": [
+        1280,
+        800
+      ]
+    },
+    "mobile-01-story.png": {
+      "bytes": 1106050,
+      "size": [
+        780,
+        1688
+      ]
+    },
+    "mobile-02-scrolled.png": {
+      "bytes": 1104210,
+      "size": [
+        780,
+        1688
+      ]
+    }
+  },
+  "videos": {
+    "videos/skill-guided-desktop.webm": {
+      "bytes": 6507097,
+      "duration": 59.12,
+      "streams": [
+        {
+          "codec_name": "vp8",
+          "width": 1280,
+          "height": 800
+        }
+      ]
+    },
+    "videos/skill-guided-mobile.webm": {
+      "bytes": 661018,
+      "duration": 11.64,
+      "streams": [
+        {
+          "codec_name": "vp8",
+          "width": 390,
+          "height": 844
+        }
+      ]
+    },
+    "videos/baseline-desktop.webm": {
+      "bytes": 565134,
+      "duration": 7.0,
+      "streams": [
+        {
+          "codec_name": "vp8",
+          "width": 1280,
+          "height": 800
+        }
+      ]
+    },
+    "capture-final/desktop/capture.webm": {
+      "bytes": 229719,
+      "duration": 8.12,
+      "streams": [
+        {
+          "codec_name": "vp8",
+          "width": 800,
+          "height": 500
+        }
+      ]
+    },
+    "capture-final/mobile/capture.webm": {
+      "bytes": 248368,
+      "duration": 6.64,
+      "streams": [
+        {
+          "codec_name": "vp8",
+          "width": 368,
+          "height": 800
+        }
+      ]
+    }
+  },
+  "trace": {
+    "bytes": 50508930,
+    "entries": 584,
+    "zipError": null
+  },
+  "audio": {
+    "channels": 1,
+    "sampleRate": 22050,
+    "frames": 22050,
+    "duration": 1.0
+  }
+}

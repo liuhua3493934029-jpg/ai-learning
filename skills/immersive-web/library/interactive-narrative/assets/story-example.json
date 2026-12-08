@@ -1,0 +1,13 @@
+{
+  "start": "arrival",
+  "expressions": ["calm", "surprised", "warm"],
+  "nodes": {
+    "arrival": {"speaker": "守灯人", "expression": "calm", "camera": "wide", "text": "你来了。湖面的雾刚刚散开。", "next": "choice"},
+    "choice": {"speaker": "守灯人", "expression": "surprised", "camera": "close", "text": "这盏灯，你打算留给谁？", "choices": [
+      {"label": "留给未来的自己", "next": "future"},
+      {"label": "留给同行的人", "next": "together"}
+    ]},
+    "future": {"speaker": "守灯人", "expression": "warm", "camera": "medium", "text": "那就写下日期，等风替你拆开。", "ending": true},
+    "together": {"speaker": "守灯人", "expression": "warm", "camera": "medium", "text": "那就别把名字擦掉，让它记得你们。", "ending": true}
+  }
+}

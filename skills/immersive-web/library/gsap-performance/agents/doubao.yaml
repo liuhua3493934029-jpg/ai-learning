@@ -1,0 +1,4 @@
+interface:
+  display_name: "GSAP性能优化"
+  short_description: "官方 GSAP 合成层、批量更新与性能清理"
+  default_prompt: "使用 $gsap-performance 排查动画卡顿"

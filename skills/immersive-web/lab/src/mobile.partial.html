@@ -1,0 +1,616 @@
+<section class="view" id="view-mobile" aria-label="移动沉浸实验：一封来自雾境的信 · 分层山水、触摸光点与滚动叙事">
+  <style>
+    /* 模块样式全部限定在 #view-mobile 作用域内，不做全局重置 */
+    #view-mobile {
+      position: relative;
+      overflow-x: clip;
+      background: #081a18;
+      color: #e9f1ee;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    /* 顶部进度条 + 声音按钮 */
+    #view-mobile .mobile-progress-row {
+      position: sticky;
+      top: 70px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px clamp(16px, 5vw, 28px);
+      padding-top: calc(10px + env(safe-area-inset-top, 0px));
+      background: linear-gradient(180deg, rgba(6, 19, 17, 0.92), rgba(6, 19, 17, 0.55));
+      backdrop-filter: blur(10px);
+    }
+
+    #view-mobile .mobile-progress {
+      position: relative;
+      flex: 1 1 auto;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(233, 241, 238, 0.14);
+      overflow: hidden;
+    }
+
+    #view-mobile .mobile-progress-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #83b9a6, #e7bd72);
+    }
+
+    #view-mobile button.mobile-sound {
+      appearance: none;
+      flex: 0 0 auto;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid #476159;
+      background: #0b211d;
+      color: #d9e5dc;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      touch-action: manipulation;
+    }
+
+    #view-mobile button.mobile-sound[aria-pressed="true"] {
+      border-color: #e7bd72;
+      color: #e7bd72;
+    }
+
+    #view-mobile button.mobile-sound:focus-visible {
+      outline: 2px solid #e8c987;
+      outline-offset: 2px;
+    }
+
+    /* 页面主体：桌面居中可读，不把手机稿直接放大 */
+    #view-mobile .mobile-page {
+      position: relative;
+      z-index: 2;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 0 clamp(18px, 5vw, 28px) calc(64px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* 背景分层（SVG 山水 / 雾 / 光影） */
+    #view-mobile .mobile-scene {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    #view-mobile .mobile-scene svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #view-mobile .mobile-layer {
+      will-change: transform;
+    }
+
+    /* 章节通用 */
+    #view-mobile .mobile-chapter {
+      position: relative;
+      min-height: 78vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 18px;
+      padding: 48px 0;
+    }
+
+    #view-mobile .mobile-chapter .paper {
+      position: relative;
+      background: linear-gradient(165deg, rgba(242, 233, 213, 0.09), rgba(242, 233, 213, 0.04));
+      border: 1px solid rgba(174, 201, 186, 0.18);
+      border-radius: 18px;
+      padding: clamp(22px, 5vw, 34px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(2px);
+    }
+
+    #view-mobile .mobile-eyebrow {
+      font: 11px/1.6 ui-monospace, Menlo, monospace;
+      letter-spacing: 0.28em;
+      color: #e7bd72;
+      text-transform: uppercase;
+    }
+
+    #view-mobile .mobile-chapter h2 {
+      margin: 6px 0 0;
+      font-weight: 400;
+      font-size: clamp(24px, 5vw, 34px);
+      letter-spacing: 0.08em;
+      color: #f2e9d5;
+    }
+
+    #view-mobile .mobile-chapter p.letter {
+      margin: 16px 0 0;
+      font-size: clamp(15px, 2.4vw, 17px);
+      line-height: 2.05;
+      color: #c6d6cd;
+      letter-spacing: 0.02em;
+    }
+
+    #view-mobile .mobile-sign {
+      margin-top: 22px;
+      text-align: right;
+      color: #e7bd72;
+      letter-spacing: 0.12em;
+      font-size: 14px;
+    }
+
+    /* 封面 */
+    #view-mobile .mobile-cover {
+      min-height: 92vh;
+      justify-content: center;
+      text-align: center;
+    }
+
+    #view-mobile .mobile-cover h1 {
+      margin: 14px 0 10px;
+      font-weight: 400;
+      font-size: clamp(32px, 7vw, 48px);
+      line-height: 1.25;
+      letter-spacing: 0.1em;
+      color: #f2e9d5;
+      text-shadow: 0 2px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    #view-mobile .mobile-cover .sub {
+      color: #9db8ad;
+      font-size: 13px;
+      letter-spacing: 0.18em;
+    }
+
+    /* 触摸探索光点 */
+    #view-mobile .mobile-orb {
+      position: absolute;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 0;
+      cursor: pointer;
+      background: radial-gradient(circle at 35% 30%, #fff3cf, #e7bd72 60%, #b98a3e);
+      box-shadow: 0 0 18px rgba(231, 189, 114, 0.7), 0 0 40px rgba(231, 189, 114, 0.3);
+      animation: mobile-orb-float 3.2s ease-in-out infinite;
+      touch-action: manipulation;
+      z-index: 3;
+    }
+
+    #view-mobile .mobile-orb:focus-visible {
+      outline: 2px solid #f2e9d5;
+      outline-offset: 3px;
+    }
+
+    #view-mobile .mobile-orb.lit {
+      background: radial-gradient(circle at 35% 30%, #ffffff, #f2d98c 55%, #c99a4e);
+      box-shadow: 0 0 26px rgba(242, 217, 140, 0.9), 0 0 60px rgba(242, 217, 140, 0.4);
+    }
+
+    #view-mobile .mobile-orb-note {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 12px);
+      transform: translateX(-50%) translateY(6px);
+      width: min(220px, 60vw);
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: rgba(8, 26, 24, 0.94);
+      border: 1px solid rgba(231, 189, 114, 0.35);
+      color: #e9f1ee;
+      font-size: 12.5px;
+      line-height: 1.7;
+      text-align: left;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      z-index: 4;
+    }
+
+    #view-mobile .mobile-orb.lit + .mobile-orb-note {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @keyframes mobile-orb-float {
+      0%, 100% { margin-top: 0; }
+      50% { margin-top: -10px; }
+    }
+
+    /* 章节入场转场 */
+    #view-mobile .mobile-chapter {
+      opacity: 0;
+      transform: translateY(30px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+
+    #view-mobile .mobile-chapter.in {
+      opacity: 1;
+      transform: none;
+    }
+
+    #view-mobile .mobile-footer-note {
+      text-align: center;
+      color: #7d968b;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      padding: 10px 0 0;
+    }
+
+    /* 桌面宽屏：两侧露出山水层次，正文栏保持可读宽度 */
+    @media (min-width: 900px) {
+      #view-mobile .mobile-page { max-width: 620px; }
+      #view-mobile .mobile-chapter { min-height: 70vh; }
+    }
+
+    @media (max-width: 760px) {
+      #view-mobile .mobile-progress-row { top: 62px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #view-mobile .mobile-chapter,
+      #view-mobile .mobile-chapter.in {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+      #view-mobile .mobile-orb { animation: none; }
+      #view-mobile .mobile-orb-note { transition: none; }
+    }
+  </style>
+
+  <div class="mobile-progress-row">
+    <div class="mobile-progress" data-testid="mobile-progress" role="progressbar"
+      aria-label="来信阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="mobile-progress-fill"></div>
+    </div>
+    <button type="button" class="mobile-sound" data-testid="mobile-sound" id="mobile-sound"
+      aria-label="开启声音" aria-pressed="false" title="声音开关">♪</button>
+  </div>
+
+  <!-- 分层山水背景（程序化 SVG，无外部素材） -->
+  <div class="mobile-scene" aria-hidden="true">
+    <svg viewBox="0 0 680 1600" preserveAspectRatio="xMidYMid slice" focusable="false">
+      <defs>
+        <linearGradient id="mobile-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#10352f" />
+          <stop offset="55%" stop-color="#1c463c" />
+          <stop offset="100%" stop-color="#081a18" />
+        </linearGradient>
+        <radialGradient id="mobile-moon" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff8d7" />
+          <stop offset="60%" stop-color="#eadba5" stop-opacity="0.85" />
+          <stop offset="100%" stop-color="#eadba5" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="680" height="1600" fill="url(#mobile-sky)" />
+
+      <g class="mobile-layer" data-depth="0.06">
+        <circle cx="500" cy="190" r="120" fill="url(#mobile-moon)" />
+        <circle cx="500" cy="190" r="46" fill="#f5e9bd" opacity="0.9" />
+      </g>
+
+      <g class="mobile-layer" data-depth="0.12" fill="#183b33" opacity="0.72">
+        <path d="M0 520 L110 360 L190 460 L290 320 L390 480 L480 370 L680 500 V700 H0 Z" />
+        <path d="M0 760 L140 620 L230 700 L340 590 L460 720 L560 630 L680 720 V900 H0 Z" />
+      </g>
+
+      <g class="mobile-layer" data-depth="0.2" fill="#0b2924">
+        <path d="M0 980 L90 850 L170 930 L270 820 L380 950 L470 860 L680 960 V1200 H0 Z" />
+        <path d="M0 1280 L120 1150 L220 1230 L330 1120 L450 1250 L560 1160 L680 1240 V1500 H0 Z" />
+      </g>
+
+      <g class="mobile-layer" data-depth="0.3" fill="#061512">
+        <path d="M0 1420 L70 1280 L95 1420 Z" />
+        <path d="M610 1450 L660 1310 L680 1450 Z" />
+        <ellipse cx="340" cy="1080" rx="360" ry="46" fill="#e8e1c4" opacity="0.07" />
+        <ellipse cx="340" cy="1330" rx="380" ry="52" fill="#e8e1c4" opacity="0.06" />
+      </g>
+    </svg>
+  </div>
+
+  <div class="mobile-page">
+    <!-- 封面 / 第一幕 -->
+    <section class="mobile-chapter mobile-cover" data-chapter="0" aria-label="来信封面">
+      <div class="paper">
+        <span class="mobile-eyebrow">To the wanderer · 雾境来信</span>
+        <h1>一封来自雾境的信</h1>
+        <p class="sub">守灯人 澜 笔 · 夜雾漫过第三道湖湾时写就</p>
+      </div>
+      <button type="button" class="mobile-orb" data-testid="mobile-explore" data-note="一枚压在信封里的旧书签，叶脉还留着秋天的纹路。"
+        style="right: 12%; top: 26%;" aria-label="探索光点：旧书签">✦</button>
+      <span class="mobile-orb-note" role="status"></span>
+    </section>
+
+    <!-- 其二 · 雾起 -->
+    <section class="mobile-chapter" data-chapter="1" aria-label="信之一：雾起">
+      <div class="paper">
+        <span class="mobile-eyebrow">其一 · 雾起</span>
+        <h2>第七夜，雾从湖面涨起</h2>
+        <p class="letter">你离开后的第七夜，雾从湖面涨起来，先是贴着水走，再漫过旧码头的石阶。我把廊下的灯一盏盏拨亮，怕你回来时认不出路。山风很轻，灯焰却晃了整夜，像有人在窗外反复落笔，又反复擦掉。</p>
+      </div>
+    </section>
+
+    <!-- 其三 · 灯河 -->
+    <section class="mobile-chapter" data-chapter="2" aria-label="信之二：灯河">
+      <div class="paper">
+        <span class="mobile-eyebrow">其二 · 灯河</span>
+        <h2>天灯顺流而下</h2>
+        <p class="letter">天灯顺流而下，每一盏里都封着一句没说出口的话。你若看见最亮的那盏，便是我替你留着的——关于那年夏天，我们在桥头数过的星星。河水把灯影拉得很长，长到足以穿过整片雾，抵达你落脚的城。</p>
+      </div>
+      <button type="button" class="mobile-orb" data-note="廊下那盏未熄的灯，灯芯结了朵灯花。"
+        style="left: 8%; top: 30%;" aria-label="探索光点：未熄的灯">✦</button>
+      <span class="mobile-orb-note" role="status"></span>
+    </section>
+
+    <!-- 其四 · 归程 -->
+    <section class="mobile-chapter" data-chapter="3" aria-label="信之三：归程">
+      <div class="paper">
+        <span class="mobile-eyebrow">其三 · 归程</span>
+        <h2>沿灯河往回走</h2>
+        <p class="letter">雾散之前，记得沿灯河往回走。山风会先替你推开木门，炭炉上温着水。不必急，回廊的灯长明；我在档案柜最上层，留了一格给你的记忆。等你拆开这封信时，湖面应该又起了新的雾。</p>
+        <p class="mobile-sign">—— 守灯人 澜 · 霜降后第三日</p>
+      </div>
+      <button type="button" class="mobile-orb" data-note="一句写了又划掉的话，纸背还透着墨痕。"
+        style="right: 10%; bottom: 18%;" aria-label="探索光点：未完的话">✦</button>
+      <span class="mobile-orb-note" role="status"></span>
+      <p class="mobile-footer-note">轻触路上浮动的光点，拾回信中藏着的片段。</p>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var root = document.getElementById('view-mobile');
+      if (!root) return;
+
+      window.Labs = window.Labs || {};
+      window.__LAB_METRICS__ = window.__LAB_METRICS__ || {};
+
+      var state = {
+        initialized: false,
+        listenersBound: false,
+        running: false,
+        interactions: 0,
+        explored: 0,
+        soundOn: false,
+        progress: 0,
+        scrollY: 0,
+        revealed: 0,
+        reduced: false,
+        lastAction: 'init',
+        rafId: null,
+        io: null,
+        layers: []
+      };
+
+      var els = {};
+      var scrollPending = false;
+
+      function $(sel) { return root.querySelector(sel); }
+      function $$(sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); }
+
+      function detectReduced() {
+        return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      }
+
+      function cacheDom() {
+        els.progress = $('[data-testid="mobile-progress"]');
+        els.progressFill = root.querySelector('.mobile-progress-fill');
+        els.soundBtn = $('#mobile-sound');
+        els.chapters = $$('.mobile-chapter');
+        els.orbs = $$('.mobile-orb');
+        els.layers = $$('.mobile-layer');
+      }
+
+      /* ---------- 声音：优先委托主 shell 的 App.audio ---------- */
+      function updateSoundBtn() {
+        if (!els.soundBtn) return;
+        els.soundBtn.setAttribute('aria-pressed', String(state.soundOn));
+        els.soundBtn.setAttribute('aria-label', state.soundOn ? '关闭声音' : '开启声音');
+        els.soundBtn.title = state.soundOn ? '关闭声音' : '开启声音';
+        els.soundBtn.textContent = state.soundOn ? '♪' : '✕';
+      }
+
+      function syncSound() {
+        if (window.App && App.audio && typeof App.audio.enabled === 'boolean') {
+          state.soundOn = App.audio.enabled;
+        }
+        updateSoundBtn();
+      }
+
+      function toggleSound() {
+        if (window.App && typeof App.toggleSound === 'function') {
+          state.soundOn = !!App.toggleSound();
+        } else {
+          state.soundOn = !state.soundOn;
+        }
+        state.interactions += 1;
+        state.lastAction = 'sound:' + (state.soundOn ? 'on' : 'off');
+        updateSoundBtn();
+        writeMetrics();
+      }
+
+      function exploreSfx() {
+        try {
+          if (window.App && App.audio && App.audio.enabled) {
+            App.tone(720 + Math.random() * 160, 0.18, 'sine', 0.05);
+          }
+        } catch (e) { /* 音频不可用时静默 */ }
+      }
+
+      /* ---------- 进度与视差 ---------- */
+      function updateScroll() {
+        var rect = root.getBoundingClientRect();
+        var vh = window.innerHeight || 800;
+        var total = Math.max(1, rect.height - vh);
+        var passed = Math.min(Math.max(-rect.top, 0), total);
+        state.progress = total > 0 ? passed / total : 1;
+        state.scrollY = window.scrollY || 0;
+
+        if (els.progressFill) els.progressFill.style.width = (state.progress * 100).toFixed(1) + '%';
+        if (els.progress) els.progress.setAttribute('aria-valuenow', String(Math.round(state.progress * 100)));
+
+        // 分层视差：reduced-motion 下不平移
+        if (!state.reduced) {
+          for (var i = 0; i < els.layers.length; i++) {
+            var depth = parseFloat(els.layers[i].getAttribute('data-depth') || '0.1');
+            els.layers[i].style.transform = 'translateY(' + (-rect.top * depth).toFixed(1) + 'px)';
+          }
+        }
+        writeMetrics();
+      }
+
+      function scheduleScroll() {
+        if (scrollPending) return;
+        scrollPending = true;
+        state.rafId = requestAnimationFrame(function () {
+          scrollPending = false;
+          if (state.running) updateScroll();
+        });
+      }
+
+      /* ---------- 章节入场 ---------- */
+      function revealChapter(ch) {
+        if (ch.classList.contains('in')) return;
+        ch.classList.add('in');
+        state.revealed += 1;
+        writeMetrics();
+      }
+
+      function setupObserver() {
+        if (state.io) { state.io.disconnect(); state.io = null; }
+        if (state.reduced || typeof IntersectionObserver === 'undefined') {
+          els.chapters.forEach(revealChapter);
+          return;
+        }
+        state.io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) revealChapter(entry.target);
+          });
+        }, { root: null, threshold: 0.22, rootMargin: '0px 0px -8% 0px' });
+        els.chapters.forEach(function (ch) { state.io.observe(ch); });
+      }
+
+      /* ---------- 光点探索 ---------- */
+      function bindOrb(orb) {
+        var note = orb.nextElementSibling;
+        if (note && note.classList.contains('mobile-orb-note')) {
+          note.textContent = orb.getAttribute('data-note') || '';
+        }
+        orb.addEventListener('click', function () {
+          var lit = orb.classList.toggle('lit');
+          if (lit) {
+            state.explored += 1;
+            exploreSfx();
+          }
+          state.interactions += 1;
+          state.lastAction = 'explore';
+          writeMetrics();
+        });
+      }
+
+      /* ---------- 指标 ---------- */
+      function writeMetrics() {
+        window.__LAB_METRICS__.mobile = {
+          initialized: state.initialized,
+          interactions: state.interactions,
+          explored: state.explored,
+          chaptersRevealed: state.revealed,
+          progress: Number(state.progress.toFixed(4)),
+          scrollY: Math.round(state.scrollY),
+          soundOn: state.soundOn,
+          reducedMotion: state.reduced,
+          lastAction: state.lastAction
+        };
+      }
+
+      /* ---------- 监听（只注册一次） ---------- */
+      function bindListeners() {
+        if (state.listenersBound) return;
+        state.listenersBound = true;
+
+        els.soundBtn.addEventListener('click', toggleSound);
+        els.orbs.forEach(bindOrb);
+
+        window.addEventListener('scroll', scheduleScroll, { passive: true });
+        window.addEventListener('resize', scheduleScroll);
+      }
+
+      /* ---------- 控制器 ---------- */
+      var LabsMobile = {
+        init: function () {
+          if (state.initialized) return;
+          cacheDom();
+          state.reduced = detectReduced();
+          syncSound();
+          bindListeners();
+          setupObserver();
+          updateScroll();
+          state.initialized = true;
+          state.lastAction = 'init';
+          writeMetrics();
+        },
+
+        start: function () {
+          if (!state.initialized) LabsMobile.init();
+          state.running = true;
+          if (state.io) {
+            els.chapters.forEach(function (ch) { state.io.observe(ch); });
+          }
+          updateScroll();
+          state.lastAction = 'start';
+          writeMetrics();
+        },
+
+        stop: function () {
+          state.running = false;
+          if (state.rafId != null) {
+            cancelAnimationFrame(state.rafId);
+            state.rafId = null;
+          }
+          if (state.io) state.io.disconnect();
+          state.lastAction = 'stop';
+          writeMetrics();
+        },
+
+        reset: function () {
+          if (!root) return;
+          var top = root.offsetTop || 0;
+          window.scrollTo(0, top);
+          els.orbs.forEach(function (orb) { orb.classList.remove('lit'); });
+          state.explored = 0;
+          state.progress = 0;
+          state.revealed = 0;
+          els.chapters.forEach(function (ch) { ch.classList.remove('in'); });
+          if (state.reduced) els.chapters.forEach(revealChapter);
+          else setupObserver();
+          state.interactions += 1;
+          state.lastAction = 'reset';
+          updateScroll();
+          writeMetrics();
+        },
+
+        getMetrics: function () {
+          writeMetrics();
+          return window.__LAB_METRICS__.mobile;
+        }
+      };
+
+      window.Labs.mobile = LabsMobile;
+      writeMetrics();
+    })();
+  </script>
+</section>

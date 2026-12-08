@@ -1,0 +1,7 @@
+interface:
+  display_name: "网页游戏工坊"
+  short_description: "实现完整网页游戏循环与交互反馈"
+  default_prompt: "使用 $web-game-foundations 帮我完成……"
+
+policy:
+  allow_implicit_invocation: true

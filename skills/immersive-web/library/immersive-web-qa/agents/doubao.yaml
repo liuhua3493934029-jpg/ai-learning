@@ -1,0 +1,7 @@
+interface:
+  display_name: "沉浸网页验收"
+  short_description: "自动化测试网页视觉性能与移动端"
+  default_prompt: "使用 $immersive-web-qa 帮我完成……"
+
+policy:
+  allow_implicit_invocation: true

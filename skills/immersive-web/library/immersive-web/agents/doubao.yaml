@@ -1,0 +1,7 @@
+interface:
+  display_name: "沉浸网站总控"
+  short_description: "按任务调度沉浸式网站开发子技能"
+  default_prompt: "使用 $immersive-web 帮我完成……"
+
+policy:
+  allow_implicit_invocation: true

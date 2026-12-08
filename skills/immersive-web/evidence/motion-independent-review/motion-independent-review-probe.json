@@ -1,0 +1,30 @@
+{
+  "startedAt": "2026-12-07T15:05:29.118Z",
+  "during": {
+    "timelineCount": 1,
+    "labels": [
+      "t1",
+      "t2",
+      "act3"
+    ],
+    "labelTimes": {
+      "t1": 7,
+      "t2": 12.6,
+      "act3": 14.5
+    },
+    "duration": 23.5,
+    "childCount": 25,
+    "activeTweensDuring": 6,
+    "rafFramesScheduled": 26,
+    "rafCallbacksFired": 24
+  },
+  "afterStop": {
+    "activeTweensAfterStop": 0,
+    "rafCallbacksAfterStop": 28,
+    "pageErrors": null
+  },
+  "afterStop2": {
+    "rafCallbacksAfterStop2": 42
+  },
+  "pageErrors": []
+}

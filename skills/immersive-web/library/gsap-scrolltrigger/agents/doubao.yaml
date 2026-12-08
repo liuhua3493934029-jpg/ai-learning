@@ -1,0 +1,4 @@
+interface:
+  display_name: "GSAP滚动触发"
+  short_description: "官方 ScrollTrigger 滚动驱动与清理规范"
+  default_prompt: "使用 $gsap-scrolltrigger 实现滚动驱动动画"

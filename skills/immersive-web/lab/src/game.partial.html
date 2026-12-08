@@ -1,0 +1,1186 @@
+<section class="view" id="view-game" aria-label="网页游戏实验：拾光回廊 · 移动收集暖色光核，避开雾障，在倒计时内存活">
+  <style>
+    /* 模块样式全部限定在 #view-game 作用域内，不做全局重置 */
+    #view-game {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 480px;
+      overflow: hidden;
+      background: #08171a;
+      color: #eef3ee;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    #view-game .game-shell {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #view-game .game-stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 30%, #123036 0%, #08171a 70%);
+    }
+
+    #view-game canvas#game-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* 顶部 HUD */
+    #view-game .game-hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 14px clamp(14px, 3vw, 26px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 22px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    #view-game .game-hud .hud-item {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      color: rgba(238, 243, 238, 0.78);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+    }
+
+    #view-game .game-hud .hud-label {
+      font-size: 11px;
+      color: #9db8ad;
+      letter-spacing: 0.16em;
+    }
+
+    #view-game .game-hud .hud-value {
+      font: 600 17px/1 ui-monospace, "SF Mono", Menlo, monospace;
+      color: #f4e3b2;
+      min-width: 2ch;
+    }
+
+    #view-game .game-lives {
+      display: inline-flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    #view-game .life-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ffe9b0, #e8a94e 70%);
+      box-shadow: 0 0 10px rgba(232, 169, 78, 0.7);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #view-game .life-dot.lost {
+      background: #33474a;
+      box-shadow: none;
+      opacity: 0.4;
+      transform: scale(0.8);
+    }
+
+    #view-game .game-state {
+      margin-left: auto;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      color: #c9d8d0;
+      padding: 5px 12px;
+      border: 1px solid rgba(157, 184, 173, 0.3);
+      border-radius: 999px;
+      background: rgba(8, 23, 26, 0.55);
+    }
+
+    /* 覆盖层：就绪 / 暂停 / 结束 */
+    #view-game .game-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+      padding: 24px;
+      background: rgba(5, 15, 17, 0.62);
+      backdrop-filter: blur(3px);
+      z-index: 5;
+    }
+
+    #view-game .game-overlay.hidden { display: none; }
+
+    #view-game .overlay-title {
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 400;
+      letter-spacing: 0.22em;
+      color: #f4e3b2;
+      margin: 0;
+      text-shadow: 0 2px 18px rgba(232, 169, 78, 0.35);
+    }
+
+    #view-game .overlay-text {
+      max-width: 460px;
+      color: #b9ccc2;
+      font-size: 14px;
+      line-height: 1.9;
+      margin: 0;
+    }
+
+    #view-game .overlay-score {
+      font: 600 22px/1 ui-monospace, Menlo, monospace;
+      color: #f4e3b2;
+    }
+
+    /* 底部控制区 */
+    #view-game .game-controls {
+      position: relative;
+      z-index: 4;
+      padding: 12px clamp(14px, 3vw, 26px) calc(14px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: linear-gradient(180deg, rgba(8, 23, 26, 0), rgba(5, 15, 17, 0.85));
+    }
+
+    #view-game .game-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    #view-game button.game-btn {
+      appearance: none;
+      border: 1px solid rgba(201, 168, 106, 0.5);
+      background: rgba(18, 43, 49, 0.65);
+      color: #f4f1e6;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    #view-game button.game-btn:hover { background: rgba(31, 66, 72, 0.85); border-color: #c9a86a; }
+    #view-game button.game-btn:focus-visible { outline: 2px solid #e8c987; outline-offset: 2px; }
+    #view-game button.game-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    #view-game .game-pad {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    #view-game button.pad-btn {
+      appearance: none;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 1px solid rgba(157, 184, 173, 0.4);
+      background: rgba(14, 38, 41, 0.7);
+      color: #eef3ee;
+      font-size: 20px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #view-game button.pad-btn:active,
+    #view-game button.pad-btn.pressed {
+      background: rgba(201, 168, 106, 0.22);
+      border-color: #c9a86a;
+      transform: scale(0.94);
+    }
+
+    #view-game button.pad-btn:focus-visible { outline: 2px solid #e8c987; outline-offset: 2px; }
+
+    #view-game button.pad-action {
+      width: 68px;
+      height: 68px;
+      border-color: rgba(232, 169, 78, 0.55);
+      color: #f4e3b2;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+    }
+
+    #view-game .game-hint {
+      width: 100%;
+      font-size: 11px;
+      color: #7d968b;
+      letter-spacing: 0.06em;
+      text-align: center;
+    }
+
+    @media (max-width: 560px) {
+      #view-game .game-controls { gap: 10px; }
+      #view-game button.game-btn { padding: 9px 14px; font-size: 12px; }
+      #view-game button.pad-btn { width: 52px; height: 52px; }
+      #view-game button.pad-action { width: 60px; height: 60px; }
+      #view-game .game-hud { gap: 6px 14px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #view-game .life-dot { transition: none; }
+    }
+  </style>
+
+  <div class="game-shell">
+    <div class="game-stage">
+      <canvas id="game-canvas" data-testid="game-canvas" role="img"
+        aria-label="拾光回廊游戏画面：回廊中漂浮暖色光核与深色雾障，玩家光点在下方移动">
+      </canvas>
+
+      <header class="game-hud" aria-label="游戏状态">
+        <span class="hud-item"><span class="hud-label">分数</span><span class="hud-value" data-testid="game-score" id="game-score">0</span></span>
+        <span class="hud-item"><span class="hud-label">生命</span><span class="game-lives" data-testid="game-lives" id="game-lives" aria-label="剩余生命"></span></span>
+        <span class="hud-item"><span class="hud-label">剩余</span><span class="hud-value" id="game-timer">45.0</span><span class="hud-label">秒</span></span>
+        <span class="game-state" data-testid="game-state" id="game-state" role="status" aria-live="polite">待 命</span>
+      </header>
+
+      <div class="game-overlay" id="game-overlay" aria-live="polite">
+        <h2 class="overlay-title" id="overlay-title">拾光回廊</h2>
+        <p class="overlay-text" id="overlay-text">沿回廊移动，收集坠落的暖色光核；避开盘旋的深色雾障。冲刺可短暂穿透危险。时间结束或生命耗尽即落幕。</p>
+        <p class="overlay-score" id="overlay-score" hidden></p>
+      </div>
+    </div>
+
+    <footer class="game-controls">
+      <div class="game-buttons">
+        <button type="button" class="game-btn" data-testid="game-start" id="game-start">开始</button>
+        <button type="button" class="game-btn" data-testid="game-pause" id="game-pause" aria-pressed="false">暂停</button>
+        <button type="button" class="game-btn" data-testid="game-restart" id="game-restart">重开</button>
+      </div>
+      <div class="game-pad" aria-label="触屏操作区">
+        <button type="button" class="pad-btn" data-testid="game-left" id="game-left" aria-label="向左移动">◀</button>
+        <button type="button" class="pad-btn pad-action" data-testid="game-action" id="game-action" aria-label="冲刺">冲刺</button>
+        <button type="button" class="pad-btn" data-testid="game-right" id="game-right" aria-label="向右移动">▶</button>
+      </div>
+      <p class="game-hint">键盘：方向键 / WASD 移动，空格冲刺，P 暂停；触屏按住左右与冲刺按钮。</p>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var root = document.getElementById('view-game');
+      if (!root) return;
+
+      window.Labs = window.Labs || {};
+      window.__LAB_METRICS__ = window.__LAB_METRICS__ || {};
+
+      /* ---------- 常量与确定性随机 ---------- */
+      var W = 960;
+      var H = 600;
+      var STEP = 1 / 60;          // 固定逻辑步长
+      var MAX_FRAME = 0.05;       // 单帧 delta 上限，防止后台切回后追帧
+      var DURATION = 45;          // 倒计时（秒）
+      var START_SEED = 20260711;  // 固定种子，保证测试可重复
+      var PLAYER_R = 15;
+      var PLAYER_SPEED = 270;
+      var DASH_MULT = 2.6;
+      var DASH_TIME = 0.18;
+      var DASH_COOLDOWN = 2.4;
+      var INVULN_TIME = 1.1;
+
+      function mulberry32(a) {
+        return function () {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          var t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      var STATUS_LABEL = {
+        idle: '待 命',
+        playing: '进行中',
+        paused: '已暂停',
+        over: '已落幕'
+      };
+
+      /* ---------- 内部状态 ---------- */
+      var state = {
+        initialized: false,
+        listenersBound: false,
+        degraded: false,
+        status: 'idle',
+        running: false,
+        score: 0,
+        lives: 3,
+        timeLeft: DURATION,
+        coresCollected: 0,
+        obstaclesHit: 0,
+        interactions: 0,
+        seed: START_SEED,
+        rng: mulberry32(START_SEED),
+        lastLives: -1,
+        rafId: null,
+        lastTime: 0,
+        acc: 0,
+        invuln: 0,
+        dashCd: 0,
+        dashT: 0,
+        dashQueued: false,
+        shake: 0,
+        flash: 0,
+        particles: [],
+        floaters: [],
+        cores: [],
+        obstacles: [],
+        keys: { left: false, right: false, up: false, down: false },
+        pointer: null,
+        player: { x: W / 2, y: H * 0.72, vx: 0, vy: 0 },
+        spawnCoreT: 0,
+        spawnObsT: 1.2,
+        lastFrameMs: 0,
+        avgFrameMs: 0,
+        frameCount: 0,
+        frameSum: 0,
+        reduced: false,
+        lastAction: 'init',
+        best: 0
+      };
+
+      var els = {};
+      var canvas = null;
+      var ctx = null;
+      var view = { scale: 1, ox: 0, oy: 0, cw: 0, ch: 0, dpr: 1 };
+
+      function $(sel) { return root.querySelector(sel); }
+
+      function detectReduced() {
+        return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      }
+
+      function cacheDom() {
+        canvas = $('#game-canvas');
+        ctx = canvas.getContext ? canvas.getContext('2d') : null;
+        els.overlay = $('#game-overlay');
+        els.overlayTitle = $('#overlay-title');
+        els.overlayText = $('#overlay-text');
+        els.overlayScore = $('#overlay-score');
+        els.score = $('#game-score');
+        els.lives = $('#game-lives');
+        els.timer = $('#game-timer');
+        els.state = $('#game-state');
+        els.startBtn = $('[data-testid="game-start"]');
+        els.pauseBtn = $('[data-testid="game-pause"]');
+        els.restartBtn = $('[data-testid="game-restart"]');
+        els.leftBtn = $('#game-left');
+        els.rightBtn = $('#game-right');
+        els.actionBtn = $('#game-action');
+      }
+
+      /* ---------- 声音（主 shell 的 App.audio 存在时才调用） ---------- */
+      function sfx(kind) {
+        try {
+          if (!window.App || !App.audio || !App.audio.enabled) return;
+          if (kind === 'collect') App.tone(880, 0.12, 'sine', 0.05);
+          else if (kind === 'hit') App.tone(140, 0.25, 'triangle', 0.07);
+          else if (kind === 'dash') App.tone(520, 0.1, 'sine', 0.04);
+          else if (kind === 'over') App.tone(220, 0.4, 'sine', 0.06);
+          else if (kind === 'start') App.tone(660, 0.15, 'sine', 0.05);
+        } catch (e) { /* 音频不可用时静默降级 */ }
+      }
+
+      /* ---------- 画布尺寸 ---------- */
+      function resize() {
+        if (!canvas) return;
+        var stage = canvas.parentElement;
+        var cw = stage.clientWidth || 320;
+        var ch = stage.clientHeight || 320;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        view.dpr = dpr;
+        view.cw = cw;
+        view.ch = ch;
+        canvas.width = Math.round(cw * dpr);
+        canvas.height = Math.round(ch * dpr);
+        view.scale = Math.min(cw / W, ch / H);
+        view.ox = (cw - W * view.scale) / 2;
+        view.oy = (ch - H * view.scale) / 2;
+      }
+
+      function toLogical(clientX, clientY) {
+        var rect = canvas.getBoundingClientRect();
+        return {
+          x: (clientX - rect.left - view.ox) / view.scale,
+          y: (clientY - rect.top - view.oy) / view.scale
+        };
+      }
+
+      /* ---------- 世界重置（固定种子，测试可重复） ---------- */
+      function resetWorld() {
+        state.rng = mulberry32(state.seed);
+        state.score = 0;
+        state.lives = 3;
+        state.timeLeft = DURATION;
+        state.coresCollected = 0;
+        state.obstaclesHit = 0;
+        state.invuln = 0;
+        state.dashCd = 0;
+        state.dashT = 0;
+        state.dashQueued = false;
+        state.shake = 0;
+        state.flash = 0;
+        state.particles = [];
+        state.floaters = [];
+        state.cores = [];
+        state.obstacles = [];
+        state.spawnCoreT = 0.4;
+        state.spawnObsT = 1.4;
+        state.acc = 0;
+        state.player.x = W / 2;
+        state.player.y = H * 0.72;
+        state.player.vx = 0;
+        state.player.vy = 0;
+        state.keys.left = state.keys.right = state.keys.up = state.keys.down = false;
+        state.pointer = null;
+      }
+
+      /* ---------- 实体生成 ---------- */
+      function spawnCore() {
+        var r = state.rng;
+        state.cores.push({
+          x: 50 + r() * (W - 100),
+          y: -24,
+          vy: 70 + r() * 55,
+          phase: r() * Math.PI * 2,
+          drift: 24 + r() * 26,
+          r: 11 + r() * 4,
+          pulse: r() * Math.PI * 2
+        });
+      }
+
+      function spawnObstacle() {
+        var r = state.rng;
+        var fromLeft = r() < 0.5;
+        var y = 70 + r() * (H - 180);
+        var speed = 55 + r() * 55;
+        state.obstacles.push({
+          x: fromLeft ? -30 : W + 30,
+          y: y,
+          vx: fromLeft ? speed : -speed,
+          baseY: y,
+          wobble: 30 + r() * 40,
+          wobbleSpeed: 1.2 + r() * 1.4,
+          phase: r() * Math.PI * 2,
+          r: 19 + r() * 10,
+          rot: r() * Math.PI * 2
+        });
+      }
+
+      function burst(x, y, color, n, power) {
+        if (state.reduced) n = Math.min(n, 4);
+        for (var i = 0; i < n; i++) {
+          var ang = state.rng() * Math.PI * 2;
+          var sp = (40 + state.rng() * power);
+          state.particles.push({
+            x: x, y: y,
+            vx: Math.cos(ang) * sp,
+            vy: Math.sin(ang) * sp,
+            life: 0,
+            maxLife: 0.5 + state.rng() * 0.4,
+            color: color,
+            size: 2 + state.rng() * 3
+          });
+        }
+      }
+
+      function addFloater(x, y, text, color) {
+        state.floaters.push({ x: x, y: y, text: text, color: color, life: 0, maxLife: 0.9 });
+      }
+
+      /* ---------- 状态机 ---------- */
+      function setStatus(s) {
+        state.status = s;
+        if (els.state) els.state.textContent = STATUS_LABEL[s] || s;
+      }
+
+      function syncHud() {
+        if (!els.score) return;
+        els.score.textContent = String(state.score);
+        els.timer.textContent = Math.max(0, state.timeLeft).toFixed(1);
+        // 生命圆点（仅在生命数变化时重建）
+        if (els.lives.childElementCount !== 3 || state.lives !== state.lastLives) {
+          state.lastLives = state.lives;
+          els.lives.innerHTML = '';
+          for (var i = 0; i < 3; i++) {
+            var dot = document.createElement('span');
+            dot.className = 'life-dot' + (i < state.lives ? '' : ' lost');
+            els.lives.appendChild(dot);
+          }
+        }
+      }
+
+      function showOverlay(title, text, scoreLine) {
+        els.overlayTitle.textContent = title;
+        els.overlayText.textContent = text;
+        if (scoreLine) {
+          els.overlayScore.hidden = false;
+          els.overlayScore.textContent = scoreLine;
+        } else {
+          els.overlayScore.hidden = true;
+        }
+        els.overlay.classList.remove('hidden');
+      }
+
+      function hideOverlay() {
+        els.overlay.classList.add('hidden');
+      }
+
+      function startGame() {
+        resetWorld();
+        setStatus('playing');
+        hideOverlay();
+        syncHud();
+        state.lastTime = 0;
+        state.interactions += 1;
+        state.lastAction = 'start';
+        sfx('start');
+        ensureLoop();
+        writeMetrics();
+      }
+
+      function pauseGame() {
+        if (state.status !== 'playing') return;
+        setStatus('paused');
+        els.pauseBtn.textContent = '继续';
+        els.pauseBtn.setAttribute('aria-pressed', 'true');
+        state.lastAction = 'pause';
+        state.interactions += 1;
+        if (state.rafId != null) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        render();
+        writeMetrics();
+      }
+
+      function resumeGame() {
+        if (state.status !== 'paused') return;
+        setStatus('playing');
+        els.pauseBtn.textContent = '暂停';
+        els.pauseBtn.setAttribute('aria-pressed', 'false');
+        state.lastAction = 'resume';
+        state.interactions += 1;
+        state.lastTime = 0;
+        ensureLoop();
+        writeMetrics();
+      }
+
+      function togglePause() {
+        if (state.status === 'playing') pauseGame();
+        else if (state.status === 'paused') resumeGame();
+      }
+
+      function finish(reason) {
+        setStatus('over');
+        state.best = Math.max(state.best, state.score);
+        var title = reason === 'crash' ? '光核散尽' : '回廊灯熄';
+        var text = reason === 'crash'
+          ? '雾障吞没了你最后一束光。拾起的光核已被档案馆记下。'
+          : '倒计时结束。回廊归于安静，你留下的光仍在水面上漂着。';
+        showOverlay(title, text, '得分 ' + state.score + ' · 光核 ' + state.coresCollected + ' · 最佳 ' + state.best);
+        els.pauseBtn.textContent = '暂停';
+        els.pauseBtn.setAttribute('aria-pressed', 'false');
+        state.lastAction = 'over:' + reason;
+        sfx('over');
+        if (state.rafId != null) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        render();
+        writeMetrics();
+      }
+
+      /* ---------- 逻辑步（固定步长） ---------- */
+      function step(dt) {
+        var p = state.player;
+
+        // 计时
+        state.timeLeft -= dt;
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          finish('time');
+          return;
+        }
+
+        // 输入向量
+        var ix = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+        var iy = (state.keys.down ? 1 : 0) - (state.keys.up ? 1 : 0);
+
+        // 指针跟随
+        if (state.pointer) {
+          var dx = state.pointer.x - p.x;
+          var dy = state.pointer.y - p.y;
+          if (Math.abs(dx) > 4) ix += dx * 0.012;
+          if (Math.abs(dy) > 4) iy += dy * 0.012;
+        }
+
+        var len = Math.hypot(ix, iy);
+        if (len > 1) { ix /= len; iy /= len; }
+
+        // 冲刺
+        state.dashCd -= dt;
+        if (state.dashQueued && state.dashCd <= 0) {
+          state.dashT = DASH_TIME;
+          state.dashCd = DASH_COOLDOWN;
+          state.invuln = Math.max(state.invuln, DASH_TIME);
+          sfx('dash');
+          burst(p.x, p.y, '#e8c987', 8, 120);
+        }
+        state.dashQueued = false;
+        state.dashT -= dt;
+        state.invuln -= dt;
+
+        var speed = PLAYER_SPEED * (state.dashT > 0 ? DASH_MULT : 1);
+        p.vx = ix * speed;
+        p.vy = iy * speed;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.x = Math.max(PLAYER_R, Math.min(W - PLAYER_R, p.x));
+        p.y = Math.max(PLAYER_R + 20, Math.min(H - PLAYER_R, p.y));
+
+        // 生成实体
+        state.spawnCoreT -= dt;
+        if (state.spawnCoreT <= 0) {
+          spawnCore();
+          state.spawnCoreT = Math.max(0.7, 1.5 - state.timeLeft * 0.012);
+        }
+        state.spawnObsT -= dt;
+        if (state.spawnObsT <= 0) {
+          spawnObstacle();
+          state.spawnObsT = Math.max(0.9, 1.9 - state.timeLeft * 0.015);
+        }
+
+        // 更新光核
+        for (var c = state.cores.length - 1; c >= 0; c--) {
+          var core = state.cores[c];
+          core.y += core.vy * dt;
+          core.x += Math.sin(state.timeLeft * 1.6 + core.phase) * core.drift * dt;
+          core.pulse += dt * 4;
+          if (core.y > H + 30) { state.cores.splice(c, 1); continue; }
+
+          var dc = Math.hypot(core.x - p.x, core.y - p.y);
+          if (dc < core.r + PLAYER_R) {
+            state.score += 10;
+            state.coresCollected += 1;
+            burst(core.x, core.y, '#f4d98c', state.reduced ? 5 : 12, 150);
+            addFloater(core.x, core.y - 14, '+10', '#f4d98c');
+            sfx('collect');
+            state.cores.splice(c, 1);
+          }
+        }
+
+        // 更新雾障
+        for (var o = state.obstacles.length - 1; o >= 0; o--) {
+          var obs = state.obstacles[o];
+          obs.x += obs.vx * dt;
+          obs.y = obs.baseY + Math.sin(state.timeLeft * obs.wobbleSpeed + obs.phase) * obs.wobble;
+          obs.rot += dt * 1.4;
+          if (obs.x < -50 || obs.x > W + 50) { state.obstacles.splice(o, 1); continue; }
+
+          var dobs = Math.hypot(obs.x - p.x, obs.y - p.y);
+          if (dobs < obs.r + PLAYER_R - 4 && state.invuln <= 0 && state.dashT <= 0) {
+            state.lives -= 1;
+            state.obstaclesHit += 1;
+            state.invuln = INVULN_TIME;
+            state.shake = state.reduced ? 0 : 0.45;
+            state.flash = 0.5;
+            burst(p.x, p.y, '#e18c78', state.reduced ? 6 : 16, 190);
+            addFloater(p.x, p.y - 18, '受创', '#e18c78');
+            sfx('hit');
+            state.obstacles.splice(o, 1);
+            if (state.lives <= 0) { finish('crash'); return; }
+          }
+        }
+
+        // 粒子与浮字
+        for (var i = state.particles.length - 1; i >= 0; i--) {
+          var pt = state.particles[i];
+          pt.life += dt;
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= 0.96;
+          pt.vy *= 0.96;
+          if (pt.life >= pt.maxLife) state.particles.splice(i, 1);
+        }
+        for (var f = state.floaters.length - 1; f >= 0; f--) {
+          var fl = state.floaters[f];
+          fl.life += dt;
+          fl.y -= 26 * dt;
+          if (fl.life >= fl.maxLife) state.floaters.splice(f, 1);
+        }
+
+        state.shake = Math.max(0, state.shake - dt);
+        state.flash = Math.max(0, state.flash - dt * 1.6);
+        syncHud();
+      }
+
+      /* ---------- 渲染 ---------- */
+      function drawBackground(t) {
+        var g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#13333a');
+        g.addColorStop(0.55, '#0c2226');
+        g.addColorStop(1, '#071416');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        // 回廊拱柱（两侧程序化剪影）
+        ctx.save();
+        ctx.globalAlpha = 0.5;
+        for (var i = 0; i < 6; i++) {
+          var px = 40 + i * 12;
+          var depth = i / 6;
+          var ph = H * (0.5 + depth * 0.4);
+          ctx.fillStyle = 'rgba(20, 52, 56, ' + (0.35 + depth * 0.3) + ')';
+          ctx.beginPath();
+          ctx.ellipse(px, ph * 0.6, 26, ph * 0.45, 0, Math.PI, 0);
+          ctx.fill();
+          ctx.fillRect(px - 13, ph * 0.6, 26, H);
+
+          var rx = W - 40 - i * 12;
+          ctx.beginPath();
+          ctx.ellipse(rx, ph * 0.6, 26, ph * 0.45, 0, Math.PI, 0);
+          ctx.fill();
+          ctx.fillRect(rx - 13, ph * 0.6, 26, H);
+        }
+        ctx.restore();
+
+        // 雾带
+        ctx.save();
+        ctx.globalAlpha = 0.1;
+        ctx.fillStyle = '#cfe4dd';
+        for (var b = 0; b < 3; b++) {
+          var fy = H * (0.3 + b * 0.22) + Math.sin(t * 0.3 + b * 1.7) * 12;
+          ctx.beginPath();
+          ctx.ellipse(W / 2, fy, W * 0.55, 34, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 地面微光
+        var gg = ctx.createRadialGradient(W / 2, H, 60, W / 2, H, 380);
+        gg.addColorStop(0, 'rgba(232, 201, 135, 0.12)');
+        gg.addColorStop(1, 'rgba(232, 201, 135, 0)');
+        ctx.fillStyle = gg;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      function drawCore(core) {
+        var pulse = 1 + Math.sin(core.pulse) * 0.14;
+        var r = core.r * pulse;
+        var g = ctx.createRadialGradient(core.x, core.y, 0, core.x, core.y, r * 2.4);
+        g.addColorStop(0, 'rgba(255, 244, 208, 0.95)');
+        g.addColorStop(0.4, 'rgba(244, 217, 140, 0.7)');
+        g.addColorStop(1, 'rgba(244, 217, 140, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(core.x, core.y, r * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff3cf';
+        ctx.beginPath();
+        ctx.arc(core.x, core.y, r * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(244, 217, 140, 0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(core.x, core.y, r * 1.15, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      function drawObstacle(obs) {
+        ctx.save();
+        ctx.translate(obs.x, obs.y);
+        ctx.rotate(obs.rot);
+        var g = ctx.createRadialGradient(0, 0, 2, 0, 0, obs.r * 1.5);
+        g.addColorStop(0, 'rgba(64, 48, 66, 0.9)');
+        g.addColorStop(0.7, 'rgba(38, 34, 48, 0.75)');
+        g.addColorStop(1, 'rgba(38, 34, 48, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, obs.r * 1.25, obs.r * 0.85, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(225, 140, 120, 0.35)';
+        ctx.lineWidth = 1.4;
+        for (var k = 0; k < 3; k++) {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, obs.r * (0.9 - k * 0.22), obs.r * (0.6 - k * 0.15), k, 0, Math.PI * 1.4);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawPlayer(t) {
+        var p = state.player;
+        var blink = state.invuln > 0 && Math.floor(t * 12) % 2 === 0;
+        ctx.save();
+        if (blink) ctx.globalAlpha = 0.45;
+
+        // 光晕
+        var g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, PLAYER_R * 3);
+        g.addColorStop(0, 'rgba(255, 236, 180, 0.8)');
+        g.addColorStop(0.5, 'rgba(232, 169, 78, 0.28)');
+        g.addColorStop(1, 'rgba(232, 169, 78, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, PLAYER_R * 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 本体（光萤）
+        var body = ctx.createRadialGradient(p.x - 4, p.y - 4, 1, p.x, p.y, PLAYER_R);
+        body.addColorStop(0, '#fff6dd');
+        body.addColorStop(0.6, '#f0c878');
+        body.addColorStop(1, '#b98a3e');
+        ctx.fillStyle = body;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, PLAYER_R, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 尾部小翼
+        ctx.strokeStyle = 'rgba(255, 236, 180, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p.x - PLAYER_R * 0.6, p.y + PLAYER_R * 0.4);
+        ctx.quadraticCurveTo(p.x, p.y + PLAYER_R * 1.1, p.x + PLAYER_R * 0.6, p.y + PLAYER_R * 0.4);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function render() {
+        if (!ctx) return;
+        var t = (state.lastTime || performance.now()) / 1000;
+        ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        ctx.clearRect(0, 0, view.cw, view.ch);
+        ctx.save();
+        ctx.translate(view.ox, view.oy);
+        ctx.scale(view.scale, view.scale);
+
+        // 震屏
+        if (state.shake > 0 && !state.reduced) {
+          var mag = state.shake * 10;
+          ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+        }
+
+        drawBackground(t);
+
+        var i;
+        for (i = 0; i < state.cores.length; i++) drawCore(state.cores[i]);
+        for (i = 0; i < state.obstacles.length; i++) drawObstacle(state.obstacles[i]);
+
+        // 粒子
+        for (i = 0; i < state.particles.length; i++) {
+          var pt = state.particles[i];
+          var a = 1 - pt.life / pt.maxLife;
+          ctx.globalAlpha = a;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size * a, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        drawPlayer(t);
+
+        // 浮字
+        ctx.textAlign = 'center';
+        ctx.font = '600 15px ui-monospace, Menlo, monospace';
+        for (i = 0; i < state.floaters.length; i++) {
+          var fl = state.floaters[i];
+          ctx.globalAlpha = 1 - fl.life / fl.maxLife;
+          ctx.fillStyle = fl.color;
+          ctx.fillText(fl.text, fl.x, fl.y);
+        }
+        ctx.globalAlpha = 1;
+
+        // 受创红闪
+        if (state.flash > 0) {
+          ctx.fillStyle = 'rgba(225, 90, 70, ' + (state.flash * 0.22) + ')';
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        ctx.restore();
+      }
+
+      /* ---------- 主循环（固定步长 + delta 限制） ---------- */
+      function frame(now) {
+        if (!state.running) { state.rafId = null; return; }
+        if (!state.lastTime) state.lastTime = now;
+        var raw = (now - state.lastTime) / 1000;
+        state.lastTime = now;
+        if (raw > MAX_FRAME) raw = MAX_FRAME;
+        if (raw < 0) raw = 0;
+
+        state.lastFrameMs = raw * 1000;
+        state.frameSum += state.lastFrameMs;
+        state.frameCount += 1;
+        state.avgFrameMs = state.frameSum / state.frameCount;
+
+        if (state.status === 'playing') {
+          state.acc += raw;
+          var guard = 0;
+          while (state.acc >= STEP && guard < 5) {
+            step(STEP);
+            state.acc -= STEP;
+            guard += 1;
+            if (state.status !== 'playing') { state.acc = 0; break; }
+          }
+        }
+        render();
+        if (state.frameCount % 20 === 0) writeMetrics();
+        if (state.status === 'over') {
+          state.running = false;
+          state.rafId = null;
+          writeMetrics();
+          return;
+        }
+        state.rafId = requestAnimationFrame(frame);
+      }
+
+      function ensureLoop() {
+        state.running = true;
+        if (state.rafId == null) {
+          state.lastTime = 0;
+          state.rafId = requestAnimationFrame(frame);
+        }
+      }
+
+      /* ---------- 指标（实时快照） ---------- */
+      function snapshot() {
+        return {
+          initialized: state.initialized,
+          running: state.running && state.rafId != null,
+          interactions: state.interactions,
+          status: state.status,
+          score: state.score,
+          lives: state.lives,
+          timeLeft: Number(state.timeLeft.toFixed(2)),
+          coresCollected: state.coresCollected,
+          obstaclesHit: state.obstaclesHit,
+          player: { x: Math.round(state.player.x), y: Math.round(state.player.y) },
+          entities: { cores: state.cores.length, obstacles: state.obstacles.length, particles: state.particles.length },
+          frame: {
+            lastFrameMs: Number(state.lastFrameMs.toFixed(2)),
+            avgFrameMs: Number(state.avgFrameMs.toFixed(2)),
+            frames: state.frameCount
+          },
+          seed: state.seed,
+          reducedMotion: state.reduced,
+          degraded: state.degraded,
+          lastAction: state.lastAction
+        };
+      }
+
+      function writeMetrics() {
+        window.__LAB_METRICS__.game = snapshot();
+      }
+
+      /* ---------- 输入绑定（只注册一次） ---------- */
+      function setPad(btn, pressed) {
+        if (!btn) return;
+        btn.classList.toggle('pressed', pressed);
+      }
+
+      function bindListeners() {
+        if (state.listenersBound) return;
+        state.listenersBound = true;
+
+        var blurActive = function () {
+          if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        };
+        els.startBtn.addEventListener('click', function () {
+          blurActive();
+          if (state.status === 'idle' || state.status === 'over') startGame();
+        });
+        els.pauseBtn.addEventListener('click', function () { blurActive(); togglePause(); });
+        els.restartBtn.addEventListener('click', function () {
+          blurActive();
+          state.interactions += 1;
+          state.lastAction = 'restart';
+          startGame();
+        });
+
+        // 左右按钮：按住移动
+        function hold(btn, key) {
+          btn.addEventListener('pointerdown', function (e) {
+            e.preventDefault();
+            state.keys[key] = true;
+            setPad(btn, true);
+            state.interactions += 1;
+          });
+          var release = function () { state.keys[key] = false; setPad(btn, false); };
+          btn.addEventListener('pointerup', release);
+          btn.addEventListener('pointerleave', release);
+          btn.addEventListener('pointercancel', release);
+        }
+        hold(els.leftBtn, 'left');
+        hold(els.rightBtn, 'right');
+
+        els.actionBtn.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          state.dashQueued = true;
+          state.interactions += 1;
+          setPad(els.actionBtn, true);
+        });
+        var releaseAction = function () { setPad(els.actionBtn, false); };
+        els.actionBtn.addEventListener('pointerup', releaseAction);
+        els.actionBtn.addEventListener('pointerleave', releaseAction);
+        els.actionBtn.addEventListener('pointercancel', releaseAction);
+
+        // 键盘：方向键 / WASD 始终响应；空格/回车在焦点不在按钮上时触发冲刺
+        window.addEventListener('keydown', function (e) {
+          if (window.App && App.current !== 'game') return;
+          var onButton = e.target && (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT');
+          var k = e.key;
+          if (k === 'ArrowLeft' || k === 'a' || k === 'A') { state.keys.left = true; e.preventDefault(); }
+          else if (k === 'ArrowRight' || k === 'd' || k === 'D') { state.keys.right = true; e.preventDefault(); }
+          else if (k === 'ArrowUp' || k === 'w' || k === 'W') { state.keys.up = true; e.preventDefault(); }
+          else if (k === 'ArrowDown' || k === 's' || k === 'S') { state.keys.down = true; e.preventDefault(); }
+          else if (k === ' ' || k === 'Enter') {
+            if (!onButton && state.status === 'playing') { state.dashQueued = true; e.preventDefault(); }
+          }
+          else if (k === 'p' || k === 'P' || k === 'Escape') { togglePause(); }
+        });
+        window.addEventListener('keyup', function (e) {
+          var k = e.key;
+          if (k === 'ArrowLeft' || k === 'a' || k === 'A') state.keys.left = false;
+          else if (k === 'ArrowRight' || k === 'd' || k === 'D') state.keys.right = false;
+          else if (k === 'ArrowUp' || k === 'w' || k === 'W') state.keys.up = false;
+          else if (k === 'ArrowDown' || k === 's' || k === 'S') state.keys.down = false;
+        });
+
+        // 指针拖动 / 点击跟随
+        canvas.addEventListener('pointerdown', function (e) {
+          if (state.status !== 'playing') return;
+          state.pointer = toLogical(e.clientX, e.clientY);
+          canvas.setPointerCapture(e.pointerId);
+          state.interactions += 1;
+        });
+        canvas.addEventListener('pointermove', function (e) {
+          if (state.pointer) state.pointer = toLogical(e.clientX, e.clientY);
+        });
+        var releasePointer = function () { state.pointer = null; };
+        canvas.addEventListener('pointerup', releasePointer);
+        canvas.addEventListener('pointercancel', releasePointer);
+
+        window.addEventListener('resize', resize);
+      }
+
+      /* ---------- 控制器 ---------- */
+      var LabsGame = {
+        init: function () {
+          if (state.initialized) return;
+          cacheDom();
+          state.reduced = detectReduced();
+
+          if (!ctx) {
+            state.degraded = true;
+            els.state.textContent = '降级：Canvas 不可用';
+            state.initialized = true;
+            writeMetrics();
+            return;
+          }
+
+          resize();
+          resetWorld();
+          setStatus('idle');
+          syncHud();
+          showOverlay(
+            '拾光回廊',
+            '沿回廊移动，收集坠落的暖色光核；避开盘旋的深色雾障。冲刺可短暂穿透危险。时间结束或生命耗尽即落幕。',
+            null
+          );
+          bindListeners();
+          state.initialized = true;
+          state.lastAction = 'init';
+          writeMetrics();
+        },
+
+        start: function () {
+          if (!state.initialized) LabsGame.init();
+          if (state.degraded) return;
+          resize();
+          if (state.status === 'idle' || state.status === 'over') {
+            // 路由进入时保持待命画面，不自动开跑
+            render();
+          } else if (state.status === 'paused') {
+            resumeGame();
+          } else {
+            ensureLoop();
+            render();
+          }
+          state.lastAction = 'start';
+          writeMetrics();
+        },
+
+        stop: function () {
+          state.running = false;
+          if (state.rafId != null) {
+            cancelAnimationFrame(state.rafId);
+            state.rafId = null;
+          }
+          state.keys.left = state.keys.right = state.keys.up = state.keys.down = false;
+          state.pointer = null;
+          state.lastTime = 0;
+          state.lastAction = 'stop';
+          writeMetrics();
+        },
+
+        reset: function () {
+          if (state.degraded) return;
+          resetWorld();
+          setStatus('idle');
+          els.pauseBtn.textContent = '暂停';
+          els.pauseBtn.setAttribute('aria-pressed', 'false');
+          syncHud();
+          showOverlay(
+            '拾光回廊',
+            '沿回廊移动，收集坠落的暖色光核；避开盘旋的深色雾障。冲刺可短暂穿透危险。时间结束或生命耗尽即落幕。',
+            null
+          );
+          state.interactions += 1;
+          state.lastAction = 'reset';
+          render();
+          writeMetrics();
+        },
+
+        getMetrics: function () {
+          writeMetrics();
+          return window.__LAB_METRICS__.game;
+        }
+      };
+
+      window.Labs.game = LabsGame;
+      writeMetrics();
+    })();
+  </script>
+</section>

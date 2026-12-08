@@ -1,0 +1,7 @@
+interface:
+  display_name: "多智能体协作"
+  short_description: "并行开发审查与整合沉浸式网页"
+  default_prompt: "使用 $agentic-web-production 帮我完成……"
+
+policy:
+  allow_implicit_invocation: true

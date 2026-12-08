@@ -1,0 +1,10 @@
+{
+  "url": "http://127.0.0.1:8765/lab/index.html",
+  "mobile": false,
+  "errors": [],
+  "metrics": {
+    "averageFps": 60,
+    "p95FrameMs": 16.8,
+    "overflow": false
+  }
+}

@@ -1,0 +1,7 @@
+interface:
+  display_name: "沉浸艺术设计"
+  short_description: "建立独特视觉语言与高精度网页美术"
+  default_prompt: "使用 $immersive-art-direction 帮我完成……"
+
+policy:
+  allow_implicit_invocation: true

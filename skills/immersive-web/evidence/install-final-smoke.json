@@ -1,0 +1,8 @@
+{
+  "firstRunExit": 0,
+  "installedCount": 13,
+  "allHashesMatch": true,
+  "secondRunExit": 2,
+  "overwriteRefused": true,
+  "secondRunStderr": "immersive-web: target exists; refusing to overwrite <archive-root>/evidence/install-final-smoke/immersive-web\nimmersive-art-direction: target exists; refusing to overwrite <archive-root>/evidence/install-final-smoke/immersive-art-direction\ncinematic-web-motion: target exists; refusing to overwrite <archive-root>/evidence/install-final-smoke/cinematic-web-motion\nimmersive-3d-scenes: target exists; refusing to overwrite <archive-root>/evidence/install-final-smoke/immersive-3d-scenes\nweb-game-foundations: target exists; refusing to overwrite <archive-root>/evidence/install-final-smoke/web-game-foundations\ninteractive-narrative: target exists; refusing to overwrite <archive-root>/evidence/install-final-smoke/interactive-narrative\nimmersive-audio: target exists; refusing to overwrite <archive-root>/evidence/install-final-smoke/immersive-audio\nagentic-web-production: target exists; refusing to overwrite <archive-root>/evidence/install-final-smoke/agentic-web-production\nimmersive-web-qa: target exists; refusing to overwrite <archive-root>/evidence/install-final-smoke/immersive-web-qa\ngsap-core: target exists; refusing to overwrite <archive-root>/evidence/install-final-smoke/gsap-core\ngsap-timeline: target exists; refusing to overwrite <archive-root>/evidence/install-final-smoke/gsap-timeline\ngsap-scrolltrigger: target exists; refusing to overwrite <archive-root>/evidence/install-final-smoke/gsap-scrolltrigger\ngsap-performance: target exists; refusing to overwrite <archive-root>/evidence/install-final-smoke/gsap-performance"
+}
