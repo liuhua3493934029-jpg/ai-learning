@@ -68,11 +68,11 @@ function tick(now) {
     nextSound = null;
   }
   if (writer && now >= writer.at) write(now);
-  if (inClassroom()) {
+  if (inClassroom() && !crossing) {
     drawRoom(now, motion.matches || !performanceStage.showsRoom());
     if (stage.dataset.scene !== 'opening') performanceStage.draw(now, motion.matches, sound.mouth());
   }
-  if ((!motion.matches && inClassroom()) || arrival || writer || nextSound) schedule();
+  if ((!motion.matches && inClassroom() && !crossing) || arrival || writer || nextSound) schedule();
 }
 
 function write(now) {
@@ -126,7 +126,7 @@ function showNext(now) {
   advanceAfter = now + 145;
   performanceStage.quiet();
   performanceStage.act(visitor.acting, now, motion.matches);
-  performanceStage.warm(queue.slice(0, 2).map(beat => beat.acting));
+  if (inClassroom()) performanceStage.warm(queue.slice(0, 2).map(beat => beat.acting));
   sound.speak(voiceLines[visitor.voice]);
   const nextVoice = queue.find(beat => beat.voice);
   if (nextVoice) sound.prefetchVoice(voiceLines[nextVoice.voice]);
@@ -176,14 +176,15 @@ function begin(prelude = false, keyboard = false) {
   introduction.hidden = true;
   logButton.hidden = false;
   performanceStage.reset(now);
-  performanceStage.warm(opening.slice(0, 3).map(beat => beat.acting));
   sound.prefetchVoice(voiceLines['opening-0']);
   if (prelude) {
     stage.dataset.passage = 'prelude';
+    performanceStage.warm([]);
     showNext(now);
     if (keyboard) advance.focus({ preventScroll: true });
     return;
   }
+  performanceStage.warm(opening.slice(0, 3).map(beat => beat.acting));
   sound.begin();
   sound.effect('entrance');
   if (motion.matches) showNext(now);
@@ -194,8 +195,8 @@ function begin(prelude = false, keyboard = false) {
 async function enterClassroom() {
   const reduced = motion.matches;
   const keyboard = advance.matches(':focus-visible');
-  const coverTime = reduced ? 160 : 875;
-  const revealTime = reduced ? 200 : 1125;
+  const coverTime = reduced ? 240 : 875;
+  const revealTime = reduced ? 300 : 1125;
   crossing = true;
   dialogue.inert = hud.inert = true;
   whiteout.hidden = false;
@@ -234,6 +235,8 @@ async function enterClassroom() {
   reveal.cancel();
   crossing = false;
   dialogue.inert = hud.inert = false;
+  performanceStage.warm([visitor.acting, ...queue.slice(0, 2).map(beat => beat.acting)]);
+  schedule();
   if (keyboard) advance.focus({ preventScroll: true });
 }
 
