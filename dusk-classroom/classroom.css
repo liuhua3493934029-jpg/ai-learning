@@ -531,6 +531,17 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
 .lesson-card-text { display: grid; gap: 5px; opacity: clamp(0, 1 - 3 * var(--paper-fill, 0), 1); }
 .lesson-card-text small { font-size: 12px; letter-spacing: .10em; }
 .lesson-card-text strong { font-size: clamp(17px, 2.25vw, 27px); font-weight: 600; }
+/* The authored touch lands 1215 px down the 1536 px character canvas. */
+@media (min-aspect-ratio: 4/5) {
+  #classroom[data-passage]:not([data-shot="cg"]) {
+    --box: clamp(70px, 15.6dvh, 140px);
+    --story-cel: min(98dvh, calc((100dvh - var(--bottom) - var(--box) - 20px) / .791015625));
+  }
+  #classroom[data-passage]:not([data-shot="cg"]) .actor {
+    height: var(--story-cel);
+    top: calc(100% - var(--bottom) - var(--box) - var(--story-cel) * .791015625);
+  }
+}
 @media (max-aspect-ratio: 4/5) {
   #classroom[data-meta] .dialogue {
     transform: translate(var(--lift-x, 0px), var(--lift-y, 0px)) rotate(var(--lift-angle, 0deg));
