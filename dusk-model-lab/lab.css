@@ -1,0 +1,67 @@
+@font-face{font-family:Classroom;src:url(../dusk-model/assets/classroom-model-song.woff) format('woff');font-display:swap}
+:root{color-scheme:light;background:#efe5d6;color:#3f312c;font:15px/1.5 system-ui,'PingFang SC','Microsoft YaHei',sans-serif;--ink:#3f312c;--accent:#785034;--stroke:#b9a38c}
+*{box-sizing:border-box}
+body{margin:0;min-width:300px;background:linear-gradient(153deg,#f9f4eb,#eee5d8 70%,#ead5bd);min-height:100vh}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #563728;outline-offset:3px}
+button:disabled,input:disabled{cursor:wait;opacity:.65}
+[hidden]{display:none!important}
+.shell{width:min(1240px,100%);padding:21px clamp(14px,3.8vw,48px) 26px;margin:auto}
+.masthead{display:flex;gap:10px;align-items:flex-end;justify-content:space-between;border-bottom:1px solid #c8b8a3;padding-bottom:13px}
+.back{color:#715646;text-decoration:none;font-size:13px}.back:hover{text-decoration:underline}
+h1{font:600 clamp(26px,3.5vw,40px)/1.2 Classroom,'Songti SC','Noto Serif CJK SC',serif;letter-spacing:.04em;margin:5px 0 0;color:var(--ink)}
+.engine{font-size:12px;color:#654a3c;white-space:nowrap;margin-bottom:5px}
+.modes{display:flex;gap:5px;align-items:stretch;flex-wrap:wrap;margin:14px 0 9px}
+.modes button,.mobile-sides button{min-height:42px;padding:7px 15px;border:1px solid transparent;background:transparent;border-radius:5px;color:#614538;white-space:nowrap}
+.modes button:hover,.mobile-sides button:hover{background:#fff7eb}
+.modes [aria-pressed=true],.mobile-sides [aria-pressed=true]{border-color:#b7a18c;background:#fff8ec;color:#382a20;box-shadow:0 1px 3px #34281a15}
+.shots{position:relative;height:clamp(408px,59vh,700px);display:grid;grid-template-columns:1fr 1fr;gap:2px;border:1px solid #575154;border-radius:8px;overflow:hidden;background:#292c2a;isolation:isolate}
+.pane{position:relative;min-width:0;background:#474b47}
+.pane.new{background:#474b47}
+.shell[data-matte=light] .pane{background:#d8e0dd}
+.canvas{position:absolute;inset:0;pointer-events:none;z-index:2}
+.canvas canvas{width:100%;height:100%;display:block}
+.shot-label{position:absolute;z-index:3;top:11px;left:12px;font-weight:600;font-size:12px;border:1px solid #e1cdb689;color:#fff7ed;background:#2a2926eb;border-radius:4px;padding:3px 8px}
+.status{z-index:4;position:absolute;inset:0;place-content:center;margin:0;text-align:center;color:#fff8ee;background:#3a3631c9;padding:12px}
+.shell:not([data-state=ready]) .status{display:grid}.shell[data-state=ready] .status{display:none}
+.shell:not([data-mode=compare]) .shots{grid-template-columns:1fr}
+.shell:not([data-mode=compare]) .old{display:none}
+.shell[data-mode=talk] .new{background:#bba48e url('../dusk-classroom/assets/classroom-golden-wide.webp') center 54%/cover}
+.shell[data-mode=talk] #matte{display:none}
+.subtitle{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:4;max-width:calc(100% - 24px);width:max-content;color:#4b2e1f;background:#fff6e8f5;border:1px solid #b28e67;border-radius:5px;padding:8px 13px}
+.subtitle b{margin-right:.72em;color:#7e4e2f}
+.tools{margin-top:10px;padding-top:4px}
+.transport{display:grid;grid-template-columns:auto auto 1fr;gap:12px;align-items:center}
+#play{background:#744b35;color:#fff9ee;min-width:75px;min-height:43px;border:1px solid #613b27;border-radius:6px}
+#play:hover:not(:disabled){background:#603922}
+.readout{display:grid;min-width:90px;line-height:1.28;color:#694c3a;font-size:12px;font-variant-numeric:tabular-nums}
+#time{color:#3d2c25;font-size:14px}
+input[type=range]{accent-color:#865637;width:100%;min-height:44px;margin:0}
+.markers{display:flex;gap:3px;align-items:stretch;flex-wrap:wrap;margin:4px 0 9px}
+.markers button,.parameters button,.subtle{padding:7px 12px;min-height:40px;background:#fff8ec;color:#574031;border:1px solid #b8a18a;border-radius:5px}
+.markers button:hover,.parameters button:hover,.subtle:hover{background:#fffbf3}
+.markers [aria-current=true]{background:#edd9c0;border-color:#795c44}
+.subtle{font-size:13px;margin-right:5px}
+.mobile-sides{display:none}
+.manual{margin:5px 0 10px;border-top:1px solid #b8a18a;border-bottom:1px solid #b8a18a;padding:5px 0}
+.manual summary{cursor:pointer;padding:5px 0;color:#644435}
+.parameters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:center}
+.parameters label{display:block;font-size:13px;color:#654938}
+.parameters output{float:right;font-variant-numeric:tabular-nums}
+.shell:not([data-mode=stress]) .manual{display:none}
+@media(max-width:670px){
+  .shell{padding:15px 12px 22px}
+  .engine{font-size:11px}
+  .modes{gap:3px;margin-top:10px}
+  .modes button{font-size:13px;padding-inline:10px}
+  .shots{grid-template-columns:1fr;height:clamp(376px,56vh,580px)}
+  .shell[data-mode=compare] .mobile-sides{display:flex;justify-content:center;gap:4px;margin-bottom:4px}
+  .shell[data-side=old][data-mode=compare] .new,.shell[data-side=new][data-mode=compare] .old{display:none}
+  .shell[data-mode=talk] .new{background-image:url('../dusk-classroom/assets/classroom-golden-portrait.webp')}
+  .parameters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .transport{gap:9px}
+  .readout{min-width:71px}
+  .markers{gap:4px}
+  .markers button{padding-inline:9px;font-size:13px}
+}

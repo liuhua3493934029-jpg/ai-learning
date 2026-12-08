@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f0e4">
+  <meta name="description" content="在同一个近景里检查许栀的发根、头颈与肩部运动。">
+  <title>许栀 · 立绘动作实验</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./lab.css">
+  <script type="module" src="./vendor/lab-viewer.js"></script>
+</head>
+<body>
+  <main class="shell" data-mode="compare" data-side="new" data-state="loading">
+    <header class="masthead">
+      <div>
+        <a class="back" href="../dusk-classroom/">← 黄昏教室</a>
+        <h1>许栀的动作实验</h1>
+      </div>
+      <span class="engine">Blender · glTF</span>
+    </header>
+    <nav class="modes" aria-label="演示场景">
+      <button id="compare" type="button" data-mode="compare" aria-pressed="true">修复前后</button>
+      <button id="stress" type="button" data-mode="stress" aria-pressed="false">多方向动作</button>
+      <button id="talk" type="button" data-mode="talk" aria-pressed="false">教室对白</button>
+    </nav>
+    <section class="shots" aria-label="立绘近景">
+      <div class="pane old" data-pane="old"><span class="shot-label">原始立绘</span></div>
+      <div class="pane new" data-pane="new"><span id="repaired-label" class="shot-label">修复后</span></div>
+      <div class="canvas" role="img" aria-label="许栀实际网格渲染的近景"></div>
+      <div id="subtitle" class="subtitle" hidden><b>许栀</b>那还来得及。递我一支粉笔？</div>
+      <p id="status" class="status" role="status">正在载入原始与修复模型…</p>
+    </section>
+    <div class="tools">
+      <div class="mobile-sides" aria-label="比较的立绘版本">
+        <button data-side="old" type="button" aria-pressed="false">原始</button>
+        <button data-side="new" type="button" aria-pressed="true">修复后</button>
+      </div>
+      <div class="transport">
+        <button id="play" type="button" disabled>播放</button>
+        <label class="readout" for="timeline" aria-label="演示进度">
+          <output id="time">0.0 秒</output>
+          <span id="event">正面</span>
+        </label>
+        <input id="timeline" aria-label="演示进度" type="range" min="0" max="16" step="0.01" value="0" disabled>
+      </div>
+      <div id="markers" class="markers" aria-label="动作检查点"></div>
+      <details id="manual" class="manual">
+        <summary>手动调整角度</summary>
+        <div class="parameters">
+          <label>左右转头 <output for="yaw">0°</output><input id="yaw" type="range" min="-24" max="24" value="0"></label>
+          <label>抬头与低头 <output for="pitch">0°</output><input id="pitch" type="range" min="-15" max="15" value="0"></label>
+          <label>左右歪头 <output for="roll">0°</output><input id="roll" type="range" min="-12" max="12" value="0"></label>
+          <button id="reset" type="button">回正</button>
+        </div>
+      </details>
+      <button id="matte" class="subtle" type="button" aria-pressed="false">切换浅色底</button>
+      <button id="volume" class="subtle" type="button" aria-pressed="true" hidden>声音已开启</button>
+    </div>
+    <audio id="voice" preload="auto"></audio>
+    <noscript><p>开启 JavaScript 后可播放模型。</p></noscript>
+  </main>
+</body>
+</html>
