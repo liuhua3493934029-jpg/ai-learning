@@ -104,7 +104,7 @@ async function checkRetry(browser) {
   let release;
   const gate = new Promise(resolve => { release = resolve; });
   try {
-    await page.route('**/xu-zhi-golden.webp', async route => {
+    await page.route('**/assets/cels/greet.webp', async route => {
       await gate;
       await route.abort();
     }, { times: 1 });

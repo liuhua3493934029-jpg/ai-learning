@@ -41,6 +41,19 @@ async function fits(page) {
   });
 }
 
+function roomFrame(page) {
+  return page.evaluate(() => {
+    const figure = document.querySelector('#actor');
+    const room = document.querySelector('#room-art');
+    return {
+      figure: figure.getBoundingClientRect().toJSON(),
+      room: room.getBoundingClientRect().toJSON(),
+      background: room.currentSrc,
+      backdropTransform: getComputedStyle(document.querySelector('.classroom-set')).transform,
+    };
+  });
+}
+
 async function profile(page) {
   return page.evaluate(async () => {
     const frameTimes = [];
@@ -103,10 +116,22 @@ async function play(browser, width, height, touch, branch) {
     assert.match(await page.locator('#line').innerText(), /^你还没走/);
     await page.waitForTimeout(800);
     assert.match(await page.locator('#line').innerText(), /^你还没走/);
-    for (let index = 0; index < 5; index++) await advance(page, touch);
+    const standing = await roomFrame(page);
+    assert.equal(standing.backdropTransform, 'none');
+    const beats = [
+      '[data-insert="board"]',
+      '[data-beat="board"]',
+      '[data-shot="room"] #actor[data-pose="hip"]',
+      '[data-shot="room"] #actor[data-pose="hip"]',
+      '[data-shot="room"] #actor[data-pose="rest"]',
+    ];
+    for (const selector of beats) {
+      await advance(page, touch);
+      await page.waitForSelector(`${scene}${selector}`);
+      assert.deepEqual(await roomFrame(page), standing);
+    }
     assert.equal(await page.locator(scene).getAttribute('data-scene'), 'choice');
     assert.equal(await page.locator('#actor').getAttribute('data-renderer'), 'cels');
-    await page.waitForSelector('#classroom[data-shot="medium"] #actor[data-pose="lower"]');
     assert(await fits(page));
     if (output) await page.screenshot({ path: path.join(output, touch ? 'phone.png' : 'desktop.png') });
     const performance = await profile(page);
@@ -150,6 +175,34 @@ async function play(browser, width, height, touch, branch) {
   }
 }
 
+async function checkRehearsal(browser, width, height) {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 500, isMobile: width < 500 });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.goto(new URL('cels.html', url).href);
+    await page.waitForSelector('#classroom[data-ready="true"][data-sample="0"]');
+    const standing = await roomFrame(page);
+    const initial = await page.locator('#actor-art').getAttribute('src');
+    const poses = ['rest', 'rest', 'rest', 'rest', 'rest', 'greet', 'hip', 'board', 'keys', 'ask', 'rest'];
+    for (const [index, pose] of poses.entries()) {
+      await page.locator('#cel-timeline').evaluate((slider, t) => {
+        slider.value = String(t);
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+      }, index * 1.8 + .06);
+      await page.waitForSelector(`#classroom[data-sample="${index}"][data-shot="room"] #actor[data-pose="${pose}"]`);
+      assert.deepEqual(await roomFrame(page), standing);
+      assert(await page.locator('#stage-insert').isHidden());
+      const img = page.locator('#actor-art');
+      assert.deepEqual(await img.evaluate(el => [el.naturalWidth, el.naturalHeight]), [1024, 1536]);
+      if (pose === 'rest') assert.equal(await img.getAttribute('src'), initial);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
+
 async function reducedViewport(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce', hasTouch: true, isMobile: true });
   try {
@@ -184,6 +237,8 @@ async function reducedViewport(browser, width, height) {
     const report = [];
     report.push(await play(browser, 1440, 900, false, 0));
     report.push(await play(browser, 390, 844, true, 1));
+    await checkRehearsal(browser, 1440, 900);
+    await checkRehearsal(browser, 390, 844);
     await reducedViewport(browser, 320, 568);
     await reducedViewport(browser, 844, 390);
     const home = await browser.newPage();
@@ -192,7 +247,7 @@ async function reducedViewport(browser, width, height) {
     await home.close();
     if (output) fs.writeFileSync(path.join(output, 'performance.json'), JSON.stringify(report, null, 2) + '\n');
     console.log(JSON.stringify(report, null, 2));
-    console.log('PASS desktop and touch branches, replay, log, focusable controls, storage isolation, reduced motion, and image fallback.');
+    console.log('PASS desktop and touch branches, fixed rehearsal framing, CG separation, replay, log, storage isolation, reduced motion, and image fallback.');
   } finally {
     await browser.close();
   }

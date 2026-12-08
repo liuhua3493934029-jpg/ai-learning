@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#faf0d6">
+  <title>同一机位 · 黄昏教室</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="classroom.css?v=cels-1">
+  <link rel="stylesheet" href="cels.css">
+  <script type="module" src="cels.js"></script>
+</head>
+<body>
+  <main id="classroom" class="cel-review" data-scene="dialogue" data-shot="room" aria-label="许栀的固定机位差分演示">
+    <div class="stage" aria-hidden="true">
+      <div class="classroom-set">
+        <picture class="room">
+          <source media="(max-aspect-ratio: 4/5)" srcset="assets/classroom-golden-portrait.webp">
+          <img id="room-art" src="assets/classroom-golden-wide.webp" alt="">
+        </picture>
+      </div>
+      <div class="actor" id="actor">
+        <img id="actor-art" src="assets/cels/greet.webp" alt="">
+        <canvas id="actor-face" width="292" height="192" hidden></canvas>
+      </div>
+      <div id="stage-insert" class="stage-insert" hidden><img alt=""></div>
+      <div class="vignette"></div>
+    </div>
+    <header class="hud">
+      <a class="hud-control return-link" href="./"><span class="back-icon" aria-hidden="true"></span>黄昏教室</a>
+      <button id="cel-guides" class="hud-control" type="button" aria-pressed="false">站位线</button>
+    </header>
+    <section class="cel-panel" aria-label="固定机位回放">
+      <output id="cel-label" aria-live="polite">正在准备差分</output>
+      <div class="cel-transport">
+        <button id="cel-play" type="button" disabled>播放</button>
+        <input id="cel-timeline" type="range" aria-label="演示时间" min="0" max="19.8" step="0.01" value="0" disabled>
+        <button id="cel-next" type="button" disabled>下一张</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,5 +1,5 @@
 import { opening, replies, closing } from './story.js';
-import { createStaging } from './staging.js?v=staging-1';
+import { createStaging } from './staging.js?v=cels-1';
 import { createRoom } from './room.js';
 import { classroomSound } from './sound.js?v=staging-1';
 import { voiceLines } from './voice.js';

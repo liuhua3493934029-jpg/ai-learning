@@ -1,0 +1,62 @@
+.cel-review .vignette { transform: translateZ(0); }
+
+.cel-panel {
+  position: absolute;
+  z-index: 1;
+  bottom: var(--bottom);
+  left: 50%;
+  width: min(540px, 100% - var(--side) * 2);
+  padding: 11px 17px 8px;
+  transform: translateX(-50%);
+  color: var(--leather);
+  background: linear-gradient(115deg, #fffaf0fa, #fff0d1f5);
+  border: 1px solid var(--edge);
+  border-radius: 7px 7px 12px 12px;
+  box-shadow: 0 6px 20px #4d35233b, inset 0 0 0 3px #fffaf0bb;
+}
+
+#cel-label {
+  display: block;
+  margin: 0 0 3px;
+  text-align: center;
+  font-size: 16px;
+  letter-spacing: .1em;
+}
+
+.cel-transport {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.cel-transport button {
+  min-width: 60px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  background: #fff8e9;
+  color: var(--leather);
+}
+
+#cel-play { background: linear-gradient(#fff0c5, #f3d48b); }
+.cel-transport button:hover:not(:disabled) { background: #ffe7ab; }
+#cel-timeline { width: 100%; min-height: 44px; margin: 0; accent-color: #9c733c; cursor: ew-resize; }
+#cel-guides[aria-pressed="true"] { background: #f5d99d; }
+
+.cel-review[data-guides="true"] .actor::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 53.52%;
+  width: 0;
+  border-left: 1px dashed #fff9de;
+  filter: drop-shadow(1px 0 #634632);
+}
+
+@media (max-aspect-ratio: 4/5) {
+  .cel-panel { padding: 8px 11px 5px; }
+  .cel-transport { gap: 8px; }
+}

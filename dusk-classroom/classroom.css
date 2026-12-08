@@ -43,7 +43,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   inset: 0;
 }
 .stage { overflow: hidden; pointer-events: none; }
-.classroom-set { transform-origin: 63% 45%; }
 .room img {
   width: 100%;
   height: 100%;
@@ -90,7 +89,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
 
 .actor {
   position: absolute;
-  left: 57%;
+  left: 56%;
   top: 6.5%;
   height: 98%;
   aspect-ratio: 2 / 3;
@@ -115,11 +114,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   opacity: 1;
   visibility: visible;
 }
-#classroom[data-shot="medium"] .classroom-set { transform: scale(1.08); }
-#classroom[data-shot="medium"] .actor { height: 107%; left: 55%; top: 4.5%; }
-#classroom[data-shot="medium"] .actor[data-pose="board"] { left: 48%; }
-#classroom[data-shot="close"] .classroom-set { transform: scale(1.17); transform-origin: 54% 38%; }
-#classroom[data-shot="close"] .actor { height: 124%; top: 2.7%; left: 53%; }
 #classroom[data-insert] :is(.actor, .classroom-set) { visibility: hidden; }
 .stage-insert { overflow: hidden; background: #35413a; }
 .stage-insert img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 55% 50%; }
@@ -419,11 +413,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
     --tag: 31px;
   }
   .room img { object-position: 100% 47%; }
-  .actor { left: 43.5%; top: 14.6%; height: min(88%, 146vw); }
-  #classroom[data-shot="medium"] .actor { left: 46%; height: min(88%, 150vw); top: 12.8%; }
-  #classroom[data-shot="medium"] .actor[data-pose="board"] { left: 42%; }
-  #classroom[data-shot="medium"] .actor[data-pose="ask"] { left: 51%; }
-  #classroom[data-shot="close"] .actor { left: 47%; height: min(106%, 174vw); top: 11.5%; }
+  .actor { left: 50%; top: 13%; height: min(88%, 150vw); }
   #classroom[data-insert="clock"] .stage-insert img { object-position: 75% 36%; }
   #classroom[data-shot="cg"] { --box: clamp(108px, 16dvh, 130px); }
   #classroom[data-shot="cg"] .dialogue { padding: 13px 16px 35px; }
@@ -448,10 +438,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   .choice { min-height: 48px; padding: 8px 30px 8px 12px; font-size: 17px; }
 }
 
-@media (max-aspect-ratio: 4/5) and (min-height: 700px) {
-  .actor { height: min(88%, 152vw); }
-}
-
 @media (max-height: 510px) and (min-aspect-ratio: 4/5) {
   #classroom {
     --side: max(18px, 4vw);
@@ -461,8 +447,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   }
   .hud { top: max(8px, env(safe-area-inset-top, 0px) + 3px); }
   .actor { left: 58%; top: 6%; height: 108%; }
-  #classroom[data-shot="medium"] .actor { top: 3%; height: 112%; }
-  #classroom[data-shot="close"] .actor { top: 1%; height: 133%; }
   .opening h1 { font-size: clamp(34px, 6.9vw, 55px); margin-bottom: 14px; }
   .opening h1::after { margin-top: 10px; }
   .dialogue { padding: 11px 74px 24px 20px; }

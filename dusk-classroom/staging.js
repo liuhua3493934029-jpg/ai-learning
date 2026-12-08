@@ -1,12 +1,11 @@
-// Shots are keyed to story beats. Poses are complete paintings on the same art gate.
+// All character images share the same 1024 × 1536 artboard and standing origin.
 const stageCels = {
-  greet: { source: new URL('assets/xu-zhi-golden.webp', import.meta.url), face: true },
-  rest: { source: new URL('assets/stage/rest.webp', import.meta.url), face: true },
-  board: { source: new URL('assets/stage/board.webp', import.meta.url), face: 'turned' },
-  hip: { source: new URL('assets/stage/hip.webp', import.meta.url), face: true },
-  lower: { source: new URL('assets/stage/lower.webp', import.meta.url), face: true },
-  ask: { source: new URL('assets/stage/ask.webp', import.meta.url), face: true },
-  keys: { source: new URL('assets/stage/keys.webp', import.meta.url) },
+  greet: { source: new URL('assets/cels/greet.webp', import.meta.url), face: true },
+  rest: { source: new URL('assets/cels/rest.webp', import.meta.url), face: true },
+  board: { source: new URL('assets/cels/board.webp', import.meta.url), face: 'turned' },
+  hip: { source: new URL('assets/cels/hip.webp', import.meta.url), face: true },
+  ask: { source: new URL('assets/cels/ask.webp', import.meta.url), face: true },
+  keys: { source: new URL('assets/cels/keys.webp', import.meta.url), face: true },
 };
 
 const stageInserts = {
@@ -17,55 +16,63 @@ const stageInserts = {
   ask: {
     wide: new URL('assets/stage/ask-wide.webp', import.meta.url),
     phone: new URL('assets/stage/ask-phone.webp', import.meta.url),
+    cg: true,
   },
 };
 
+// Only cutaways and the ending CG select another camera. A pose or expression
+// cue changes the character layer inside the room's single standing mark.
 const stageTrack = {
   greet: [
-    { at: 0, shot: 'wide', pose: 'greet', mood: 'bright' },
-    { at: 4440, shot: 'medium', pose: 'rest' },
+    { at: 0, pose: 'greet', mood: 'bright' },
+    { at: 4440, pose: 'rest' },
   ],
-  observe: [{ at: 0, shot: 'insert', insert: 'board' }],
+  observe: [{ at: 0, insert: 'board' }],
   board: [
-    { at: 0, shot: 'medium', pose: 'board' },
-    { at: 6020, shot: 'insert', insert: 'board' },
+    { at: 0, pose: 'board' },
+    { at: 6020, insert: 'board' },
   ],
-  hip: [{ at: 0, shot: 'medium', pose: 'hip', mood: 'side' }],
-  laugh: [{ at: 0, shot: 'close', pose: 'hip', mood: 'laugh' }],
-  invite: [{ at: 0, shot: 'medium', pose: 'lower', mood: 'bright' }],
-  'crown-sketch': [{ at: 0, shot: 'insert', insert: 'crown-sketch' }],
-  'monitor-sketch': [{ at: 0, shot: 'insert', insert: 'monitor-sketch' }],
-  crown: [{ at: 0, shot: 'medium', pose: 'board' }],
-  monitor: [{ at: 0, shot: 'close', pose: 'hip', mood: 'bright' }],
+  hip: [{ at: 0, pose: 'hip', mood: 'side' }],
+  laugh: [{ at: 0, pose: 'hip', mood: 'laugh' }],
+  invite: [{ at: 0, pose: 'rest', mood: 'bright' }],
+  'crown-sketch': [{ at: 0, insert: 'crown-sketch' }],
+  'monitor-sketch': [{ at: 0, insert: 'monitor-sketch' }],
+  crown: [{ at: 0, pose: 'board' }],
+  monitor: [{ at: 0, pose: 'hip', mood: 'bright' }],
   door: [
-    { at: 0, shot: 'medium', pose: 'rest', mood: 'side' },
-    { at: 2260, shot: 'insert', insert: 'clock' },
+    { at: 0, pose: 'rest', mood: 'side' },
+    { at: 2260, insert: 'clock' },
   ],
-  realize: [{ at: 0, shot: 'close', pose: 'hip', mood: 'surprise' }],
+  realize: [{ at: 0, pose: 'hip', mood: 'surprise' }],
   keys: [
-    { at: 0, shot: 'medium', pose: 'lower', mood: 'wry' },
-    { at: 420, shot: 'close', pose: 'keys' },
+    { at: 0, pose: 'rest', mood: 'wry' },
+    { at: 420, pose: 'keys', mood: 'down' },
   ],
   ask: [
-    { at: 0, shot: 'medium', pose: 'ask', mood: 'bright' },
-    { at: 2730, shot: 'cg', insert: 'ask' },
+    { at: 0, pose: 'ask', mood: 'bright' },
+    { at: 2730, insert: 'ask' },
   ],
 };
 
-const stageExpressionMap = new URL('assets/stage/face-stage.webp', import.meta.url);
+const stageExpressionMap = new URL('assets/cels/face.webp', import.meta.url);
 const stageGate = { width: 292, height: 192 };
 
 export function createStaging(stage) {
   const actor = stage.querySelector('#actor');
-  const actorImage = stage.querySelector('#actor-art');
+  let actorImage = stage.querySelector('#actor-art');
   const face = stage.querySelector('#actor-face');
   const insert = stage.querySelector('#stage-insert');
-  const insertImage = insert.querySelector('img');
+  let insertImage = insert.querySelector('img');
   const ink = face.getContext('2d');
   const narrow = matchMedia('(max-aspect-ratio: 4/5)');
   const loaded = new Map();
   const identity = stageTrack.greet[0];
   const ready = actorImage.decode();
+  const original = { image: actorImage, state: 'loading' };
+  original.ready = ready.then(() => {
+    original.state = 'ready';
+  }, () => { original.state = 'failed'; });
+  loaded.set(String(stageCels.greet.source), original);
   let active = identity;
   let requested;
   let started = 0;
@@ -83,8 +90,9 @@ export function createStaging(stage) {
     const path = String(source);
     if (loaded.has(path)) return loaded.get(path);
     const image = new Image();
+    image.alt = '';
     image.src = path;
-    const art = { image, path, state: 'loading' };
+    const art = { image, state: 'loading' };
     art.ready = image.decode().then(() => { art.state = 'ready'; }, () => { art.state = 'failed'; });
     loaded.set(path, art);
     return art;
@@ -105,42 +113,54 @@ export function createStaging(stage) {
     imageFor(stageExpressionMap);
   }
 
-  function commit(beat, art) {
+  function commit(beat, still, body) {
+    const poseChanged = active.pose !== beat.pose;
     active = beat;
-    if (art) {
-      insertImage.src = art.path;
+    if (still) {
+      if (insertImage !== still.image) {
+        insertImage.replaceWith(still.image);
+        insertImage = still.image;
+      }
       insert.hidden = false;
       stage.dataset.insert = beat.insert;
+      stage.dataset.shot = stageInserts[beat.insert].cg ? 'cg' : 'insert';
     } else {
       insert.hidden = true;
       delete stage.dataset.insert;
+      stage.dataset.shot = 'room';
     }
-    const painted = stageCels[beat.pose];
-    if (painted && actorImage.src !== String(painted.source)) actorImage.src = String(painted.source);
-    if (painted) actor.dataset.pose = beat.pose;
-    stage.dataset.shot = beat.shot;
+    if (body) {
+      if (body.image !== actorImage) {
+        body.image.id = 'actor-art';
+        actorImage.replaceWith(body.image);
+        actorImage = body.image;
+      }
+      actor.dataset.pose = beat.pose;
+    }
     frameName = '';
-    delete actor.dataset.face;
-    face.hidden = true;
-    if (ink) ink.clearRect(0, 0, stageGate.width, stageGate.height);
+    if (poseChanged) {
+      delete actor.dataset.face;
+      face.hidden = true;
+    }
   }
 
   function request(beat) {
     requested = beat;
     const serial = ++revision;
-    const body = beat.pose && beat.pose !== 'greet' ? imageFor(stageCels[beat.pose].source) : null;
+    const body = imageFor(stageCels[beat.pose]?.source);
     const still = imageFor(insertFor(beat));
     function show() {
       if (serial !== revision) return;
       if (body?.state === 'failed' || still?.state === 'failed') {
-        commit({ shot: 'medium', pose: actor.dataset.pose || 'greet' }, null);
+        commit({ pose: actor.dataset.pose || 'greet' }, null, null);
       } else {
-        commit(beat, still);
+        commit(beat, still, body);
       }
     }
     const pending = [body, still].filter(art => art?.state === 'loading');
-    if (pending.length) Promise.all(pending.map(art => art.ready)).then(show);
-    else show();
+    if (pending.length) return Promise.all(pending.map(art => art.ready)).then(show);
+    show();
+    return Promise.resolve();
   }
 
   function drawFace(now, reduced, voiceMouth) {
@@ -157,13 +177,14 @@ export function createStaging(stage) {
     let eyes = -1;
     if (faceType !== 'turned') {
       if (!reduced && blinkAge < 165) eyes = blinkAge < 43 || blinkAge > 123 ? 5 : 0;
-      else if (active.mood === 'laugh' && elapsed > 330 && elapsed < 780) eyes = 0;
+      else if (active.mood === 'closed-smile' || (active.mood === 'laugh' && elapsed > 330 && elapsed < 780)) eyes = 0;
       else if (active.mood === 'side') eyes = 4;
+      else if (active.mood === 'down') eyes = 8;
     }
     const speech = voiceMouth ?? (now < mouthUntil ? (mouthIsRound ? .38 : .68) : 0);
     let mouth = !reduced && speech > .24 ? (speech > .57 ? 3 : 2) :
       active.mood === 'surprise' || (active.mood === 'wry' && elapsed > 250 && elapsed < 945) ? 2 :
-      active.mood === 'laugh' || (active.mood === 'bright' && elapsed < 340) ? 3 : 0;
+      ['laugh', 'smile', 'closed-smile'].includes(active.mood) || (active.mood === 'bright' && elapsed < 340) ? 3 : 0;
     if (faceType === 'turned' && mouth) mouth += 4;
     const signature = `${eyes}-${mouth}`;
     if (signature === frameName) return;
@@ -186,6 +207,16 @@ export function createStaging(stage) {
   return {
     ready,
     warm,
+    prepareCels() {
+      const images = [...Object.values(stageCels).map(pose => imageFor(pose.source)), imageFor(stageExpressionMap)];
+      return Promise.all(images.map(image => image.ready)).then(() => images.every(image => image.state === 'ready'));
+    },
+    inspect(pose, mood, now) {
+      take = [{ at: 0, pose, mood }];
+      cursor = 0;
+      started = now;
+      return request(take[0]);
+    },
     reset(now) {
       started = now;
       blinkAt = now + 1460;
