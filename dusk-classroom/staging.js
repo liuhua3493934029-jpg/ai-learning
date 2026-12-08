@@ -6,16 +6,25 @@ const stageCels = {
   hip: { source: new URL('assets/cels/hip.webp', import.meta.url), face: true },
   ask: { source: new URL('assets/cels/ask.webp', import.meta.url), face: true },
   keys: { source: new URL('assets/cels/keys.webp', import.meta.url), face: true },
+  window: { source: new URL('assets/five/window.webp', import.meta.url) },
 };
 
 const stageInserts = {
   board: { wide: new URL('assets/stage/chalkboard.webp', import.meta.url) },
-  clock: { wide: new URL('assets/stage/clock.webp', import.meta.url) },
-  'crown-sketch': { wide: new URL('assets/stage/proposal-crown.webp', import.meta.url) },
-  'monitor-sketch': { wide: new URL('assets/stage/proposal-monitor.webp', import.meta.url) },
-  ask: {
+  'chalk-drop': { wide: new URL('assets/five/chalk.webp', import.meta.url) },
+  reach: {
     wide: new URL('assets/stage/ask-wide.webp', import.meta.url),
     phone: new URL('assets/stage/ask-phone.webp', import.meta.url),
+    cg: true,
+  },
+  'withdrawing': {
+    wide: new URL('assets/five/withdrawing-wide.webp', import.meta.url),
+    phone: new URL('assets/five/withdrawing-phone.webp', import.meta.url),
+    cg: true,
+  },
+  withdraw: {
+    wide: new URL('assets/five/withdraw-wide.webp', import.meta.url),
+    phone: new URL('assets/five/withdraw-phone.webp', import.meta.url),
     cg: true,
   },
 };
@@ -23,39 +32,42 @@ const stageInserts = {
 // Only cutaways and the ending CG select another camera. A pose or expression
 // cue changes the character layer inside the room's single standing mark.
 const stageTrack = {
-  greet: [
-    { at: 0, pose: 'greet', mood: 'bright' },
-    { at: 4440, pose: 'rest' },
-  ],
-  observe: [{ at: 0, insert: 'board' }],
-  board: [
+  greet: [{ at: 0, pose: 'greet', mood: 'bright' }],
+  rest: [{ at: 0, pose: 'rest' }],
+  'turn-back': [{ at: 0, pose: 'board' }, { at: 660, pose: 'rest', mood: 'smile' }],
+  'arrival-smile': [{ at: 0, pose: 'greet', mood: 'bright' }, { at: 2440, pose: 'rest', mood: 'smile' }],
+  easy: [{ at: 0, pose: 'rest', mood: 'smile' }],
+  'show-cat': [
     { at: 0, pose: 'board' },
-    { at: 6020, insert: 'board' },
+    { at: 520, insert: 'board' },
   ],
-  hip: [{ at: 0, pose: 'hip', mood: 'side' }],
-  laugh: [{ at: 0, pose: 'hip', mood: 'laugh' }],
-  invite: [{ at: 0, pose: 'rest', mood: 'bright' }],
-  'crown-sketch': [{ at: 0, insert: 'crown-sketch' }],
-  'monitor-sketch': [{ at: 0, insert: 'monitor-sketch' }],
-  crown: [{ at: 0, pose: 'board' }],
-  monitor: [{ at: 0, pose: 'hip', mood: 'bright' }],
-  door: [
-    { at: 0, pose: 'rest', mood: 'side' },
-    { at: 2260, insert: 'clock' },
-  ],
-  realize: [{ at: 0, pose: 'hip', mood: 'surprise' }],
-  keys: [
-    { at: 0, pose: 'rest', mood: 'wry' },
-    { at: 420, pose: 'keys', mood: 'down' },
-  ],
-  ask: [
-    { at: 0, pose: 'ask', mood: 'bright' },
-    { at: 2730, insert: 'ask' },
-  ],
+  tease: [{ at: 0, pose: 'hip', mood: 'side' }],
+  pout: [{ at: 0, pose: 'rest', mood: 'pout' }, { at: 940, pose: 'hip', mood: 'pout' }],
+  indignant: [{ at: 0, pose: 'rest', mood: 'surprise' }, { at: 540, pose: 'hip', mood: 'side' }],
+  'draw-cat': [{ at: 0, insert: 'board' }],
+  'chalk-drop': [{ at: 0, insert: 'chalk-drop' }],
+  caught: [{ at: 0, pose: 'rest', mood: 'down' }, { at: 950, pose: 'rest', mood: 'side' }],
+  reach: [{ at: 0, insert: 'reach' }],
+  'draw-back': [{ at: 0, insert: 'withdrawing' }, { at: 250, insert: 'withdraw' }],
+  withdraw: [{ at: 0, insert: 'withdraw' }],
+  know: [{ at: 0, pose: 'rest' }],
+  'at-window': [{ at: 0, pose: 'window' }],
+  'look-down': [{ at: 0, pose: 'rest', mood: 'down' }],
 };
 
 const stageExpressionMap = new URL('assets/cels/face.webp', import.meta.url);
+const stagePuff = new URL('assets/five/puff.webp', import.meta.url);
 const stageGate = { width: 292, height: 192 };
+const stageCGMouth = {
+  reach: {
+    wide: new URL('assets/five/cg-mouth-closed-wide.webp', import.meta.url),
+    phone: new URL('assets/five/cg-mouth-closed-phone.webp', import.meta.url),
+  },
+  withdraw: {
+    wide: new URL('assets/five/cg-mouth-open-wide.webp', import.meta.url),
+    phone: new URL('assets/five/cg-mouth-open-phone.webp', import.meta.url),
+  },
+};
 
 export function createStaging(stage) {
   const actor = stage.querySelector('#actor');
@@ -63,6 +75,7 @@ export function createStaging(stage) {
   const face = stage.querySelector('#actor-face');
   const insert = stage.querySelector('#stage-insert');
   let insertImage = insert.querySelector('img');
+  const insertFace = insert.querySelector('#insert-face');
   const ink = face.getContext('2d');
   const narrow = matchMedia('(max-aspect-ratio: 4/5)');
   const loaded = new Map();
@@ -108,6 +121,9 @@ export function createStaging(stage) {
       for (const part of stageTrack[action] ?? []) {
         if (part.pose !== 'greet') imageFor(stageCels[part.pose]?.source);
         imageFor(insertFor(part));
+        if (part.mood === 'pout') imageFor(stagePuff);
+        const mouth = stageCGMouth[part.insert];
+        if (mouth) imageFor(narrow.matches ? mouth.phone : mouth.wide);
       }
     }
     imageFor(stageExpressionMap);
@@ -116,6 +132,7 @@ export function createStaging(stage) {
   function commit(beat, still, body) {
     const poseChanged = active.pose !== beat.pose;
     active = beat;
+    if (insertFace) insertFace.hidden = true;
     if (still) {
       if (insertImage !== still.image) {
         insertImage.replaceWith(still.image);
@@ -164,6 +181,14 @@ export function createStaging(stage) {
   }
 
   function drawFace(now, reduced, voiceMouth) {
+    if (insertFace) {
+      const mouth = stageCGMouth[active.insert];
+      const speaking = !reduced && voiceMouth > .35;
+      const overlay = mouth && (active.insert === 'reach' ? !speaking : speaking) ?
+        imageFor(narrow.matches ? mouth.phone : mouth.wide) : null;
+      if (overlay?.state === 'ready' && insertFace.src !== overlay.image.src) insertFace.src = overlay.image.src;
+      insertFace.hidden = overlay?.state !== 'ready';
+    }
     const faceType = stageCels[active.pose]?.face;
     if (!ink || active.insert || !faceType) return;
     const map = loaded.get(String(stageExpressionMap));
@@ -182,14 +207,17 @@ export function createStaging(stage) {
       else if (active.mood === 'down') eyes = 8;
     }
     const speech = voiceMouth ?? (now < mouthUntil ? (mouthIsRound ? .38 : .68) : 0);
+    const puff = active.mood === 'pout' && imageFor(stagePuff);
+    const puffReady = puff?.state === 'ready';
     let mouth = !reduced && speech > .24 ? (speech > .57 ? 3 : 2) :
-      active.mood === 'surprise' || (active.mood === 'wry' && elapsed > 250 && elapsed < 945) ? 2 :
+      active.mood === 'surprise' || (active.mood === 'pout' && !puffReady) ? 2 :
       ['laugh', 'smile', 'closed-smile'].includes(active.mood) || (active.mood === 'bright' && elapsed < 340) ? 3 : 0;
     if (faceType === 'turned' && mouth) mouth += 4;
-    const signature = `${eyes}-${mouth}`;
+    const signature = `${eyes}-${mouth}${puffReady ? '-puff' : ''}`;
     if (signature === frameName) return;
     frameName = signature;
     ink.clearRect(0, 0, stageGate.width, stageGate.height);
+    if (puffReady) ink.drawImage(puff.image, 0, 0);
     function expose(row) {
       ink.drawImage(map.image, 0, row * stageGate.height, stageGate.width, stageGate.height,
         0, 0, stageGate.width, stageGate.height);
@@ -197,7 +225,7 @@ export function createStaging(stage) {
     if (eyes >= 0) expose(eyes);
     if (mouth) expose(mouth);
     actor.dataset.face = signature;
-    face.hidden = eyes < 0 && !mouth;
+    face.hidden = eyes < 0 && !mouth && !puffReady;
   }
 
   actor.dataset.renderer = 'cels';
@@ -208,7 +236,8 @@ export function createStaging(stage) {
     ready,
     warm,
     prepareCels() {
-      const images = [...Object.values(stageCels).map(pose => imageFor(pose.source)), imageFor(stageExpressionMap)];
+      const images = Object.entries(stageCels).filter(([pose]) => pose !== 'window').map(([, pose]) => imageFor(pose.source));
+      images.push(imageFor(stageExpressionMap));
       return Promise.all(images.map(image => image.ready)).then(() => images.every(image => image.state === 'ready'));
     },
     inspect(pose, mood, now) {

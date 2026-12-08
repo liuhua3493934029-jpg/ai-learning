@@ -33,3 +33,14 @@
 | `voice-dusk-*.mp3` 与 `voice.js` | 本任务的九句日语对白，通过 AivisSpeech Engine 1.3.1 和官方 AIVMX v1.0.0 生成。由原声计算 60 Hz 嘴部开合值。 | 模型采用 ACML 1.0。声音由上戸恵里提供，模型由こずかた学園项目及 Aivis Project 制作。署名采用 `AivisSpeech: みちのくあいり`。 [官方模型卡](https://hub.aivis-project.com/aivm-models/1b2830f4-8cf1-4184-a0d9-3a1bace3a844) · [ACML 1.0](https://github.com/Aivis-Project/ACML/blob/master/ACML-1.0.md) |
 
 随动作用的 `dusk-motion-sources.zip` 提供原画、关节配准图、四类新手势与语音原档及台词。可用 `python3 dusk-classroom/tools/prepare-performance.py <已验收立绘> <衣袖原画> <手势素材目录>` 重建动作图集。现有背景与对白框素材的来源见上表。
+
+## 《放学后的五分钟》
+
+| 运行素材 | 来源与制作 | 许可 |
+| --- | --- | --- |
+| `five/window.webp`、`five/puff.webp` | ImageGen 参照已认可的许栀透明原画做望窗与鼓颊。后续只合成头颈或指定脸部遮罩内的绘制内容。 | 项目生成输出，人物初始参考图的公开分发权仍待核实。 [OpenAI 使用条款](https://openai.com/policies/terms-of-use/) |
+| `five/chalk.webp`、`five/withdraw*.webp` 与 `five/cg-mouth-*.webp` | ImageGen 参照已有教室与双端剧情 CG 制作粉笔和收手插镜。透明嘴部贴片和收手关键帧使用原插画同一画面坐标。 | 项目生成输出。 [OpenAI 使用条款](https://openai.com/policies/terms-of-use/) |
+| `five/{touch,catch,grip,pull,sweep,raise,lift,offer}*.webp` 与 `five/meta-mouth-*.webp` | 基于当前人物 ImageGen 姿态绘制与局部编辑。统一 1024 × 1536 坐标，前指、身体、嘴套分别输出。触点在关键姿势上实测，供运行时对齐实际界面。 | 项目生成输出。 [OpenAI 使用条款](https://openai.com/policies/terms-of-use/) |
+| `five/starlight.webp` | 独立试玩序幕沿用星空主题现有 `space-assets/station.webp`。从第五课内进入时，使用原读页的实际画面。 | 沿用网站已有星空素材。 |
+| `voice-five-*.mp3` 与 `voice.js` | AivisSpeech Engine 1.3.1 本地生成，日文口语适配正式中文剧本。60 Hz 口型从最终 MP3 的解码波形计算。署名为 **AivisSpeech: みちのくあいり**。 | 模型 ACML 1.0，版本 1.0.0。音源由上戸恵里提供，模型由こずかた学園プロジェクト与 Aivis Project 制作。 [官方模型卡](https://hub.aivis-project.com/aivm-models/1b2830f4-8cf1-4184-a0d9-3a1bace3a844) · [ACML 1.0](https://github.com/Aivis-Project/ACML/blob/master/ACML-1.0.md) |
+| `classroom-song-golden.woff` | 在原 Noto Serif CJK SC 2.003 子集中补齐正式台词和按钮文字，共 378 个字符。 | SIL Open Font License 1.1。 [许可证](OFL.txt) |

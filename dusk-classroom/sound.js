@@ -4,6 +4,8 @@ export function classroomSound() {
   let mix;
   let output;
   let accompaniment;
+  let scoreGain;
+  let scoreStop;
   let noise;
   let music;
   let enabled = true;
@@ -36,7 +38,8 @@ export function classroomSound() {
 
     prepare();
     accompaniment = context.createGain();
-    context.createMediaElementSource(music).connect(accompaniment).connect(mix);
+    scoreGain = context.createGain();
+    context.createMediaElementSource(music).connect(accompaniment).connect(scoreGain).connect(mix);
 
     noise = context.createBuffer(1, Math.ceil(context.sampleRate / 3), context.sampleRate);
     const samples = noise.getChannelData(0);
@@ -160,6 +163,7 @@ export function classroomSound() {
     prepare,
     prefetchVoice,
     speak,
+    speaking() { return Boolean(spoken) && context?.state === 'running'; },
     mouth() {
       if (!spoken) return null;
       if (!spoken.source || context.state !== 'running') return 0;
@@ -176,6 +180,9 @@ export function classroomSound() {
       playing = true;
       if (!enabled || !init()) return;
       const now = context.currentTime;
+      clearTimeout(scoreStop);
+      scoreGain.gain.cancelScheduledValues(now);
+      scoreGain.gain.setValueAtTime(1, now);
       mix.gain.cancelScheduledValues(now);
       mix.gain.setValueAtTime(fade ? 0 : volume, now);
       if (fade) {
@@ -184,9 +191,22 @@ export function classroomSound() {
       }
       resume();
     },
+    fadeScore(duration) {
+      if (!playing) return;
+      playing = false;
+      if (!scoreGain || !context) return;
+      const now = context.currentTime;
+      const gain = scoreGain.gain;
+      const held = gain.value;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(held, now);
+      gain.linearRampToValueAtTime(0, now + duration);
+      scoreStop = setTimeout(() => music.pause(), duration * 1000 + 35);
+    },
     pause() { music?.pause(); context?.suspend().catch(() => {}); },
     resume,
     rewind() {
+      clearTimeout(scoreStop);
       playing = false;
       stopVoice();
       if (!music) return;
@@ -195,6 +215,7 @@ export function classroomSound() {
       context?.suspend().catch(() => {});
     },
     close() {
+      clearTimeout(scoreStop);
       playing = false;
       stopVoice();
       voiceRequests.abort();
@@ -208,7 +229,7 @@ export function classroomSound() {
     },
     toggle() { return setEnabled(!enabled); },
     effect(name) {
-      if (!enabled || !playing || !context || document.hidden) return;
+      if (!enabled || !context || document.hidden) return;
       const now = context.currentTime;
       if (name === 'entrance') {
         rustle(now + 0.14, 285, 0.25, 0.08, 'lowpass');
@@ -222,6 +243,20 @@ export function classroomSound() {
         tap(now, 1386, 0.18, 0.039, 'triangle');
         tap(now + 0.052, 1820, 0.15, 0.031);
         rustle(now + 0.015, 3000, 0.12, 0.07);
+      } else if (name === 'chalk-snap') {
+        rustle(now, 3900, .038, .19, 'highpass');
+        tap(now + .009, 740, .052, .062, 'triangle');
+        tap(now + .174, 450, .081, .055, 'triangle');
+        tap(now + .234, 640, .064, .033, 'triangle');
+      } else if (name === 'frame-touch') {
+        tap(now, 238, .105, .055, 'triangle');
+        rustle(now + .016, 1140, .12, .038);
+      } else if (name === 'frame-lift' || name === 'paper-fall') {
+        rustle(now, name === 'frame-lift' ? 940 : 1600, .19, .055);
+        tap(now + .08, 310, .09, .034);
+      } else if (name === 'paper-offer') {
+        rustle(now, 1540, .19, .06);
+        tap(now + .16, 587.33, .25, .027);
       } else {
         tap(now, 466, 0.095, 0.036);
         rustle(now, 1650, 0.082, 0.033);

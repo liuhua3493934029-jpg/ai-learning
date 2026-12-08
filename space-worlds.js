@@ -6,6 +6,8 @@ const spaceWorlds = (() => {
   const comicCourse='old-6';
   const dragonCourse='new-spec';
   const roomCourse='old-11';
+  const duskCourse='new-review';
+  const duskStudy={from:roomCourse,name:'星空 · 第六课',lesson:'dusk'};
   const flipEnd=1.40, pushStart=flipEnd+1.02, portalEnd=pushStart+1.56;
   const scriptCache = new Map();
   let comicLibrary, dragonLibrary, roomLibrary;
@@ -90,7 +92,7 @@ const spaceWorlds = (() => {
       }));
       const scripts=['room-rendering','room-celestial','room-scene','room-logic','room-audio','room-handoff','room-dusk','room'];
       const modules=loadScript('space-worlds/vendor/three-gltf.min.js').catch(()=>{}).then(()=>
-        Promise.all(scripts.map(name=>loadScript('space-worlds/'+name+'.js?v='+(name==='room'?8:name==='room-dusk'?7:5)))));
+        Promise.all(scripts.map(name=>loadScript('space-worlds/'+name+'.js?v='+(name==='room'?9:name==='room-dusk'?8:5)))));
       roomLibrary=Promise.all([...styled,modules]).catch(error=>{
         sheets.forEach(sheet=>sheet.remove());
         roomLibrary=null;
@@ -249,6 +251,7 @@ const spaceWorlds = (() => {
       </header>
       <section class="space-world-phone" aria-label="手机课程" hidden>
         <div class="space-world-lesson">
+          <p class="space-world-lesson-label" hidden></p>
           <h2 class="space-world-title" tabindex="-1"></h2>
           <p class="space-world-source"></p>
           <p class="space-world-summary"></p>
@@ -266,6 +269,7 @@ const spaceWorlds = (() => {
     const replay=dialog.querySelector('.space-world-replay');
     const phone=dialog.querySelector('.space-world-phone'), title=dialog.querySelector('.space-world-title');
     const lesson=dialog.querySelector('.space-world-lesson');
+    const lessonLabel=lesson.querySelector('.space-world-lesson-label');
     const actions=dialog.querySelector('.space-world-actions'), links=dialog.querySelector('.space-world-links');
     const nextPage=document.createElement('button');
     nextPage.type='button';
@@ -460,8 +464,14 @@ const spaceWorlds = (() => {
       const player=spaceRoom.create(config,asset,roomCourse,resources,()=>{
         if(room===player) room=null;
         afterClose?.();
-      },preparedAudio);
+      },preparedAudio,openDuskStudy);
       return player;
+    }
+
+    function openDuskStudy() {
+      if (!config.active() || state || !config.hasCourse(duskCourse)) return;
+      room?.close(false);
+      launch(duskCourse,duskStudy);
     }
 
     async function advanceRoom({dialog:oldDialog,slab,signal,begin}) {
@@ -523,7 +533,8 @@ const spaceWorlds = (() => {
       picture.style.opacity='1';
       config.park();
       dialog.classList.toggle('space-world-flat',!state.scene||!state.phonePlaced);
-      phone.hidden=links.hidden=false;
+      phone.hidden=false;
+      links.hidden=Boolean(state.route.lesson);
       phone.inert=false;
       phone.style.opacity='1';
       lesson.scrollTop=0;
@@ -844,6 +855,11 @@ const spaceWorlds = (() => {
       phone.querySelector('.space-world-source').textContent=course.source;
       phone.querySelector('.space-world-summary').textContent=course.desc;
       phone.querySelector('.space-world-note').textContent=course.note;
+      lessonLabel.hidden=!route.lesson;
+      lessonLabel.textContent=route.lesson?route.name:'';
+      if (route.lesson) dialog.dataset.lesson=route.lesson;
+      else delete dialog.dataset.lesson;
+      phone.setAttribute('aria-label',route.lesson?'课程阅读':'手机课程');
       syncAction();
       page.hidden=!book;
       skip.textContent='ESC';
@@ -862,6 +878,7 @@ const spaceWorlds = (() => {
         unlock();
         frame=requestAnimationFrame(tick);
       } else read();
+      if (!route.scene) return;
       if (reused) {
         session.ready=attachScene(session,reused,play?reused.prime(false):Promise.resolve());
         return;
@@ -1079,6 +1096,7 @@ const spaceWorlds = (() => {
     },true);
     function turn(step) {
       if (state?.mode==='reading') {
+        if (state.route.lesson) return;
         if (step>0 && destination(1)===comicCourse) handoffToComic();
         else close(step);
       }
@@ -1139,7 +1157,7 @@ const spaceWorlds = (() => {
         updateBook();
       }
     });
-    return {open,mountEntry,updateBook,openComic,openDragon,openRoom,
+    return {open,mountEntry,updateBook,openComic,openDragon,openRoom,openDuskStudy,
       get active(){return Boolean(state||openingComic||comic?.active||openingDragon||dragon?.active||openingRoom||room?.active);}};
   }
 

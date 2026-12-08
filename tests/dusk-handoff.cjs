@@ -4,7 +4,8 @@ const { chromium } = require('playwright');
 
 const root = process.env.DUSK_SITE_URL || 'http://127.0.0.1:3000/';
 const offline = process.env.DUSK_OFFLINE_URL;
-const first = '你还没走？来，帮我评评。这是猫吧？';
+const first = '喂——';
+const second = '那边的同学，还没走吗？';
 const progress = JSON.stringify({ version: 2, statuses: { 'old-11': 'done' } });
 const next = '.room-next';
 const room = '.room-world[open]';
@@ -47,13 +48,17 @@ async function checkHandoff(browser, url, { width, height, touch, reduced, cance
       assert.equal(await page.locator('.room-reader').evaluate(node => node.inert), false);
       await activate(page.locator(next), touch);
     }
-    await frame.locator('#dialogue[data-writing="false"]').waitFor();
+    await frame.locator('#classroom[data-line="call"][data-ready-line="true"]').waitFor();
     assert.equal(await frame.locator('#line').innerText(), first);
     assert.equal(await page.locator(room).getAttribute('data-phase'), 'reading');
     assert.equal(await page.locator('.room-course').isVisible(), true);
     assert.equal(await frame.locator('.stage').evaluate(node => getComputedStyle(node).opacity), '0');
     assert(await page.locator('.room-dusk-frame').evaluate(node =>
       getComputedStyle(node).colorScheme === getComputedStyle(node.contentDocument.documentElement).colorScheme));
+    await activate(advance, touch);
+    await frame.locator('#classroom[data-line="linger"][data-ready-line="true"]').waitFor();
+    assert.equal(await frame.locator('#line').innerText(), second);
+    assert.equal(await page.locator(room).getAttribute('data-phase'), 'reading');
     const before = await frame.locator('#dialogue').evaluate(box => {
       window.preludeBox = box;
       return box.getBoundingClientRect().toJSON();
@@ -84,10 +89,11 @@ async function checkHandoff(browser, url, { width, height, touch, reduced, cance
     assert(after.samples.some(([opacity, covered]) => opacity > 0.1 && opacity < 0.9 && !covered));
     assert(after.samples.find(([, covered]) => covered)?.[0] >= 0.99);
     assert(after.samples.some(([opacity, covered]) => opacity > 0.1 && opacity < 0.9 && covered));
-    assert.equal(await frame.locator('#line').innerText(), first);
+    assert.equal(await frame.locator('#line').innerText(), second);
+    await page.waitForTimeout(160);
     await activate(advance, touch);
-    await frame.locator('#dialogue[data-writing="false"]').waitFor();
-    assert.equal(await frame.locator('#line').innerText(), '黑板右下角那只？');
+    await frame.locator('#classroom[data-line="invite"] #dialogue[data-writing="false"]').waitFor();
+    assert.equal(await frame.locator('#line').innerText(), '来得正好，陪我待五分钟吧。');
     await activate(frame.locator('#sound'), touch);
     await page.waitForFunction(() => localStorage.getItem('ai_learning_space_muted') === 'true');
     await activate(frame.locator('.return-link'), touch);

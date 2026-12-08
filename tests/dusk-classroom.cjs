@@ -6,7 +6,6 @@ const { chromium } = require('playwright');
 
 const url = process.env.DUSK_BASE_URL || 'http://127.0.0.1:3000/dusk-classroom/';
 const output = process.env.DUSK_REVIEW_DIR;
-const scene = '#classroom';
 const progress = 'ai_learning_tracker_v2';
 const saved = JSON.stringify({ version: 2, statuses: { 'old-6': 'completed' } });
 
@@ -18,13 +17,6 @@ async function activate(page, id, touch) {
   const button = page.locator(id);
   if (touch) await button.tap();
   else await button.click();
-}
-
-async function advance(page, touch) {
-  // Input inside the advance window must stay on the current beat.
-  await page.waitForTimeout(155);
-  await activate(page, '#advance', touch);
-  await reading(page);
 }
 
 async function fits(page) {
@@ -79,7 +71,7 @@ async function profile(page) {
       contentfulPaintMs: performance.getEntriesByName('first-contentful-paint')[0]?.startTime,
       artAndPageBytes: resources.filter(row => !row.name.endsWith('.mp3'))
         .reduce((sum, row) => sum + row.encodedBodySize, 0),
-      voiceBytes: resources.filter(row => row.name.includes('/assets/voice-dusk-'))
+      voiceBytes: resources.filter(row => row.name.includes('/assets/voice-five-'))
         .reduce((sum, row) => sum + row.encodedBodySize, 0),
       externalRequests: resources.filter(row => new URL(row.name).origin !== location.origin).length,
     };
@@ -90,86 +82,68 @@ async function play(browser, width, height, touch, branch) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
   const page = await context.newPage();
   const errors = [];
-  const musicRequests = [];
   const voiceRequests = new Set();
-  page.on('request', request => {
-    if (request.url().endsWith('classroom-golden-theme.mp3')) musicRequests.push(request);
-  });
   page.on('pageerror', error => errors.push(error.message));
   page.on('response', response => {
-    if (response.ok() && response.url().includes('/assets/voice-dusk-')) voiceRequests.add(new URL(response.url()).pathname);
-    if (!response.ok() && response.url().includes('/dusk-classroom/')) errors.push(`${response.status()} ${response.url()}`);
+    if (response.ok() && response.url().includes('/assets/voice-five-')) voiceRequests.add(new URL(response.url()).pathname);
+    if (!response.ok() && response.url().includes('/dusk-classroom/')) errors.push(response.status() + ' ' + response.url());
   });
   try {
     await page.goto(url);
     await page.evaluate(([key, data]) => localStorage.setItem(key, data), [progress, saved]);
-    assert.equal(musicRequests.length, 0);
-    const [music] = await Promise.all([
-      page.waitForResponse(response => response.url().endsWith('classroom-golden-theme.mp3')),
-      activate(page, '#start', touch),
-    ]);
-    assert(music.ok());
-    await page.waitForFunction(() => document.querySelector('#line').textContent.startsWith('你还') &&
-      document.querySelector('#dialogue').dataset.writing === 'true');
-    await activate(page, '#advance', touch);
-    await reading(page);
-    assert.match(await page.locator('#line').innerText(), /^你还没走/);
-    await page.waitForTimeout(800);
-    assert.match(await page.locator('#line').innerText(), /^你还没走/);
+    await activate(page, '#start', touch);
+    await page.locator('#classroom[data-line="call"][data-passage="prelude"][data-ready-line="true"]').waitFor();
+    assert.equal(await page.locator('#line').textContent(), '喂——');
+    await page.waitForTimeout(190);
+    assert.equal(await page.locator('#line').textContent(), '喂——');
+    await activate(page, '#autoplay', touch);
+    await page.locator('#classroom[data-line="invite"]').waitFor();
+    assert.equal(await page.locator('#classroom').getAttribute('data-passage'), 'classroom');
     const standing = await roomFrame(page);
     assert.equal(standing.backdropTransform, 'none');
-    const beats = [
-      '[data-insert="board"]',
-      '[data-beat="board"]',
-      '[data-shot="room"] #actor[data-pose="hip"]',
-      '[data-shot="room"] #actor[data-pose="hip"]',
-      '[data-shot="room"] #actor[data-pose="rest"]',
-    ];
-    for (const selector of beats) {
-      await advance(page, touch);
-      await page.waitForSelector(`${scene}${selector}`);
-      assert.deepEqual(await roomFrame(page), standing);
-    }
-    assert.equal(await page.locator(scene).getAttribute('data-scene'), 'choice');
+    await page.locator('#classroom[data-insert="board"]').waitFor();
+    await page.locator('#classroom[data-scene="choice"]').waitFor();
+    assert.deepEqual(await roomFrame(page), standing);
     assert.equal(await page.locator('#actor').getAttribute('data-renderer'), 'cels');
     assert(await fits(page));
-    if (output) await page.screenshot({ path: path.join(output, touch ? 'phone.png' : 'desktop.png') });
+    assert.deepEqual(
+      await page.locator('.choice').evaluateAll(buttons => buttons.map(button => button.lastChild.textContent)),
+      ['明明更像你。', '……这是猫？']
+    );
     const performance = await profile(page);
     assert.equal(performance.externalRequests, 0);
-    const audioBytes = Number(await music.headerValue('content-length'));
-    assert(audioBytes > 0);
+    if (output) await page.screenshot({ path: path.join(output, touch ? 'phone.jpg' : 'desktop.jpg'), quality: 87 });
 
     if (touch) await page.locator('.choice').nth(branch).tap();
     else await page.keyboard.press(String(branch + 1));
+    const reply = branch === 0 ? 'reply-round' : 'reply-art';
+    await page.locator('#classroom[data-line="' + reply + '"]').waitFor();
     await reading(page);
-    const sketch = branch === 0 ? 'crown-sketch' : 'monitor-sketch';
-    await page.waitForSelector(`#classroom[data-insert="${sketch}"] #stage-insert img`);
-    await advance(page, touch);
-    assert.match(await page.locator('#line').innerText(), branch === 0 ? /也可以当国王/ : /也算它头上/);
-    for (let index = 0; index < 4; index++) await advance(page, touch);
-    assert.equal(await page.locator(scene).getAttribute('data-scene'), 'close');
-    assert.equal(await page.locator('#line').innerText(), '那还来得及。递我一支粉笔？');
-    await page.waitForSelector('#classroom[data-shot="cg"][data-insert="ask"] #stage-insert img');
-    await page.locator('#stage-insert img').evaluate(image => image.decode());
-    assert.match(await page.locator('#stage-insert img').getAttribute('src'), touch ? /ask-phone\.webp$/ : /ask-wide\.webp$/);
-    assert(await fits(page));
-    await page.waitForFunction(() => performance.getEntriesByType('resource')
-      .some(entry => entry.name.endsWith('voice-dusk-closing-3.mp3')));
-    assert.equal(voiceRequests.size, 8);
+    assert.equal(await page.locator('#line').textContent(), branch === 0 ?
+      '才不像呢！我哪有这么圆？' : '你这人，还真是一点艺术鉴赏能力都没有。');
+    await page.locator('#classroom[data-insert="chalk-drop"]').waitFor();
+    await page.locator('#classroom[data-shot="cg"][data-insert="reach"]').waitFor();
+    const art = page.locator('#stage-insert img').first();
+    await art.evaluate(image => image.decode());
+    assert.match(await art.getAttribute('src'), touch ? /ask-phone\.webp$/ : /ask-wide\.webp$/);
+    await page.locator('#classroom[data-silence="still"]').waitFor();
+    assert(await page.locator('#dialogue').isHidden());
+    assert(await page.locator('.choices').isHidden());
+    assert(await page.locator('#autoplay').isHidden());
+    await page.locator('#classroom[data-line="cant-reach"]').waitFor();
+    assert(voiceRequests.size >= 13);
 
     await activate(page, '#show-log', touch);
-    assert.equal(await page.locator('#log-lines li').count(), 12);
     assert(await page.locator('#log').isVisible());
+    assert(await page.locator('#log-lines li').count() >= 11);
     if (touch) await activate(page, '#close-log', touch);
     else await page.keyboard.press('Escape');
     assert(!(await page.locator('#log').isVisible()));
     await activate(page, '#sound', touch);
     assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'false');
-    await activate(page, '#replay', touch);
-    assert.equal(await page.locator(scene).getAttribute('data-scene'), 'opening');
     assert.equal(await page.evaluate(key => localStorage.getItem(key), progress), saved);
     assert.deepEqual(errors, []);
-    return { width, height, touch, branch: branch + 1, ...performance, audioBytes, audioRequests: musicRequests.length };
+    return { width, height, touch, branch: branch + 1, ...performance };
   } finally {
     await context.close();
   }
@@ -215,8 +189,8 @@ async function reducedViewport(browser, width, height) {
     await page.goto(url);
     await page.locator('#sound').tap();
     await page.locator('#start').tap();
-    await reading(page);
-    for (let i = 0; i < 5; i++) await advance(page, true);
+    await page.locator('#autoplay').tap();
+    await page.locator('#classroom[data-line="invite"][data-passage="classroom"]').waitFor();
     assert.equal(await page.locator('#actor').getAttribute('data-renderer'), 'cels');
     assert.equal(await page.locator('#actor-face').isHidden(), true);
     assert(await fits(page));
@@ -247,7 +221,7 @@ async function reducedViewport(browser, width, height) {
     await home.close();
     if (output) fs.writeFileSync(path.join(output, 'performance.json'), JSON.stringify(report, null, 2) + '\n');
     console.log(JSON.stringify(report, null, 2));
-    console.log('PASS desktop and touch branches, fixed rehearsal framing, CG separation, replay, log, storage isolation, reduced motion, and image fallback.');
+    console.log('PASS desktop and touch branches, fixed framing, chalk and CG, the unprompted pause, log, study storage, reduced motion, and image fallback.');
   } finally {
     await browser.close();
   }

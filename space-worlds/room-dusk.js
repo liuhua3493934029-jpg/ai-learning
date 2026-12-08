@@ -1,6 +1,6 @@
 /* The dialogue runs in one transparent frame from the star map to the classroom. */
 const spaceRoomDusk = (() => {
-  function create({dialog, url, button, message, canOpen, isMuted, onOpen, onFade, onCover, onCancel, onMute, onLeave, signal}) {
+  function create({dialog, url, button, message, canOpen, isMuted, onOpen, onFade, onCover, onCancel, onMute, onLeave, onStudy, signal}) {
     const targetOrigin=window.origin;
     let handoff;
 
@@ -85,6 +85,8 @@ const spaceRoomDusk = (() => {
           onMute(Boolean(detail));
         } else if(type==='dusk:leave') {
           onLeave();
+        } else if(type==='dusk:study' && handoff.fading) {
+          onStudy();
         }
       }
     },{signal});

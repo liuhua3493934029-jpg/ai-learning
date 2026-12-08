@@ -608,6 +608,43 @@ html[data-theme=space] .space-world-actions .toggle.donebtn{color:#345a49;backgr
   display:flex;gap:9px;white-space:nowrap;
 }
 .space-world-links button:disabled{opacity:.45;cursor:default}
+html[data-theme=space] .space-world[data-lesson="dusk"]{
+  color:#442f21;background:radial-gradient(ellipse at 25% 4%,#fff7df,#ebd9b9 110%);
+}
+.space-world[data-lesson="dusk"] .space-world-vignette{display:none}
+.space-world[data-lesson="dusk"] .space-world-hud button{
+  background:#fff7e2;border-color:#9d7c53;color:#523923;
+}
+.space-world[data-lesson="dusk"] .space-world-phone{
+  width:min(89vw,780px);min-height:0;max-height:calc(100% - 115px);top:53%;
+  padding:clamp(20px,5.6vw,68px) clamp(19px,6vw,82px) clamp(15px,3vw,36px);
+  border:1px solid #b08a58;border-radius:7px;color:#442f21;background:#fff8e8;
+  box-shadow:0 20px 52px #67482223,inset 0 0 0 4px #efdcac;
+}
+.space-world-lesson-label{
+  margin:0 0 1.05em;color:#785231;
+  font:600 .875rem/1.5 system-ui,sans-serif;letter-spacing:.08em;
+}
+.space-world[data-lesson="dusk"] .space-world-title{
+  margin:0 0 .45em;color:#442f21;
+  font:500 clamp(2.05rem,6vw,4.45rem)/1.02 Georgia,var(--serif);
+  letter-spacing:-.035em;
+}
+.space-world[data-lesson="dusk"] :is(.space-world-source,.space-world-summary,.space-world-note){
+  color:#593d28;font-size:clamp(.95rem,1.45vw,1.2rem);line-height:1.65;
+}
+.space-world[data-lesson="dusk"] :is(.space-world-source,.space-world-note){color:#745333}
+.space-world[data-lesson="dusk"] .space-world-actions{
+  flex-wrap:wrap;justify-content:flex-start;gap:8px 12px;
+  margin-top:clamp(16px,4vw,38px);border-color:#cfae77;padding:14px 0 0;
+}
+html[data-theme=space] .space-world[data-lesson="dusk"] .space-world-actions :is(.link,.toggle){
+  display:inline-flex;align-items:center;gap:8px;
+  padding:0 12px;border:1px solid #9d7c53;border-radius:4px;color:#523923;
+  background:#fff8e8;font-size:.9rem;text-decoration:none;
+}
+html[data-theme=space] .space-world[data-lesson="dusk"] .space-world-actions .link{background:#f6dfa9}
+html[data-theme=space] .space-world[data-lesson="dusk"] .space-world-actions :is(.link,.toggle):hover{background:#f1d69a}
 @media(max-width:530px){
   .space-world-phone{padding-top:9px}
   .space-world-title{font-size:clamp(16px,4.65vw,23px);max-width:22ch}

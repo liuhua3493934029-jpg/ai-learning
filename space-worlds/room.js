@@ -26,7 +26,7 @@ const spaceRoom = (() => {
     ].join(',')+')';
   }
 
-  function create(config,asset,courseId,resources,onClose,preparedAudio) {
+  function create(config,asset,courseId,resources,onClose,preparedAudio,openDuskStudy) {
     const course=config.course(courseId);
     const dialog=document.createElement('dialog');
     dialog.className='room-world';
@@ -670,7 +670,7 @@ const spaceRoom = (() => {
     abort.signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
     const roomInterface=find('interface');
     const dusk=spaceRoomDusk.create({
-      dialog,url:asset('dusk-classroom/index.html?v=acting-1'),button:find('next'),message:find('dusk-message'),
+      dialog,url:asset('dusk-classroom/index.html?v=five-minutes-1'),button:find('next'),message:find('dusk-message'),
       canOpen:()=>phase==='reading'&&!closed,isMuted:()=>muted,signal:abort.signal,
       onOpen(){reader.inert=roomInterface.inert=true;},
       onFade:duration=>audio.fadeOut(duration),
@@ -691,6 +691,7 @@ const spaceRoom = (() => {
         find('next').focus({preventScroll:true});
       },
       onMute:setSoundMuted,onLeave:close,
+      onStudy(){if(phase==='classroom') openDuskStudy();},
     });
     refreshSound();
     return {prepare,open,close,get active(){return dialog.open&&!closed;}};

@@ -4731,11 +4731,12 @@
   addEventListener('pageshow', invalidateLayout);
   select(['classic', 'space', 'terrain', 'weft', 'form'].includes(root.dataset.theme) ? root.dataset.theme : 'classic', false);
   const world = new URLSearchParams(location.search).get('world');
-  if (active && ['cell','comic','dragon','room'].includes(world)) {
+  if (active && ['cell','comic','dragon','room','dusk-study'].includes(world)) {
     measureLayout();
     if (world==='cell') worldSequence?.open('old-5',true);
     else if (world==='dragon') worldSequence?.openDragon();
     else if (world==='room') worldSequence?.openRoom();
+    else if (world==='dusk-study') worldSequence?.openDuskStudy();
     else worldSequence?.openComic();
   }
 })();
