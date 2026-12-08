@@ -1,2 +1,5 @@
 # 技能文件保持与上游逐字一致：固定 LF 行尾，避免 Windows 检出时被改写
 .agents/skills/** text eol=lf
+
+# 归档技能保持与原始文件一致：固定 LF 行尾
+skills/immersive-web/** text eol=lf
