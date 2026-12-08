@@ -66,6 +66,17 @@ async function checkHandoff(browser, url, { width, height, touch, reduced, cance
     await frame.locator('#whiteout').evaluate(veil => {
       window.opacitySamples = [];
       const oldStage = window.parent.document.querySelector('.room-stage');
+      window.whiteoutTransitions = [];
+      const animate = veil.animate.bind(veil);
+      veil.animate = (keyframes, options) => {
+        const opacityBefore = Number(getComputedStyle(veil).opacity);
+        const oldStageHidden = oldStage.hidden;
+        const animation = animate(keyframes, options);
+        const opacity = animation.effect.getKeyframes().map(frame => Number(frame.opacity));
+        const duration = animation.effect.getTiming().duration;
+        window.whiteoutTransitions.push({ opacityBefore, oldStageHidden, opacity, duration });
+        return animation;
+      };
       const deadline = performance.now() + 3600;
       function sample(now) {
         window.opacitySamples.push([veil.hidden ? 0 : Number(getComputedStyle(veil).opacity), oldStage.hidden]);
@@ -81,14 +92,24 @@ async function checkHandoff(browser, url, { width, height, touch, reduced, cance
       same: box === window.preludeBox,
       bounds: box.getBoundingClientRect().toJSON(),
       samples: window.opacitySamples,
+      transitions: window.whiteoutTransitions,
       roomReady: document.querySelector('#room-art').complete,
       actorReady: document.querySelector('#actor-art').complete,
     }));
     assert(after.same && after.roomReady && after.actorReady);
     assert.deepEqual(after.bounds, before);
-    assert(after.samples.some(([opacity, covered]) => opacity > 0.1 && opacity < 0.9 && !covered));
-    assert(after.samples.find(([, covered]) => covered)?.[0] >= 0.99);
-    assert(after.samples.some(([opacity, covered]) => opacity > 0.1 && opacity < 0.9 && covered));
+    // A short reduced-motion fade can fit between paint samples in an offline run.
+    // Inspect the browser's animation and the live opacity before each transition.
+    assert.deepEqual(after.transitions.map(({ duration, ...state }) => state), [
+      { opacityBefore: 0, oldStageHidden: false, opacity: [0, 1] },
+      { opacityBefore: 1, oldStageHidden: true, opacity: [1, 0] },
+    ]);
+    assert(after.transitions.every(({ duration }) => duration > 0));
+    if (reduced !== 'reduce') {
+      assert(after.samples.some(([opacity, covered]) => opacity > 0.1 && opacity < 0.9 && !covered));
+      assert(after.samples.find(([, covered]) => covered)?.[0] >= 0.99);
+      assert(after.samples.some(([opacity, covered]) => opacity > 0.1 && opacity < 0.9 && covered));
+    }
     assert.equal(await frame.locator('#line').innerText(), second);
     await page.waitForTimeout(160);
     await activate(advance, touch);
