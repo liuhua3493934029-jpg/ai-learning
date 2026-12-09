@@ -38,11 +38,16 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   overflow: hidden;
 }
 
-.stage, .classroom-set, .room, .room img, .room-light, .dust, .vignette, .stage-insert {
+.stage, .classroom-lens, .classroom-set, .room, .room img, .room-light, .dust, .vignette, .stage-insert {
   position: absolute;
   inset: 0;
 }
 .stage { overflow: hidden; pointer-events: none; }
+.classroom-lens { transform-origin: 56% 34%; }
+#classroom[data-shot="reach"] .classroom-lens { transform: scale(1.09); }
+@media (prefers-reduced-motion: no-preference) {
+  .classroom-lens { transition: transform 420ms cubic-bezier(.2,.65,.27,1); }
+}
 .room img {
   width: 100%;
   height: 100%;
@@ -111,18 +116,18 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   width: 28.515625%;
   height: 12.5%;
 }
-#classroom:is([data-scene="arrival"], [data-scene="dialogue"], [data-scene="choice"], [data-scene="close"]) .actor {
+#classroom:is([data-scene="arrival"], [data-scene="dialogue"], [data-scene="choice"], [data-scene="waiting"], [data-scene="close"]) .actor {
   opacity: 1;
   visibility: visible;
 }
 #classroom[data-insert] :is(.actor, .classroom-set) { visibility: hidden; }
 .stage-insert { overflow: hidden; background: #35413a; }
-.stage-insert img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 55% 50%; }
-#insert-face { position: absolute; inset: 0; }
+.stage-insert :is(img,canvas) { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 55% 50%; }
+#chalk-piece { position: absolute; inset: 0; }
 #classroom[data-shot="cg"] .stage-insert img { object-position: center 48%; }
-#classroom[data-insert="chalk-drop"] .stage-insert img { object-position: center 62%; }
+#classroom[data-insert^="chalk-"] .stage-insert :is(img,canvas) { object-position: 55% 50%; }
 @media (prefers-reduced-motion: no-preference) {
-  #classroom[data-shot="insert"] .stage-insert:not([hidden]) img { animation: settle-shot 850ms cubic-bezier(.2, .65, .26, 1) both; }
+  #classroom[data-insert="board"] .stage-insert:not([hidden]) img { animation: settle-shot 850ms cubic-bezier(.2, .65, .26, 1) both; }
   @keyframes settle-shot { from { scale: 1.035; } to { scale: 1; } }
 }
 #classroom[data-shot="cg"] {
@@ -474,7 +479,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   .dust { display: none; }
 }
 
-.meta-portrait {
+#meta-grip {
   position: absolute;
   top: 0;
   left: 0;
@@ -486,7 +491,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
 #meta-edge { top: 0; left: var(--contact-x, 75%); }
 #meta-pinch { top: 0; left: 0; }
 #meta-grip { z-index: 6; }
-#classroom[data-meta-visible="true"] #actor { visibility: hidden; }
 #classroom[data-meta] .dialogue {
   z-index: 3;
   transform-origin: var(--contact-x, 75%) 0;
@@ -504,6 +508,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
 #choices[data-prop] .choice span { flex-basis: 20px; height: 20px; }
 #lesson-card {
   position: absolute;
+  top: 0;
+  left: 0;
   z-index: 5;
   display: grid;
   align-content: center;
@@ -519,6 +525,16 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   text-decoration: none;
   pointer-events: none;
 }
+#lesson-card::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 62%;
+  background: linear-gradient(170deg, #f6e5c7, #fff8e8 78%);
+  filter: drop-shadow(0 1px 1px #7c573480);
+  clip-path: polygon(0 0, 100% 0, 53% 98%, 47% 98%);
+  opacity: calc(1 - var(--paper-fill, 0));
+}
 #lesson-card::before {
   content: "";
   position: absolute;
@@ -527,8 +543,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   border-radius: 4px;
   opacity: calc(1 - var(--paper-fill, 0));
 }
-#lesson-grip { left: 83%; top: 33%; }
-.lesson-card-text { display: grid; gap: 5px; opacity: clamp(0, 1 - 3 * var(--paper-fill, 0), 1); }
+#lesson-grip { left: 83%; top: 16%; }
+.lesson-card-text { z-index: 1; display: grid; gap: 5px; opacity: 0; }
+#classroom:is([data-envelope="held"], [data-envelope="handover"]) .lesson-card-text {
+  opacity: clamp(0, 1 - 3 * var(--paper-fill, 0), 1);
+}
 .lesson-card-text small { font-size: 12px; letter-spacing: .10em; }
 .lesson-card-text strong { font-size: clamp(17px, 2.25vw, 27px); font-weight: 600; }
 /* The authored touch lands 1215 px down the 1536 px character canvas. */
@@ -543,6 +562,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   }
 }
 @media (max-aspect-ratio: 4/5) {
+  #classroom[data-shot="reach"] .actor { left: calc(50% + min(13vw, 47px)); }
+  #classroom[data-shot="reach"] .classroom-lens { transform-origin: 24% 37%; transform: scale(1.045); }
   #classroom[data-meta] .dialogue {
     transform: translate(var(--lift-x, 0px), var(--lift-y, 0px)) rotate(var(--lift-angle, 0deg));
   }

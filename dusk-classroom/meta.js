@@ -6,6 +6,9 @@ const fiveMetaArt = {
   sweep: { body: new URL('assets/five/sweep.webp', import.meta.url), front: new URL('assets/five/sweep-front.webp', import.meta.url), tip: [845, 1030] },
   raise: { body: new URL('assets/five/raise.webp', import.meta.url), front: new URL('assets/five/raise-front.webp', import.meta.url), tip: [847, 983] },
   lift: { body: new URL('assets/five/lift.webp', import.meta.url), front: new URL('assets/five/lift-front.webp', import.meta.url), tip: [836, 942] },
+  'hold-facing': { body: new URL('assets/direction/hold-facing.webp', import.meta.url), front: new URL('assets/five/lift-front.webp', import.meta.url), tip: [836, 942] },
+  'envelope-pinch': { body: new URL('assets/direction/envelope-pinch.webp', import.meta.url), front: new URL('assets/direction/envelope-pinch-front.webp', import.meta.url), tip: [853, 969] },
+  'envelope-clear': { body: new URL('assets/direction/envelope-clear.webp', import.meta.url), front: new URL('assets/direction/envelope-clear-front.webp', import.meta.url), tip: [846, 998] },
   offer: { body: new URL('assets/five/offer.webp', import.meta.url), front: new URL('assets/five/offer-front.webp', import.meta.url), tip: [852, 1018] },
 };
 
@@ -13,7 +16,7 @@ const fiveMotion = {
   touch: 760,
   lift: 1240,
   hold: 0,
-  offer: 690,
+  offer: 1040,
   handover: 970,
 };
 
@@ -33,10 +36,9 @@ function interpolateFive(a, b, t) {
   return a + (b - a) * t;
 }
 
-export function createMeta(stage, effect) {
+export function createMeta(stage, effect, gesture) {
   const dialogue = stage.querySelector('#dialogue');
   const ordinary = stage.querySelector('#actor');
-  const figure = stage.querySelector('#meta-actor');
   const mouth = stage.querySelector('#meta-mouth');
   const fingers = stage.querySelector('#meta-grip');
   const edge = stage.querySelector('#meta-edge');
@@ -84,6 +86,7 @@ export function createMeta(stage, effect) {
 
   function measure() {
     const scene = stage.getBoundingClientRect();
+    ordinary.style.removeProperty('translate');
     const ordinaryBox = ordinary.getBoundingClientRect();
     dialogue.style.removeProperty('--lift-x');
     dialogue.style.removeProperty('--lift-y');
@@ -99,6 +102,7 @@ export function createMeta(stage, effect) {
     layout = {
       width: scene.width, height: scene.height, scale,
       left: contactX - x * scale, top: contactY - y * scale,
+      ordinaryX: ordinaryBox.left - scene.left, ordinaryY: ordinaryBox.top - scene.top,
       contactX, contactY, panelLeft: panel.left - scene.left,
       panelTop: panel.top - scene.top, panelWidth: panel.width, panelHeight: panel.height,
     };
@@ -115,18 +119,22 @@ export function createMeta(stage, effect) {
     const liveX = left + sheet.tip[0] * scale + slideX;
     const liveY = top + sheet.tip[1] * scale + slideY;
     const frame = 'translate(' + (left + slideX) + 'px,' + (top + slideY) + 'px)';
-    let visible = shown === name && !figure.hidden;
-    if (!visible) {
-      visible = show(figure, sheet.body);
+    const body = assets.get(sheet.body);
+    const visible = Boolean(body?.ready);
+    if (visible && shown !== name) {
+      gesture(body.image, name);
       show(fingers, sheet.front);
-      if (visible) shown = name;
+      shown = name;
     }
-    fingers.style.width = mouth.style.width = figure.style.width = (1024 * scale) + 'px';
-    fingers.style.transform = mouth.style.transform = figure.style.transform = frame;
+    ordinary.style.translate = (left + slideX - layout.ordinaryX) + 'px ' + (top + slideY - layout.ordinaryY) + 'px';
+    fingers.style.width = (1024 * scale) + 'px';
+    fingers.style.transform = frame;
     pinch.style.left = liveX + 'px';
     pinch.style.top = liveY + 'px';
-    stage.dataset.metaArt = visible ? name : 'waiting';
-    stage.dataset.metaVisible = String(visible);
+    if (stage.dataset.metaArt !== (visible ? name : 'waiting')) {
+      stage.dataset.metaArt = visible ? name : 'waiting';
+      stage.dataset.metaVisible = String(visible);
+    }
     return { x: liveX, y: liveY };
   }
 
@@ -158,29 +166,40 @@ export function createMeta(stage, effect) {
     effect('paper-fall');
   }
 
-  function placeCard(x, y, angle, factor = 1) {
+  function measureEnvelope() {
+    if (layout.envelope) return layout.envelope;
+    card.style.clipPath = 'inset(0 0 100% 0)';
     card.hidden = false;
-    card.style.left = x + 'px';
-    card.style.top = y + 'px';
-    card.style.transform = 'translate(-50%, -50%) rotate(' + angle + 'deg) scale(' + factor + ')';
+    layout.envelope = { width: card.offsetWidth, height: card.offsetHeight };
+    cardGrip.hidden = false;
+    return layout.envelope;
   }
 
-  function cardAtHand(point, progress, source = point) {
-    card.hidden = false;
-    const width = card.offsetWidth;
-    const height = card.offsetHeight;
-    // The pinched edge lies at 83% of the paper's width, in its upper half.
-    const angle = -.10;
-    const localX = width * .33;
-    const localY = -height * .17;
-    const heldX = point.x - (localX * Math.cos(angle) - localY * Math.sin(angle));
-    const heldY = point.y - (localX * Math.sin(angle) + localY * Math.cos(angle));
-    const initialX = Math.min(layout.width - width * .58, source.x - width * .31);
-    const initialY = source.y + height * .28;
-    const t = easeFive(progress);
-    placeCard(interpolateFive(initialX, heldX, t), interpolateFive(initialY, heldY, t), -5.73 * t);
-    cardGrip.hidden = false;
-    return { x: heldX, y: heldY };
+  function placeCard(x, y, angle, factor = 1) {
+    const { width, height } = measureEnvelope();
+    card.style.transform = 'translate3d(' + (x - width / 2) + 'px,' + (y - height / 2) + 'px,0) rotate(' + angle + 'deg) scale(' + factor + ')';
+  }
+
+  function alignEnvelope(point, angle, factor) {
+    const { width, height } = measureEnvelope();
+    const radians = angle * Math.PI / 180;
+    const x = width * .33 * factor;
+    const y = -height * .34 * factor;
+    return {
+      x: point.x - (x * Math.cos(radians) - y * Math.sin(radians)),
+      y: point.y - (x * Math.sin(radians) + y * Math.cos(radians)),
+    };
+  }
+
+  function showEnvelope(point, angle, scale, hiddenPaper) {
+    const center = alignEnvelope(point, angle, scale);
+    placeCard(center.x, center.y, angle, scale);
+    card.style.clipPath = hiddenPaper > 0 ? 'inset(0 0 ' + hiddenPaper + '% 0)' : 'none';
+    return center;
+  }
+
+  function labelEnvelope(state) {
+    if (stage.dataset.envelope !== state) stage.dataset.envelope = state;
   }
 
   function openAt(kind, now) {
@@ -245,23 +264,24 @@ export function createMeta(stage, effect) {
     const boxPoint = { x: layout.left + raised[0] * layout.scale, y: layout.top + raised[1] * layout.scale };
     if (phase === 'hold') {
       moveDialogue(boxPoint, -5.5);
-      pose('lift');
+      pose(stage.dataset.line === 'not-you' ? 'hold-facing' : 'lift');
       return;
     }
     if (phase === 'offer') {
-      if (!reduced && elapsed < 105) {
-        moveDialogue(boxPoint, -5.5);
-        pose('lift');
-        return;
-      }
-      const t = reduced ? 1 : easeFive((elapsed - 105) / 525);
-      const hand = pose('offer');
-      const settle = reduced ? 1 : easeFive((elapsed - 235) / 400);
+      // Let the paper edge emerge from inside the real dialogue before the hand closes.
+      const reveal = reduced ? 1 : easeFive(elapsed / 245);
+      const extract = reduced ? 1 : easeFive((elapsed - 255) / 505);
+      const forward = reduced ? 1 : easeFive((elapsed - 740) / 250);
+      const name = reveal < .68 ? 'lift' : extract < .49 ? 'envelope-pinch' : forward < .44 ? 'envelope-clear' : 'offer';
+      const hand = pose(name);
+      const settle = reduced ? 1 : easeFive((elapsed - 595) / 390);
       const released = { x: interpolateFive(boxPoint.x, marker.x, settle), y: interpolateFive(boxPoint.y, marker.y, settle) };
       moveDialogue(released, -5.5 * (1 - settle));
-      cardAtHand(hand, t, boxPoint);
-      card.style.opacity = String(Math.min(1, t * 5.4));
-      if (!presented && t >= .26) {
+      const paper = reveal < .68 ? { x: boxPoint.x + 8, y: boxPoint.y + 20 - reveal * 25 } : hand;
+      showEnvelope(paper, -9 + 5.5 * forward, .91 + .16 * forward, 100 - 32 * reveal - 68 * extract);
+      card.style.zIndex = extract >= .24 ? '5' : '2';
+      labelEnvelope(forward > .94 ? 'held' : extract > .24 ? 'drawing' : reveal >= .68 ? 'pinched' : 'edge');
+      if (!presented && reveal >= .68) {
         presented = true;
         effect('paper-offer');
       }
@@ -269,13 +289,15 @@ export function createMeta(stage, effect) {
     }
     moveDialogue(marker, 0);
     const hand = pose('offer');
-    const { x, y } = cardAtHand(hand, 1);
+    const { x, y } = alignEnvelope(hand, -3.5, 1.07);
+    const { width, height } = layout.envelope;
     const t = easeFive(elapsed / (reduced ? 260 : fiveMotion.handover));
-    const factor = 1 + t * (Math.max(layout.width / card.offsetWidth, layout.height / card.offsetHeight) * 1.23 - 1);
-    card.style.opacity = '1';
-    card.style.zIndex = '9';
+    const factor = interpolateFive(1.07, Math.max(layout.width / width, layout.height / height) * 1.23, t);
+    labelEnvelope('handover');
+    card.style.clipPath = 'none';
+    card.style.zIndex = t > .18 ? '9' : '5';
     card.style.setProperty('--paper-fill', String(t));
-    placeCard(interpolateFive(x, layout.width / 2, t), interpolateFive(y, layout.height / 2, t), -5.73 * (1 - t), factor);
+    placeCard(interpolateFive(x, layout.width / 2, t), interpolateFive(y, layout.height / 2, t), -3.5 * (1 - t), factor);
   }
 
   function reset() {
@@ -287,13 +309,15 @@ export function createMeta(stage, effect) {
     delete stage.dataset.metaArt;
     delete stage.dataset.metaContact;
     delete stage.dataset.metaVisible;
+    delete stage.dataset.envelope;
+    ordinary.style.removeProperty('translate');
     choices.style.removeProperty('left');
     choices.style.removeProperty('top');
     delete choices.dataset.prop;
     choices.removeAttribute('aria-hidden');
     choices.inert = false;
     choices.hidden = true;
-    figure.hidden = mouth.hidden = fingers.hidden = card.hidden = cardGrip.hidden = true;
+    mouth.hidden = fingers.hidden = card.hidden = cardGrip.hidden = true;
     card.removeAttribute('style');
     for (const name of ['--contact-x', '--lift-x', '--lift-y', '--lift-angle']) dialogue.style.removeProperty(name);
   }
@@ -307,7 +331,7 @@ export function createMeta(stage, effect) {
   return {
     warm, openAt, draw, reset,
     lip(level) {
-      if (figure.hidden) return;
+      if (!shown) return;
       show(mouth, fiveMetaMouth[!reduce.matches && level > .43 ? 'open' : 'closed']);
     },
     shift(ms) { if (phase) started += ms; },

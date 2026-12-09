@@ -122,10 +122,11 @@ async function play(browser, width, height, touch, branch) {
     assert.equal(await page.locator('#line').textContent(), branch === 0 ?
       '才不像呢！我哪有这么圆？' : '你这人，还真是一点艺术鉴赏能力都没有。');
     await page.locator('#classroom[data-insert="chalk-drop"]').waitFor();
-    await page.locator('#classroom[data-shot="cg"][data-insert="reach"]').waitFor();
-    const art = page.locator('#stage-insert img').first();
+    await page.locator('#classroom[data-shot="reach"] #actor[data-pose="ask"]').waitFor();
+    const art = page.locator('#actor-art');
     await art.evaluate(image => image.decode());
-    assert.match(await art.getAttribute('src'), touch ? /ask-phone\.webp$/ : /ask-wide\.webp$/);
+    assert.match(await art.getAttribute('src'), /cels\/ask\.webp$/);
+    assert(await page.locator('#stage-insert').isHidden());
     await page.locator('#classroom[data-silence="still"]').waitFor();
     assert(await page.locator('#dialogue').isHidden());
     assert(await page.locator('.choices').isHidden());

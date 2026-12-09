@@ -28,7 +28,7 @@ export const closing = [
   say('knew', '其实呀，从你来到这里的时候，我就知道了。', 'know'),
   say('outside', '你不是这个世界的人。', 'know', { hold: 330 }),
   say('company', '不过，难得有人来陪我说说话……', 'at-window'),
-  say('friends', '就假装我们是普通朋友，不也挺好的吗？', 'at-window', { hold: 550 }),
+  say('friends', '就假装我们是普通朋友，不也挺好的吗？', 'back-to-player', { hold: 550 }),
   say('curious', '但是……这个东西，我一直很在意。', 'look-down'),
   say('touch', '咦？真的可以碰到？', 'look-down', { meta: 'touch' }),
   say('realize', '原来如此。', 'look-down', { meta: 'lift' }),

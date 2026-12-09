@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#faf0d6">
   <title>黄昏教室 · 学习手记</title>
-  <link rel="stylesheet" href="classroom.css?v=five-1">
-  <script type="module" src="classroom.js?v=five-1"></script>
+  <link rel="stylesheet" href="classroom.css?v=direction-1">
+  <script type="module" src="classroom.js?v=direction-1"></script>
 </head>
 <body>
   <main id="classroom" data-scene="opening" aria-label="黄昏教室">
     <div class="stage" aria-hidden="true">
+      <div class="classroom-lens">
       <div class="classroom-set">
         <picture class="room">
           <source media="(max-aspect-ratio: 4/5)" srcset="assets/classroom-golden-portrait.webp">
@@ -23,10 +24,12 @@
       <div class="actor" id="actor" data-renderer="cels">
         <img id="actor-art" src="assets/cels/greet.webp" alt="" decoding="async">
         <canvas id="actor-face" width="292" height="192" hidden></canvas>
+        <img id="meta-mouth" alt="" hidden>
       </div>
-      <div id="stage-insert" class="stage-insert" hidden><img alt="" decoding="async"><img id="insert-face" alt="" hidden></div>
-      <img id="meta-actor" class="meta-portrait" alt="" hidden>
-      <img id="meta-mouth" class="meta-portrait" alt="" hidden>
+      </div>
+      <div id="stage-insert" class="stage-insert" hidden>
+        <img alt="" decoding="async"><canvas id="chalk-piece" width="1672" height="941" hidden></canvas>
+      </div>
       <div class="vignette"></div>
     </div>
     <div class="standalone-stars" aria-hidden="true"></div>

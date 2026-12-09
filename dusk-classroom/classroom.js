@@ -1,9 +1,9 @@
-import { prologue, opening, replies, closing } from './story.js?v=five-1';
-import { createStaging } from './staging.js?v=five-1';
+import { prologue, opening, replies, closing } from './story.js?v=direction-1';
+import { createStaging } from './staging.js?v=direction-1';
 import { createRoom } from './room.js';
 import { classroomSound } from './sound.js?v=five-1';
 import { voiceLines } from './voice.js?v=five-1';
-import { createMeta } from './meta.js?v=five-1';
+import { createMeta } from './meta.js?v=direction-1';
 
 const get = id => document.getElementById(id);
 const stage = get('classroom');
@@ -28,12 +28,13 @@ const studyCard = get('lesson-card');
 const hud = stage.querySelector('.hud');
 const embedded = window.parent !== window &&
   (location.hash === '#handoff' || document.documentElement.hasAttribute('data-classroom-handoff'));
-const rehearsal = !embedded && new URLSearchParams(location.search).get('rehearsal') === 'meta';
+const rehearsalName = new URLSearchParams(location.search).get('rehearsal');
+const rehearsal = !embedded && ['meta', 'direction'].includes(rehearsalName);
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = classroomSound();
 const drawRoom = createRoom();
 const performanceStage = createStaging(stage);
-const metaStage = createMeta(stage, name => sound.effect(name));
+const metaStage = createMeta(stage, name => sound.effect(name), performanceStage.gesture);
 const punctuation = /[，。！？…、『』「」——]/;
 
 let frame = 0;
@@ -215,7 +216,7 @@ function setAutoplay(value) {
 function begin() {
   if (stage.dataset.scene !== 'opening') return;
   const now = performance.now();
-  queue = rehearsal ? closing.slice(closing.findIndex(beat => beat.voice === 'curious')) : [...prologue, ...opening];
+  queue = rehearsal ? closing.slice(rehearsalName === 'meta' ? closing.findIndex(beat => beat.voice === 'curious') : 0) : [...prologue, ...opening];
   history = [];
   stage.dataset.scene = 'arrival';
   stage.dataset.passage = rehearsal ? 'classroom' : 'prelude';
@@ -495,7 +496,7 @@ if (embedded) {
 
 if (rehearsal) {
   introduction.querySelector('h1').textContent = '放学后的五分钟';
-  start.firstChild.textContent = '播放终幕';
+  start.firstChild.textContent = rehearsalName === 'meta' ? '播放终幕' : '播放关键动作';
   metaStage.warm();
 }
 

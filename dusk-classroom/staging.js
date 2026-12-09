@@ -1,3 +1,5 @@
+import { rigBlinkRowAt } from './rig-assist.js';
+
 // All character images share the same 1024 × 1536 artboard and standing origin.
 const stageCels = {
   greet: { source: new URL('assets/cels/greet.webp', import.meta.url), face: true },
@@ -6,27 +8,19 @@ const stageCels = {
   hip: { source: new URL('assets/cels/hip.webp', import.meta.url), face: true },
   ask: { source: new URL('assets/cels/ask.webp', import.meta.url), face: true },
   keys: { source: new URL('assets/cels/keys.webp', import.meta.url), face: true },
-  window: { source: new URL('assets/five/window.webp', import.meta.url) },
+  'window-start': { source: new URL('assets/direction/window-turn-start.webp', import.meta.url) },
+  'window-mid': { source: new URL('assets/direction/window-turn-mid.webp', import.meta.url) },
+  'window-hold': { source: new URL('assets/direction/window-turn-hold.webp', import.meta.url), face: 'window' },
+  'window-return': { source: new URL('assets/direction/window-turn-return.webp', import.meta.url) },
 };
 
 const stageInserts = {
   board: { wide: new URL('assets/stage/chalkboard.webp', import.meta.url) },
-  'chalk-drop': { wide: new URL('assets/five/chalk.webp', import.meta.url) },
-  reach: {
-    wide: new URL('assets/stage/ask-wide.webp', import.meta.url),
-    phone: new URL('assets/stage/ask-phone.webp', import.meta.url),
-    cg: true,
-  },
-  'withdrawing': {
-    wide: new URL('assets/five/withdrawing-wide.webp', import.meta.url),
-    phone: new URL('assets/five/withdrawing-phone.webp', import.meta.url),
-    cg: true,
-  },
-  withdraw: {
-    wide: new URL('assets/five/withdraw-wide.webp', import.meta.url),
-    phone: new URL('assets/five/withdraw-phone.webp', import.meta.url),
-    cg: true,
-  },
+  'chalk-approach': { wide: new URL('assets/direction/chalk-approach.webp', import.meta.url) },
+  'chalk-stroke': { wide: new URL('assets/direction/chalk-stroke.webp', import.meta.url) },
+  'chalk-press': { wide: new URL('assets/direction/chalk-press.webp', import.meta.url) },
+  'chalk-snap': { wide: new URL('assets/direction/chalk-snap.webp', import.meta.url) },
+  'chalk-drop': { wide: new URL('assets/direction/chalk-drop.webp', import.meta.url) },
 };
 
 // Only cutaways and the ending CG select another camera. A pose or expression
@@ -41,47 +35,43 @@ const stageTrack = {
     { at: 0, pose: 'board' },
     { at: 520, insert: 'board' },
   ],
-  tease: [{ at: 0, pose: 'hip', mood: 'side' }],
+  tease: [{ at: 0, pose: 'hip', mood: 'smile' }],
   pout: [{ at: 0, pose: 'rest', mood: 'pout' }, { at: 940, pose: 'hip', mood: 'pout' }],
-  indignant: [{ at: 0, pose: 'rest', mood: 'surprise' }, { at: 540, pose: 'hip', mood: 'side' }],
-  'draw-cat': [{ at: 0, insert: 'board' }],
-  'chalk-drop': [{ at: 0, insert: 'chalk-drop' }],
-  caught: [{ at: 0, pose: 'rest', mood: 'down' }, { at: 950, pose: 'rest', mood: 'side' }],
-  reach: [{ at: 0, insert: 'reach' }],
-  'draw-back': [{ at: 0, insert: 'withdrawing' }, { at: 250, insert: 'withdraw' }],
-  withdraw: [{ at: 0, insert: 'withdraw' }],
+  indignant: [{ at: 0, pose: 'rest', mood: 'surprise' }, { at: 540, pose: 'hip' }],
+  'draw-cat': [{ at: 0, pose: 'board' }, { at: 580, insert: 'chalk-approach' },
+    { at: 1750, insert: 'chalk-stroke' }, { at: 2850, insert: 'chalk-press' }],
+  'chalk-drop': [{ at: 0, insert: 'chalk-snap' }, { at: 87, insert: 'chalk-drop' },
+    { at: 485, pose: 'rest', mood: 'surprise' }],
+  caught: [{ at: 0, pose: 'rest', mood: 'down' }, { at: 520, pose: 'rest' }],
+  reach: [{ at: 0, pose: 'ask', shot: 'reach' }],
+  'draw-back': [{ at: 0, pose: 'ask', shot: 'reach' }, { at: 245, pose: 'rest', shot: 'reach' }],
+  withdraw: [{ at: 0, pose: 'rest', shot: 'reach' }],
   know: [{ at: 0, pose: 'rest' }],
-  'at-window': [{ at: 0, pose: 'window' }],
-  'look-down': [{ at: 0, pose: 'rest', mood: 'down' }],
+  'at-window': [{ at: 0, pose: 'rest' }, { at: 85, pose: 'window-start' }, { at: 205, pose: 'window-mid' }, { at: 370, pose: 'window-hold' }],
+  'back-to-player': [{ at: 0, pose: 'window-hold' }, { at: 220, pose: 'window-mid' }, { at: 335, pose: 'window-return' }, { at: 575, pose: 'rest', mood: 'smile' }],
+  'look-down': [{ at: 0, pose: 'rest' }, { at: 580, pose: 'rest', mood: 'down' }],
 };
 
 const stageExpressionMap = new URL('assets/cels/face.webp', import.meta.url);
 const stagePuff = new URL('assets/five/puff.webp', import.meta.url);
 const stageGate = { width: 292, height: 192 };
-const stageCGMouth = {
-  reach: {
-    wide: new URL('assets/five/cg-mouth-closed-wide.webp', import.meta.url),
-    phone: new URL('assets/five/cg-mouth-closed-phone.webp', import.meta.url),
-  },
-  withdraw: {
-    wide: new URL('assets/five/cg-mouth-open-wide.webp', import.meta.url),
-    phone: new URL('assets/five/cg-mouth-open-phone.webp', import.meta.url),
-  },
-};
+const droppedChalk = new URL('assets/direction/chalk-chip.webp', import.meta.url);
+const windowMouth = new URL('assets/direction/window-turn-hold-mouth.webp', import.meta.url);
 
 export function createStaging(stage) {
   const actor = stage.querySelector('#actor');
-  let actorImage = stage.querySelector('#actor-art');
+  const actorImage = stage.querySelector('#actor-art');
   const face = stage.querySelector('#actor-face');
   const insert = stage.querySelector('#stage-insert');
   let insertImage = insert.querySelector('img');
-  const insertFace = insert.querySelector('#insert-face');
+  const debris = insert.querySelector('#chalk-piece');
+  const chalkInk = debris?.getContext('2d');
   const ink = face.getContext('2d');
   const narrow = matchMedia('(max-aspect-ratio: 4/5)');
   const loaded = new Map();
   const identity = stageTrack.greet[0];
   const ready = actorImage.decode();
-  const original = { image: actorImage, state: 'loading' };
+  const original = { image: actorImage.cloneNode(), state: 'loading' };
   original.ready = ready.then(() => {
     original.state = 'ready';
   }, () => { original.state = 'failed'; });
@@ -94,9 +84,9 @@ export function createStaging(stage) {
   let revision = 0;
   let mouthUntil = 0;
   let mouthIsRound = false;
-  let blinkAt = 0;
-  let blinkBegan = -Infinity;
+  let rigTime = 0;
   let frameName = '';
+  let gestureFrame;
 
   function imageFor(source) {
     if (!source) return null;
@@ -122,8 +112,8 @@ export function createStaging(stage) {
         if (part.pose !== 'greet') imageFor(stageCels[part.pose]?.source);
         imageFor(insertFor(part));
         if (part.mood === 'pout') imageFor(stagePuff);
-        const mouth = stageCGMouth[part.insert];
-        if (mouth) imageFor(narrow.matches ? mouth.phone : mouth.wide);
+        if (part.insert === 'chalk-drop') imageFor(droppedChalk);
+        if (part.pose === 'window-hold') imageFor(windowMouth);
       }
     }
     imageFor(stageExpressionMap);
@@ -132,7 +122,6 @@ export function createStaging(stage) {
   function commit(beat, still, body) {
     const poseChanged = active.pose !== beat.pose;
     active = beat;
-    if (insertFace) insertFace.hidden = true;
     if (still) {
       if (insertImage !== still.image) {
         insertImage.replaceWith(still.image);
@@ -140,18 +129,14 @@ export function createStaging(stage) {
       }
       insert.hidden = false;
       stage.dataset.insert = beat.insert;
-      stage.dataset.shot = stageInserts[beat.insert].cg ? 'cg' : 'insert';
+      stage.dataset.shot = 'insert';
     } else {
       insert.hidden = true;
       delete stage.dataset.insert;
-      stage.dataset.shot = 'room';
+      stage.dataset.shot = beat.shot ?? 'room';
     }
-    if (body) {
-      if (body.image !== actorImage) {
-        body.image.id = 'actor-art';
-        actorImage.replaceWith(body.image);
-        actorImage = body.image;
-      }
+    if (body && !gestureFrame) {
+      if (body.image.src !== actorImage.src) actorImage.src = body.image.src;
       actor.dataset.pose = beat.pose;
     }
     frameName = '';
@@ -180,28 +165,43 @@ export function createStaging(stage) {
     return Promise.resolve();
   }
 
+  function drawChalk(now, reduced) {
+    if (!chalkInk) return;
+    const falling = active.insert === 'chalk-drop' && !reduced;
+    if (!falling) { debris.hidden = true; return; }
+    const fragment = imageFor(droppedChalk);
+    if (fragment.state !== 'ready') return;
+    const t = Math.max(0, Math.min(1, (now - started - 87) / 390));
+    debris.hidden = false;
+    chalkInk.clearRect(645, 535, 250, 406);
+    chalkInk.save();
+    chalkInk.translate(780 - 45 * t, 590 + 397 * t * t);
+    chalkInk.rotate(.27 + t * 3.3);
+    chalkInk.drawImage(fragment.image, -27, -16, 54, 32);
+    chalkInk.restore();
+  }
+
   function drawFace(now, reduced, voiceMouth) {
-    if (insertFace) {
-      const mouth = stageCGMouth[active.insert];
-      const speaking = !reduced && voiceMouth > .35;
-      const overlay = mouth && (active.insert === 'reach' ? !speaking : speaking) ?
-        imageFor(narrow.matches ? mouth.phone : mouth.wide) : null;
-      if (overlay?.state === 'ready' && insertFace.src !== overlay.image.src) insertFace.src = overlay.image.src;
-      insertFace.hidden = overlay?.state !== 'ready';
-    }
+    if (gestureFrame) return;
     const faceType = stageCels[active.pose]?.face;
     if (!ink || active.insert || !faceType) return;
+    if (faceType === 'window') {
+      const mouth = imageFor(windowMouth);
+      const open = !reduced && voiceMouth > .36 && mouth.state === 'ready';
+      if (frameName === open) return;
+      frameName = open;
+      ink.clearRect(0, 0, stageGate.width, stageGate.height);
+      if (open) ink.drawImage(mouth.image, 0, 0);
+      face.hidden = !open;
+      return;
+    }
     const map = loaded.get(String(stageExpressionMap));
     if (map?.state !== 'ready') return;
     const elapsed = now - started;
-    if (!reduced && now >= blinkAt) {
-      blinkBegan = now;
-      blinkAt = now + 2890 + Math.random() * 1460;
-    }
-    const blinkAge = now - blinkBegan;
+    const blink = reduced ? -1 : rigBlinkRowAt(now - rigTime);
     let eyes = -1;
     if (faceType !== 'turned') {
-      if (!reduced && blinkAge < 165) eyes = blinkAge < 43 || blinkAge > 123 ? 5 : 0;
+      if (blink >= 0) eyes = blink;
       else if (active.mood === 'closed-smile' || (active.mood === 'laugh' && elapsed > 330 && elapsed < 780)) eyes = 0;
       else if (active.mood === 'side') eyes = 4;
       else if (active.mood === 'down') eyes = 8;
@@ -236,7 +236,7 @@ export function createStaging(stage) {
     ready,
     warm,
     prepareCels() {
-      const images = Object.entries(stageCels).filter(([pose]) => pose !== 'window').map(([, pose]) => imageFor(pose.source));
+      const images = Object.entries(stageCels).filter(([pose]) => !pose.startsWith('window-')).map(([, pose]) => imageFor(pose.source));
       images.push(imageFor(stageExpressionMap));
       return Promise.all(images.map(image => image.ready)).then(() => images.every(image => image.state === 'ready'));
     },
@@ -247,9 +247,9 @@ export function createStaging(stage) {
       return request(take[0]);
     },
     reset(now) {
+      gestureFrame = null;
       started = now;
-      blinkAt = now + 1460;
-      blinkBegan = -Infinity;
+      rigTime = now;
       cursor = 0;
       take = stageTrack.greet;
       request(identity);
@@ -259,7 +259,14 @@ export function createStaging(stage) {
       started = now;
       stage.dataset.beat = action;
       cursor = reduced ? take.length - 1 : 0;
-      request(take[cursor]);
+      return request(take[cursor]);
+    },
+    gesture(image, name) {
+      if (gestureFrame === image) return;
+      gestureFrame = image;
+      actorImage.src = image.src;
+      actor.dataset.pose = name;
+      face.hidden = true;
     },
     draw(now, reduced, voiceMouth) {
       const elapsed = now - started;
@@ -269,13 +276,13 @@ export function createStaging(stage) {
         cursor = next;
         request(take[cursor]);
       }
+      drawChalk(now, reduced);
       drawFace(now, reduced, voiceMouth);
     },
     quiet() { mouthUntil = 0; },
     shift(ms) {
       started += ms;
-      blinkAt += ms;
-      blinkBegan += ms;
+      rigTime += ms;
       mouthUntil += ms;
     },
     syllable(character, now) {
