@@ -1,9 +1,9 @@
-import { prologue, opening, replies, closing } from './story.js?v=direction-1';
-import { createStaging } from './staging.js?v=direction-1';
+import { prologue, opening, replies, closing } from './story.js?v=polish-1';
+import { createStaging } from './staging.js?v=polish-1';
 import { createRoom } from './room.js';
-import { classroomSound } from './sound.js?v=five-1';
+import { classroomSound } from './sound.js?v=polish-1';
 import { voiceLines } from './voice.js?v=five-1';
-import { createMeta } from './meta.js?v=direction-1';
+import { createMeta } from './meta.js?v=polish-1';
 
 const get = id => document.getElementById(id);
 const stage = get('classroom');
@@ -34,7 +34,10 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = classroomSound();
 const drawRoom = createRoom();
 const performanceStage = createStaging(stage);
-const metaStage = createMeta(stage, name => sound.effect(name), performanceStage.gesture);
+const metaStage = createMeta(stage, name => {
+  sound.effect(name);
+  if (name === 'paper-offer') sound.lateCue();
+}, performanceStage.gesture);
 const punctuation = /[，。！？…、『』「」——]/;
 
 let frame = 0;
@@ -147,9 +150,9 @@ function present(beat, now) {
     for (const reply of replies) sound.prefetchVoice(voiceLines[reply.line.voice]);
   }
   if (beat.voice === 'pride') performanceStage.warm(['chalk-drop', 'reach']);
-  if (beat.voice === 'chalk') performanceStage.warm(['draw-back', 'withdraw']);
+  if (beat.voice === 'chalk') performanceStage.warm(['beside', 'wait', 'draw-back', 'withdraw']);
   if (beat.voice === 'friends' || beat.voice === 'curious') metaStage.warm();
-  if (beat.voice === 'cant-reach') sound.fadeScore(1.15);
+  if (beat.voice === 'cant-reach') sound.fadeScore();
   const clip = voiceLines[beat.voice];
   sound.speak(clip);
   for (const next of queue.slice(0, 2)) sound.prefetchVoice(voiceLines[next.voice]);
@@ -260,7 +263,7 @@ async function enterClassroom() {
   cover.cancel();
   stage.dataset.passage = 'classroom';
   const now = performance.now();
-  performanceStage.act('turn-back', now + revealTime * .15, reduced);
+  performanceStage.act('turn-back', now + revealTime * .46, reduced);
   drawRoom(now, reduced);
   performanceStage.draw(now, reduced, 0);
   if (embedded) signalParent('covered');
@@ -290,13 +293,14 @@ function runTail(now, tail) {
   } else if (tail === 'silence') {
     stage.dataset.scene = 'waiting';
     stage.dataset.silence = 'still';
+    performanceStage.act('wait', now, motion.matches);
     dialogue.hidden = choices.hidden = true;
     hud.inert = true;
     announcement.textContent = '';
     later(now, 2000, time => {
       stage.dataset.silence = 'withdraw';
       performanceStage.act('draw-back', time, motion.matches);
-      later(time, 540, next => {
+      later(time, 655, next => {
         delete stage.dataset.silence;
         hud.inert = false;
         showNext(next);

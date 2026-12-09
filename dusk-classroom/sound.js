@@ -1,7 +1,8 @@
 export function classroomSound() {
-  const volume = 0.9;
+  const lateExcerpt = { source: new URL('assets/beyond-the-afternoon-cue.mp3', import.meta.url) };
   let context;
-  let mix;
+  let effects;
+  let speech;
   let output;
   let accompaniment;
   let scoreGain;
@@ -12,15 +13,16 @@ export function classroomSound() {
   let playing = false;
   let ducked = false;
   let spoken;
+  let cue;
+  let cuePlayed = false;
   const buffered = new Map();
-  const voiceRequests = new AbortController();
+  const requests = new AbortController();
 
   function prepare() {
     if (music) return;
     music = document.createElement('audio');
-    music.loop = true;
     music.preload = 'auto';
-    music.src = new URL('assets/classroom-golden-theme.mp3', import.meta.url);
+    music.src = new URL('assets/beyond-the-afternoon-score.mp3', import.meta.url);
   }
 
   function init() {
@@ -32,14 +34,17 @@ export function classroomSound() {
     output = context.createGain();
     output.gain.value = enabled ? 1 : 0;
     output.connect(context.destination);
-    mix = context.createGain();
-    mix.gain.value = volume;
-    mix.connect(output);
+    effects = context.createGain();
+    effects.gain.value = .9;
+    effects.connect(output);
+    speech = context.createGain();
+    speech.connect(output);
 
     prepare();
     accompaniment = context.createGain();
     scoreGain = context.createGain();
-    context.createMediaElementSource(music).connect(accompaniment).connect(scoreGain).connect(mix);
+    accompaniment.connect(output);
+    context.createMediaElementSource(music).connect(scoreGain).connect(accompaniment);
 
     noise = context.createBuffer(1, Math.ceil(context.sampleRate / 3), context.sampleRate);
     const samples = noise.getChannelData(0);
@@ -48,14 +53,14 @@ export function classroomSound() {
   }
 
   function resume() {
-    if (!enabled || (!playing && !spoken) || document.hidden || !init()) return;
+    if (!enabled || (!playing && !spoken && !cue) || document.hidden || !init()) return;
     context.resume().catch(() => {});
-    if (playing) music.play().catch(() => {});
+    if (playing && !music.ended) music.play().catch(() => {});
   }
 
-  function prefetchVoice(clip) {
+  function prefetchAudio(clip) {
     if (!enabled || !clip || buffered.has(clip)) return;
-    const request = fetch(clip.source, { signal: voiceRequests.signal }).then(response =>
+    const request = fetch(clip.source, { signal: requests.signal }).then(response =>
       response.ok ? response.arrayBuffer() : null).catch(() => null);
     buffered.set(clip, request);
     request.then(data => { if (!data) buffered.delete(clip); });
@@ -91,7 +96,7 @@ export function classroomSound() {
       return;
     }
     stopVoice(false);
-    prefetchVoice(clip);
+    prefetchAudio(clip);
     const take = { clip };
     spoken = take;
     // Keep music under the next voice while its recording is being decoded.
@@ -106,7 +111,7 @@ export function classroomSound() {
       const source = context.createBufferSource();
       const gain = context.createGain();
       source.buffer = wave;
-      source.connect(gain).connect(output);
+      source.connect(gain).connect(speech);
       take.started = context.currentTime + .012;
       take.source = source;
       take.gain = gain;
@@ -119,6 +124,37 @@ export function classroomSound() {
     }).catch(() => { if (spoken === take) stopVoice(); });
   }
 
+  function stopCue() {
+    const previous = cue;
+    cue = null;
+    if (previous?.source && context.state !== 'closed') previous.source.stop();
+  }
+
+  function lateCue() {
+    if (!enabled || playing || cuePlayed || document.hidden || !init()) return;
+    const take = {};
+    cue = take;
+    cuePlayed = true;
+    prefetchAudio(lateExcerpt);
+    resume();
+    buffered.get(lateExcerpt).then(data => {
+      if (cue === take && data) return context.decodeAudioData(data.slice(0));
+      return null;
+    }).then(wave => {
+      if (cue !== take) return;
+      if (!wave) { stopCue(); return; }
+      const source = context.createBufferSource();
+      source.buffer = wave;
+      source.connect(accompaniment);
+      take.source = source;
+      source.onended = () => {
+        source.disconnect();
+        if (cue === take) cue = null;
+      };
+      source.start();
+    }).catch(() => { if (cue === take) stopCue(); });
+  }
+
   function setEnabled(value) {
     if (enabled === value) return value;
     enabled = value;
@@ -127,7 +163,7 @@ export function classroomSound() {
       output.gain.setTargetAtTime(value ? 1 : 0, now, .04);
     }
     if (value) resume();
-    else { stopVoice(); music?.pause(); }
+    else { stopVoice(); stopCue(); music?.pause(); }
     return value;
   }
 
@@ -139,7 +175,7 @@ export function classroomSound() {
     envelope.gain.setValueAtTime(0.00001, time);
     envelope.gain.exponentialRampToValueAtTime(level, time + 0.013);
     envelope.gain.exponentialRampToValueAtTime(0.00001, time + length);
-    note.connect(envelope).connect(mix);
+    note.connect(envelope).connect(effects);
     note.start(time);
     note.stop(time + length + 0.01);
   }
@@ -154,14 +190,14 @@ export function classroomSound() {
     envelope.gain.setValueAtTime(0.00001, time);
     envelope.gain.exponentialRampToValueAtTime(level, time + length * 0.2);
     envelope.gain.exponentialRampToValueAtTime(0.00001, time + length);
-    source.connect(filter).connect(envelope).connect(mix);
+    source.connect(filter).connect(envelope).connect(effects);
     source.start(time);
     source.stop(time + length);
   }
 
   return {
     prepare,
-    prefetchVoice,
+    prefetchVoice: prefetchAudio,
     speak,
     speaking() { return Boolean(spoken) && context?.state === 'running'; },
     mouth() {
@@ -179,19 +215,19 @@ export function classroomSound() {
     begin({ delay = 0, fade = 0 } = {}) {
       playing = true;
       if (!enabled || !init()) return;
+      prefetchAudio(lateExcerpt);
       const now = context.currentTime;
       clearTimeout(scoreStop);
-      scoreGain.gain.cancelScheduledValues(now);
-      scoreGain.gain.setValueAtTime(1, now);
-      mix.gain.cancelScheduledValues(now);
-      mix.gain.setValueAtTime(fade ? 0 : volume, now);
+      const gain = scoreGain.gain;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(fade ? 0 : 1, now);
       if (fade) {
-        mix.gain.setValueAtTime(0, now + delay);
-        mix.gain.linearRampToValueAtTime(volume, now + delay + fade);
+        gain.setValueAtTime(0, now + delay);
+        gain.linearRampToValueAtTime(1, now + delay + fade);
       }
       resume();
     },
-    fadeScore(duration) {
+    fadeScore(duration = .48) {
       if (!playing) return;
       playing = false;
       if (!scoreGain || !context) return;
@@ -203,12 +239,15 @@ export function classroomSound() {
       gain.linearRampToValueAtTime(0, now + duration);
       scoreStop = setTimeout(() => music.pause(), duration * 1000 + 35);
     },
+    lateCue,
     pause() { music?.pause(); context?.suspend().catch(() => {}); },
     resume,
     rewind() {
       clearTimeout(scoreStop);
       playing = false;
       stopVoice();
+      stopCue();
+      cuePlayed = false;
       if (!music) return;
       music.pause();
       music.currentTime = 0;
@@ -218,7 +257,8 @@ export function classroomSound() {
       clearTimeout(scoreStop);
       playing = false;
       stopVoice();
-      voiceRequests.abort();
+      stopCue();
+      requests.abort();
       buffered.clear();
       if (music) {
         music.pause();

@@ -25,7 +25,7 @@ def offline_classroom():
     css = re.sub(r'url\("(assets/[^\"]+)"\)', lambda match: 'url("' + media(match[1]) + '")',
                  (folder / 'classroom.css').read_text())
     modules = []
-    for name in ('story', 'rig-assist', 'staging', 'room', 'sound', 'voice', 'meta', 'classroom'):
+    for name in ('story', 'rig-assist', 'chalk', 'staging', 'room', 'sound', 'voice', 'meta', 'classroom'):
         source = (folder / (name + '.js')).read_text()
         source = re.sub(r'^import .*;\n', '', source, flags=re.M)
         source = re.sub(r'^export ', '', source, flags=re.M)

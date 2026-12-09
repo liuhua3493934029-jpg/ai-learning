@@ -1,4 +1,4 @@
-import { createStaging } from './staging.js?v=cels-1';
+import { createStaging } from './staging.js?v=polish-1';
 
 const stage = document.querySelector('#classroom');
 const viewer = createStaging(stage);
@@ -8,7 +8,19 @@ const slider = document.querySelector('#cel-timeline');
 const label = document.querySelector('#cel-label');
 const guides = document.querySelector('#cel-guides');
 
-const examples = [
+const expressions = [
+  ['rest', 'smile', '自然微笑'],
+  ['rest', 'proud', '得意 · 向你打趣'],
+  ['rest', 'pique', '故作生气 · 不许笑'],
+  ['rest', 'flustered', '尴尬 · 别看了'],
+  ['rest', 'puzzled', '疑惑 · 在等回应'],
+  ['rest', 'earnest', '认真 · 说出秘密'],
+  ['rest', 'relieved', '释然 · 收回手'],
+  ['rest', 'tender', '温柔 · 难得有人陪我'],
+  ['rest', 'hopeful', '期待 · 下次再来'],
+];
+
+const poses = [
   ['rest', '', '放松 · 正面'],
   ['rest', 'smile', '微笑 · 正面'],
   ['rest', 'side', '侧视 · 正面'],
@@ -21,6 +33,7 @@ const examples = [
   ['ask', 'smile', '摊掌接粉笔'],
   ['rest', '', '放松 · 正面'],
 ];
+const examples = new URLSearchParams(location.search).has('expressions') ? expressions : poses;
 const hold = 1.8;
 const duration = hold * examples.length;
 slider.max = String(duration);

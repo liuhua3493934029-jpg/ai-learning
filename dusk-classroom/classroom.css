@@ -109,18 +109,20 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   width: 100%;
   height: 100%;
 }
+.actor-rest-rig { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.actor[data-rig="rest"] #actor-art { visibility: hidden; }
 #actor-face {
   position: absolute;
   left: 38.671875%;
-  top: 17.3828125%;
+  top: 15.9505208%;
   width: 28.515625%;
-  height: 12.5%;
+  height: 13.9322917%;
 }
 #classroom:is([data-scene="arrival"], [data-scene="dialogue"], [data-scene="choice"], [data-scene="waiting"], [data-scene="close"]) .actor {
   opacity: 1;
   visibility: visible;
 }
-#classroom[data-insert] :is(.actor, .classroom-set) { visibility: hidden; }
+#classroom[data-insert] :is(.room-light, .dust i) { animation-play-state: paused; }
 .stage-insert { overflow: hidden; background: #35413a; }
 .stage-insert :is(img,canvas) { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 55% 50%; }
 #chalk-piece { position: absolute; inset: 0; }
@@ -587,7 +589,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   .hud-control { padding-inline: 9px; }
   #classroom[data-passage]:not([data-shot="cg"]) {
     --box: clamp(94px, 14.35dvh, 121px);
-    --phone-cel: min(117vw, calc((100dvh - var(--bottom) - var(--box) - 53px) / 1.1865234375));
+    --phone-cel: min(99vw, calc((100dvh - var(--bottom) - var(--box) - 53px) / 1.1865234375));
   }
   #classroom[data-passage]:not([data-shot="cg"]) .actor {
     width: var(--phone-cel);

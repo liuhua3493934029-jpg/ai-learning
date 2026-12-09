@@ -25,6 +25,9 @@ const fiveLiftCels = ['touch', 'catch', 'grip', 'pull', 'sweep', 'raise', 'lift'
 const fiveMetaMouth = {
   closed: new URL('assets/five/meta-mouth-closed.webp', import.meta.url),
   open: new URL('assets/five/meta-mouth-open.webp', import.meta.url),
+  quiet: new URL('assets/polish/meta-quiet-open.webp', import.meta.url),
+  fondOpen: new URL('assets/polish/meta-fond-open.webp', import.meta.url),
+  fondClosed: new URL('assets/polish/meta-fond-closed.webp', import.meta.url),
 };
 
 function easeFive(value) {
@@ -252,8 +255,9 @@ export function createMeta(stage, effect, gesture) {
       const t = stop - idx;
       const position = [interpolateFive(a[0], b[0], t), interpolateFive(a[1], b[1], t)];
       const point = pose(stops[Math.round(stop)], position);
-      moveDialogue(point, progress * -5.5);
-      if (!lifted && elapsed >= (reduced ? 100 : 250)) {
+      const rotation = easeFive((progress - .15) / .85);
+      moveDialogue(point, rotation * -5.5);
+      if (!lifted && elapsed >= (reduced ? 100 : 295)) {
         lifted = true;
         effect('frame-lift');
       }
@@ -283,7 +287,9 @@ export function createMeta(stage, effect, gesture) {
         x: interpolateFive(boxPoint.x + 12, layout.left + corner[0] * layout.scale, peek),
         y: interpolateFive(boxPoint.y - 24, layout.top + corner[1] * layout.scale, peek),
       } : hand;
-      const angle = 8 - 16 * extract + 4.5 * forward;
+      const hanging = Math.max(0, elapsed - 1010) / 540;
+      const drift = reduced ? 0 : 1.6 * Math.sin(hanging * Math.PI * 2) * (1 - Math.min(1, hanging));
+      const angle = 8 - 16 * extract + 4.5 * forward + drift;
       showEnvelope(paper, angle, .91 + .16 * forward, Math.max(0, 100 - 50 * reveal - 50 * extract));
       card.style.zIndex = extract >= .24 ? '5' : '2';
       labelEnvelope(forward > .94 ? 'held' : extract > .24 ? 'drawing' : reveal >= .68 ? 'pinched' : 'edge');
@@ -338,7 +344,12 @@ export function createMeta(stage, effect, gesture) {
     warm, openAt, draw, reset,
     lip(level) {
       if (!shown) return;
-      show(mouth, fiveMetaMouth[!reduce.matches && level > .43 ? 'open' : 'closed']);
+      const spoken = !reduce.matches && level > .36;
+      const farewell = shown === 'offer';
+      const quiet = shown === 'hold-facing' || shown === 'lift';
+      const expression = farewell ? (spoken ? 'fondOpen' : 'fondClosed') :
+        spoken ? (quiet ? 'quiet' : 'open') : 'closed';
+      show(mouth, fiveMetaMouth[expression]);
     },
     shift(ms) { if (phase) started += ms; },
   };
