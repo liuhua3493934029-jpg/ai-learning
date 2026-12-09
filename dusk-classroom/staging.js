@@ -93,6 +93,7 @@ export function createStaging(stage) {
   const identity = stageTrack.greet[0];
   const ready = actorImage.decode();
   const original = { image: actorImage.cloneNode(), state: 'loading' };
+  original.image.removeAttribute('id');
   original.ready = ready.then(() => {
     original.state = 'ready';
   }, () => { original.state = 'failed'; });
@@ -109,6 +110,25 @@ export function createStaging(stage) {
   let frameName = '';
   let gestureFrame;
   let insertFade;
+  let plate;
+
+  function showBody(image) {
+    if (actorImage.src === image.src) return;
+    // A decoded source may still be pending on the displayed img. Show that
+    // exact plate at the standing mark until the persistent node can paint it.
+    plate?.remove();
+    plate = image;
+    plate.decoding = 'sync';
+    actorImage.after(plate);
+    actor.dataset.plate = '';
+    actorImage.src = image.src;
+    actorImage.decode().then(() => {
+      if (plate !== image) return;
+      plate.remove();
+      plate = undefined;
+      delete actor.dataset.plate;
+    }, () => {});
+  }
 
   function imageFor(source) {
     if (!source) return null;
@@ -177,7 +197,7 @@ export function createStaging(stage) {
       }
     }
     if (body && !gestureFrame) {
-      if (body.image.src !== actorImage.src) actorImage.src = body.image.src;
+      showBody(body.image);
       actor.dataset.pose = beat.pose;
     }
     frameName = '';
@@ -309,7 +329,7 @@ export function createStaging(stage) {
       if (gestureFrame === image) return;
       gestureFrame = image;
       stageRestRig.draw(null);
-      actorImage.src = image.src;
+      showBody(image);
       actor.dataset.pose = name;
       face.hidden = true;
     },
@@ -321,7 +341,7 @@ export function createStaging(stage) {
         cursor = next;
         request(take[cursor]);
       }
-      if (!reduced && !active.insert && !stage.dataset.meta && active.pose === 'rest') {
+      if (!reduced && !plate && !active.insert && !active.shot && !stage.dataset.meta && active.pose === 'rest') {
         stageRestRig.draw(now - (bodyStarted ??= now));
       } else stageRestRig.draw(null);
       chalk.draw(active.insert, elapsed, reduced);

@@ -86,7 +86,9 @@ function rigMeshData() {
 }
 
 function buildRestRig(canvas, sheet) {
-  const gl = canvas.getContext('webgl', { alpha: true, depth: false, antialias: false, premultipliedAlpha: true });
+  const gl = canvas.getContext('webgl', {
+    alpha: true, depth: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true,
+  });
   if (!gl) return null;
 
   function shader(type, source) {
@@ -220,12 +222,11 @@ export function createRigRestSurface(actor, baseImage) {
       // Keep the cloth rate independent of the live eye and speech layers.
       const frame = Math.floor(elapsedMs * render.framesPerSecond / 1000);
       if (frame === lastFrame) return;
+      const priming = canvas.hidden;
+      canvas.hidden = false;
       render.draw(elapsedMs);
       lastFrame = frame;
-      if (canvas.hidden) {
-        canvas.hidden = false;
-        actor.dataset.rig = 'rest';
-      }
+      if (!priming && !actor.dataset.rig) actor.dataset.rig = 'rest';
     },
   };
 }
