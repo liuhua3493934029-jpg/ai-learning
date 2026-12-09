@@ -535,6 +535,21 @@ button:focus-visible, a:focus-visible { outline: 2px solid #7e501e; outline-offs
   clip-path: polygon(0 0, 100% 0, 53% 98%, 47% 98%);
   opacity: calc(1 - var(--paper-fill, 0));
 }
+#classroom:is([data-envelope="edge"], [data-envelope="pinched"]) #lesson-card {
+  border-color: #9d6f43;
+  border-top-width: 2px;
+}
+#classroom:is([data-envelope="edge"], [data-envelope="pinched"], [data-envelope="drawing"]) .dialogue::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: calc(var(--contact-x) - 52px);
+  width: 62px;
+  height: 3px;
+  border-radius: 2px;
+  background: #9a704a;
+  pointer-events: none;
+}
 #lesson-card::before {
   content: "";
   position: absolute;

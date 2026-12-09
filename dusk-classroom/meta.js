@@ -16,7 +16,7 @@ const fiveMotion = {
   touch: 760,
   lift: 1240,
   hold: 0,
-  offer: 1040,
+  offer: 1120,
   handover: 970,
 };
 
@@ -269,16 +269,22 @@ export function createMeta(stage, effect, gesture) {
     }
     if (phase === 'offer') {
       // Let the paper edge emerge from inside the real dialogue before the hand closes.
-      const reveal = reduced ? 1 : easeFive(elapsed / 245);
-      const extract = reduced ? 1 : easeFive((elapsed - 255) / 505);
-      const forward = reduced ? 1 : easeFive((elapsed - 740) / 250);
+      const reveal = reduced ? 1 : easeFive((elapsed - 35) / 335);
+      const extract = reduced ? 1 : easeFive((elapsed - 330) / 455);
+      const forward = reduced ? 1 : easeFive((elapsed - 775) / 275);
       const name = reveal < .68 ? 'lift' : extract < .49 ? 'envelope-pinch' : forward < .44 ? 'envelope-clear' : 'offer';
       const hand = pose(name);
-      const settle = reduced ? 1 : easeFive((elapsed - 595) / 390);
+      const settle = reduced ? 1 : easeFive((elapsed - 615) / 390);
       const released = { x: interpolateFive(boxPoint.x, marker.x, settle), y: interpolateFive(boxPoint.y, marker.y, settle) };
       moveDialogue(released, -5.5 * (1 - settle));
-      const paper = reveal < .68 ? { x: boxPoint.x + 8, y: boxPoint.y + 20 - reveal * 25 } : hand;
-      showEnvelope(paper, -9 + 5.5 * forward, .91 + .16 * forward, 100 - 32 * reveal - 68 * extract);
+      const corner = fiveMetaArt['envelope-pinch'].tip;
+      const peek = Math.min(1, reveal / .68);
+      const paper = reveal < .68 ? {
+        x: interpolateFive(boxPoint.x + 12, layout.left + corner[0] * layout.scale, peek),
+        y: interpolateFive(boxPoint.y - 24, layout.top + corner[1] * layout.scale, peek),
+      } : hand;
+      const angle = 8 - 16 * extract + 4.5 * forward;
+      showEnvelope(paper, angle, .91 + .16 * forward, Math.max(0, 100 - 50 * reveal - 50 * extract));
       card.style.zIndex = extract >= .24 ? '5' : '2';
       labelEnvelope(forward > .94 ? 'held' : extract > .24 ? 'drawing' : reveal >= .68 ? 'pinched' : 'edge');
       if (!presented && reveal >= .68) {
