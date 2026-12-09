@@ -113,6 +113,16 @@ async function play(browser, width, height, touch, branch) {
     const performance = await profile(page);
     assert.equal(performance.externalRequests, 0);
     if (output) await page.screenshot({ path: path.join(output, touch ? 'phone.jpg' : 'desktop.jpg'), quality: 87 });
+    const insertsSeen = await page.locator('#classroom').evaluateHandle(stage => {
+      const seen = [];
+      const observer = new MutationObserver(() => {
+        const insert = stage.dataset.insert;
+        if (insert && seen.at(-1) !== insert) seen.push(insert);
+        if (stage.dataset.scene === 'waiting') observer.disconnect();
+      });
+      observer.observe(stage, { attributes: true, attributeFilter: ['data-insert', 'data-scene'] });
+      return seen;
+    });
 
     if (touch) await page.locator('.choice').nth(branch).tap();
     else await page.keyboard.press(String(branch + 1));
@@ -121,8 +131,9 @@ async function play(browser, width, height, touch, branch) {
     await reading(page);
     assert.equal(await page.locator('#line').textContent(), branch === 0 ?
       '才不像呢！我哪有这么圆？' : '你这人，还真是一点艺术鉴赏能力都没有。');
-    await page.locator('#classroom[data-insert="chalk-drop"]').waitFor();
     await page.locator('#classroom[data-shot="reach"] #actor[data-pose="ask"]').waitFor();
+    assert.deepEqual(await insertsSeen.jsonValue(), ['chalk-approach', 'chalk-stroke', 'chalk-press', 'chalk-snap', 'chalk-drop']);
+    await insertsSeen.dispose();
     const art = page.locator('#actor-art');
     await art.evaluate(image => image.decode());
     assert.match(await art.getAttribute('src'), /cels\/ask\.webp$/);
