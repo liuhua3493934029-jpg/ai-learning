@@ -189,6 +189,26 @@ async function checkRehearsal(browser, width, height) {
   }
 }
 
+async function checkExpressions(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  try {
+    await page.goto(new URL('cels.html?expressions=1', url).href);
+    await page.waitForSelector('#classroom[data-ready="true"][data-sample="0"]');
+    const standing = await roomFrame(page);
+    const frames = new Set();
+    for (let index = 0; index < 9; index++) {
+      await page.locator('#classroom[data-sample="' + index + '"] #actor[data-pose="rest"]').waitFor();
+      assert.deepEqual(await roomFrame(page), standing);
+      assert.match(await page.locator('#actor-art').getAttribute('src'), /cels\/rest\.webp$/);
+      frames.add(await page.locator('#actor-face').evaluate(canvas => canvas.toDataURL()));
+      if (index < 8) await page.locator('#cel-next').tap();
+    }
+    assert.equal(frames.size, 9, 'every expression must have distinguishable painted pixels');
+  } finally {
+    await page.close();
+  }
+}
+
 async function reducedViewport(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce', hasTouch: true, isMobile: true });
   try {
@@ -225,6 +245,7 @@ async function reducedViewport(browser, width, height) {
     report.push(await play(browser, 390, 844, true, 1));
     await checkRehearsal(browser, 1440, 900);
     await checkRehearsal(browser, 390, 844);
+    await checkExpressions(browser);
     await reducedViewport(browser, 320, 568);
     await reducedViewport(browser, 844, 390);
     const home = await browser.newPage();

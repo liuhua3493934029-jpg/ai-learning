@@ -44,3 +44,13 @@
 | `five/starlight.webp` | 独立试玩序幕沿用星空主题现有 `space-assets/station.webp`。从第五课内进入时，使用原读页的实际画面。 | 沿用网站已有星空素材。 |
 | `voice-five-*.mp3` 与 `voice.js` | AivisSpeech Engine 1.3.1 本地生成，日文口语适配正式中文剧本。60 Hz 口型从最终 MP3 的解码波形计算。署名为 **AivisSpeech: みちのくあいり**。 | 模型 ACML 1.0，版本 1.0.0。音源由上戸恵里提供，模型由こずかた学園プロジェクト与 Aivis Project 制作。 [官方模型卡](https://hub.aivis-project.com/aivm-models/1b2830f4-8cf1-4184-a0d9-3a1bace3a844) · [ACML 1.0](https://github.com/Aivis-Project/ACML/blob/master/ACML-1.0.md) |
 | `classroom-song-golden.woff` | 在原 Noto Serif CJK SC 2.003 子集中补齐正式台词和按钮文字，共 378 个字符。 | SIL Open Font License 1.1。 [许可证](OFL.txt) |
+
+## 最终演出精修
+
+| 运行素材 | 来源与制作 | 许可 |
+| --- | --- | --- |
+| `polish/expression.webp`、`polish/expression-speech.webp`、`polish/meta-*.webp` | ImageGen 以批准正脸编辑两张四格表情和一张四格嘴型。按发夹、发根、刘海和嘴角定位，重新导出八组表情、四种开口和终幕嘴型。生成文件分别为 `exec-2a447787-adc6-44fe-a12a-f859338406a3.png`、`exec-6db247ff-a0c5-4bbe-9122-df5031810b44.png` 和 `exec-424fc91a-af68-4dfe-8bb2-f951b7e0092d.png`。 | 项目生成输出。最初人物设定图的公开分发权待核实。 [OpenAI 使用条款](https://openai.com/policies/terms-of-use/) |
+| `polish/ask-lower.webp` | ImageGen 编辑批准伸手姿势，生成回收手腕的中间原画 `exec-92da4372-3971-4fd9-9f31-ac51cb77bf6d.png`。只在原立绘左侧袖口、手和包的遮挡处合成。脸和其余轮廓沿用批准画稿。 | 项目生成输出。 [OpenAI 使用条款](https://openai.com/policies/terms-of-use/) |
+| `polish/chalk-hand.webp` 和 `polish/chalk-stub.webp` | 复用上一轮的原创透明持笔画稿 `exec-5b8b408f-0e08-4e10-b68c-5be09b1496eb.png`。以完整手为单位在原黑板上做关键帧，粉笔笔尖与两道新笔迹共用同一坐标。 | 项目生成输出。 [OpenAI 使用条款](https://openai.com/policies/terms-of-use/) |
+| `direction/rest-rig.webp` 与 `rig-assist.js` | 从仓库原有 `dusk-model-lab/assets/xu-zhi-linked.glb` 和同源可编辑原画提取校服、下颈、前发、马尾、丝带分层及形态键。WebGL 只在正面放松姿势输出呼吸和发梢跟随。 | 项目既有 Blender 自制模型及批准人物画稿。 [Blender 许可](https://www.blender.org/about/license/) |
+| `beyond-the-afternoon-score.mp3` 与 `beyond-the-afternoon-cue.mp3` | 秋蝉本次提供的原创《Beyond the Afternoon》。原附件 `beyond-the-afternoon.mp3` SHA-256 为 `41c2b4476ecc1f566afc1e6e688ce5f82cf3ba59e62af69c2b60c296d74e795a`。主曲保留完整结构，减 7.3 dB 后转码。终幕提示取自 159.30–162.95 秒并短淡入淡出。 | 本次项目委托接入，原始附件保留。未附额外公开发行条款。 |

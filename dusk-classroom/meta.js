@@ -303,11 +303,14 @@ export function createMeta(stage, effect, gesture) {
     const hand = pose('offer');
     const { x, y } = alignEnvelope(hand, -3.5, 1.07);
     const { width, height } = layout.envelope;
-    const t = easeFive(elapsed / (reduced ? 260 : fiveMotion.handover));
+    const leave = reduced ? 0 : 125;
+    const t = easeFive((elapsed - leave) / (reduced ? 260 : fiveMotion.handover - leave));
     const factor = interpolateFive(1.07, Math.max(layout.width / width, layout.height / height) * 1.23, t);
     labelEnvelope('handover');
     card.style.clipPath = 'none';
-    card.style.zIndex = t > .18 ? '9' : '5';
+    // The paper stays in her pinch for the beat, then passes in front of the
+    // finger layer as soon as it moves toward the viewer.
+    card.style.zIndex = elapsed > leave ? '9' : '5';
     card.style.setProperty('--paper-fill', String(t));
     placeCard(interpolateFive(x, layout.width / 2, t), interpolateFive(y, layout.height / 2, t), -3.5 * (1 - t), factor);
   }
