@@ -1,0 +1,17 @@
+{
+  "skill": "nb3-live2d-studio",
+  "localVersion": "1.0.0",
+  "upstream": {
+    "repo": "https://github.com/Misakago/langcore-live2d-studio",
+    "skillPath": ".agents/skills/nb3-live2d-studio",
+    "commit": "ec1bff5f851ddcb194d3d09a230516acc41e8ac0",
+    "commitDate": "2026-12-11T10:15:38+08:00",
+    "commitSubject": "feat(workshop,ops): single-source pieces.json, platform filters, sync/inbox scripts, UTM attribution, FAQ & contributor spotlight",
+    "packageVersion": "1.0.0",
+    "license": "AGPL-3.0-only"
+  },
+  "sourceHash": "6dd0d6eb6cc1cdb6ba5e3fd7c8387c1e86027f5e8300fb23a6d1115e8e3c3b06",
+  "files": 20,
+  "installedAt": "/runtime/user_skills/nb3-live2d-studio",
+  "syncedAt": "2026-12-11T03:22:39.353Z"
+}

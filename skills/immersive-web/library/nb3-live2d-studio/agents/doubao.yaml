@@ -1,0 +1,7 @@
+interface:
+  display_name: "Live2D 角色工作室"
+  short_description: "从单张设定图产出可动 Live2D 角色、拆件绑骨与面捕驱动页面"
+  default_prompt: "使用 $nb3-live2d-studio 帮我把这张设定图做成可动角色……"
+
+policy:
+  allow_implicit_invocation: true

@@ -6,12 +6,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SOURCE = ROOT / 'skill-library'
+SOURCE = ROOT / 'library'
 DEFAULT = [
     'immersive-web','immersive-art-direction','cinematic-web-motion','immersive-3d-scenes',
     'web-game-foundations','interactive-narrative','immersive-audio',
     'agentic-web-production','immersive-web-qa','gsap-core','gsap-timeline',
-    'gsap-scrolltrigger','gsap-performance'
+    'gsap-scrolltrigger','gsap-performance','nb3-live2d-studio'
 ]
 
 def valid_source(path):

@@ -9,6 +9,7 @@ RULES = [
     ("cinematic-web-motion", ["转场", "运镜", "镜头", "动画", "滚动", "gsap", "motion", "transition", "scroll"], 20),
     ("immersive-3d-scenes", ["3d", "三维", "three", "webgl", "webgpu", "第一人称", "场景", "粒子"], 30),
     ("web-game-foundations", ["游戏", "关卡", "碰撞", "物理", "角色控制", "game", "gameplay"], 40),
+    ("nb3-live2d-studio", ["live2d", "拆件", "绑骨", "动态立绘", "可动角色", "虚拟角色", "vtuber", "数字人", "看板娘", "面捕", "rig.json", "moc3"], 35),
     ("interactive-narrative", ["叙事", "对话", "galgame", "立绘", "表情", "live2d", "漫画", "story"], 40),
     ("immersive-audio", ["音频", "音乐", "音效", "声画", "audio", "sound", "music"], 50),
     ("agentic-web-production", ["多agent", "多 agent", "并行", "协作", "交叉审查", "multi-agent"], 5),

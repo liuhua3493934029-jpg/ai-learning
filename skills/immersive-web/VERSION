@@ -1,9 +1,11 @@
 archive: immersive-web-skills
-version: 1.0.0
-archived_at: 2026-12-08
-skills: 13
-skill_files: 77
-source_archive: immersive-web-skills-v1.0.0.zip
+version: 1.1.0
+archived_at: 2026-12-11
+skills: 14
+skill_files: 98
+source_archive: immersive-web-skills-v1.1.0.zip
+nb3_skill_upstream: https://github.com/Misakago/langcore-live2d-studio @ ec1bff5f851ddcb194d3d09a230516acc41e8ac0
+nb3_license: AGPL-3.0-only (见 library/nb3-live2d-studio/LICENSE-AGPL-3.0.txt)
 gsap_skills_upstream_commit: aed9cfd3277740755f6bfc1155c7aa645403b760
 gsap_runtime: GSAP 3.13.0 (CDN, Webflow Standard "No Charge")
 three_runtime: Three.js 0.160.1 (MIT, CDN)

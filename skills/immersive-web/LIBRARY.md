@@ -1,6 +1,6 @@
 # 技能索引
 
-本库共 13 个技能：1 个总控、8 个领域模块、4 个上游 GSAP 低层技能。归档结构见 `README.md`。所有技能采用渐进披露，先读命中的 SKILL.md，再按需读取 references；不要一次加载整个库。
+本库共 14 个技能：1 个总控、9 个领域模块、4 个上游 GSAP 低层技能。归档结构见 `README.md`。所有技能采用渐进披露，先读命中的 SKILL.md，再按需读取 references；不要一次加载整个库。
 
 ## 调度入口
 
@@ -20,6 +20,7 @@
 | `immersive-audio` | BGM、环境/交互音、同步、淡入淡出、授权 | `generate_audio.py` 原创 PCM 原型生成 |
 | `agentic-web-production` | 并行开发、写入隔离、交叉审查、去重 | `check_partitions.py` 任务重叠校验 |
 | `immersive-web-qa` | Playwright、截图、录屏、性能、移动和回归 | `capture.cjs` 浏览器冒烟捕获 |
+| `nb3-live2d-studio` | Live2D 拆件绑骨、WebGL2 渲染、贝塞尔形变、Physics3、面捕驱动、角色工作室 | `rig` 校验与引擎实现（`implementation/`） |
 
 ## 已安装上游低层技能
 

@@ -21,6 +21,13 @@
 - 修改：SKILL.md 与上游逐字节一致；仅增加 `agents/doubao.yaml` 中文显示配置，并复制根 LICENSE 到各安装目录。
 - 安全边界：这四个技能无可执行脚本、无凭证读取、无自动网络安装、无隐藏后端。
 
+## 2.1 Live2D 角色工作室技能
+
+- 来源：https://github.com/Misakago/langcore-live2d-studio　固定提交 `ec1bff5f851ddcb194d3d09a230516acc41e8ac0`
+- 许可：**AGPL-3.0-only**，完整文本见 `library/nb3-live2d-studio/LICENSE-AGPL-3.0.txt`
+- 分发位置：`library/nb3-live2d-studio/`（`upstream/` 为原样文档，`implementation/` 为原样引擎与 rig 脚本，`SKILL.md` 为本地适配层）
+- 义务：修改后分发、或通过网络向他人提供该部分能力时，须提供完整对应源码并保留许可与来源声明。上游文档绑定 Nano Banana 3 等外部生图模型，本归档不含任何模型凭证或付费额度。
+
 ## 3. 运行时依赖与许可（实验通过 CDN 加载，不捆绑二进制）
 
 | 资源 | 实验版本 | 许可与限制 |
@@ -55,6 +62,6 @@
 
 ## 6. 新生成内容
 
-本任务新建的 9 个领域/总控技能、脚本、实验和文档未复制上游可执行脚本。上游概念参考在各技能 `references/sources.md` 逐项标注。本包不替用户指定一个对外开源许可证；用户公开发布时可另行选择，但第三方部分必须继续遵循其原许可证。
+本任务新建的 10 个领域/总控技能（含 v1.1 增加的 Live2D 适配层）、脚本、实验和文档未复制上游可执行脚本。上游概念参考在各技能 `references/sources.md` 逐项标注。本包不替用户指定一个对外开源许可证；用户公开发布时可另行选择，但第三方部分必须继续遵循其原许可证。
 
 完整证据见 `research/01-upstream-audit.md`、`02-art-narrative-audio.md`、`03-motion-3d.md`、`04-game-collab-testing.md`。

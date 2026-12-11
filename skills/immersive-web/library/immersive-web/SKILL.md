@@ -24,11 +24,28 @@ description: 总调度沉浸式网站、互动叙事、网页游戏、3D/WebGL�
 | Three.js、WebGL/WebGPU、第一人称、粒子 | `../immersive-3d-scenes/SKILL.md` |
 | 游戏循环、物理、状态机、输入反馈 | `../web-game-foundations/SKILL.md` |
 | Galgame、立绘差分、对话、漫画叙事 | `../interactive-narrative/SKILL.md` |
+| Live2D、动态立绘、虚拟角色/VTuber、拆件绑骨、面捕驱动、角色工作室页 | `../nb3-live2d-studio/SKILL.md` |
 | BGM、环境/交互音、同步、授权 | `../immersive-audio/SKILL.md` |
 | 多 Agent 并行、契约、交叉审查 | `../agentic-web-production/SKILL.md` |
 | Playwright、录屏、性能、移动测试、回归 | `../immersive-web-qa/SKILL.md` |
 
 低层 GSAP 问题继续按需加载 `gsap-core`、`gsap-timeline`、`gsap-scrolltrigger` 或 `gsap-performance`；它们不是每个任务的默认上下文。
+
+## Live2D 类任务的调度规则
+
+出现下列任一信号时，**主动**加载 `nb3-live2d-studio`，不要只走叙事技能：
+
+- 用户说 Live2D、动态立绘、可动角色、虚拟角色、VTuber、数字人、看板娘、桌面宠物；
+- 需求包含拆件、绑骨、网格变形、物理摆动、眨眼/口型/面捕驱动、角色工作室或调参面板；
+- 已有角色设定图，希望"让它动起来"或"做成可交互的网页角色"。
+
+分工边界：
+
+1. `nb3-live2d-studio` 负责角色管线（拆件→rig.json→WebGL2 绑定→Studio UI→视觉验收），是先决模块。
+2. `interactive-narrative` 负责剧情、分支和表情编排；它只消费角色暴露的表情/参数接口，不重复实现变形。
+3. 只需要"几张差分图切换"时，留在叙事技能；要求连续变形、物理惯性、面捕时，必须切到本技能。
+4. `immersive-web-qa` 的视觉门禁是子集；角色链路额外要求真 alpha、像素对齐、头颈不脱离、无对角剪切。
+5. 该技能上游为 AGPL-3.0-only：交付前确认许可证义务，禁止声称兼容 Cubism SDK 或 `.moc3` 模型。
 
 ## 技术决策
 
