@@ -10,7 +10,7 @@ const http = require('node:http');
 const root = path.join(__dirname, '..');
 const themes = ['classic', 'space', 'form'];
 const colors = ['#f6f6f0', '#080d17', '#f3f0e8'];
-const assets = new Set(['index.html', 'space.css', 'space.js', 'form.css', 'form.js', 'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js']);
+const assets = new Set(['index.html', 'space.css', 'space.js','space-worlds.js', 'form.css', 'form.js', 'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js']);
 
 (async () => {
   const engine = process.env.BROWSER || 'chromium';

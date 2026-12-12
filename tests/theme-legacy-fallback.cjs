@@ -20,10 +20,13 @@ const REMOVED = ['terrain', 'weft'];
 const GARBAGE = ['', 'nonsense', 'TERRAIN', 'weft ', 'classic ', 'null', 'undefined', '0'];
 
 (async () => {
-  const names = ['index.html', 'space.css', 'space.js', 'form.css', 'form.js',
+  const names = ['index.html', 'space.css', 'space.js','space-worlds.js', 'form.css', 'form.js',
     'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js'];
   const files = Object.fromEntries(names.map(name => ['/' + name, name]));
   files['/'] = 'index.html';
+  for (const name of fs.readdirSync(path.join(root, 'space-assets'))) {
+    if (name.endsWith('.webp')) files['/space-assets/' + name] = 'space-assets/' + name;
+  }
 
   const server = http.createServer((request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
@@ -40,7 +43,7 @@ const GARBAGE = ['', 'nonsense', 'TERRAIN', 'weft ', 'classic ', 'null', 'undefi
     if (!file) { response.writeHead(404); response.end(); return; }
     response.setHeader('Content-Type',
       file.endsWith('.js') ? 'application/javascript'
-        : file.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8');
+        : file.endsWith('.css') ? 'text/css' : file.endsWith('.webp') ? 'image/webp' : 'text/html; charset=utf-8');
     response.end(fs.readFileSync(path.join(root, file)));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

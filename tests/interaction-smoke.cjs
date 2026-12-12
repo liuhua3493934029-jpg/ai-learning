@@ -15,7 +15,7 @@ function percentile(values, p) {
 
 (async () => {
   fs.mkdirSync(screenshots, {recursive: true});
-  const names = ['index.html', 'space.css', 'space.js', 'form.css', 'form.js', 'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js'];
+  const names = ['index.html', 'space.css', 'space.js','space-worlds.js', 'form.css', 'form.js', 'form-performance.css', 'form-performance.js', 'form-renderer.js', 'form-render-worker.js'];
   const files = Object.fromEntries(names.map(name => ['/' + name, name]));
   files['/'] = 'index.html';
   const server = http.createServer((request, response) => {

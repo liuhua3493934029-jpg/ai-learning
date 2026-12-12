@@ -18,7 +18,7 @@ def main():
     root = Path(__file__).resolve().parent.parent
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
-    assets = ['index.html', 'space.css', 'space.js', 'form.css', 'form.js',
+    assets = ['index.html', 'space.css', 'space.js', 'space-worlds.js', 'form.css', 'form.js',
               'form-performance.css', 'form-performance.js', 'form-renderer.js',
               'form-render-worker.js']
 
@@ -64,7 +64,7 @@ def main():
         assert hashes() == initial, 'Runtime changed during verification'
         if result.returncode:
             raise SystemExit(result.returncode)
-    print(f'PASS {len(results)} release groups; all 9 runtime hashes unchanged.', flush=True)
+    print(f'PASS {len(results)} release groups; all {len(assets)} runtime hashes unchanged.', flush=True)
 
 
 if __name__ == '__main__':
