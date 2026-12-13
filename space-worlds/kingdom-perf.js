@@ -3,6 +3,12 @@
 // NOT GPU time, presented frames, screen refresh rate, or total loading time.
 const LIMIT = 8192;
 const LONG_MS = 50;
+const EVENT_LIMIT = 128;
+const viewportState = () => {
+  const v = window.visualViewport;
+  return {layout:[innerWidth,innerHeight], visible:v ? [v.width,v.height,v.offsetTop,v.offsetLeft,v.scale] : null,
+    dpr:devicePixelRatio};
+};
 
 function stats(frames) {
   const times = [];
@@ -48,9 +54,11 @@ export function createKingdomProfiler() {
       section{width:min(322px,88vw);max-height:80vh;max-height:80dvh;overflow:auto;
         overscroll-behavior:contain;box-sizing:border-box;padding:12px;border-radius:14px;
         background:#0c142af5;border:1px solid #59627a}
-      header,footer{display:flex;gap:5px;align-items:center}
+      header,footer,#extra{display:flex;gap:5px;align-items:center}
       header{justify-content:space-between;color:#ffe2a1}
-      footer button{flex:1}
+      footer button,#extra button{flex:1}
+      #extra{margin-top:6px}
+      #mark{color:#ffe2a1}
       #metrics{white-space:pre-line;margin:8px 0;min-height:4.8em}
       small{display:block;color:#b9c9e3;font-size:12px;margin-top:7px}
       #note{color:#9fe1cd}
@@ -64,6 +72,7 @@ export function createKingdomProfiler() {
         <button id="toggle">暂停</button><button id="clear">重测</button>
         <button id="copy">复制</button><button id="save">导出</button>
       </footer>
+      <div id="extra"><button id="mark">标记刚才抖动</button><button id="compare" hidden>切换对照版本</button></div>
       <small id="note" role="status"></small>
       <small>只计连续运动绘制的 rAF 间隔，不是屏幕或 GPU 帧率。长帧 &gt;50 ms。复制含分镜统计，导出含逐帧数据，均仅在本机处理。</small>
     </section>`;
@@ -75,6 +84,14 @@ export function createKingdomProfiler() {
   const el = selector => ui.querySelector(selector);
   const panel = el('section');
   const ring = new Array(LIMIT);
+  let events = [];
+  let lastBuffer = '', lastLod;
+  const eventSnapshot = (type, extra = {}) => {
+    if (events.length === EVENT_LIMIT) events.shift();
+    events.push({type, t:Math.round(performance.now()), ...extra});
+  };
+  const onViewport = () => eventSnapshot('viewport', viewportState());
+  const compareURL = query.get('kingdomCompare') === '1' ? './review/' : '';
   let total = 0, previous = null, shot = '', running = true, destroyed = false;
   let started = new Date().toISOString(), timer = 0;
 
@@ -90,9 +107,10 @@ export function createKingdomProfiler() {
       previousStage = f.stage;
     }
     const report = {
-      lesson: 1, started, captured:new Date().toISOString(),
+      lesson: 1, schema:2, started, captured:new Date().toISOString(),
       method:'Consecutive moving paint rAF intervals; starting shot; nearest-rank percentiles; long >50ms; not GPU/display FPS.',
-      userAgent:navigator.userAgent, viewport:[innerWidth, innerHeight], dpr:devicePixelRatio,
+      userAgent:navigator.userAgent, viewport:viewportState(), events:events.slice(),
+      bufferChanges:frames.reduce((count,f,i) => count+Number(i>0 && !f.cut && (f.w!==frames[i-1].w || f.h!==frames[i-1].h)),0),
       options:Object.fromEntries([...query].filter(([k]) => /^kingdom[A-Z]/.test(k))),
       droppedOldest:total - frames.length, overall:stats(frames),
       shots:[...buckets].map(([name, values]) => ({name, ...stats(values)}))
@@ -111,7 +129,8 @@ export function createKingdomProfiler() {
     el('#metrics').textContent = s.intervals ? [
       (droppedOldest ? '最近 ' : '') + s.intervals + ' 个间隔 · 均值 ' + s.fps + ' FPS',
       'P95 ' + s.p95Ms + ' ms　P99 ' + s.p99Ms + ' ms',
-      '长帧 ' + s.over50ms + ' 次 · 最长连续 ' + s.longestStreakOver50ms + ' 帧'
+      '长帧 ' + s.over50ms + ' 次 · 最长连续 ' + s.longestStreakOver50ms + ' 帧',
+      '抖动标记 ' + events.filter(event => event.type === 'jitter').length + ' 次'
     ].join('\n') : '开始飞行后显示本轮统计';
   }
 
@@ -127,7 +146,18 @@ export function createKingdomProfiler() {
     }
   }
 
-  function sample(now, stage, moving) {
+  function sample(now, stage, moving, progress, lod) {
+    if (!destroyed && running && !host.hidden && !document.hidden && canvas) {
+      const key = canvas.width + '×' + canvas.height;
+      if (lastBuffer !== key) {
+        eventSnapshot('buffer',{from:lastBuffer||null,to:key,stage,progress});
+        lastBuffer = key;
+      }
+      if (typeof lod === 'boolean' && lod !== lastLod) {
+        eventSnapshot('lod',{stage,progress,limited:lod});
+        lastLod = lod;
+      }
+    }
     if (destroyed || !running || host.hidden || document.hidden || !moving || !Number.isFinite(now)) {
       pause();
       return;
@@ -138,7 +168,7 @@ export function createKingdomProfiler() {
       previous.ms = now - previous.t;
       ring[total++ % LIMIT] = previous;
     }
-    previous = {t:now, stage:shot, cut:!connected, w:canvas?.width, h:canvas?.height};
+    previous = {t:now, stage:shot, cut:!connected, w:canvas?.width, h:canvas?.height, progress, lod};
     queueRefresh();
   }
 
@@ -165,10 +195,25 @@ export function createKingdomProfiler() {
     el('#toggle').textContent = running ? '暂停' : '继续';
     refresh();
   };
+  el('#mark').onclick = () => {
+    const nearby = [];
+    for (let i=Math.max(0,total-12); i<total; i++) nearby.push({...ring[i % LIMIT]});
+    eventSnapshot('jitter',{stage:shot||null,nearby,viewport:viewportState()});
+    el('#note').textContent = '已标记。复制或导出时会一并保留。';
+    refresh();
+  };
+  if (compareURL) {
+    el('#compare').hidden = false;
+    el('#compare').onclick = () => { location.href = compareURL; };
+  }
   el('#clear').onclick = () => {
     pause();
     ring.fill(undefined);
     total = 0;
+    events = [];
+    lastBuffer = '';
+    lastLod = undefined;
+    onViewport();
     shot = '';
     started = new Date().toISOString();
     running = true;
@@ -194,6 +239,9 @@ export function createKingdomProfiler() {
   };
   document.addEventListener('visibilitychange', pause);
   window.addEventListener('pagehide', pause);
+  window.addEventListener('resize', onViewport, {passive:true});
+  window.visualViewport?.addEventListener('resize', onViewport, {passive:true});
+  onViewport();
   return {
     sample, pause, setVisible, snapshot,
     destroy() {
@@ -201,6 +249,8 @@ export function createKingdomProfiler() {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', pause);
       window.removeEventListener('pagehide', pause);
+      window.removeEventListener('resize', onViewport);
+      window.visualViewport?.removeEventListener('resize', onViewport);
       host.remove();
     }
   };

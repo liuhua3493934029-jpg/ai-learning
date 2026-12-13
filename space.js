@@ -33,7 +33,7 @@
   let active = false, currentTheme = null, retainedCourseId = null;
   let restoreFrame = 0, pendingAnchor = null, anchoringState = null;
   let entries = [], worlds = [], styledCards = [], currentCard = null, currentIndex = -1, requestedIndex = null;
-  let navigation = null;
+  let navigation = null, kingdomMirrorY = null;
   let viewWidth = innerWidth, viewHeight = innerHeight, closingAnchor = 1, layoutDirty = true;
   let viewDpr = globalThis.devicePixelRatio || 1;
   let progress = -1, frame = 0, graphicsFrame = 0, projectCopy = false;
@@ -44,12 +44,15 @@
   let quality = 1, flightTier = 1, drawingFlight = false, detailTimer = 0;
   const kingdomOptions = new URLSearchParams(location.search);
   const kingdomResolutionMode = kingdomOptions.get('kingdomRes');
+  const continuousKingdomCamera = kingdomOptions.get('kingdomCamera') !== 'legacy';
   const kingdomCoarsePointer = matchMedia('(pointer: coarse)');
+  const holdKingdomBuffer = kingdomResolutionMode === 'hold';
+  const fullKingdomLod = kingdomOptions.get('kingdomLod') === 'full';
   const fastKingdomRecovery = kingdomResolutionMode !== 'slow';
   let kingdomLastResize = -Infinity;
   let kingdomProfiler = null;
   if (kingdomOptions.get('kingdomPerf') === '1') {
-    const profilerUrl = new URL('space-worlds/kingdom-perf.js?v=1', document.baseURI);
+    const profilerUrl = new URL('space-worlds/kingdom-perf.js?v=2', document.baseURI);
     import(profilerUrl.href).then(({createKingdomProfiler})=>{
       kingdomProfiler=createKingdomProfiler();
       kingdomProfiler?.setVisible(false);
@@ -1905,7 +1908,7 @@
   function villageFlightTime(distance) {
     if (distance<=0) return 0;
     let lower=0, upper=1;
-    for (let i=0;i<12;i++) {
+    for (let i=0;i<20;i++) {
       const time=(lower+upper)*.5;
       if (villageTravel(time)<distance) lower=time;
       else upper=time;
@@ -3637,7 +3640,7 @@
     if (photo) drawVista(arrival,photo,smooth(.065,.27,approach));
     const kingdom=world.carrier==='notebook' && graphics.kingdom;
     const styled=kingdom?.ready && kingdom.draw(world,approach,arrival.daylight,structure,
-      relativeEye(world.site),ambience,flightTier>=4,backdrop);
+      relativeEye(world.site),ambience,flightTier>=4 && !fullKingdomLod,backdrop);
     if (backdrop && !styled) backdrop();
     if (structure > .004) {
       if (styled) {
@@ -4340,7 +4343,8 @@
       const origin=entries[index-1]?.anchor;
       const sameLeg=origin!==undefined && start>=origin-1 && position<index;
       const village=projectCopy && worlds[index]?.carrier==='notebook' && sameLeg ? {
-        origin,time:villageFlightTime(position-index+1)
+        origin,time:villageFlightTime((continuousKingdomCamera && cameraProgress>=index-1 && cameraProgress<index ?
+          cameraProgress : position)-index+1)
       } : null;
       const paced=village ? throneFlightDuration*(1-village.time) : (landing ? 7280 : departing ? 4500 : 2580)*distance**.78;
       const duration=clamp(paced,360,village ? throneFlightDuration : 7850);
@@ -4374,9 +4378,17 @@
     const surveyTime = smooth(.57,.75,t)-smooth(.79,.97,t);
     const {village,start,landing}=navigation;
     const travel = village ? villageTravel(mix(village.time,1,t)) : landing ? t+.51*t*(1-t)-.040*surveyTime : t;
-    window.scrollTo({top:mix(village?.origin ?? start,target,travel),behavior:'instant'});
+    // A 23.1 s flight spans only about 1114 CSS pixels on a typical phone.
+    // scrollY rounds to pixels; feeding it back into the camera quantizes both
+    // progress and turn velocity. Keep the authored clock as the source of
+    // truth and mirror only the document position. Re-read both anchors so a
+    // toolbar resize in mid-flight cannot move the path under the camera.
+    const driven = village && continuousKingdomCamera;
+    const origin = driven ? entries[requestedIndex-1].anchor : (village?.origin ?? start);
+    window.scrollTo({top:mix(origin,target,travel),behavior:'instant'});
     if (t === 1) clearNavigation();
     else schedule();
+    if (driven) return requestedIndex - 1 + travel;
   }
 
   function draw(now) {
@@ -4388,11 +4400,27 @@
       layoutDirty = false;
       routeChanged = measureLayout();
     }
-    advanceNavigation(now);
-    const scroll = window.scrollY;
-    const value = scrollProgress(scroll);
+    const flightPosition = advanceNavigation(now);
+    let scroll = window.scrollY;
+    let value = flightPosition ?? scrollProgress(scroll);
+    // A tap to pause or a final paint must not round the last camera target
+    // back to a whole CSS pixel. Preserve this logical stop through reflow
+    // only if the user hasn't scrolled, and only on the first lesson leg.
+    if (scroll === kingdomMirrorY && flightPosition == null && requestedIndex === null &&
+        !routeChanged && !motion.matches && projectCopy) {
+      value = progress;
+      if (changed) {
+        const i = Math.floor(value);
+        const y = mix(entries[i].anchor,entries[i+1]?.anchor ?? entries[i].anchor,value-i);
+        if (Math.abs(y-scroll) >= 1) {
+          window.scrollTo({top:y,behavior:'instant'});
+          scroll = window.scrollY;
+        }
+      }
+    }
+    kingdomMirrorY = continuousKingdomCamera && projectCopy && onNotebookLeg(value) ? scroll : null;
     if (requestedIndex !== null && (!entries[requestedIndex] ||
-      Math.abs(scroll - entries[requestedIndex].anchor) < 2)) {
+      (flightPosition == null || !navigation) && Math.abs(scroll - entries[requestedIndex].anchor) < 2)) {
       requestedIndex = null;
       clearNavigation();
     }
@@ -4405,13 +4433,21 @@
     const elapsed = lastDraw ? Math.max(1, now - lastDraw) : 16.7;
     const oldCamera = cameraProgress, oldThrust = thrust;
     const natural = !reduce && !routeChanged && !!gl && !contextLost && oldCamera >= 0 && Math.abs(increment) < 1.8;
-    const rate = natural ? Math.abs(increment) * 1000 / clamp(elapsed, 16, 120) : 0;
+    const rate = natural ? Math.abs(increment) * 1000 /
+      (flightPosition != null ? Math.min(elapsed,112) : clamp(elapsed,16,120)) : 0;
     const targetThrust = rate / (rate + .87);
     thrust = natural ? mix(thrust, targetThrust, 1 - Math.exp(-elapsed / (targetThrust > thrust ? 35 : 110))) : 0;
     if (thrust < .009 && !targetThrust) thrust = 0;
     const remaining = value - oldCamera;
     const seconds = Math.min(elapsed,66)/1000;
-    if (natural && projectCopy && !navigation && (onNotebookLeg(value) || onNotebookLeg(oldCamera))) {
+    if (flightPosition != null) {
+      // The automatic path is already eased. Re-filtering with the manual
+      // deadband would snap the camera by up to .00065 on a slow shot and
+      // amplify roll when the elapsed frame time changes. Preserve native
+      // input's damped response only after takeover.
+      cameraProgress = value;
+      cameraVelocity = natural && navigation ? (value-oldCamera)*1000/Math.min(elapsed,112) : 0;
+    } else if (natural && projectCopy && !navigation && (onNotebookLeg(value) || onNotebookLeg(oldCamera))) {
       // Solve the damped motion for this frame. A new target can brake and
       // reverse the shuttle immediately while preserving its current velocity.
       const stiffness = mix(23,34,thrust);
@@ -4454,7 +4490,7 @@
     // On wide mouse-driven screens the SW benchmark did not improve the
     // extreme tail. Preserve the former threshold there by default.
     const stableKingdomResolution = kingdomResolutionMode !== 'legacy' &&
-      (kingdomResolutionMode==='stable' || kingdomResolutionMode==='slow' || viewWidth<760 || kingdomCoarsePointer.matches);
+      (holdKingdomBuffer || kingdomResolutionMode==='stable' || kingdomResolutionMode==='slow' || viewWidth<760 || kingdomCoarsePointer.matches);
     const kingdomRoute = stableKingdomResolution && notebookLeg &&
       (kingdomApproach?.world.carrier==='notebook' || worlds[Math.ceil(cameraProgress)]?.carrier==='notebook');
     if (kingdomRoute !== kingdomMoving) {
@@ -4528,13 +4564,19 @@
           clearTimeout(detailTimer);
           detailTimer=0;
         }
-        const recovering = fastKingdomRecovery && (elapsed>88 || frameCost>58);
-        const wait=nextScale < quality ? (recovering?170:260) : 680;
-        // A protected close-up takes its original minimum without delay.
-        const detailFloor=Math.min(1,minimum/nativeScale());
-        if (nextScale!==quality && (now-kingdomLastResize>=wait || (detailShot && detailFloor>quality))) {
-          useQuality(nextScale);
-          kingdomLastResize=now;
+        if (holdKingdomBuffer) {
+          // Fix only pixel density. Leave the adaptive tier/scene LOD live, so
+          // this diagnostic does not forcibly switch their authored policy.
+          useQuality(Math.min(1,(mobile ? .82 : .57)/nativeScale()));
+        } else {
+          const recovering = fastKingdomRecovery && (elapsed>88 || frameCost>58);
+          const wait=nextScale < quality ? (recovering?170:260) : 680;
+          // A protected close-up takes its original minimum without delay.
+          const detailFloor=Math.min(1,minimum/nativeScale());
+          if (nextScale!==quality && (now-kingdomLastResize>=wait || (detailShot && detailFloor>quality))) {
+            useQuality(nextScale);
+            kingdomLastResize=now;
+          }
         }
       }
     }
@@ -4545,7 +4587,7 @@
     if (kingdomProfiler && notebookLeg && !reduce) {
       kingdomProfiler.sample(now, flightStatus.hidden
         ? (kingdomApproach?.approach >= .989 ? '书页衔接' : '序幕起航')
-        : flightStage.textContent,Boolean(looking || inMotion || settling || navigation));
+        : flightStage.textContent,Boolean(looking || inMotion || settling || navigation),cameraProgress,flightTier>=4 && !fullKingdomLod);
       if (!looking && !settling && !navigation) kingdomProfiler.pause();
     }
     graphics.reducedWorld = reduce ? worlds[0] : null;
@@ -4596,6 +4638,7 @@
     frame = graphicsFrame = lastDraw = ambientTimer = 0;
     cameraProgress = -1;
     cameraVelocity = 0;
+    kingdomMirrorY = null;
     thrust = 0;
     flightTier = graphics?.multisampled ? 1 : 3;
     frameCost = slowFrames = steadyFrames = 0;

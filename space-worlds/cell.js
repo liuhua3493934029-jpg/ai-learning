@@ -1022,7 +1022,7 @@
     return {set,glass};
   }
 
-  function create(canvas,media) {
+  function create(canvas,media,audio=makeSound(media.audio)) {
     const T=SpaceWorld3D;
     const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'});
     renderer.outputColorSpace=T.SRGBColorSpace;
@@ -1073,7 +1073,6 @@
     const pocketAngle=new T.Quaternion().setFromEuler(new T.Euler(-.22,-2.52,-1.31));
     kit.entry.visible=phoneLight.visible=false;
     renderer.compileAsync(scene,camera).catch(()=>{});
-    const audio=makeSound(media.audio);
     let width=0,height=0,lastDraw=0,frameTime=0,slow=0,scale=1,readingResolution=false,readerFov=53;
     let preparation, disposed=false;
     const glLost=renderer.getContext().isContextLost.bind(renderer.getContext());
@@ -1352,5 +1351,5 @@
     };
   }
 
-  spaceWorldScenes.cell={load,create};
+  spaceWorldScenes.cell={load,create,makeSound};
 })();

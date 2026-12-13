@@ -508,6 +508,11 @@ const spaceComic = (() => {
       sources.clear();
     }
 
+    // Also called if the preceding lesson abandons an unlocked handoff.
+    function parkSound() {
+      if (!session && audio) audio.suspend().catch(() => {});
+    }
+
     function image(name) {
       if (!images.has(name)) {
         const image = new Image();
@@ -746,6 +751,7 @@ const spaceComic = (() => {
       cancelAnimationFrame(frame);
       animations.forEach(animation => animation.cancel());
       stopSound();
+      parkSound();
       nextWorld?.release?.();
       cover?.remove();
       delete dialog.dataset.coverTurn;
@@ -927,7 +933,7 @@ const spaceComic = (() => {
     });
     new MutationObserver(rerenderStatus).observe(config.courses, {childList: true});
 
-    return {open, prewarm, unlockSound, phoneDesktop, get active() { return !!session; }};
+    return {open, prewarm, unlockSound, parkSound, phoneDesktop, get active() { return !!session; }};
   }
 
   return {create};
