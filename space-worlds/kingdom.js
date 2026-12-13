@@ -1,7 +1,8 @@
 /* The first lesson uses one streamed, baked scene in the Space renderer. */
 export const spaceKingdom = (() => {
   const directory='space-world-assets/kingdom/';
-  const version='full-cast-3';
+  const version='first-lesson-bake-2';
+  const artMode=new URLSearchParams(globalThis.location?.search).get('kingdomArt');
   const vertexBytes=16;
   const url=name=>globalThis.spaceEmbeddedAssets?.[directory+name] ?? `${directory}${name}?v=${version}`;
   const read=async name=>{
@@ -161,9 +162,20 @@ export const spaceKingdom = (() => {
     return new Response(compressed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   }
   let archive;
+  async function worldBlob() {
+    if (artMode==='original') return (await read('world.bin.gz')).blob();
+    if (globalThis.spaceEmbeddedAssets && !globalThis.spaceEmbeddedAssets[directory+'world-baked.bin.gz']) {
+      return (await read('world.bin.gz')).blob();
+    }
+    try {return (await read('world-baked.bin.gz')).blob();}
+    catch (error) {
+      console.warn(error.message,'继续使用原始光照。');
+      return (await read('world.bin.gz')).blob();
+    }
+  }
   async function load() {
     archive ??= Promise.all([
-      read('world.bin.gz').then(response=>response.blob()),
+      worldBlob(),
       read('atlas.webp').then(response=>response.blob()),
       read('cast.bin.gz').then(response=>response.blob()).catch(error=>{console.warn(error.message);return null;})
     ]).catch(error=>{archive=null;throw error;});

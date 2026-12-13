@@ -43,8 +43,9 @@
   const flightScales = [1,.86,.74,.64,.55,.46,.38,.33];
   let quality = 1, flightTier = 1, drawingFlight = false, detailTimer = 0;
   const kingdomOptions = new URLSearchParams(location.search);
-  const stableKingdomResolution = kingdomOptions.get('kingdomRes') !== 'legacy';
-  const fastKingdomRecovery = kingdomOptions.get('kingdomRes') !== 'slow';
+  const kingdomResolutionMode = kingdomOptions.get('kingdomRes');
+  const kingdomCoarsePointer = matchMedia('(pointer: coarse)');
+  const fastKingdomRecovery = kingdomResolutionMode !== 'slow';
   let kingdomLastResize = -Infinity;
   let kingdomProfiler = null;
   if (kingdomOptions.get('kingdomPerf') === '1') {
@@ -3899,7 +3900,7 @@
     const target=graphics;
     target.kingdomLoading=true;
     const file='space-worlds/kingdom.js';
-    const local=new URL(file+'?v=full-cast-3',document.baseURI).href;
+    const local=new URL(file+'?v=lesson1-performance-2',document.baseURI).href;
     kingdomModule ??= import(globalThis.spaceEmbeddedAssets?.[file] ?? local).catch(error=>{
       kingdomModule=null;
       throw error;
@@ -4450,6 +4451,10 @@
     const notebookLeg = onNotebookLeg(cameraProgress);
     kingdomProfiler?.setVisible(notebookLeg && !reduce);
     const kingdomApproach = notebookLeg ? arrivalAt(cameraProgress) : null;
+    // On wide mouse-driven screens the SW benchmark did not improve the
+    // extreme tail. Preserve the former threshold there by default.
+    const stableKingdomResolution = kingdomResolutionMode !== 'legacy' &&
+      (kingdomResolutionMode==='stable' || kingdomResolutionMode==='slow' || viewWidth<760 || kingdomCoarsePointer.matches);
     const kingdomRoute = stableKingdomResolution && notebookLeg &&
       (kingdomApproach?.world.carrier==='notebook' || worlds[Math.ceil(cameraProgress)]?.carrier==='notebook');
     if (kingdomRoute !== kingdomMoving) {
@@ -4458,17 +4463,22 @@
       kingdomMoving=kingdomRoute;
       kingdomLastResize=-Infinity;
     }
-    if (kingdomRoute && !inMotion && quality!==1 && !navigation &&
-        Math.abs(value-cameraProgress)<=.00065 && !detailTimer) {
+    const bookDocked=()=>currentCard?.dataset.courseId==='old-3' &&
+      Math.abs(window.scrollY-(entries[currentIndex]?.anchor??Infinity))<2;
+    function queueKingdomRestore() {
+      if (quality===1 || detailTimer) return;
       detailTimer=setTimeout(()=>{
         detailTimer=0;
-        // Don't assume a stalled main thread means the camera has stopped.
+        // A stall alone is never a stop; the rendered book may intentionally
+        // have no more frames once it enters its docked aperture.
         if (!active || document.hidden || worldSequence?.active || navigation ||
-            Math.abs(scrollProgress(window.scrollY)-cameraProgress)>.00065) return;
+            (!bookDocked() && Math.abs(scrollProgress(window.scrollY)-cameraProgress)>.00065)) return;
         useQuality(1);
         schedule();
       },300);
     }
+    if (kingdomRoute && !inMotion && !navigation &&
+        Math.abs(value-cameraProgress)<=.00065) queueKingdomRestore();
     if (!renderDirty && !(!reduce && (changed || cameraProgress !== oldCamera || oldThrust !== thrust || looking))) {
       kingdomProfiler?.pause();
       scheduleAmbience();
@@ -4531,6 +4541,7 @@
     drawingFlight = inMotion;
     if (!reduce) ambience += Math.min(elapsed, 145) / 1000;
     paintSky(reduce ? 0 : cameraProgress,thrust,scroll);
+    if (kingdomRoute && !navigation && bookDocked()) queueKingdomRestore();
     if (kingdomProfiler && notebookLeg && !reduce) {
       kingdomProfiler.sample(now, flightStatus.hidden
         ? (kingdomApproach?.approach >= .989 ? '书页衔接' : '序幕起航')
@@ -4540,7 +4551,7 @@
     graphics.reducedWorld = reduce ? worlds[0] : null;
     renderDirty = false;
     lastDraw = now;
-    if (looking || settling) schedule();
+    if (looking || settling || (kingdomRoute && inMotion && !navigation && quality!==1)) schedule();
     else scheduleAmbience();
   }
 
