@@ -33,7 +33,7 @@
   let active = false, currentTheme = null, retainedCourseId = null;
   let restoreFrame = 0, pendingAnchor = null, anchoringState = null;
   let entries = [], worlds = [], styledCards = [], currentCard = null, currentIndex = -1, requestedIndex = null;
-  let navigation = null;
+  let navigation = null, kingdomMirrorY = null;
   let viewWidth = innerWidth, viewHeight = innerHeight, closingAnchor = 1, layoutDirty = true;
   let viewDpr = globalThis.devicePixelRatio || 1;
   let progress = -1, frame = 0, graphicsFrame = 0, projectCopy = false;
@@ -42,6 +42,26 @@
   let contextLost = false, renderDirty = true, lastDraw = 0;
   const flightScales = [1,.86,.74,.64,.55,.46,.38,.33];
   let quality = 1, flightTier = 1, drawingFlight = false, detailTimer = 0;
+  const kingdomOptions = new URLSearchParams(location.search);
+  const kingdomResolutionMode = kingdomOptions.get('kingdomRes');
+  const continuousKingdomCamera = kingdomOptions.get('kingdomCamera') !== 'legacy';
+  const boundedSwipe = kingdomOptions.get('kingdomSwipe') !== 'native' && 'PointerEvent' in window;
+  let townDrag = null, manualStop = false, swallowedTap = false;
+  const kingdomCoarsePointer = matchMedia('(pointer: coarse)');
+  const holdKingdomBuffer = kingdomResolutionMode === 'hold';
+  const fullKingdomLod = kingdomOptions.get('kingdomLod') === 'full';
+  const fastKingdomRecovery = kingdomResolutionMode !== 'slow';
+  let kingdomLastResize = -Infinity;
+  let kingdomProfiler = null;
+  if (kingdomOptions.get('kingdomPerf') === '1') {
+    const profilerUrl = new URL('space-worlds/kingdom-perf.js?v=3', document.baseURI);
+    import(profilerUrl.href).then(({createKingdomProfiler})=>{
+      kingdomProfiler=createKingdomProfiler();
+      kingdomProfiler?.setVisible(false);
+      schedule();
+    }).catch(error=>console.warn('第一课性能面板无法载入：',error.message));
+  }
+  let kingdomMoving = false;
   let frameCost = 0, slowFrames = 0, steadyFrames = 0;
   let cameraProgress = -1, cameraVelocity = 0, thrust = 0, ambience = 0, ambientTimer = 0, insideRoom = false;
   let pointerX = 0, pointerY = 0, lookX = 0, lookY = 0;
@@ -551,12 +571,22 @@
       return normalize(vec3(.33+sin(heading)*.10,.86,-.35+cos(heading)*.17));
     }`;
 
+  // The notebook fly-in fills the screen with ice. Specialize only this
+  // material so drivers can drop the other worlds, rings and shell branches
+  // without keeping a second copy of the art or lighting equations.
+  const planetMode = `
+    #ifdef NOTEBOOK_SURFACE
+      const mediump int mode = 0;
+    #else
+      uniform mediump int mode;
+    #endif`;
+
   const meshVertex = `
     attribute vec3 position;
     attribute vec2 texcoord;
     uniform vec4 body, style;
     uniform vec3 cameraPosition;
-    uniform mediump int mode;
+    ${planetMode}
     varying vec3 surface, eyeRay, localNormal;
     varying vec2 mapUv;
     ${projection}
@@ -629,7 +659,7 @@
   const meshFragment = `
     precision highp float;
     uniform vec4 body, style;
-    uniform mediump int mode;
+    ${planetMode}
     uniform sampler2D surfaceMap, geologyMap;
     varying vec3 surface, eyeRay, localNormal;
     varying vec2 mapUv;
@@ -663,7 +693,12 @@
       vec2 loc = mapUv;
       vec4 map = texture2D(surfaceMap, loc);
       vec4 geo = texture2D(geologyMap, loc);
-      float kind = style.x, terrain = map.r, cloud = 0., specWeight = .0;
+      #ifdef NOTEBOOK_SURFACE
+        const float kind = 2.;
+      #else
+        float kind = style.x;
+      #endif
+      float terrain = map.r, cloud = 0., specWeight = .0;
       vec3 material;
       vec2 bump = map.r-vec2(texture2D(surfaceMap,loc+vec2(.0018,0.)).r,
                             texture2D(surfaceMap,loc+vec2(0.,.0018)).r);
@@ -756,15 +791,17 @@
       }
       vec3 normal=normalize(surface);
       float coverage=style.z*smoothstep(-.004,.041,dot(normal,-ray));
+      #ifndef NOTEBOOK_SURFACE
       if (style.x < -.5) {
         vec4 rock=texture2D(surfaceMap,mapUv);
         float crater=texture2D(geologyMap,mapUv).r;
         float diffuse=max(0.,dot(normal,sun(style.w)));
         vec3 stone=mix(vec3(.14,.125,.23),vec3(.55,.44,.52),rock.r);
         gl_FragColor=vec4(displayColor(stone*(.13+diffuse*1.55)*(.46+crater*.76+rock.g*.30)),coverage);
-      } else {
-        gl_FragColor=vec4(displayColor(shadeWorld(ray,normal,body.w,style)),coverage);
+        return;
       }
+      #endif
+      gl_FragColor=vec4(displayColor(shadeWorld(ray,normal,body.w,style)),coverage);
     }`;
 
   function compile(type, source) {
@@ -1887,12 +1924,19 @@
 
   const villageTravel = time => sampleTrack(villageFlightTiming,time)(frame=>frame[1]);
 
-  function villageFlightTime(distance) {
+  // Physical scroll is the wrong ruler for this flight: on a 390×844
+  // viewport an entire workshop roll fits in ~25px of document travel.
+  // Allocate thumb space using shot duration as well as geometric distance.
+  // The old waypoint order, poses and automatic clock stay untouched.
+  const swipeTiming = villageFlightTiming.map(([time,distance])=>[mix(time,distance,.42),distance]);
+  const swipeTravel = fraction => sampleTrack(swipeTiming,fraction)(frame=>frame[1]);
+
+  function villageFlightTime(distance, travel = villageTravel) {
     if (distance<=0) return 0;
     let lower=0, upper=1;
-    for (let i=0;i<12;i++) {
+    for (let i=0;i<20;i++) {
       const time=(lower+upper)*.5;
-      if (villageTravel(time)<distance) lower=time;
+      if (travel(time)<distance) lower=time;
       else upper=time;
     }
     return (lower+upper)*.5;
@@ -2080,8 +2124,8 @@
     gl.disableVertexAttribArray(pipeline.color);
   }
 
-  function bindGeometry(mesh) {
-    const {position, uv} = graphics.mesh;
+  function bindGeometry(mesh, pass) {
+    const {position, uv} = pass;
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vertexBuffer);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
     gl.enableVertexAttribArray(position);
@@ -2091,16 +2135,21 @@
   }
 
   function drawSphere(world, mode) {
-    const u = graphics.mesh.uniforms;
+    const ice = mode===0 && world.carrier==='notebook' && world.kind===2 && graphics.ice;
+    const u = ice ? applyView(ice) : graphics.mesh.uniforms;
     const distance = Math.hypot(world.x-eye[0],world.y-eye[1],world.z-eye[2]);
     const diameter = world.radius*canvas.height/(Math.max(world.radius,distance)*lens[2]);
     const geometry = mode === 2 ? graphics.ring : diameter < 180 ? graphics.smallSphere :
       diameter < 460 ? graphics.mediumSphere : graphics.sphere;
-    bindGeometry(geometry);
+    bindGeometry(geometry, ice || graphics.mesh);
     gl.uniform4f(u.body, world.x, world.y, world.z, world.radius);
     const turn = ambience * (world.kind === -1 ? .012 : world.kind === 3 ? .027 : .019);
     gl.uniform4f(u.style, world.kind, world.longitude + turn, world.opacity, world.light);
     gl.drawElements(gl.TRIANGLES, geometry.count, gl.UNSIGNED_SHORT, 0);
+    if (ice) {
+      gl.disableVertexAttribArray(ice.uv);
+      gl.useProgram(graphics.mesh.program);
+    }
   }
 
   function fillMesh(mesh, scene) {
@@ -3622,7 +3671,7 @@
     if (photo) drawVista(arrival,photo,smooth(.065,.27,approach));
     const kingdom=world.carrier==='notebook' && graphics.kingdom;
     const styled=kingdom?.ready && kingdom.draw(world,approach,arrival.daylight,structure,
-      relativeEye(world.site),ambience,flightTier>=4,backdrop);
+      relativeEye(world.site),ambience,flightTier>=4 && !fullKingdomLod,backdrop);
     if (backdrop && !styled) backdrop();
     if (structure > .004) {
       if (styled) {
@@ -3884,8 +3933,23 @@
     if (graphics.kingdomLoading) return;
     const target=graphics;
     target.kingdomLoading=true;
+    if (target.ice===undefined) {
+      try {
+        const flag='#define NOTEBOOK_SURFACE\n';
+        const pass=pipeline(flag+meshVertex,flag+meshFragment,
+          ['viewBasis','lens','aspect','cameraPosition','body','style','surfaceMap','geologyMap']);
+        pass.uv=gl.getAttribLocation(pass.program,'texcoord');
+        gl.useProgram(pass.program);
+        gl.uniform1i(pass.uniforms.surfaceMap,1);
+        gl.uniform1i(pass.uniforms.geologyMap,2);
+        target.ice=pass;
+      } catch {
+        // The regular planet shader remains available on limited drivers.
+        target.ice=null;
+      }
+    }
     const file='space-worlds/kingdom.js';
-    const local=new URL(file+'?v=full-cast-3',document.baseURI).href;
+    const local=new URL(file+'?v=lesson1-performance-3',document.baseURI).href;
     kingdomModule ??= import(globalThis.spaceEmbeddedAssets?.[file] ?? local).catch(error=>{
       kingdomModule=null;
       throw error;
@@ -3923,6 +3987,29 @@
     gl.enableVertexAttribArray(render.position);
     gl.vertexAttribPointer(render.position,2,gl.FLOAT,false,0,0);
     gl.drawArrays(gl.TRIANGLES,0,count);
+  }
+
+  // A conservative test against the actual off-centre, rolled frustum.
+  // Rays through all four corners must stay *inside* the globe's tangent
+  // cone. Its convexity covers every interior ray as well. Leave margin for
+  // the coarsest faceted sphere, limb alpha, and near/far clipping.
+  function notebookCoversSky(world) {
+    if (world.carrier!=='notebook' || world.kind!==2 || world.opacity!==1) return false;
+    const dx=world.x-eye[0], dy=world.y-eye[1], dz=world.z-eye[2];
+    const side=dx*basis[0]+dy*basis[1]+dz*basis[2];
+    const up=dx*basis[3]+dy*basis[4]+dz*basis[5];
+    const forward=dx*basis[6]+dy*basis[7]+dz*basis[8];
+    const distance=Math.hypot(dx,dy,dz), radius=world.radius;
+    if (distance<=radius || distance+radius>=159) return false;
+    const limit=distance*distance-(.975*radius)**2;
+    for (let i=0;i<4;i++) {
+      const x=(i&1 ? 1 : -1)*lens[2]*viewWidth/viewHeight-lens[0];
+      const y=(i&2 ? 1 : -1)*lens[2]-lens[1];
+      const depth=side*x+up*y+forward, rayLength2=x*x+y*y+1;
+      if (depth<=0 || depth*depth<=limit*rayLength2 ||
+          (distance-radius)**2<=.21*.21*rayLength2) return false;
+    }
+    return true;
   }
 
   function paintSky(value, speed, scroll) {
@@ -3981,6 +4068,7 @@
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.BLEND);
+    const covered=planets.length===1 && notebookCoversSky(planets[0]);
     const uniforms = applyView(graphics.sky);
     bindQuad(graphics.sky);
     gl.uniform1f(uniforms.journey, value);
@@ -3994,7 +4082,7 @@
       gl.uniform3fv(uniforms.veilTint, style.tint);
     }
     const backdrop=daylight>=.999 && study && !photo && graphics.kingdom?.ready ? drawKingdomSky : null;
-    if (!backdrop) gl.drawArrays(gl.TRIANGLES,0,6);
+    if (!backdrop && !covered) gl.drawArrays(gl.TRIANGLES,0,6);
     if (!root.hasAttribute('data-space-ready')) root.dataset.spaceReady = 'true';
     if (localSky) {
       drawArrival(arrival,photo,speed,true,backdrop);
@@ -4004,7 +4092,7 @@
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     gl.depthMask(false);
-    if (daylight < .68) drawSparks(false, cruise, 1-smooth(.18,.68,daylight));
+    if (!covered && daylight < .68) drawSparks(false, cruise, 1-smooth(.18,.68,daylight));
 
     gl.depthMask(true);
     gl.enable(gl.DEPTH_TEST);
@@ -4029,7 +4117,7 @@
     gl.cullFace(gl.FRONT);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.uniform1i(mesh.mode, 1);
-    for (const planet of planets) drawSphere(planet, 1);
+    if (!covered) for (const planet of planets) drawSphere(planet, 1);
     gl.disableVertexAttribArray(graphics.mesh.uv);
     gl.disable(gl.CULL_FACE);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
@@ -4169,6 +4257,11 @@
 
   function courseInDirection(step) {
     if (requestedIndex !== null) return requestedIndex + step;
+    // The old 6.4% dock margin swallows several seconds of the approach.
+    // Next after a scrub should resume the visible leg, not open lesson 2.
+    if (manualStop && !currentCard && !Number.isInteger(progress)) {
+      return step > 0 ? Math.ceil(progress) : Math.floor(progress);
+    }
     const nearest = Math.round(progress);
     const margin = projectCopy ? dockingMargin : .003;
     if (Math.abs(progress - nearest) < margin) return nearest + step;
@@ -4226,6 +4319,10 @@
     projectCopy = !motion.matches && !contextLost && !!gl && viewHeight >= 590 &&
       entries.every(entry => entry.height <= viewHeight + 1);
     root.toggleAttribute('data-space-projection', projectCopy);
+    // Include the two prelude stops: a fling starting just before the station
+    // must not be allowed to coast across the entire town and past the book.
+    root.toggleAttribute('data-kingdom-swipe', boundedSwipe && projectCopy &&
+      entries[1]?.id==='old-2' && entries[2]?.id==='old-3' && value<=2.002);
     const index = entries.length ? clamp(Math.round(value), 0, entries.length - 1) : -1;
     const arrival = projectCopy ? arrivalAt(value) : null;
     const atCarrier = arrival?.stop === index;
@@ -4295,6 +4392,91 @@
     schedule();
   }
 
+  function releaseTownDrag() {
+    townDrag = null;
+    manualStop = false;
+  }
+
+  function beginTownDrag(event) {
+    if (event.pointerType!=='touch' || !event.isPrimary) {
+      if (townDrag) {townDrag=null;cameraVelocity=0;}
+      return;
+    }
+    if (!active || worldSequence?.active || !root.hasAttribute('data-kingdom-swipe') ||
+        window.visualViewport?.scale>1.01 || event.target.closest?.(
+          'input,textarea,select,dialog,.space-course-nav,.site-header,.theme-switch,.space-book-next,#kingdom-perf')) return;
+    // A new finger brakes the displayed frame, not the previous fling target.
+    const height=viewHeight, start=clamp(cameraProgress,0,2);
+    const prelude=entries[1].anchor-entries[0].anchor;
+    const length=3.9*height;
+    const cursor=start<1 ? (start-1)*prelude : start>=2 ? length :
+      villageFlightTime(start-1,swipeTravel)*length;
+    cameraVelocity=0;
+    manualStop=true;
+    kingdomMirrorY=window.scrollY;
+    townDrag={id:event.pointerId, x:event.clientX,y:event.clientY, previous:event.clientY,
+      time:event.timeStamp, stamp:event.timeStamp, start, prelude, length, height,
+      cursor, target:cursor, speed:0, peak:0, moved:false};
+  }
+
+  function moveTownDrag(event) {
+    const drag=townDrag;
+    if (!drag || event.pointerId!==drag.id) return;
+    if (!drag.moved) {
+      const dx=Math.abs(event.clientX-drag.x), dy=Math.abs(event.clientY-drag.y);
+      if (Math.max(dx,dy)<6) return;
+      if (dx>dy) {townDrag=null;return;} // horizontal book turn
+      drag.moved=true;
+    }
+    const delta=drag.previous-event.clientY;
+    if (!delta) return;
+    const dt=Math.max(1,event.timeStamp-drag.time);
+    const speed=clamp(delta/dt,-4,4);
+    // Forget the previous direction immediately, including after a pause.
+    drag.speed=drag.speed*delta<=0 || dt>90 ? speed : mix(drag.speed,speed,1-Math.exp(-dt/36));
+    drag.peak=Math.max(drag.peak,Math.abs(speed));
+    drag.previous=event.clientY;
+    drag.time=event.timeStamp;
+    drag.target=clamp(drag.target+delta,-drag.prelude,drag.length);
+    schedule();
+  }
+
+  function endTownDrag(event) {
+    const drag=townDrag;
+    if (!drag || event.pointerId!==drag.id) return;
+    if (event.type==='pointercancel' || !drag.moved) {townDrag=null;cameraVelocity=0;return;}
+    moveTownDrag(event);
+    const distance=drag.y-drag.previous;
+    const v=drag.speed*clamp((94-event.timeStamp+drag.time)/70);
+    // The release can add at most 38% of the drag, 7.5% of a viewport,
+    // or 55ms of recent velocity, whichever is smallest. A hold adds zero.
+    const limit=Math.min(Math.abs(distance)*.38,drag.height*.075);
+    const previous=drag.target;
+    drag.target=clamp(previous+clamp(v*55,-limit,limit),-drag.prelude,drag.length);
+    drag.id=null;
+    swallowedTap=true;
+    kingdomProfiler?.gesture?.('end',{distance,peak:drag.peak,coast:drag.target-previous,
+      from:drag.start,progress:cameraProgress});
+    schedule();
+  }
+
+  function advanceTownDrag(now) {
+    const drag=townDrag;
+    if (!drag?.moved) return;
+    const elapsed=clamp(now-drag.stamp,1,66);
+    drag.stamp=now;
+    drag.cursor=mix(drag.cursor,drag.target,1-Math.exp(-elapsed/(drag.id===null?38:26)));
+    if (Math.abs(drag.target-drag.cursor)<.065) {
+      drag.cursor=drag.target;
+      if (drag.id===null) townDrag=null;
+    } else schedule();
+    const position=drag.cursor<0 ? 1+drag.cursor/drag.prelude : 1+swipeTravel(drag.cursor/drag.length);
+    const i=Math.min(1,Math.floor(position));
+    const y=mix(entries[i].anchor,entries[i+1].anchor,position-i);
+    if (Math.abs(window.scrollY-y)>=.5) window.scrollTo({top:y,behavior:'instant'});
+    return position;
+  }
+
   function interruptFlightWithWheel(event) {
     stopFollowingNavigation();
     if (!event.cancelable || event.ctrlKey || event.shiftKey || !event.deltaY) return;
@@ -4307,6 +4489,7 @@
   function goToCourse(index, immediate = false, insideRoute = false) {
     const entry = entries[index];
     if (!entry) return;
+    releaseTownDrag();
     if (!insideRoute && worldSequence?.open(entry.id,immediate)) return;
     requestedIndex = index;
     if (immediate || motion.matches || contextLost) {
@@ -4325,7 +4508,8 @@
       const origin=entries[index-1]?.anchor;
       const sameLeg=origin!==undefined && start>=origin-1 && position<index;
       const village=projectCopy && worlds[index]?.carrier==='notebook' && sameLeg ? {
-        origin,time:villageFlightTime(position-index+1)
+        origin,time:villageFlightTime((continuousKingdomCamera && cameraProgress>=index-1 && cameraProgress<index ?
+          cameraProgress : position)-index+1)
       } : null;
       const paced=village ? throneFlightDuration*(1-village.time) : (landing ? 7280 : departing ? 4500 : 2580)*distance**.78;
       const duration=clamp(paced,360,village ? throneFlightDuration : 7850);
@@ -4359,9 +4543,17 @@
     const surveyTime = smooth(.57,.75,t)-smooth(.79,.97,t);
     const {village,start,landing}=navigation;
     const travel = village ? villageTravel(mix(village.time,1,t)) : landing ? t+.51*t*(1-t)-.040*surveyTime : t;
-    window.scrollTo({top:mix(village?.origin ?? start,target,travel),behavior:'instant'});
+    // A 23.1 s flight spans only about 1114 CSS pixels on a typical phone.
+    // scrollY rounds to pixels; feeding it back into the camera quantizes both
+    // progress and turn velocity. Keep the authored clock as the source of
+    // truth and mirror only the document position. Re-read both anchors so a
+    // toolbar resize in mid-flight cannot move the path under the camera.
+    const driven = village && continuousKingdomCamera;
+    const origin = driven ? entries[requestedIndex-1].anchor : (village?.origin ?? start);
+    window.scrollTo({top:mix(origin,target,travel),behavior:'instant'});
     if (t === 1) clearNavigation();
     else schedule();
+    if (driven) return requestedIndex - 1 + travel;
   }
 
   function draw(now) {
@@ -4373,11 +4565,30 @@
       layoutDirty = false;
       routeChanged = measureLayout();
     }
-    advanceNavigation(now);
-    const scroll = window.scrollY;
-    const value = scrollProgress(scroll);
+    if (routeChanged || motion.matches || contextLost) releaseTownDrag();
+    const swipePosition = advanceTownDrag(now);
+    const flightPosition = swipePosition ?? advanceNavigation(now);
+    let scroll = window.scrollY;
+    let value = flightPosition ?? scrollProgress(scroll);
+    // A tap to pause or a final paint must not round the last camera target
+    // back to a whole CSS pixel. Preserve this logical stop through reflow
+    // only if the user hasn't scrolled, and only on the first lesson leg.
+    if (scroll === kingdomMirrorY && flightPosition == null && requestedIndex === null &&
+        !routeChanged && !motion.matches && projectCopy) {
+      value = progress;
+      if (changed) {
+        const i = Math.floor(value);
+        const y = mix(entries[i].anchor,entries[i+1]?.anchor ?? entries[i].anchor,value-i);
+        if (Math.abs(y-scroll) >= 1) {
+          window.scrollTo({top:y,behavior:'instant'});
+          scroll = window.scrollY;
+        }
+      }
+    }
+    if (manualStop && swipePosition==null && scroll!==kingdomMirrorY) releaseTownDrag();
+    kingdomMirrorY = projectCopy && (manualStop || continuousKingdomCamera && onNotebookLeg(value)) ? scroll : null;
     if (requestedIndex !== null && (!entries[requestedIndex] ||
-      Math.abs(scroll - entries[requestedIndex].anchor) < 2)) {
+      (flightPosition == null || !navigation) && Math.abs(scroll - entries[requestedIndex].anchor) < 2)) {
       requestedIndex = null;
       clearNavigation();
     }
@@ -4390,13 +4601,21 @@
     const elapsed = lastDraw ? Math.max(1, now - lastDraw) : 16.7;
     const oldCamera = cameraProgress, oldThrust = thrust;
     const natural = !reduce && !routeChanged && !!gl && !contextLost && oldCamera >= 0 && Math.abs(increment) < 1.8;
-    const rate = natural ? Math.abs(increment) * 1000 / clamp(elapsed, 16, 120) : 0;
+    const rate = natural ? Math.abs(increment) * 1000 /
+      (flightPosition != null ? Math.min(elapsed,112) : clamp(elapsed,16,120)) : 0;
     const targetThrust = rate / (rate + .87);
     thrust = natural ? mix(thrust, targetThrust, 1 - Math.exp(-elapsed / (targetThrust > thrust ? 35 : 110))) : 0;
     if (thrust < .009 && !targetThrust) thrust = 0;
     const remaining = value - oldCamera;
     const seconds = Math.min(elapsed,66)/1000;
-    if (natural && projectCopy && !navigation && (onNotebookLeg(value) || onNotebookLeg(oldCamera))) {
+    if (flightPosition != null) {
+      // The automatic path is already eased. Re-filtering with the manual
+      // deadband would snap the camera by up to .00065 on a slow shot and
+      // amplify roll when the elapsed frame time changes. Preserve native
+      // input's damped response only after takeover.
+      cameraProgress = value;
+      cameraVelocity = natural && (navigation || townDrag) ? (value-oldCamera)*1000/Math.min(elapsed,112) : 0;
+    } else if (natural && projectCopy && !navigation && (onNotebookLeg(value) || onNotebookLeg(oldCamera))) {
       // Solve the damped motion for this frame. A new target can brake and
       // reverse the shuttle immediately while preserving its current velocity.
       const stiffness = mix(23,34,thrust);
@@ -4418,7 +4637,11 @@
       cameraProgress = clamp(cameraProgress,0,entries.length);
       cameraVelocity = 0;
     }
-    if (!routeChanged && oldCamera >= 0 && Math.abs(cameraProgress - oldCamera) > .0004) {
+    // A slow return stroke and a resumed roll can move much less than the
+    // wheel deadband, especially on high-refresh displays.
+    if (flightPosition!=null && swipePosition==null) {
+      flightDirection = 1;
+    } else if (!routeChanged && oldCamera >= 0 && Math.abs(cameraProgress - oldCamera) > (manualStop?1e-8:.0004)) {
       flightDirection = Math.sign(cameraProgress - oldCamera);
     }
     const settling = cameraProgress !== value || thrust !== 0;
@@ -4433,51 +4656,116 @@
     lookY = reduce ? 0 : mix(lookY, pointerY, weight);
     const looking = !reduce && Math.hypot(lookX - pointerX, lookY - pointerY) > .006;
     const inMotion = natural && (cameraProgress !== oldCamera || thrust !== 0);
+    const notebookLeg = onNotebookLeg(cameraProgress);
+    kingdomProfiler?.setVisible(notebookLeg && !reduce);
+    const kingdomApproach = notebookLeg ? arrivalAt(cameraProgress) : null;
+    // On wide mouse-driven screens the SW benchmark did not improve the
+    // extreme tail. Preserve the former threshold there by default.
+    const stableKingdomResolution = kingdomResolutionMode !== 'legacy' &&
+      (holdKingdomBuffer || kingdomResolutionMode==='stable' || kingdomResolutionMode==='slow' || viewWidth<760 || kingdomCoarsePointer.matches);
+    const kingdomRoute = stableKingdomResolution && notebookLeg &&
+      (kingdomApproach?.world.carrier==='notebook' || worlds[Math.ceil(cameraProgress)]?.carrier==='notebook');
+    if (kingdomRoute !== kingdomMoving) {
+      clearTimeout(detailTimer);
+      detailTimer=0;
+      kingdomMoving=kingdomRoute;
+      kingdomLastResize=-Infinity;
+    }
+    const bookDocked=()=>currentCard?.dataset.courseId==='old-3' &&
+      Math.abs(window.scrollY-(entries[currentIndex]?.anchor??Infinity))<2;
+    function queueKingdomRestore() {
+      if (quality===1 || detailTimer) return;
+      detailTimer=setTimeout(()=>{
+        detailTimer=0;
+        // A stall alone is never a stop; the rendered book may intentionally
+        // have no more frames once it enters its docked aperture.
+        if (!active || document.hidden || worldSequence?.active || navigation ||
+            (!bookDocked() && Math.abs(scrollProgress(window.scrollY)-cameraProgress)>.00065)) return;
+        useQuality(1);
+        schedule();
+      },300);
+    }
+    if (kingdomRoute && !inMotion && !navigation &&
+        Math.abs(value-cameraProgress)<=.00065) queueKingdomRestore();
     if (!renderDirty && !(!reduce && (changed || cameraProgress !== oldCamera || oldThrust !== thrust || looking))) {
+      kingdomProfiler?.pause();
       scheduleAmbience();
       return;
     }
     if (inMotion) {
       if (drawingFlight) {
         frameCost = frameCost ? mix(frameCost,elapsed,.25) : elapsed;
+        // Only the first lesson changes. Downshift on sustained missed frames;
+        // be slower to upgrade so a short quiet shot doesn't cause oscillation.
         slowFrames = frameCost > 38 ? slowFrames+1 : 0;
         steadyFrames = frameCost < 27 ? steadyFrames+1 : 0;
         if (slowFrames >= 3 && flightTier < flightScales.length-1) {
           flightTier++;
           slowFrames = 0;
-        } else if (steadyFrames >= 14 && flightTier > 0) {
+        } else if (steadyFrames >= (kingdomRoute?25:14) && flightTier > 0) {
           flightTier--;
           steadyFrames = 0;
         }
+        // The village briefly slows for the crossing; detached frame spikes
+        // after a quiet shot must not wait for several slow samples to recover.
+        if (kingdomRoute && fastKingdomRecovery && (elapsed>88 || frameCost>58) &&
+            now-kingdomLastResize>170) flightTier=Math.max(flightTier,5);
       }
-      const arrival = arrivalAt(cameraProgress);
+      const arrival = kingdomApproach ?? arrivalAt(cameraProgress);
       const closeSurface = arrival?.surface && arrival.approach >= .526;
       const mobile = viewWidth < 600;
       const kingdom=arrival?.world.carrier==='notebook' && graphics.kingdom?.ready;
       const softwareBudget=kingdom && !graphics.multisampled && flightTier>=5 && frameCost>39;
       const detailShot=kingdom && (arrival.approach>.835 && arrival.approach<.891 || arrival.approach>.971);
-      // Reserve native resolution for the docked notebook. An inexpensive floor
-      // limits pixel work only while a slower renderer and a changing view need it.
       const minimum=closeSurface ? (softwareBudget && !detailShot ? (mobile?.66:.45) : (mobile?.82:.57)) :
         (mobile?.61:.47);
-      useQuality(Math.max(Math.min(1,minimum/nativeScale()),flightScales[flightTier]));
-      clearTimeout(detailTimer);
-      detailTimer = setTimeout(() => {
-        drawingFlight = false;
-        if (active && !document.hidden) {
-          useQuality(1);
-          renderDirty = true;
-          schedule();
+      const nextScale=Math.max(Math.min(1,minimum/nativeScale()),flightScales[flightTier]);
+      if (!kingdomRoute) {
+        useQuality(nextScale);
+        clearTimeout(detailTimer);
+        detailTimer = setTimeout(() => {
+          drawingFlight = false;
+          if (active && !document.hidden) {
+            useQuality(1);
+            renderDirty = true;
+            schedule();
+          }
+        }, 170);
+      } else {
+        if (detailTimer) {
+          clearTimeout(detailTimer);
+          detailTimer=0;
         }
-      }, 170);
+        if (holdKingdomBuffer) {
+          // Fix only pixel density. Leave the adaptive tier/scene LOD live, so
+          // this diagnostic does not forcibly switch their authored policy.
+          useQuality(Math.min(1,(mobile ? .82 : .57)/nativeScale()));
+        } else {
+          const recovering = fastKingdomRecovery && (elapsed>88 || frameCost>58);
+          const wait=nextScale < quality ? (recovering?170:260) : 680;
+          // A protected close-up takes its original minimum without delay.
+          const detailFloor=Math.min(1,minimum/nativeScale());
+          if (nextScale!==quality && (now-kingdomLastResize>=wait || (detailShot && detailFloor>quality))) {
+            useQuality(nextScale);
+            kingdomLastResize=now;
+          }
+        }
+      }
     }
     drawingFlight = inMotion;
     if (!reduce) ambience += Math.min(elapsed, 145) / 1000;
     paintSky(reduce ? 0 : cameraProgress,thrust,scroll);
+    if (kingdomRoute && !navigation && bookDocked()) queueKingdomRestore();
+    if (kingdomProfiler && notebookLeg && !reduce) {
+      kingdomProfiler.sample(now, flightStatus.hidden
+        ? (kingdomApproach?.approach >= .989 ? '书页衔接' : '序幕起航')
+        : flightStage.textContent,Boolean(looking || inMotion || settling || navigation),cameraProgress,flightTier>=4 && !fullKingdomLod);
+      if (!looking && !settling && !navigation) kingdomProfiler.pause();
+    }
     graphics.reducedWorld = reduce ? worlds[0] : null;
     renderDirty = false;
     lastDraw = now;
-    if (looking || settling) schedule();
+    if (looking || settling || (kingdomRoute && inMotion && !navigation && quality!==1)) schedule();
     else scheduleAmbience();
   }
 
@@ -4509,6 +4797,10 @@
   }
 
   function pause() {
+    releaseTownDrag();
+    root.removeAttribute('data-kingdom-swipe');
+    kingdomProfiler?.setVisible(false);
+    kingdomProfiler?.pause();
     flightSound?.update(null,0);
     flightSound?.setEnabled(false);
     cancelAnimationFrame(frame);
@@ -4520,9 +4812,13 @@
     frame = graphicsFrame = lastDraw = ambientTimer = 0;
     cameraProgress = -1;
     cameraVelocity = 0;
+    kingdomMirrorY = null;
     thrust = 0;
     flightTier = graphics?.multisampled ? 1 : 3;
     frameCost = slowFrames = steadyFrames = 0;
+    detailTimer=0;
+    kingdomLastResize=-Infinity;
+    kingdomMoving=false;
     drawingFlight = false;
   }
 
@@ -4685,12 +4981,29 @@
   addEventListener('scroll', schedule, {passive: true});
   addEventListener('resize', invalidateLayout, {passive: true});
   addEventListener('touchmove', stopFollowingNavigation, {passive: true});
+  // Clear on capture: the diagnostic panel owns its own pointerdown events.
+  // A missing synthetic click from a drag must not absorb the next tap.
+  addEventListener('pointerdown',()=>{swallowedTap=false;},{capture:true,passive:true});
   addEventListener('pointerdown', event => {
     if (!courseNav.contains(event.target)) stopFollowingNavigation();
+    beginTownDrag(event);
   }, {passive: true});
+  addEventListener('pointermove', moveTownDrag, {passive:true});
+  addEventListener('pointerup', endTownDrag, {passive:true});
+  addEventListener('pointercancel', endTownDrag, {passive:true});
+  addEventListener('wheel',releaseTownDrag,{passive:true});
+  addEventListener('click', event=>{
+    if (!swallowedTap || !event.detail) return;
+    swallowedTap=false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  },true);
   addEventListener('keydown', event => {
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key) ||
-      (event.code === 'Space' && !event.target.closest?.('button, a, input'))) stopFollowingNavigation();
+      (event.code === 'Space' && !event.target.closest?.('button, a, input'))) {
+      releaseTownDrag();
+      stopFollowingNavigation();
+    }
   });
   addEventListener('pointermove', event => {
     if (!active || motion.matches || event.pointerType !== 'mouse' || !gl) return;

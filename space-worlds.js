@@ -1,7 +1,7 @@
 /* Fullscreen course worlds own their clock, inputs and reading surface. */
 const spaceWorlds = (() => {
   const routes = {
-    'old-5': {from:'old-3', name:'未知囚室', scene:'cell', renderer:'space-worlds/cell.js?v=phone-roll-1'}
+    'old-5': {from:'old-3', name:'未知囚室', scene:'cell', renderer:'space-worlds/cell.js?v=entry-audio-2'}
   };
   const comicCourse='old-6';
   const dragonCourse='new-spec';
@@ -16,6 +16,16 @@ const spaceWorlds = (() => {
     return t*t*(3-2*t);
   };
   const point = (from,to,t) => from.map((v,i)=>v+(to[i]-v)*t);
+
+  // Protect the paper push during a short compile hiccup without stretching
+  // its entire duration on slow devices. Lost time is capped across all frames;
+  // after 2.04s of visible time, the next callback always plays the scene.
+  function advanceDive(session,now) {
+    session.diveStart ??= now;
+    const step=clamp(now-(session.lastDive??now),0,64);
+    session.diveTime=Math.max((session.diveTime??0)+step,now-session.diveStart-480);
+    session.lastDive=now;
+  }
 
   function loadScript(path) {
     if (!scriptCache.has(path)) {
@@ -43,7 +53,7 @@ const spaceWorlds = (() => {
         style.onerror=reject;
         document.head.append(style);
       });
-      comicLibrary=Promise.all([loadScript('space-worlds/comic.js?v=5'),styled]).catch(error=>{
+      comicLibrary=Promise.all([loadScript('space-worlds/comic.js?v=sleep-6'),styled]).catch(error=>{
         style.remove();
         comicLibrary=null;
         throw error;
@@ -276,9 +286,9 @@ const spaceWorlds = (() => {
     config.mount.append(nextPage);
 
     const libraries=new Map();
-    let state=null, frame=0, readerFrame=0, preparedBook=null, prewarmed=null, gesture=null, cancelClick=false;
+    let state=null, frame=0, readerFrame=0, preparedBook=null, preloadTicket=0, gesture=null, cancelClick=false;
     let wheel=0, wheelAt=-Infinity, wheelHandled=false, audio;
-    let muted=false, authorized=false;
+    let muted=false, authorized=false, sleepTimer=0;
     try { muted=localStorage.getItem('ai_learning_space_muted')==='true'; } catch { /* Session preference still works. */ }
     let comic, openingComic=false, dragon, openingDragon=false, stagedDragon, handsetShots;
     let room, openingRoom=false, stagedRoom;
@@ -332,10 +342,21 @@ const spaceWorlds = (() => {
     }
 
     function syncSound() {
-      if (!state?.scene) return;
-      const phase=state.mode==='turning'?'page':state.mode==='playing'?'world':null;
+      const phase=state?.mode==='turning'?'page':state?.mode==='playing'?'world':null;
       const elapsed=phase==='world'?(performance.now()-state.playStart)/1000:0;
-      state.scene.sound(audio,!!phase&&authorized&&!muted&&!document.hidden,phase,elapsed);
+      const enabled=!!phase&&authorized&&!muted&&!document.hidden;
+      const sound=state?.scene?.sound ?? state?.pending?.sound ?? state?.pageSound?.set;
+      sound?.(audio,enabled,phase,elapsed);
+      if (!audio) return;
+      clearTimeout(sleepTimer);
+      // Use the same unlocked context and decoded bank for replay, but do not
+      // keep processing two silent ambient loops in the reader or on the route.
+      if (enabled) {
+        if (audio.state==='suspended') audio.resume().catch(()=>{});
+      } else if (audio.state!=='suspended') {
+        if (!state || document.hidden) audio.suspend().catch(()=>{});
+        else sleepTimer=setTimeout(()=>audio.suspend().catch(()=>{}),210);
+      }
     }
 
     function unlock(explicit=false) {
@@ -343,6 +364,7 @@ const spaceWorlds = (() => {
       if (!navigator.userActivation?.isActive && !explicit) return;
       const Context=window.AudioContext || window.webkitAudioContext;
       if (!Context) return;
+      clearTimeout(sleepTimer);
       audio ??= new Context();
       audio.resume().then(()=>{
         authorized=audio.state==='running';
@@ -510,11 +532,23 @@ const spaceWorlds = (() => {
       }
     }
 
+    function parkSurface(surface) {
+      if (surface.width!==1 || surface.height!==1) surface.width=surface.height=1;
+    }
+
+    function endTurn(session) {
+      // Skip, navigation away and failed setup must also unblock this promise.
+      session.covered?.();
+      session.covered=null;
+    }
+
     function read(refresh=true) {
       if (!state || state.mode==='reading') return;
       cancelAnimationFrame(frame);
       frame=0;
       state.mode='reading';
+      endTurn(state);
+      parkSurface(page);
       syncSound();
       root.dataset.spaceWorld='reading';
       dialog.dataset.beat='reading';
@@ -560,6 +594,8 @@ const spaceWorlds = (() => {
       cancelAnimationFrame(readerFrame);
       readerFrame=0;
       clearHandoff();
+      endTurn(state);
+      state.pageSound?.dispose();
       if (scene && entrance) {
         // Do not tear down a WebGL renderer on the first paint of the paper turn.
         entrance.then(()=>setTimeout(()=>scene.dispose(),0));
@@ -567,6 +603,9 @@ const spaceWorlds = (() => {
       pending?.dispose();
       dialog.close();
       state=null;
+      syncSound();
+      parkSurface(page);
+      parkSurface(picture);
       delete root.dataset.spaceWorld;
       clearPageCamera();
       if (!comic?.active) config.unpark();
@@ -584,6 +623,7 @@ const spaceWorlds = (() => {
     function clearHandoff() {
       if (!state?.handoff) return;
       const {desktop,film}=state.handoff;
+      comic?.parkSound?.();
       film?.stop();
       if (desktop) {
         dialog.insertBefore(phone,links);
@@ -742,10 +782,25 @@ const spaceWorlds = (() => {
       if (state.sheet && state.mode==='turning') {
         pageTime=(now-state.start)/1000;
         if (pageTime>=flipEnd) {
-          state.holdStart ??= now;
-          if (state.scene && (now-state.holdStart)/1000>=pushStart-flipEnd) state.diveStart ??= now;
-          pageTime=state.diveStart===undefined?flipEnd:pushStart+(now-state.diveStart)/1000;
-          const beat=state.diveStart===undefined?'black-page':'page-dive';
+          if (state.holdStart===undefined) {
+            state.holdStart=now;
+            // The page now covers the view. Start GL setup inside the static
+            // hold, not behind lesson one or during the moving sheet.
+            const session=state;
+            setTimeout(()=>endTurn(session),0);
+          }
+          if (!state.scene && now-state.holdStart>12000) {
+            // A hung asset request must not strand the reader on a black page.
+            state.ready=Promise.resolve();
+            read();
+            config.notice('场景还没准备好，先看课程。加载完成后可以重播。');
+            return;
+          }
+          if (state.scene && (now-state.holdStart)/1000>=pushStart-flipEnd) {
+            advanceDive(state,now);
+          }
+          pageTime=state.diveTime===undefined?flipEnd:pushStart+state.diveTime/1000;
+          const beat=state.diveTime===undefined?'black-page':'page-dive';
           if (dialog.dataset.beat!==beat) dialog.dataset.beat=beat;
         }
       }
@@ -763,6 +818,7 @@ const spaceWorlds = (() => {
           state.mode='playing';
           root.dataset.spaceWorld='playing';
           page.hidden=true;
+          parkSurface(page);
           picture.style.removeProperty('clip-path');
           picture.style.opacity='1';
           config.park();
@@ -866,13 +922,22 @@ const spaceWorlds = (() => {
         session.ready=attachScene(session,reused,play?reused.prime(false):Promise.resolve());
         return;
       }
-      session.ready=prepare(route).then(media=>{
+      session.ready=prepare(route).then(async media=>{
         if (session!==state) return;
-        const warm=prewarmed?.route===route?prewarmed:null;
-        if (warm) prewarmed=null;
-        const scene=warm?.scene??spaceWorldScenes[route.scene].create(picture,media);
-        return attachScene(session,scene,warm?.ready??(session.mode==='reading'?Promise.resolve():scene.prime(!!book)));
+        const module=spaceWorldScenes[route.scene];
+        if (book && session.mode==='turning' && session.holdStart===undefined) {
+          // Keep the page-turn cue on the user's gesture, independently of GL.
+          session.pageSound=module.makeSound?.(media.audio);
+          syncSound();
+          await new Promise(resolve=>{session.covered=resolve;});
+          if (session!==state) return;
+        }
+        const scene=module.create(picture,media,session.pageSound);
+        session.pageSound=null; // the scene now owns this audio graph
+        return attachScene(session,scene,session.mode==='reading'?Promise.resolve():scene.prime(!!book));
       }).catch(()=>{
+        session.pageSound?.dispose();
+        session.pageSound=null;
         if (session===state) read();
       });
     }
@@ -971,23 +1036,21 @@ const spaceWorlds = (() => {
       preparedBook=ready;
       nextPage.hidden=!ready;
       root.toggleAttribute('data-space-book-turn',!!ready);
-      prewarmed?.scene.dispose();
-      prewarmed=null;
-      if (ready) {
+      const ticket=++preloadTicket;
+      if (ready && !navigator.connection?.saveData) {
         const route=routes[ready];
-        const preload=()=>prepare(route).then(media=>{
-          if (preparedBook!==ready || state || prewarmed) return;
-          const scene=spaceWorldScenes[route.scene].create(picture,media);
-          const pending={route,scene,ready:scene.prime(true)};
-          prewarmed=pending;
-          pending.ready.catch(()=>{
-            if (prewarmed!==pending) return;
-            prewarmed=null;
-            scene.dispose();
-          });
-        }).catch(()=>{});
-        if ('requestIdleCallback' in window) requestIdleCallback(preload,{timeout:550});
-        else setTimeout(preload,120);
+        // Only cache the static library and shared model/texture/audio data.
+        // No renderer, framebuffer, live scene, shader prime or sound graph.
+        const preload=()=>{
+          if (ticket!==preloadTicket || preparedBook!==ready || state ||
+              document.hidden || !config.active() || libraries.has(route.scene)) return;
+          prepare(route).catch(()=>{});
+        };
+        setTimeout(()=>{
+          if (ticket!==preloadTicket) return;
+          if ('requestIdleCallback' in window) requestIdleCallback(preload,{timeout:1000});
+          else preload();
+        },450);
       }
     }
 
@@ -1051,7 +1114,7 @@ const spaceWorlds = (() => {
       cancelClick=false;
       gesture=null;
       if (comic?.active || dragon?.active || room?.active) return;
-      const navigation=event.target.closest('input,textarea,.space-course-nav,.space-world-hud,.space-world-links,.space-book-next');
+      const navigation=event.target.closest('input,textarea,.space-course-nav,.space-world-hud,.space-world-links,.space-book-next,#kingdom-perf');
       if (event.button!==0 || navigation || !(preparedBook&&!state || state?.mode==='reading')) return;
       gesture={id:event.pointerId,x:event.clientX,y:event.clientY,time:event.timeStamp};
     },true);
@@ -1121,11 +1184,11 @@ const spaceWorlds = (() => {
       }
       if (document.hidden) {
         state.hiddenAt=performance.now();
-        state.scene?.sound(audio,false);
+        syncSound();
         cancelAnimationFrame(frame);
       } else if (state.hiddenAt!==undefined) {
         const delay=performance.now()-state.hiddenAt;
-        for (const key of ['start','holdStart','diveStart','playStart']) {
+        for (const key of ['start','holdStart','diveStart','lastDive','playStart']) {
           if (state[key]!==undefined) state[key]+=delay;
         }
         delete state.hiddenAt;

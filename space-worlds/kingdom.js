@@ -1,7 +1,8 @@
 /* The first lesson uses one streamed, baked scene in the Space renderer. */
 export const spaceKingdom = (() => {
   const directory='space-world-assets/kingdom/';
-  const version='full-cast-3';
+  const version='first-lesson-bake-2';
+  const artMode=new URLSearchParams(globalThis.location?.search).get('kingdomArt');
   const vertexBytes=16;
   const url=name=>globalThis.spaceEmbeddedAssets?.[directory+name] ?? `${directory}${name}?v=${version}`;
   const read=async name=>{
@@ -161,10 +162,30 @@ export const spaceKingdom = (() => {
     return new Response(compressed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   }
   let archive;
+  async function worldBlob() {
+    if (artMode==='original') return (await read('world.bin.gz')).blob();
+    if (globalThis.spaceEmbeddedAssets && !globalThis.spaceEmbeddedAssets[directory+'world-baked.bin.gz']) {
+      return (await read('world.bin.gz')).blob();
+    }
+    try {return (await read('world-baked.bin.gz')).blob();}
+    catch (error) {
+      console.warn(error.message,'继续使用原始光照。');
+      return (await read('world.bin.gz')).blob();
+    }
+  }
+  async function atlasBlob() {
+    const detail='atlas-detail.webp';
+    if (!['original','phase2'].includes(artMode) &&
+        !(globalThis.spaceEmbeddedAssets && !globalThis.spaceEmbeddedAssets[directory+detail])) {
+      try { return (await read(detail)).blob(); }
+      catch { /* Keep the original atlas usable in an older/offline deployment. */ }
+    }
+    return (await read('atlas.webp')).blob();
+  }
   async function load() {
     archive ??= Promise.all([
-      read('world.bin.gz').then(response=>response.blob()),
-      read('atlas.webp').then(response=>response.blob()),
+      worldBlob(),
+      atlasBlob(),
       read('cast.bin.gz').then(response=>response.blob()).catch(error=>{console.warn(error.message);return null;})
     ]).catch(error=>{archive=null;throw error;});
     const [compressed,image,actorPack]=await archive;
@@ -176,6 +197,7 @@ export const spaceKingdom = (() => {
   function create(gl,{pipeline,applyView,projection,entryVertex,bindQuad,sitePoint,inView,frustum}) {
     const common=['viewBasis','lens','aspect','cameraPosition'];
     const mergeDraws=!!gl.getExtension('OES_element_index_uint');
+    const legacy=new URLSearchParams(globalThis.location?.search).get('kingdomIndices')!=='stream';
     let scene, realm, opaqueSurface, vapour, castProgram, staging, suspended=false, failed=false;
     let generation=0;
     function surface(mode) {
@@ -232,7 +254,15 @@ export const spaceKingdom = (() => {
           gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
           gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
           gl.activeTexture(gl.TEXTURE0);
-          scene={vb,ib,atlas,batches,cast,global,submitted,signature:''};
+          scene={vb,ib,atlas,batches,cast,global,submitted,signature:'',
+            solid:[],translucent:[],lanes:[],groups:[],pool:[],frame:0,allocated:0};
+          if (global && !legacy) {
+            for (const batch of batches) {
+              const start=batch.i/2, end=start+batch.count;
+              batch.item={batch,distance:0,opacity:0,at:0,count:0,stamp:-1,first:-1,source:null,
+                fine:global.subarray(start,end),coarse:global.subarray(end,end+(batch.lod||0))};
+            }
+          }
           onReady();
         } finally {close();}
       }).catch(error=>{
@@ -250,7 +280,8 @@ export const spaceKingdom = (() => {
       const grounded=eye[1]<11.5;
       const haze=cloudAmount*smooth(12.25,15.60,eye[1])*(1-smooth(17.50,20.12,eye[1]))*
         smooth(.601,.636,approach)*(1-smooth(.656,.684,approach));
-      const solid=[], translucent=[];
+      const {solid,translucent}=scene;
+      solid.length=translucent.length=0;
       const studyOnly=approach>=.980;
       const fromHall=eye[2]>31.73 && eye[2]<36.9 && approach>.842 && approach<.901;
       const workshopInside=approach>.785 && approach<.803;
@@ -281,7 +312,11 @@ export const spaceKingdom = (() => {
         const lodStart=region==='cloud'?(grounded?0:16):region==='forest'?7:region==='town'?7.4:
           region==='flora'?5:region==='workshop'?10:region==='home'?6:19;
         const coarse=lod>0 && !(region==='home' && approach>.952) && (sheltered || nearDistance>lodStart*(limited?.79:1));
-        const item={batch,distance,opacity,at:batch.i+(coarse?batch.count*2:0),count:coarse?lod:batch.count};
+        const item=batch.item||{batch};
+        item.distance=distance;
+        item.opacity=opacity;
+        item.at=batch.i+(coarse?batch.count*2:0);
+        item.count=coarse?lod:batch.count;
         if (mode>=material.cloud || opacity<.998) translucent.push(item);
         else solid.push(item);
       }
@@ -338,35 +373,77 @@ export const spaceKingdom = (() => {
         const opacityFor=item=>Math.round(item.opacity*30)/30;
         if (scene.global) {
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,scene.ib);
-          const list=[], byMode=new Map();
-          // Opaque lanes share a submission. Blended surfaces keep their depth order.
+          const list=scene.groups;
+          list.length=0;
+          function group(mode,opacity,solid) {
+            const part=scene.pool[list.length]??={items:[],mode,opacity,solid,first:0,count:0};
+            part.items.length=0;
+            part.mode=mode;part.opacity=opacity;part.solid=solid;
+            list.push(part);
+            return part;
+          }
+          // Preserve the first appearance of each opaque material and exact depth order within it.
+          scene.lanes.length=0;
           for (const item of solid) {
             const mode=item.batch.mode;
-            if (!byMode.has(mode)) byMode.set(mode,[]);
-            byMode.get(mode).push(item);
+            const lane=scene.lanes[mode]??=group(mode,1,true);
+            lane.items.push(item);
           }
-          for (const [mode,items] of byMode) list.push({mode,items,opacity:1,solid:true});
           for (const item of translucent) {
             const mode=item.batch.mode, opacity=opacityFor(item);
             if (opacity===0) continue;
-            const last=list.at(-1);
-            if (last && !last.solid && last.mode===mode && last.opacity===opacity) last.items.push(item);
-            else list.push({mode,items:[item],opacity,solid:false});
+            const last=list[list.length-1];
+            const lane=last && !last.solid && last.mode===mode && last.opacity===opacity
+              ? last : group(mode,opacity,false);
+            lane.items.push(item);
           }
-          const signature=list.map(part=>part.items.map(item=>item.at).join(',')).join('/');
-          const changed=signature!==scene.signature;
-          let cursor=0;
-          for (const part of list) {
-            part.first=cursor;
-            for (const item of part.items) {
-              if (changed) scene.submitted.set(scene.global.subarray(item.at/2,item.at/2+item.count),cursor);
-              cursor+=item.count;
+          if (legacy) {
+            const signature=list.map(part=>part.items.map(item=>item.at).join(',')).join('/');
+            const changed=signature!==scene.signature;
+            let cursor=0;
+            for (const part of list) {
+              part.first=cursor;
+              for (const item of part.items) {
+                if (changed) scene.submitted.set(scene.global.subarray(item.at/2,item.at/2+item.count),cursor);
+                cursor+=item.count;
+              }
+              part.count=cursor-part.first;
             }
-            part.count=cursor-part.first;
-          }
-          if (changed) {
-            gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,scene.submitted.subarray(0,cursor),gl.DYNAMIC_DRAW);
-            scene.signature=signature;
+            if (changed) {
+              gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,scene.submitted.subarray(0,cursor),gl.DYNAMIC_DRAW);
+              scene.signature=signature;
+            }
+          } else {
+            // A batch occupies exactly one contiguous slot. Reuse it only if it was present
+            // on the preceding submission at this offset and at the same level of detail.
+            const frame=++scene.frame;
+            let cursor=0, begin=Infinity, end=0;
+            for (const part of list) {
+              part.first=cursor;
+              for (const item of part.items) {
+                const source=item.at===item.batch.i ? item.fine : item.coarse;
+                if (item.stamp!==frame-1 || item.first!==cursor || item.source!==source) {
+                  scene.submitted.set(source,cursor);
+                  begin=Math.min(begin,cursor);
+                  end=cursor+source.length;
+                  item.first=cursor;
+                  item.source=source;
+                }
+                item.stamp=frame;
+                cursor+=source.length;
+              }
+              part.count=cursor-part.first;
+            }
+            // Coalesce dirty spans into one driver call. Reallocate for growth or a full rewrite;
+            // a shorter visible suffix needs no clearing because draw counts bound every read.
+            if (end>begin) {
+              if (cursor>scene.allocated || (begin===0 && end===cursor)) {
+                gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,scene.submitted.subarray(0,cursor),gl.DYNAMIC_DRAW);
+                scene.allocated=cursor;
+              } else {
+                gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,begin*4,scene.submitted.subarray(begin,end));
+              }
+            }
           }
           for (const {mode,opacity,first,count,solid} of list) {
             if (!solid) paintSky();

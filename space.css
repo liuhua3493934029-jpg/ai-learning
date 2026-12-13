@@ -492,6 +492,9 @@ html[data-theme=space] .card[data-space-carrier="notebook"] .toggle{
 }
 
 /* A notebook can hand its next page to a world with its own controls. */
+/* Avoid platform-dependent native flings only on the projected approach.
+   The book still owns horizontal swipes; pinch zoom remains browser-native. */
+html[data-kingdom-swipe]:not([data-space-world]) body,
 html[data-space-book-turn]:not([data-space-world]) body{touch-action:pinch-zoom}
 .space-book-next{
   position:fixed;right:var(--space-inset);bottom:calc(75px + env(safe-area-inset-bottom,0px));z-index:22;
@@ -507,7 +510,10 @@ html[data-theme=space] .space-world-launch{
 }
 html[data-theme=space] .space-world-launch:hover{text-decoration:underline;color:#fff0cf}
 html[data-space-world],html[data-space-world] body{overflow:hidden;overscroll-behavior:none}
-html[data-space-world=turning] .space-sky{
+/* The page push magnifies a frozen sky up to 11x. Keep its existing raster
+   only during that push instead of repainting the gradients at every scale. */
+html[data-theme=space][data-space-world=turning] .space-sky{
+  will-change:transform;
   transform-origin:var(--space-page-origin,50% 50%);
   transform:translate(var(--space-page-move,0,0)) scale(var(--space-page-scale,1))
 }
