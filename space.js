@@ -42,6 +42,20 @@
   let contextLost = false, renderDirty = true, lastDraw = 0;
   const flightScales = [1,.86,.74,.64,.55,.46,.38,.33];
   let quality = 1, flightTier = 1, drawingFlight = false, detailTimer = 0;
+  const kingdomOptions = new URLSearchParams(location.search);
+  const stableKingdomResolution = kingdomOptions.get('kingdomRes') !== 'legacy';
+  const fastKingdomRecovery = kingdomOptions.get('kingdomRes') !== 'slow';
+  let kingdomLastResize = -Infinity;
+  let kingdomProfiler = null;
+  if (kingdomOptions.get('kingdomPerf') === '1') {
+    const profilerUrl = new URL('space-worlds/kingdom-perf.js?v=1', document.baseURI);
+    import(profilerUrl.href).then(({createKingdomProfiler})=>{
+      kingdomProfiler=createKingdomProfiler();
+      kingdomProfiler?.setVisible(false);
+      schedule();
+    }).catch(error=>console.warn('第一课性能面板无法载入：',error.message));
+  }
+  let kingdomMoving = false;
   let frameCost = 0, slowFrames = 0, steadyFrames = 0;
   let cameraProgress = -1, cameraVelocity = 0, thrust = 0, ambience = 0, ambientTimer = 0, insideRoom = false;
   let pointerX = 0, pointerY = 0, lookX = 0, lookY = 0;
@@ -4433,47 +4447,96 @@
     lookY = reduce ? 0 : mix(lookY, pointerY, weight);
     const looking = !reduce && Math.hypot(lookX - pointerX, lookY - pointerY) > .006;
     const inMotion = natural && (cameraProgress !== oldCamera || thrust !== 0);
+    const notebookLeg = onNotebookLeg(cameraProgress);
+    kingdomProfiler?.setVisible(notebookLeg && !reduce);
+    const kingdomApproach = notebookLeg ? arrivalAt(cameraProgress) : null;
+    const kingdomRoute = stableKingdomResolution && notebookLeg &&
+      (kingdomApproach?.world.carrier==='notebook' || worlds[Math.ceil(cameraProgress)]?.carrier==='notebook');
+    if (kingdomRoute !== kingdomMoving) {
+      clearTimeout(detailTimer);
+      detailTimer=0;
+      kingdomMoving=kingdomRoute;
+      kingdomLastResize=-Infinity;
+    }
+    if (kingdomRoute && !inMotion && quality!==1 && !navigation &&
+        Math.abs(value-cameraProgress)<=.00065 && !detailTimer) {
+      detailTimer=setTimeout(()=>{
+        detailTimer=0;
+        // Don't assume a stalled main thread means the camera has stopped.
+        if (!active || document.hidden || worldSequence?.active || navigation ||
+            Math.abs(scrollProgress(window.scrollY)-cameraProgress)>.00065) return;
+        useQuality(1);
+        schedule();
+      },300);
+    }
     if (!renderDirty && !(!reduce && (changed || cameraProgress !== oldCamera || oldThrust !== thrust || looking))) {
+      kingdomProfiler?.pause();
       scheduleAmbience();
       return;
     }
     if (inMotion) {
       if (drawingFlight) {
         frameCost = frameCost ? mix(frameCost,elapsed,.25) : elapsed;
+        // Only the first lesson changes. Downshift on sustained missed frames;
+        // be slower to upgrade so a short quiet shot doesn't cause oscillation.
         slowFrames = frameCost > 38 ? slowFrames+1 : 0;
         steadyFrames = frameCost < 27 ? steadyFrames+1 : 0;
         if (slowFrames >= 3 && flightTier < flightScales.length-1) {
           flightTier++;
           slowFrames = 0;
-        } else if (steadyFrames >= 14 && flightTier > 0) {
+        } else if (steadyFrames >= (kingdomRoute?25:14) && flightTier > 0) {
           flightTier--;
           steadyFrames = 0;
         }
+        // The village briefly slows for the crossing; detached frame spikes
+        // after a quiet shot must not wait for several slow samples to recover.
+        if (kingdomRoute && fastKingdomRecovery && (elapsed>88 || frameCost>58) &&
+            now-kingdomLastResize>170) flightTier=Math.max(flightTier,5);
       }
-      const arrival = arrivalAt(cameraProgress);
+      const arrival = kingdomApproach ?? arrivalAt(cameraProgress);
       const closeSurface = arrival?.surface && arrival.approach >= .526;
       const mobile = viewWidth < 600;
       const kingdom=arrival?.world.carrier==='notebook' && graphics.kingdom?.ready;
       const softwareBudget=kingdom && !graphics.multisampled && flightTier>=5 && frameCost>39;
       const detailShot=kingdom && (arrival.approach>.835 && arrival.approach<.891 || arrival.approach>.971);
-      // Reserve native resolution for the docked notebook. An inexpensive floor
-      // limits pixel work only while a slower renderer and a changing view need it.
       const minimum=closeSurface ? (softwareBudget && !detailShot ? (mobile?.66:.45) : (mobile?.82:.57)) :
         (mobile?.61:.47);
-      useQuality(Math.max(Math.min(1,minimum/nativeScale()),flightScales[flightTier]));
-      clearTimeout(detailTimer);
-      detailTimer = setTimeout(() => {
-        drawingFlight = false;
-        if (active && !document.hidden) {
-          useQuality(1);
-          renderDirty = true;
-          schedule();
+      const nextScale=Math.max(Math.min(1,minimum/nativeScale()),flightScales[flightTier]);
+      if (!kingdomRoute) {
+        useQuality(nextScale);
+        clearTimeout(detailTimer);
+        detailTimer = setTimeout(() => {
+          drawingFlight = false;
+          if (active && !document.hidden) {
+            useQuality(1);
+            renderDirty = true;
+            schedule();
+          }
+        }, 170);
+      } else {
+        if (detailTimer) {
+          clearTimeout(detailTimer);
+          detailTimer=0;
         }
-      }, 170);
+        const recovering = fastKingdomRecovery && (elapsed>88 || frameCost>58);
+        const wait=nextScale < quality ? (recovering?170:260) : 680;
+        // A protected close-up takes its original minimum without delay.
+        const detailFloor=Math.min(1,minimum/nativeScale());
+        if (nextScale!==quality && (now-kingdomLastResize>=wait || (detailShot && detailFloor>quality))) {
+          useQuality(nextScale);
+          kingdomLastResize=now;
+        }
+      }
     }
     drawingFlight = inMotion;
     if (!reduce) ambience += Math.min(elapsed, 145) / 1000;
     paintSky(reduce ? 0 : cameraProgress,thrust,scroll);
+    if (kingdomProfiler && notebookLeg && !reduce) {
+      kingdomProfiler.sample(now, flightStatus.hidden
+        ? (kingdomApproach?.approach >= .989 ? '书页衔接' : '序幕起航')
+        : flightStage.textContent,Boolean(looking || inMotion || settling || navigation));
+      if (!looking && !settling && !navigation) kingdomProfiler.pause();
+    }
     graphics.reducedWorld = reduce ? worlds[0] : null;
     renderDirty = false;
     lastDraw = now;
@@ -4509,6 +4572,8 @@
   }
 
   function pause() {
+    kingdomProfiler?.setVisible(false);
+    kingdomProfiler?.pause();
     flightSound?.update(null,0);
     flightSound?.setEnabled(false);
     cancelAnimationFrame(frame);
@@ -4523,6 +4588,9 @@
     thrust = 0;
     flightTier = graphics?.multisampled ? 1 : 3;
     frameCost = slowFrames = steadyFrames = 0;
+    detailTimer=0;
+    kingdomLastResize=-Infinity;
+    kingdomMoving=false;
     drawingFlight = false;
   }
 
