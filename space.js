@@ -45,6 +45,8 @@
   const kingdomOptions = new URLSearchParams(location.search);
   const kingdomResolutionMode = kingdomOptions.get('kingdomRes');
   const continuousKingdomCamera = kingdomOptions.get('kingdomCamera') !== 'legacy';
+  const boundedSwipe = kingdomOptions.get('kingdomSwipe') !== 'native' && 'PointerEvent' in window;
+  let townDrag = null, manualStop = false, swallowedTap = false;
   const kingdomCoarsePointer = matchMedia('(pointer: coarse)');
   const holdKingdomBuffer = kingdomResolutionMode === 'hold';
   const fullKingdomLod = kingdomOptions.get('kingdomLod') === 'full';
@@ -52,7 +54,7 @@
   let kingdomLastResize = -Infinity;
   let kingdomProfiler = null;
   if (kingdomOptions.get('kingdomPerf') === '1') {
-    const profilerUrl = new URL('space-worlds/kingdom-perf.js?v=2', document.baseURI);
+    const profilerUrl = new URL('space-worlds/kingdom-perf.js?v=3', document.baseURI);
     import(profilerUrl.href).then(({createKingdomProfiler})=>{
       kingdomProfiler=createKingdomProfiler();
       kingdomProfiler?.setVisible(false);
@@ -569,12 +571,22 @@
       return normalize(vec3(.33+sin(heading)*.10,.86,-.35+cos(heading)*.17));
     }`;
 
+  // The notebook fly-in fills the screen with ice. Specialize only this
+  // material so drivers can drop the other worlds, rings and shell branches
+  // without keeping a second copy of the art or lighting equations.
+  const planetMode = `
+    #ifdef NOTEBOOK_SURFACE
+      const mediump int mode = 0;
+    #else
+      uniform mediump int mode;
+    #endif`;
+
   const meshVertex = `
     attribute vec3 position;
     attribute vec2 texcoord;
     uniform vec4 body, style;
     uniform vec3 cameraPosition;
-    uniform mediump int mode;
+    ${planetMode}
     varying vec3 surface, eyeRay, localNormal;
     varying vec2 mapUv;
     ${projection}
@@ -647,7 +659,7 @@
   const meshFragment = `
     precision highp float;
     uniform vec4 body, style;
-    uniform mediump int mode;
+    ${planetMode}
     uniform sampler2D surfaceMap, geologyMap;
     varying vec3 surface, eyeRay, localNormal;
     varying vec2 mapUv;
@@ -681,7 +693,12 @@
       vec2 loc = mapUv;
       vec4 map = texture2D(surfaceMap, loc);
       vec4 geo = texture2D(geologyMap, loc);
-      float kind = style.x, terrain = map.r, cloud = 0., specWeight = .0;
+      #ifdef NOTEBOOK_SURFACE
+        const float kind = 2.;
+      #else
+        float kind = style.x;
+      #endif
+      float terrain = map.r, cloud = 0., specWeight = .0;
       vec3 material;
       vec2 bump = map.r-vec2(texture2D(surfaceMap,loc+vec2(.0018,0.)).r,
                             texture2D(surfaceMap,loc+vec2(0.,.0018)).r);
@@ -774,15 +791,17 @@
       }
       vec3 normal=normalize(surface);
       float coverage=style.z*smoothstep(-.004,.041,dot(normal,-ray));
+      #ifndef NOTEBOOK_SURFACE
       if (style.x < -.5) {
         vec4 rock=texture2D(surfaceMap,mapUv);
         float crater=texture2D(geologyMap,mapUv).r;
         float diffuse=max(0.,dot(normal,sun(style.w)));
         vec3 stone=mix(vec3(.14,.125,.23),vec3(.55,.44,.52),rock.r);
         gl_FragColor=vec4(displayColor(stone*(.13+diffuse*1.55)*(.46+crater*.76+rock.g*.30)),coverage);
-      } else {
-        gl_FragColor=vec4(displayColor(shadeWorld(ray,normal,body.w,style)),coverage);
+        return;
       }
+      #endif
+      gl_FragColor=vec4(displayColor(shadeWorld(ray,normal,body.w,style)),coverage);
     }`;
 
   function compile(type, source) {
@@ -1905,12 +1924,19 @@
 
   const villageTravel = time => sampleTrack(villageFlightTiming,time)(frame=>frame[1]);
 
-  function villageFlightTime(distance) {
+  // Physical scroll is the wrong ruler for this flight: on a 390×844
+  // viewport an entire workshop roll fits in ~25px of document travel.
+  // Allocate thumb space using shot duration as well as geometric distance.
+  // The old waypoint order, poses and automatic clock stay untouched.
+  const swipeTiming = villageFlightTiming.map(([time,distance])=>[mix(time,distance,.42),distance]);
+  const swipeTravel = fraction => sampleTrack(swipeTiming,fraction)(frame=>frame[1]);
+
+  function villageFlightTime(distance, travel = villageTravel) {
     if (distance<=0) return 0;
     let lower=0, upper=1;
     for (let i=0;i<20;i++) {
       const time=(lower+upper)*.5;
-      if (villageTravel(time)<distance) lower=time;
+      if (travel(time)<distance) lower=time;
       else upper=time;
     }
     return (lower+upper)*.5;
@@ -2098,8 +2124,8 @@
     gl.disableVertexAttribArray(pipeline.color);
   }
 
-  function bindGeometry(mesh) {
-    const {position, uv} = graphics.mesh;
+  function bindGeometry(mesh, pass) {
+    const {position, uv} = pass;
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vertexBuffer);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
     gl.enableVertexAttribArray(position);
@@ -2109,16 +2135,21 @@
   }
 
   function drawSphere(world, mode) {
-    const u = graphics.mesh.uniforms;
+    const ice = mode===0 && world.carrier==='notebook' && world.kind===2 && graphics.ice;
+    const u = ice ? applyView(ice) : graphics.mesh.uniforms;
     const distance = Math.hypot(world.x-eye[0],world.y-eye[1],world.z-eye[2]);
     const diameter = world.radius*canvas.height/(Math.max(world.radius,distance)*lens[2]);
     const geometry = mode === 2 ? graphics.ring : diameter < 180 ? graphics.smallSphere :
       diameter < 460 ? graphics.mediumSphere : graphics.sphere;
-    bindGeometry(geometry);
+    bindGeometry(geometry, ice || graphics.mesh);
     gl.uniform4f(u.body, world.x, world.y, world.z, world.radius);
     const turn = ambience * (world.kind === -1 ? .012 : world.kind === 3 ? .027 : .019);
     gl.uniform4f(u.style, world.kind, world.longitude + turn, world.opacity, world.light);
     gl.drawElements(gl.TRIANGLES, geometry.count, gl.UNSIGNED_SHORT, 0);
+    if (ice) {
+      gl.disableVertexAttribArray(ice.uv);
+      gl.useProgram(graphics.mesh.program);
+    }
   }
 
   function fillMesh(mesh, scene) {
@@ -3902,8 +3933,23 @@
     if (graphics.kingdomLoading) return;
     const target=graphics;
     target.kingdomLoading=true;
+    if (target.ice===undefined) {
+      try {
+        const flag='#define NOTEBOOK_SURFACE\n';
+        const pass=pipeline(flag+meshVertex,flag+meshFragment,
+          ['viewBasis','lens','aspect','cameraPosition','body','style','surfaceMap','geologyMap']);
+        pass.uv=gl.getAttribLocation(pass.program,'texcoord');
+        gl.useProgram(pass.program);
+        gl.uniform1i(pass.uniforms.surfaceMap,1);
+        gl.uniform1i(pass.uniforms.geologyMap,2);
+        target.ice=pass;
+      } catch {
+        // The regular planet shader remains available on limited drivers.
+        target.ice=null;
+      }
+    }
     const file='space-worlds/kingdom.js';
-    const local=new URL(file+'?v=lesson1-performance-2',document.baseURI).href;
+    const local=new URL(file+'?v=lesson1-performance-3',document.baseURI).href;
     kingdomModule ??= import(globalThis.spaceEmbeddedAssets?.[file] ?? local).catch(error=>{
       kingdomModule=null;
       throw error;
@@ -3941,6 +3987,29 @@
     gl.enableVertexAttribArray(render.position);
     gl.vertexAttribPointer(render.position,2,gl.FLOAT,false,0,0);
     gl.drawArrays(gl.TRIANGLES,0,count);
+  }
+
+  // A conservative test against the actual off-centre, rolled frustum.
+  // Rays through all four corners must stay *inside* the globe's tangent
+  // cone. Its convexity covers every interior ray as well. Leave margin for
+  // the coarsest faceted sphere, limb alpha, and near/far clipping.
+  function notebookCoversSky(world) {
+    if (world.carrier!=='notebook' || world.kind!==2 || world.opacity!==1) return false;
+    const dx=world.x-eye[0], dy=world.y-eye[1], dz=world.z-eye[2];
+    const side=dx*basis[0]+dy*basis[1]+dz*basis[2];
+    const up=dx*basis[3]+dy*basis[4]+dz*basis[5];
+    const forward=dx*basis[6]+dy*basis[7]+dz*basis[8];
+    const distance=Math.hypot(dx,dy,dz), radius=world.radius;
+    if (distance<=radius || distance+radius>=159) return false;
+    const limit=distance*distance-(.975*radius)**2;
+    for (let i=0;i<4;i++) {
+      const x=(i&1 ? 1 : -1)*lens[2]*viewWidth/viewHeight-lens[0];
+      const y=(i&2 ? 1 : -1)*lens[2]-lens[1];
+      const depth=side*x+up*y+forward, rayLength2=x*x+y*y+1;
+      if (depth<=0 || depth*depth<=limit*rayLength2 ||
+          (distance-radius)**2<=.21*.21*rayLength2) return false;
+    }
+    return true;
   }
 
   function paintSky(value, speed, scroll) {
@@ -3999,6 +4068,7 @@
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.BLEND);
+    const covered=planets.length===1 && notebookCoversSky(planets[0]);
     const uniforms = applyView(graphics.sky);
     bindQuad(graphics.sky);
     gl.uniform1f(uniforms.journey, value);
@@ -4012,7 +4082,7 @@
       gl.uniform3fv(uniforms.veilTint, style.tint);
     }
     const backdrop=daylight>=.999 && study && !photo && graphics.kingdom?.ready ? drawKingdomSky : null;
-    if (!backdrop) gl.drawArrays(gl.TRIANGLES,0,6);
+    if (!backdrop && !covered) gl.drawArrays(gl.TRIANGLES,0,6);
     if (!root.hasAttribute('data-space-ready')) root.dataset.spaceReady = 'true';
     if (localSky) {
       drawArrival(arrival,photo,speed,true,backdrop);
@@ -4022,7 +4092,7 @@
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     gl.depthMask(false);
-    if (daylight < .68) drawSparks(false, cruise, 1-smooth(.18,.68,daylight));
+    if (!covered && daylight < .68) drawSparks(false, cruise, 1-smooth(.18,.68,daylight));
 
     gl.depthMask(true);
     gl.enable(gl.DEPTH_TEST);
@@ -4047,7 +4117,7 @@
     gl.cullFace(gl.FRONT);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.uniform1i(mesh.mode, 1);
-    for (const planet of planets) drawSphere(planet, 1);
+    if (!covered) for (const planet of planets) drawSphere(planet, 1);
     gl.disableVertexAttribArray(graphics.mesh.uv);
     gl.disable(gl.CULL_FACE);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
@@ -4187,6 +4257,11 @@
 
   function courseInDirection(step) {
     if (requestedIndex !== null) return requestedIndex + step;
+    // The old 6.4% dock margin swallows several seconds of the approach.
+    // Next after a scrub should resume the visible leg, not open lesson 2.
+    if (manualStop && !currentCard && !Number.isInteger(progress)) {
+      return step > 0 ? Math.ceil(progress) : Math.floor(progress);
+    }
     const nearest = Math.round(progress);
     const margin = projectCopy ? dockingMargin : .003;
     if (Math.abs(progress - nearest) < margin) return nearest + step;
@@ -4244,6 +4319,10 @@
     projectCopy = !motion.matches && !contextLost && !!gl && viewHeight >= 590 &&
       entries.every(entry => entry.height <= viewHeight + 1);
     root.toggleAttribute('data-space-projection', projectCopy);
+    // Include the two prelude stops: a fling starting just before the station
+    // must not be allowed to coast across the entire town and past the book.
+    root.toggleAttribute('data-kingdom-swipe', boundedSwipe && projectCopy &&
+      entries[1]?.id==='old-2' && entries[2]?.id==='old-3' && value<=2.002);
     const index = entries.length ? clamp(Math.round(value), 0, entries.length - 1) : -1;
     const arrival = projectCopy ? arrivalAt(value) : null;
     const atCarrier = arrival?.stop === index;
@@ -4313,6 +4392,91 @@
     schedule();
   }
 
+  function releaseTownDrag() {
+    townDrag = null;
+    manualStop = false;
+  }
+
+  function beginTownDrag(event) {
+    if (event.pointerType!=='touch' || !event.isPrimary) {
+      if (townDrag) {townDrag=null;cameraVelocity=0;}
+      return;
+    }
+    if (!active || worldSequence?.active || !root.hasAttribute('data-kingdom-swipe') ||
+        window.visualViewport?.scale>1.01 || event.target.closest?.(
+          'input,textarea,select,dialog,.space-course-nav,.site-header,.theme-switch,.space-book-next,#kingdom-perf')) return;
+    // A new finger brakes the displayed frame, not the previous fling target.
+    const height=viewHeight, start=clamp(cameraProgress,0,2);
+    const prelude=entries[1].anchor-entries[0].anchor;
+    const length=3.9*height;
+    const cursor=start<1 ? (start-1)*prelude : start>=2 ? length :
+      villageFlightTime(start-1,swipeTravel)*length;
+    cameraVelocity=0;
+    manualStop=true;
+    kingdomMirrorY=window.scrollY;
+    townDrag={id:event.pointerId, x:event.clientX,y:event.clientY, previous:event.clientY,
+      time:event.timeStamp, stamp:event.timeStamp, start, prelude, length, height,
+      cursor, target:cursor, speed:0, peak:0, moved:false};
+  }
+
+  function moveTownDrag(event) {
+    const drag=townDrag;
+    if (!drag || event.pointerId!==drag.id) return;
+    if (!drag.moved) {
+      const dx=Math.abs(event.clientX-drag.x), dy=Math.abs(event.clientY-drag.y);
+      if (Math.max(dx,dy)<6) return;
+      if (dx>dy) {townDrag=null;return;} // horizontal book turn
+      drag.moved=true;
+    }
+    const delta=drag.previous-event.clientY;
+    if (!delta) return;
+    const dt=Math.max(1,event.timeStamp-drag.time);
+    const speed=clamp(delta/dt,-4,4);
+    // Forget the previous direction immediately, including after a pause.
+    drag.speed=drag.speed*delta<=0 || dt>90 ? speed : mix(drag.speed,speed,1-Math.exp(-dt/36));
+    drag.peak=Math.max(drag.peak,Math.abs(speed));
+    drag.previous=event.clientY;
+    drag.time=event.timeStamp;
+    drag.target=clamp(drag.target+delta,-drag.prelude,drag.length);
+    schedule();
+  }
+
+  function endTownDrag(event) {
+    const drag=townDrag;
+    if (!drag || event.pointerId!==drag.id) return;
+    if (event.type==='pointercancel' || !drag.moved) {townDrag=null;cameraVelocity=0;return;}
+    moveTownDrag(event);
+    const distance=drag.y-drag.previous;
+    const v=drag.speed*clamp((94-event.timeStamp+drag.time)/70);
+    // The release can add at most 38% of the drag, 7.5% of a viewport,
+    // or 55ms of recent velocity, whichever is smallest. A hold adds zero.
+    const limit=Math.min(Math.abs(distance)*.38,drag.height*.075);
+    const previous=drag.target;
+    drag.target=clamp(previous+clamp(v*55,-limit,limit),-drag.prelude,drag.length);
+    drag.id=null;
+    swallowedTap=true;
+    kingdomProfiler?.gesture?.('end',{distance,peak:drag.peak,coast:drag.target-previous,
+      from:drag.start,progress:cameraProgress});
+    schedule();
+  }
+
+  function advanceTownDrag(now) {
+    const drag=townDrag;
+    if (!drag?.moved) return;
+    const elapsed=clamp(now-drag.stamp,1,66);
+    drag.stamp=now;
+    drag.cursor=mix(drag.cursor,drag.target,1-Math.exp(-elapsed/(drag.id===null?38:26)));
+    if (Math.abs(drag.target-drag.cursor)<.065) {
+      drag.cursor=drag.target;
+      if (drag.id===null) townDrag=null;
+    } else schedule();
+    const position=drag.cursor<0 ? 1+drag.cursor/drag.prelude : 1+swipeTravel(drag.cursor/drag.length);
+    const i=Math.min(1,Math.floor(position));
+    const y=mix(entries[i].anchor,entries[i+1].anchor,position-i);
+    if (Math.abs(window.scrollY-y)>=.5) window.scrollTo({top:y,behavior:'instant'});
+    return position;
+  }
+
   function interruptFlightWithWheel(event) {
     stopFollowingNavigation();
     if (!event.cancelable || event.ctrlKey || event.shiftKey || !event.deltaY) return;
@@ -4325,6 +4489,7 @@
   function goToCourse(index, immediate = false, insideRoute = false) {
     const entry = entries[index];
     if (!entry) return;
+    releaseTownDrag();
     if (!insideRoute && worldSequence?.open(entry.id,immediate)) return;
     requestedIndex = index;
     if (immediate || motion.matches || contextLost) {
@@ -4400,7 +4565,9 @@
       layoutDirty = false;
       routeChanged = measureLayout();
     }
-    const flightPosition = advanceNavigation(now);
+    if (routeChanged || motion.matches || contextLost) releaseTownDrag();
+    const swipePosition = advanceTownDrag(now);
+    const flightPosition = swipePosition ?? advanceNavigation(now);
     let scroll = window.scrollY;
     let value = flightPosition ?? scrollProgress(scroll);
     // A tap to pause or a final paint must not round the last camera target
@@ -4418,7 +4585,8 @@
         }
       }
     }
-    kingdomMirrorY = continuousKingdomCamera && projectCopy && onNotebookLeg(value) ? scroll : null;
+    if (manualStop && swipePosition==null && scroll!==kingdomMirrorY) releaseTownDrag();
+    kingdomMirrorY = projectCopy && (manualStop || continuousKingdomCamera && onNotebookLeg(value)) ? scroll : null;
     if (requestedIndex !== null && (!entries[requestedIndex] ||
       (flightPosition == null || !navigation) && Math.abs(scroll - entries[requestedIndex].anchor) < 2)) {
       requestedIndex = null;
@@ -4446,7 +4614,7 @@
       // amplify roll when the elapsed frame time changes. Preserve native
       // input's damped response only after takeover.
       cameraProgress = value;
-      cameraVelocity = natural && navigation ? (value-oldCamera)*1000/Math.min(elapsed,112) : 0;
+      cameraVelocity = natural && (navigation || townDrag) ? (value-oldCamera)*1000/Math.min(elapsed,112) : 0;
     } else if (natural && projectCopy && !navigation && (onNotebookLeg(value) || onNotebookLeg(oldCamera))) {
       // Solve the damped motion for this frame. A new target can brake and
       // reverse the shuttle immediately while preserving its current velocity.
@@ -4469,7 +4637,11 @@
       cameraProgress = clamp(cameraProgress,0,entries.length);
       cameraVelocity = 0;
     }
-    if (!routeChanged && oldCamera >= 0 && Math.abs(cameraProgress - oldCamera) > .0004) {
+    // A slow return stroke and a resumed roll can move much less than the
+    // wheel deadband, especially on high-refresh displays.
+    if (flightPosition!=null && swipePosition==null) {
+      flightDirection = 1;
+    } else if (!routeChanged && oldCamera >= 0 && Math.abs(cameraProgress - oldCamera) > (manualStop?1e-8:.0004)) {
       flightDirection = Math.sign(cameraProgress - oldCamera);
     }
     const settling = cameraProgress !== value || thrust !== 0;
@@ -4625,6 +4797,8 @@
   }
 
   function pause() {
+    releaseTownDrag();
+    root.removeAttribute('data-kingdom-swipe');
     kingdomProfiler?.setVisible(false);
     kingdomProfiler?.pause();
     flightSound?.update(null,0);
@@ -4807,12 +4981,29 @@
   addEventListener('scroll', schedule, {passive: true});
   addEventListener('resize', invalidateLayout, {passive: true});
   addEventListener('touchmove', stopFollowingNavigation, {passive: true});
+  // Clear on capture: the diagnostic panel owns its own pointerdown events.
+  // A missing synthetic click from a drag must not absorb the next tap.
+  addEventListener('pointerdown',()=>{swallowedTap=false;},{capture:true,passive:true});
   addEventListener('pointerdown', event => {
     if (!courseNav.contains(event.target)) stopFollowingNavigation();
+    beginTownDrag(event);
   }, {passive: true});
+  addEventListener('pointermove', moveTownDrag, {passive:true});
+  addEventListener('pointerup', endTownDrag, {passive:true});
+  addEventListener('pointercancel', endTownDrag, {passive:true});
+  addEventListener('wheel',releaseTownDrag,{passive:true});
+  addEventListener('click', event=>{
+    if (!swallowedTap || !event.detail) return;
+    swallowedTap=false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  },true);
   addEventListener('keydown', event => {
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key) ||
-      (event.code === 'Space' && !event.target.closest?.('button, a, input'))) stopFollowingNavigation();
+      (event.code === 'Space' && !event.target.closest?.('button, a, input'))) {
+      releaseTownDrag();
+      stopFollowingNavigation();
+    }
   });
   addEventListener('pointermove', event => {
     if (!active || motion.matches || event.pointerType !== 'mouse' || !gl) return;

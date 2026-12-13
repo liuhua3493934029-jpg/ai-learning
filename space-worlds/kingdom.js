@@ -173,10 +173,19 @@ export const spaceKingdom = (() => {
       return (await read('world.bin.gz')).blob();
     }
   }
+  async function atlasBlob() {
+    const detail='atlas-detail.webp';
+    if (!['original','phase2'].includes(artMode) &&
+        !(globalThis.spaceEmbeddedAssets && !globalThis.spaceEmbeddedAssets[directory+detail])) {
+      try { return (await read(detail)).blob(); }
+      catch { /* Keep the original atlas usable in an older/offline deployment. */ }
+    }
+    return (await read('atlas.webp')).blob();
+  }
   async function load() {
     archive ??= Promise.all([
       worldBlob(),
-      read('atlas.webp').then(response=>response.blob()),
+      atlasBlob(),
       read('cast.bin.gz').then(response=>response.blob()).catch(error=>{console.warn(error.message);return null;})
     ]).catch(error=>{archive=null;throw error;});
     const [compressed,image,actorPack]=await archive;

@@ -91,6 +91,18 @@ export function createKingdomProfiler() {
     events.push({type, t:Math.round(performance.now()), ...extra});
   };
   const onViewport = () => eventSnapshot('viewport', viewportState());
+  // Only in the opt-in diagnostics, follow the actual visible transition states.
+  const turnBeats = new Set(['page-turn','black-page','page-dive','dark','reading']);
+  const transition = new MutationObserver(records => {
+    if (!running || document.hidden) return;
+    for (const {target} of records) {
+      const beat=target.dataset.beat;
+      if (target.matches('.space-world[open]') && turnBeats.has(beat))
+        eventSnapshot('page-beat',{beat});
+    }
+  });
+  transition.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['data-beat']});
+
   const compareURL = query.get('kingdomCompare') === '1' ? './review/' : '';
   let total = 0, previous = null, shot = '', running = true, destroyed = false;
   let started = new Date().toISOString(), timer = 0;
@@ -107,7 +119,7 @@ export function createKingdomProfiler() {
       previousStage = f.stage;
     }
     const report = {
-      lesson: 1, schema:2, started, captured:new Date().toISOString(),
+      lesson: 1, schema:3, started, captured:new Date().toISOString(),
       method:'Consecutive moving paint rAF intervals; starting shot; nearest-rank percentiles; long >50ms; not GPU/display FPS.',
       userAgent:navigator.userAgent, viewport:viewportState(), events:events.slice(),
       bufferChanges:frames.reduce((count,f,i) => count+Number(i>0 && !f.cut && (f.w!==frames[i-1].w || f.h!==frames[i-1].h)),0),
@@ -244,9 +256,11 @@ export function createKingdomProfiler() {
   onViewport();
   return {
     sample, pause, setVisible, snapshot,
+    gesture: (stage, values) => { if (running && !document.hidden) eventSnapshot('gesture',{stage,...values}); },
     destroy() {
       destroyed = true;
       clearTimeout(timer);
+      transition.disconnect();
       document.removeEventListener('visibilitychange', pause);
       window.removeEventListener('pagehide', pause);
       window.removeEventListener('resize', onViewport);
