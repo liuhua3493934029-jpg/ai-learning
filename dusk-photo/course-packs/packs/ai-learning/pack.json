@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "packId": "ai-learning",
+  "scope": "pilot",
+  "slots": {
+    "06": {
+      "id": "ai-code-review",
+      "progressVersion": 1,
+      "title": "AI Code Review",
+      "subtitle": "AI 代码审查",
+      "content": "ai-code-review.html",
+      "paper": {
+        "intro": "代码审查、风险判断、项目级错误识别和审查 Agent。",
+        "heading": "01　第二次打开相册",
+        "bullets": [
+          "最新照片排在前面，预览不改主相册。",
+          "连续打开两次，结果应当一样。",
+          "用测试复现问题，再复核 AI 的修改。"
+        ]
+      }
+    }
+  }
+}

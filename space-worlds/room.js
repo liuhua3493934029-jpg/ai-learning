@@ -90,6 +90,7 @@ const spaceRoom = (() => {
                 <a class="room-course-link" target="_blank" rel="noopener noreferrer">打开课程 <span aria-hidden="true">↗</span></a>
                 <button type="button" class="room-complete" aria-pressed="false"></button>
                 <button type="button" class="room-replay">重新探索</button>
+                <a class="dusk-entry" href="./dusk-photo/play/">第六课 · 黄昏教室</a>
               </div>
               <p class="room-save-message" role="status" hidden>此浏览器未能保存学习进度。</p>
               <p class="room-graphics-message" role="status" hidden>三维画面暂时无法运行，课程仍可继续阅读。</p>

@@ -79,7 +79,7 @@ html[data-theme="space"] .room-world[open] {
   justify-items:end;
   gap:6px;
 }
-.room-world :is(button,.room-course-link) {
+.room-world :is(button,.room-course-link,.dusk-entry) {
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -96,7 +96,7 @@ html[data-theme="space"] .room-world[open] {
   cursor:pointer;
   -webkit-tap-highlight-color:transparent;
 }
-.room-world :is(button,.room-course-link):hover { border-color:#b9e4efc4; }
+.room-world :is(button,.room-course-link,.dusk-entry):hover { border-color:#b9e4efc4; }
 .room-world button:disabled { cursor:default; opacity:.52; }
 .room-world :is(button,a,summary):focus-visible { outline:2px solid #a6e9ed; outline-offset:3px; }
 .room-world .room-settings {

@@ -1,0 +1,83 @@
+@font-face{font-family:SceneSong;src:url("dusk-album.woff") format("woff");font-display:swap}
+:root{color-scheme:dark;--ink:#3b272a;--gold:#ffe5ad;--panel:#fff1d9;--edge:#7c5962;--font:SceneSong,"Songti SC","SimSun",serif}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;width:100%;min-height:100%;background:#231b24;color:#fff5eb}
+body{font-family:var(--font);overflow:hidden}
+button{font:inherit;cursor:pointer;min-height:44px}
+button:focus-visible{outline:2px solid #fff7c6;outline-offset:3px}
+#player{height:100dvh;min-height:235px;display:grid;place-items:center}
+#stage{width:min(100vw,150dvh);height:min(100dvh,66.667vw);position:relative;overflow:hidden;isolation:isolate;background:#342a33}
+#frames,#camera,#photo-layer,#flash{position:absolute;inset:0}
+#frames img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .26s ease}
+#frames img.on{opacity:1}
+#frames img.instant{transition:none}
+#flash{z-index:7;pointer-events:none;opacity:0;background:#fff7e3}
+#flash.armed{animation:flash .34s ease-out both}
+@keyframes flash{0%{opacity:.78}100%{opacity:0}}
+#hud{position:absolute;inset:max(12px,env(safe-area-inset-top)) 13px auto;display:flex;align-items:center;justify-content:space-between;z-index:9;pointer-events:none;gap:10px}
+#hud span{background:#2c202bc2;border:1px solid #fff3ca60;border-radius:999px;padding:6px 12px;font-size:.79rem;letter-spacing:.1em}
+#hud button,#end button{pointer-events:auto;background:#2e202cd9;color:#fff5e7;border:1px solid #fff3ca83;border-radius:999px;padding:0 13px}
+#start-card{position:absolute;z-index:8;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:linear-gradient(0deg,#251723dd,#26192345,#21141b3d);padding:24px}
+#start-card span{font-size:clamp(.9rem,1.4vw,1.1rem);letter-spacing:.24em;color:#fff0c8}
+#start-card h1{font-size:clamp(2.15rem,7.2vw,5.3rem);margin:.25em 0 .45em;line-height:1.05;text-shadow:0 2px 24px #331c22dc}
+#start,#choices button{background:var(--panel);color:var(--ink);border:1px solid #e0bb86;border-radius:7px;box-shadow:0 6px 26px #36192d28;padding:10px 23px}
+#start{font-size:1.1rem}
+#dialogue{position:absolute;z-index:8;inset:auto max(4%,12px) max(4%,18px);min-height:85px;padding:20px 110px 17px 23px;color:var(--ink);background:linear-gradient(120deg,#fff6e2ee,#ffeacdec);border:1px solid #f2ce9c;border-radius:7px;box-shadow:0 8px 34px #2f18257a}
+#dialogue .name{position:absolute;top:-12px;left:18px;background:#72515c;border:1px solid #f8d6a9;color:#fff3d7;border-radius:5px;padding:2px 16px;font-size:.9rem}
+#line{margin:0;font-size:clamp(1.05rem,2.1vw,1.68rem);line-height:1.55}
+#next{position:absolute;bottom:9px;right:10px;border:0;background:none;color:#6e4752;font-size:.9rem;padding:0 12px}
+#next:disabled{opacity:.44;cursor:default}
+#choices{z-index:8;position:absolute;inset:auto 9% 7%;display:grid;gap:9px;justify-items:center}
+#choices button{width:min(100%,390px);text-align:left;padding-inline:20px;font-size:1.1rem}
+#choices button:hover,#start:hover{background:#fff9e8}
+#photo-layer{z-index:4;display:grid;place-items:center;background:#230f2433;pointer-events:none}
+#paper{width:min(70%,540px);max-height:78%;margin:0;display:grid;justify-items:center;overflow:hidden;padding:10px 10px 14px;background:#fff7e7;border:1px solid #f2e3c6;border-radius:3px;box-shadow:0 14px 35px #28162399;transform:rotate(-1.6deg);animation:develop .4s ease-out both}
+#paper img{display:block;max-width:100%;min-height:0;object-fit:contain}
+#paper #photo{max-height:min(61dvh,410px)}
+#paper #note{width:min(92%,410px);margin-top:8px;animation:develop .7s ease-out both}
+#photo-layer.inline{background:none}
+#photo-layer.inline #paper{width:24%;position:absolute;left:13%;bottom:23%;padding:5px 5px 9px;transform:rotate(-6deg)}
+#photo-layer.dialogue #paper{transform:translateY(-5%) rotate(-1.3deg);max-height:72%;min-width:0}
+#photo-layer.dialogue #photo{max-height:clamp(126px,44dvh,310px)}
+@keyframes develop{from{opacity:0;filter:brightness(1.18)}to{opacity:1;filter:none}}
+#countdown{z-index:6;position:absolute;top:19%;right:11%;font:700 clamp(36px,7vw,76px) Georgia;color:#fff5d9;text-shadow:0 2px 14px #392320}
+#end{z-index:9;position:absolute;inset:auto 0 7%;text-align:center}
+#status{z-index:10;position:absolute;bottom:5%;left:12%;right:12%;padding:10px;background:#362832;color:#fff1cf;border-radius:6px;text-align:center}
+body[data-interactive=true] #dialogue{min-height:0;inset:auto 9% max(11%,80px);padding:12px 17px}
+body[data-interactive=true] #next{display:none}
+body[data-interactive=true] #chapter{opacity:0}
+@media(max-width:560px) and (orientation:portrait){
+ #stage{width:100vw;height:100dvh}
+ #frames img{object-position:center 40%}
+ #hud{inset:max(11px,env(safe-area-inset-top)) 10px auto}
+ #dialogue{min-height:108px;inset:auto 10px max(15px,env(safe-area-inset-bottom));padding:22px 58px 27px 14px}
+ #next{right:0;bottom:2px;padding-inline:9px}
+ #paper{width:81%} #photo-layer.inline #paper{width:34%;left:6%;bottom:26%}
+ body[data-interactive=true] #dialogue{bottom:max(96px,calc(74px + env(safe-area-inset-bottom)));inset-inline:12px}
+}
+@media(max-height:480px) and (orientation:landscape){#dialogue{min-height:64px;padding:13px 90px 10px 18px}#hud button{min-height:38px}#line{font-size:1.04rem}#start-card h1{font-size:2.85rem}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+#start-card small{font-size:.75rem;line-height:1.45;color:#fff0ddd9;margin-top:20px}
+#camera{z-index:5}
+/* The v8 viewfinder provides its own in-frame captions; don't cover its controls with a second box. */
+body[data-interactive=true] #dialogue{position:absolute;clip-path:inset(50%);width:1px;height:1px;min-height:0;padding:0;border:0;white-space:nowrap;overflow:hidden;pointer-events:none}
+body[data-shot=S10] #photo-layer.inline #paper,body[data-shot=S18] #photo-layer.inline #paper{width:29%;left:30%;bottom:auto;top:67%;transform:translate(-50%,-50%) rotate(-3deg)}
+body[data-shot=S18] #photo-layer.inline #paper{left:29%;top:64%}
+@media(max-width:560px) and (orientation:portrait){
+ body[data-shot=S10] #photo-layer.inline #paper,body[data-shot=S18] #photo-layer.inline #paper{width:33%;left:24%;top:66%}
+}
+#camera:not([hidden]){animation:finder-in .24s ease-out both}
+@keyframes finder-in{from{opacity:0}to{opacity:1}}
+/* The timer's fixed camera shows the whole exposure, including the reserved empty space. */
+body:is([data-shot=S14],[data-shot=S15],[data-shot=S16],[data-shot=S17]) #frames img{object-fit:contain;object-position:center;background:#302530}
+@media(max-width:560px) and (orientation:portrait){
+ body[data-shot=S01] #frames img{object-position:8% 40%}
+ body[data-shot=S24] #frames img{object-position:75% 40%}
+}
+/* Still the same scene UI; label the silent player's lines distinctly. */
+#dialogue[data-speaker=player] .name{background:#524a60}
+@font-face{font-family:SceneSong;src:url("dusk-opening.woff") format("woff");font-display:swap;unicode-range:U+4ECE,U+5168,U+518D,U+53E5,U+542C,U+54EA,U+5514,U+59CB,U+5BB6,U+5F00,U+624B,U+62FF,U+73A9,U+8981,U+8FDC,U+957F}
+
+#end .dusk-home{display:none}
+body[data-planet-phase=settled] #end .dusk-home{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 13px;margin-right:8px;color:#fff5e7;background:#2e202cd9;border:1px solid #fff3ca83;border-radius:999px;text-decoration:none;font-size:.76rem}

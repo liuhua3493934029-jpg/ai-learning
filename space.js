@@ -5050,6 +5050,10 @@
   addEventListener('pageshow', invalidateLayout);
   select(['classic', 'space', 'form'].includes(root.dataset.theme) ? root.dataset.theme : 'classic', false);
   const world = new URLSearchParams(location.search).get('world');
+  if (active && world==='dusk') {
+    measureLayout();
+    goToCourse(entries.findIndex(entry=>entry.id==='new-review'),true,true);
+  }
   if (active && ['cell','comic','dragon','room'].includes(world)) {
     measureLayout();
     if (world==='cell') worldSequence?.open('old-5',true);

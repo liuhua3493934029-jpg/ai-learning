@@ -1,0 +1,72 @@
+#lesson-sheet{position:absolute;z-index:8;transform:translate(-50%,-50%) rotate(var(--sheet-angle,0deg));display:grid;align-content:center;justify-items:center;gap:clamp(2px,1vh,7px);padding:3%;border:1px solid #82624b35;border-radius:3px;background:#fff7df50;color:#493326;text-align:center;box-shadow:0 0 23px #ffe4a94d;line-height:1.08}
+#lesson-sheet strong{font-size:clamp(.70rem,2.4vw,1.85rem);text-wrap:balance}
+#lesson-sheet span{font-size:clamp(.56rem,1.5vw,1rem);letter-spacing:.1em}
+#lesson-sheet small{font-size:clamp(.56rem,1.35vw,.93rem);border-top:1px solid #a27c5e65;padding-top:6px}
+#lesson-sheet:is(:hover,:active){background:#fff7df90}
+#lesson-sheet:focus:not(:focus-visible){outline:0}
+body[data-lesson-paper] #end{inset:auto 10px max(7px,env(safe-area-inset-bottom)) auto}
+body[data-lesson-paper] #end button{font-size:.76rem;opacity:.89}
+#lesson-reader{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:transparent;color:#382722;overflow:hidden;overscroll-behavior:contain}
+#lesson-reader::backdrop{background:#24171cbd;animation:paper-dim .45s ease both}
+@keyframes paper-dim{from{background:#24171c10}to{background:#24171cbd}}
+.reader-mat{height:100%;overflow:auto;overscroll-behavior:contain;padding:max(20px,env(safe-area-inset-top)) 18px max(25px,env(safe-area-inset-bottom));scrollbar-color:#ac8267 #38252b}
+.reading-sheet{width:min(100%,820px);margin:0 auto;padding:clamp(20px,6vw,70px);background:repeating-linear-gradient(0deg,#86532105 0 1px,transparent 1px 5px),radial-gradient(ellipse at 9% 0%,#ffefd1,transparent 32%),#fff8e8;border:1px solid #edc99d;box-shadow:0 18px 68px #150915a6,inset 0 0 70px #9a5a1c1c;border-radius:4px;transform-origin:top left;line-height:1.78;font-family:var(--font);color:#3d2b25;overflow-wrap:anywhere}
+.reading-sheet:focus{outline:none}
+.reader-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 14px;border-bottom:1px solid #b88b6d70;color:#795345;font-size:.82rem;letter-spacing:.06em}
+.reader-top button,.paper-end button{background:#f0d9b7;border:1px solid #a87959;border-radius:4px;padding:7px 12px;color:#56382c;line-height:1.2}
+.reader-top button:focus-visible,.paper-end button:focus-visible,.reading-sheet a:focus-visible{outline:2px solid #63351d;outline-offset:2px}
+.reading-sheet h1{font-size:clamp(1.85rem,5.6vw,3.65rem);letter-spacing:-.025em;line-height:1.08;margin:.65em 0 .55em;color:#4e3130}
+.reading-sheet h2{border-top:1px solid #bc937673;padding-top:.6em;color:#623e37;font-size:1.4em;margin-top:1.65em}
+.reading-sheet h3{color:#674338}
+.reading-sheet pre,.reading-sheet table{max-width:100%;overflow:auto;background:#ecd6b152;border:1px solid #ae7e5857;border-radius:4px}
+.reading-sheet pre{padding:.8em;overflow-wrap:normal;white-space:pre}
+.reading-sheet code{font-size:.88em}
+.reading-sheet th,.reading-sheet td{padding:.45em;border-bottom:1px solid #ad7b5350}
+.reading-sheet a{color:#754631;text-underline-offset:.17em}
+.reading-sheet img{max-width:100%;height:auto}
+.paper-end{padding-top:25px;border-top:1px solid #b88b6d70;margin-top:36px}
+@media(max-width:560px) and (orientation:portrait){.reader-mat{padding-inline:9px}#lesson-sheet{gap:4px;padding:4% 2%}}
+.paper-byline{margin:0 0 2.1em;font-size:.91em;color:#755340}
+.paper-byline span{padding-left:.46em}
+.paper-section p{font-size:clamp(1.08rem,2.4vw,1.39rem);line-height:1.75;margin-bottom:1.65em}
+.paper-pencil{margin:30px 0;padding:.8em 1.1em;border-left:2px solid #aa704d;background:#eac9963a;color:#52372d}
+.paper-pencil span{letter-spacing:.14em;font-size:.79em;color:#714737}
+.paper-pencil p{margin:.32em 0;font-size:1.03em}
+.paper-course-link a{display:inline-flex;min-height:44px;align-items:center;gap:8px;padding:6px 0}
+.paper-end #lesson-read-note{font-size:.84em;color:#775546}
+@media(max-width:560px) and (orientation:portrait){
+ body[data-shot=S24][data-lesson-paper] #frames img{object-position:50% 40%}
+ #lesson-sheet strong{font-size:clamp(.87rem,4.1vw,1.13rem)}
+ #lesson-sheet small,#lesson-sheet span{font-size:.73rem}
+}
+#lesson-print{position:absolute;z-index:7;left:0;top:0;width:300px;height:402px;transform-origin:top left;pointer-events:none;padding:28px 22px 18px;color:#483126;font:17px/1.42 var(--font);overflow:hidden}
+#lesson-print .print-kicker{font-size:14px;letter-spacing:.12em}
+#lesson-print .print-title{display:block;font-size:31px;line-height:1.1;margin:.55em 0 .12em}
+#lesson-print .print-zh{font-size:17px;letter-spacing:.08em}
+#lesson-print p{margin:.65em 0 .45em;padding-top:.65em;border-top:1px solid #7d52397d}
+#lesson-print ol{padding-left:1.35em;margin:.65em 0}
+#lesson-print li{margin:.13em 0}
+#lesson-print .print-cta{display:block;margin-top:.7em;font-size:14px;text-decoration:underline;text-underline-offset:.23em}
+#lesson-print[data-beat=take] .print-cta{display:none}
+#lesson-sheet{transform:none;background:transparent;border:0;padding:0;box-shadow:none;border-radius:0;min-height:0}
+#lesson-sheet:is(:hover,:active){background:#fff5ca21}
+#lesson-sheet:focus-visible{background:#fff5ca21}
+.reading-sheet details{padding:.65em .9em;margin:1em 0 1.45em;background:#eac9963d;border-left:2px solid #aa704d}
+.reading-sheet summary{cursor:pointer;color:#653d2c;font-weight:bold;min-height:36px;padding:.25em 0}
+.reading-sheet h2{scroll-margin-top:1rem}
+.reading-sheet pre code{font-family:ui-monospace,monospace;font-size:.86rem}
+.reading-sheet li+li{margin-top:.35em}
+#lesson-print .print-case{font-size:17px;display:block;margin-top:10px}
+#lesson-print ul{padding-left:1.1em;margin:.25em 0 .35em}
+#lesson-print ul li{margin:.15em 0}
+#lesson-print .print-cta{position:absolute;right:21px;top:28px;margin:0;font-size:10px;opacity:.86}
+body:not([data-lesson-paper=offered]) #lesson-print .print-cta{display:none}
+/* Farewell and all three handoff frames use the same full-resolution portrait crop. */
+@media(max-width:560px) and (orientation:portrait){
+ body[data-shot=S24] #frames img,
+ body[data-shot=S24][data-lesson-paper] #frames img{object-position:50% 40%}
+}
+/* Accessible route even if a perspective-transformed paper is hard to tap. */
+#lesson-open-fallback{position:absolute;z-index:9;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);min-height:44px;padding:8px 17px;border:1px solid #e6c38b;border-radius:999px;background:#fff0d9;color:#422a2a;box-shadow:0 2px 12px #2e1c2255;white-space:nowrap}
+#lesson-open-fallback:disabled{opacity:.7}
+#lesson-quick-return{flex:none}

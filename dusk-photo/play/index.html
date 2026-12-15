@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#251d25">
+<title>照片里没有你 · 第六课</title>
+<link rel="stylesheet" href="play.css">
+<link rel="stylesheet" href="lesson-paper.css">
+<link rel="stylesheet" href="planet-transition.css">
+<link rel="preload" as="image" href="../art/assets/s01.webp" media="(min-width:561px),(orientation:landscape)">
+<link rel="preload" as="image" href="../art/assets/s01-phone.webp" media="(max-width:560px) and (orientation:portrait)">
+<body data-shot="S01">
+<main id="player" aria-label="照片里没有你">
+<section id="stage" aria-label="演出画面">
+ <div id="frames" aria-hidden="true"><img id="frame-a" alt=""><img id="frame-b" alt=""></div>
+ <div id="camera" hidden></div>
+ <div id="planet-transition" aria-label="暗星空中的灰色星球" hidden><div id="planet-sky"></div><div id="planet-globe"><img id="planet-baked" alt=""><canvas id="planet-webgl" hidden></canvas><canvas id="planet-software" hidden></canvas></div></div>
+ <div id="photo-layer" hidden><figure id="paper"><img id="photo" alt="你拍摄的照片"><img id="note" src="../art/assets/s23-message.svg" alt="今天，和一位看不见的朋友。" hidden></figure></div>
+ <div id="flash" aria-hidden="true"></div>
+ <div id="countdown" aria-live="polite" hidden></div>
+ <header id="hud" hidden><span id="chapter"></span><button id="mute" type="button" aria-pressed="false">声音开</button></header>
+ <div id="start-card"><span>第六课 · 黄昏教室</span><h1>照片里没有你</h1><button id="start" type="button" disabled>开始故事</button><small>原声 · Beyond the Afternoon<br>许栀</small></div>
+ <section id="dialogue" aria-label="对白" hidden><span class="name" id="speaker">许栀</span><p id="line" aria-live="polite"></p><button id="next" aria-label="下一句" type="button">继续</button></section>
+ <section id="choices" aria-label="选择回应" hidden></section>
+ <div id="lesson-print" aria-hidden="true" hidden>
+   <span class="print-kicker">黄昏教室　/　第六课</span>
+   <strong class="print-title" id="lesson-print-title"></strong>
+   <span class="print-zh" id="lesson-print-subtitle"></span>
+   <p id="lesson-print-intro"></p>
+   <b class="print-case" id="lesson-print-heading"></b>
+   <ul id="lesson-print-bullets"></ul>
+   <span class="print-cta">点纸阅读</span>
+ </div>
+ <button id="lesson-sheet" type="button" aria-label="接过讲义" hidden></button>
+ <button id="lesson-open-fallback" type="button" hidden>打开讲义</button>
+ <dialog id="lesson-reader" aria-labelledby="lesson-title">
+  <div class="reader-mat">
+   <article id="lesson-article" class="reading-sheet" tabindex="-1">
+    <div class="reader-top"><span>黄昏教室 · 许栀的讲义 06</span><button id="lesson-back" type="button">放回讲义</button></div>
+    <h1 id="lesson-title"></h1>
+    <div id="lesson-original"></div>
+    <footer class="paper-end"><button id="lesson-done" type="button" aria-pressed="false">标记完成</button><p id="lesson-read-note" role="status">学习进度保存在此浏览器。</p><button id="lesson-return" type="button" hidden>读完了，把讲义还给许栀</button></footer>
+   </article>
+  </div>
+ </dialog>
+ <section id="end" hidden><a class="dusk-home" href="../../?theme=space&amp;world=dusk">返回星空</a><button id="replay" type="button">再看一遍</button></section>
+ <p id="status" role="status" hidden></p>
+</section>
+</main>
+<script type="module" src="play.js"></script>
+</body>
+</html>
