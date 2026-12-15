@@ -1,3 +1,4 @@
+import {buildFutureCity,buildLanding} from './future-city.js';
 // Tiny Planet II — original architectural silhouettes, 1 unit ≈ 5.7° on the surface.
 // Same radial frame as Tidepost. Nothing creates a render loop, global cache or light.
 // Each district owns two baked vertex-colour meshes: outline and removable ornament.
@@ -14,7 +15,9 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius}={}) {
   const up=new V(0,1,0),qAxis=new T.Quaternion(),tmp=new T.Matrix4(),angle=new T.Euler();
   const xyz=(l,a)=>new V(sin(l*rad)*cos(a*rad),sin(a*rad),cos(l*rad)*cos(a*rad));
   const batch=()=>({position:[],normal:[],color:[],index:[]});
-  for(const zone of regions){
+  const future=regions.find(r=>r.id==='future');
+  if(future)defs['future-pier']='西岸轮渡站';
+  for(const zone of future?[...regions,{...future,id:'future-pier',name:'西岸轮渡站'}]:regions){
     const id=defs[zone.id]?zone.id:Object.keys(defs).find(k=>defs[k]===zone.name);
     if(!id)continue;
     const {lon,lat}=zone,U=xyz(lon,lat),E=new V(cos(lon*rad),0,-sin(lon*rad)),Z=new V().crossVectors(E,U);
@@ -24,11 +27,11 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius}={}) {
     const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
     const pick=x=>x[Math.floor(rnd()*x.length)];
     function detail(fn){const hold=a;a=hi;fn();a=hold;}
-    function at(x=0,z=0,yaw=0,lift=0){
+    function at(x=0,z=0,yaw=0,lift=0,fixedRadius){
       const u=U.clone().multiplyScalar(10.18).addScaledVector(E,x).addScaledVector(Z,z).normalize();
       const south=new V().crossVectors(E,u).normalize(),east=new V().crossVectors(u,south);
       const radius=sampleRadius?.(Math.atan2(u.x,u.z)/rad,Math.asin(Math.min(1,Math.max(-1,u.y)))/rad)??10.181;
-      f.makeBasis(east,u,south).multiply(tmp.makeRotationY(yaw)).setPosition(u.multiplyScalar(radius+lift));
+      f.makeBasis(east,u,south).multiply(tmp.makeRotationY(yaw)).setPosition(u.multiplyScalar((fixedRadius??radius)+lift));
     }
     function draw(g,c,x,y,z,w,h,d,rot){
       if(!palette.has(c))palette.set(c,new T.Color(c));
@@ -39,7 +42,7 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius}={}) {
       for(let i=0;i<A.position.count;i++){
         p.fromBufferAttribute(A.position,i).applyMatrix4(m);
         n.fromBufferAttribute(A.normal,i).applyNormalMatrix(nm);
-        const k=1-.16*Math.max(0,.5-A.position.getY(i));
+        const k=(1-.16*Math.max(0,.5-A.position.getY(i)))*(id.startsWith('future')?1.38:1);
         a.position.push(p.x,p.y,p.z);a.normal.push(n.x,n.y,n.z);a.color.push(C.r*k,C.g*k,C.b*k);
       }
       if(g.index){const I=g.index.array;for(let i=0;i<I.length;i++)a.index.push(base+I[i])}
@@ -121,17 +124,6 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius}={}) {
       const top=.07+N*.327*scale;
       drum(gold,0,top+.17*scale,0,.037,.31*scale,.14);peb(gold,0,top+.307*scale,0,.085,.099,.085);
     }
-    function highrise(H,W,kind){
-      const D=W*(kind===1?.70:1);box(0x224463,0,H*.5,0,W,H,D);
-      const clr=[teal,0x73bbcf,0xbcebea][kind];
-      for(const dx of [-1,1])for(const dz of [-1,1])box(clr,dx*.46*W,H/2,dz*D*.46,W*.131,H+.048,D*.16);
-      box(cyan,0,H*.84,0,W*1.064,.053,D*1.048);box(white,0,H,0,W*1.104,.063,D*1.10);
-      box(clr,0,H+.065,0,W*.77,.13,D*.71);
-      detail(()=>{
-        for(let i=.119;i<H-.125;i+=.122)box((i*10|0)%3===0?0x8ffce0:0x406e92,0,i,0,W*1.017,.045,D*1.024);
-        if(H>1){drum(ink,.05,H+.205,0,.018,.22);peb(0xff6753,.05,H+.33,0,.049,.069,.049)}
-      });
-    }
     if(id==='kingdom'){
       at();drum(0x92ac99,0,.036,0,.813,.178,.9,12);
       box(beige,0,.437,0,.906,.727,.744);box(red,0,.705,0,.99,.098,.82);
@@ -176,16 +168,11 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius}={}) {
       at(.018,1.117);
       for(const i of [-1,1])box(red,i*.236,.235,0,.063,.49,.067);
       box(red,0,.361,0,.676,.052,.076);box(ink,0,.497,0,.788,.069,.119);
-    } else if(id==='future'){
-      patch(0x689797,1.327,.016,.03);
-      const towers=[[0,0,1.725,.397],[-.548,.176,1.216,.289],[.42,.426,.896,.321],[.593,-.352,1.197,.454],[-.352,-.492,.816,.385],[.935,.275,.671,.279],[-.078,.642,.614,.327]];
-      towers.forEach(([x,z,H,W],i)=>{at(x,z,.34);footprint(0x42687a,W*1.53,W*1.45,.025);highrise(H,W,i%3)});
-      for(let i=0;i<34;i++){
-        const t=τ*i/34;at(1.231*sin(t),1.231*cos(t),t,.382+.07*sin(2*t));
-        box(white,0,0,0,.271,.045,.114);box(teal,0,.031,0,.271,.043,.048);
-        if(i%3===0)box(slate,0,-.257,0,.073,.541,.088);
-        if(i===1||i===2||i===3)box(0xff703d,0,.113,0,.239,.127,.091);
-      }
+    } else if(id==='future'||id==='future-pier'){
+      // Bake carriages once in the same radial coordinate frame as the viaduct.
+      const carriage=fn=>{const hold=a,data=batch();a=data;at();fn();a=hold;return geometry(data)};
+      const fn=id==='future'?buildFutureCity:buildLanding;
+      fn({T,root,density,at,draw,box,peb,drum,beam,detail,footprint,patch,shape,carriage,axis:U,material:S});
     } else if(id==='polar'){
       patch(0xc1e5ed,2.027,.022,.096);
       for(const [x,z,H,W] of [[0,-.37,1.675,.654],[-.837,-.552,1.34,.52],[.797,-.244,1.187,.575],[-.57,.103,.937,.361]]){
@@ -229,20 +216,20 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius}={}) {
     }
     // Spiral growth preserves every lower-tier plot when stress loads rise.
     const offset={kingdom:.482,east:.58,polar:.485,future:.601,volcano:.822,desert:.551}[id];
-    for(let j=0;j<density;j++){
+    for(let j=0;!id.startsWith('future')&&j<density;j++){
       const count=[12,18,24][j],r=[1.402,1.741,2.012][j];
       for(let i=0;i<count;i++){
         const t=(i+offset)*τ/count+j*.096, x=r*sin(t),z=r*cos(t);
         if(id==='kingdom'&&(j===0&&abs(x)>1.137||z>0&&abs(x)<.32))continue;
         if(id==='east'&&abs(z-.42)<.379)continue;
-        if(id==='future'&&j===0)continue;
+
         const snowy=id==='polar', sandy=id==='desert',rocky=id==='volcano';
         at(x,z,t+(rnd()-.5)*.132,snowy||sandy||rocky?.015:0);
         const W=[.365,.286,.228][j],H=W*(.611+rnd()*.473);
         if(!rocky)footprint(snowy?0x88b4cc:sandy?0xbd884b:0x709b6b,W*1.43,W*1.22,snowy||sandy?.019:.009);
         if(id==='volcano'){
           for(let k=0;k<3;k++)drum(pick([0x503648,0x795253,0x362c44]),(k-1)*.079,.066,0,.067,.161+rnd()*.396,.97,6);
-        }else if(id==='future')highrise(W*(1.51+2.34*rnd()),W*.896,i%3);
+        }
         else if(i%3===0||id==='east'&&i%2===0){
           box(wood,0,.134,0,.044,.31,.039);
           if(id==='polar'||id==='kingdom'){
@@ -260,11 +247,14 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius}={}) {
         }else chalet(W,H,id==='polar'?white:pick([red,0x548ea2,0xe48c34]),id==='polar'?wood:beige);
       }
     }
-    function bake(data,name){
+    function geometry(data){
       const g=new T.BufferGeometry();
       for(const k of ['position','normal','color'])g.setAttribute(k,new T.Float32BufferAttribute(data[k],3));
       g.setIndex(data.index);g.computeBoundingSphere();
-      const mesh=new T.Mesh(g,S);mesh.name=id+': '+name;root.add(mesh);return mesh;
+      return g;
+    }
+    function bake(data,name){
+      const mesh=new T.Mesh(geometry(data),S);mesh.name=id+': '+name;root.add(mesh);return mesh;
     }
     const base=bake(lo,'silhouette'),details=bake(hi,'ornament');
     const center=U.clone().multiplyScalar(10.181);
@@ -278,5 +268,5 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius}={}) {
     pieces.push({root,lon,lat,id,center,boundRadius,base,details,maxRadius});
   }
   for(const g of cache.values())g.dispose();
-  return {pieces,dispose(){for(const {root,base,details} of pieces){group.remove(root);base.geometry.dispose();details.geometry.dispose()} S.dispose()}};
+  return {pieces,dispose(){for(const {root,base,details} of pieces){root.userData.disposeTransit?.();group.remove(root);base.geometry.dispose();details.geometry.dispose()} S.dispose()}};
 }

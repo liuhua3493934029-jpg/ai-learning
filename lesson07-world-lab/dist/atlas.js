@@ -1,11 +1,12 @@
 import * as T from './phase1/vendor/three.module.js';
+import {createJourney,STOPS} from './journey.js';
 const $=id=>document.getElementById(id);
 const host=$('view'), status=$('status'), perf=$('perf');
 const params=new URLSearchParams(location.search);
-const opts={load:Math.max(1,Math.min(3,+params.get('load')||1)),mode:['full','merged'].includes(params.get('mode'))?params.get('mode'):'zoned',scenario:params.get('scenario')??'mixed'};
+const opts={load:Math.max(1,Math.min(3,+params.get('load')||1)),mode:['full','merged'].includes(params.get('mode'))?params.get('mode'):'zoned',scenario:params.get('scenario')??'mixed',tileDegrees:params.get('tiles')==='45'?45:60,journey:!params.has('noJourney')};
 const usingTouch=matchMedia('(pointer:coarse)').matches;
 $('hint').textContent=usingTouch?'单指转动 · 双指靠近':'拖动转动 · 滚轮靠近';
-let renderer, scene, camera, input, world, createControls, createWorld, regions=[], currentRegion=null;
+let renderer, scene, camera, input, world, journey, createControls, createWorld, regions=[], currentRegion=null;
 let w=0,h=0, dpr=1, quality=0, slow=0, stable=0;
 let live=true, raf=0, previous=0,start=0, t=0, paused=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let tick=0, frames=[], sample=null, lost=false, firstFrame=null;
@@ -18,7 +19,8 @@ function resize(){
  if(changed||Math.abs(dpr-ratio)>.025){
    dpr=ratio;renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
    camera.aspect=w/h;
-   camera.fov=Math.max(39,2*Math.atan(Math.tan(.35)/camera.aspect)*180/Math.PI);
+   const nextFov=Math.max(39,2*Math.atan(Math.tan(.35)/camera.aspect)*180/Math.PI);
+   if(journey?.data().diving)journey.viewport(nextFov);else camera.fov=nextFov;
    camera.updateProjectionMatrix();
  }
 }
@@ -52,17 +54,20 @@ function frame(now){
  if(!live||lost||document.hidden){raf=0;return}
  const ms=previous?now-previous:16.7; previous=now;
  const dt=Math.min(.05,ms/1000);
- input.update(dt);
+ const passage=journey?journey.step(dt):(input.update(dt),null);
  if(!paused)t+=ms/1000;
- world.update(paused?0:dt,t,camera,h);
+ world.update(paused?0:dt,t,camera,h,passage);
  renderer.render(scene,camera);
  if(firstFrame===null){firstFrame=performance.now();status.hidden=true;document.body.dataset.ready='true';}
  const close=(input.zoom??1)>1.65;
- const place=close?'地标近景':'轨道全景'; if($('place').textContent!==place)$('place').textContent=place;
+ const place=passage?.inside?'潮下遗址':passage?'下潜航道':close?'地标近景':'轨道全景'; if($('place').textContent!==place)$('place').textContent=place;
+ if(passage){
+  const r=$('dive-depth');if(document.activeElement!==r)r.value=Math.round(passage.progress*1000);
+ }
  diagnostics(now,ms);raf=requestAnimationFrame(frame);
 }
 function begin(){if(!raf&&!document.hidden&&live&&!lost){previous=0;frames=[];tick=performance.now();raf=requestAnimationFrame(frame)}}
-function suspend(){input?.cancel?.();cancelAnimationFrame(raf);raf=0;previous=0;frames=[];}
+function suspend(){journey?journey.cancel():input?.cancel?.();cancelAnimationFrame(raf);raf=0;previous=0;frames=[];}
 function unavailable(){
  status.hidden=false;status.textContent='当前浏览器未能启动 3D。仍可打开「区域分布」查看世界规划；可换支持 WebGL 2 的设备试玩。';
  document.querySelectorAll('button').forEach(b=>b.disabled=true);
@@ -89,26 +94,50 @@ function setup(){
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;suspend();status.hidden=false;status.textContent='图形已暂停，正在等待恢复…';});
  renderer.domElement.addEventListener('webglcontextrestored',()=>{lost=false;status.hidden=true;begin();});
  document.addEventListener('visibilitychange',()=>document.hidden?suspend():begin());
- addEventListener('pagehide',event=>{suspend();if(!event.persisted){live=false;input.dispose();world.dispose();renderer.dispose();}});
+ addEventListener('pagehide',event=>{suspend();if(!event.persisted){live=false;journey?.dispose();input.dispose();world.dispose();renderer.dispose();}});
  addEventListener('pageshow',()=>begin());
  window.tidalPlanet=Object.freeze({sample:()=>sample?{...sample}:null,mode:'standalone',home:()=>input.home()});
  const normal=(lon,lat)=>{const a=lon*Math.PI/180,b=lat*Math.PI/180;return [Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];};
  const note=$('fieldnote'), list=$('district-list');
+ document.body.dataset.bench=String(params.has('fixed'));
+ const route=$('route-next'),routeText=$('route-status'),buttons=[...$('route-steps').children];
+ const statusUI=({selected,reached,diving,inside,returning})=>{
+  document.body.dataset.submerged=String(inside);
+  for(let i=0;i<buttons.length;i++)buttons[i].setAttribute('aria-current',String(selected===i));
+  $('dive-label').hidden=!diving;
+  route.disabled=returning;
+  if(diving){
+   route.textContent=returning?'正在浮回海面…':'返回海面';
+   routeText.textContent=inside?'拖动环看旧邮局，缩小就能原路浮回去。':'正在穿过水线。可以继续放大，也可以拉回。';
+  } else if(selected<0){
+   route.textContent='启程';routeText.textContent='先从港湾看一眼，再顺着航线过去。';
+  } else {
+   route.textContent=STOPS[selected].action;routeText.textContent=reached?STOPS[selected].caption:'镜头正在转向'+STOPS[selected].name+'…';
+  }
+ };
+ if(opts.journey)journey=createJourney({camera,canvas:renderer.domElement,input,renderer,scene,onStatus:statusUI,onFocus:()=>{note.hidden=true;}});
+ else document.body.dataset.bench='true';
+ $('dive-depth').oninput=e=>journey?.setDepth(+e.currentTarget.value/1000);
+ route.onclick=()=>journey?.next();buttons.forEach((b,i)=>b.onclick=()=>journey?.goTo(i));
+ $('out').onclick=()=>journey?journey.zoom(-.29):input.zoomBy(1/1.28);
+ $('in').onclick=()=>journey?journey.zoom(.29):input.zoomBy(1.28);
  for(const [i,r] of regions.entries()){
   const b=document.createElement('button');
   b.innerHTML='<i aria-hidden="true"></i><small></small><span></span>';
   b.firstElementChild.style.background=r.color;b.children[1].textContent=String(i+1).padStart(2,'0');b.lastElementChild.textContent=r.name;
   b.onclick=()=>{
-   input.focus(normal(r.lon,r.lat),r.id==='sky'?2.15:r.id==='reef'?2.45:3.65);$('districts').open=false;
+   const focus=()=>input.focus(normal(r.lon,r.lat),r.id==='sky'?2.15:r.id==='reef'?2.45:3.65);
+   if(journey&&STOPS.some(x=>x.id===r.id))journey.goTo(STOPS.findIndex(x=>x.id===r.id));else if(journey)journey.leave(focus);else focus();
+   $('districts').open=false;
    currentRegion=r.id;note.hidden=false;note.firstElementChild.textContent=r.name;note.children[1].textContent=r.description;
-   const link=note.lastElementChild;link.hidden=!['sky','reef'].includes(r.id);link.href='./vertical/#'+r.id;link.textContent=r.id==='sky'?'试飞到云岛 ↗':'试潜入礁湾 ↗';
+   const link=note.lastElementChild;if(journey&&STOPS.some(x=>x.id===r.id)){note.hidden=true;return;}link.hidden=!['sky','reef'].includes(r.id);link.href='./vertical/#'+r.id;link.textContent=r.id==='sky'?'试飞到云岛 ↗':'试潜入礁湾 ↗';
   };
   list.append(b);
  }
- $('home').onclick=()=>{input.home();note.hidden=true;currentRegion=null;};
+ $('home').onclick=()=>{if(journey)journey.home();else input.home();note.hidden=true;currentRegion=null;};
  if(['sky','sea','close'].includes(opts.scenario)){const r=regions.find(r=>r.id===({sky:'sky',sea:'reef',close:'future'})[opts.scenario]);if(r)input.focus(normal(r.lon,r.lat),2);}
  let backend='WebGL 2';try{const gl=renderer.getContext(),ex=gl.getExtension('WEBGL_debug_renderer_info');backend=ex?gl.getParameter(ex.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);}catch{}
- window.__tinyPlanetBench=Object.freeze({pose:(lon,lat,zoom)=>input.focus(normal(lon,lat),zoom),reset:()=>input.home(),stats:()=>({...sample,...world.data(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,backingPixels:renderer.domElement.width*renderer.domElement.height,dpr,backend,firstFrame,region:currentRegion,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures})});
+ window.__tinyPlanetBench=Object.freeze({pose:(lon,lat,zoom)=>input.focus(normal(lon,lat),zoom),reset:()=>journey?journey.home():input.home(),journey:()=>journey?.data(),stats:()=>({...sample,...world.data(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,backingPixels:renderer.domElement.width*renderer.domElement.height,dpr,backend,firstFrame,region:currentRegion,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures})});
  start=performance.now();begin();
 }
 try{

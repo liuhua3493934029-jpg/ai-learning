@@ -3,7 +3,8 @@ const RAD=Math.PI/180, R_OCC=9.89, clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export const sphereNormal=(lon,lat)=>new T.Vector3(Math.sin(lon*RAD)*Math.cos(lat*RAD),Math.sin(lat*RAD),Math.cos(lon*RAD)*Math.cos(lat*RAD));
 export const coords=(v)=>[Math.atan2(v.x,v.z)/RAD,Math.atan2(v.y,Math.hypot(v.x,v.z))/RAD];
 
-export function partitionGeometry(geometry){
+export function partitionGeometry(geometry,{tileDegrees=45}={}){
+ const tilesX=Math.ceil(360/tileDegrees),tilesY=Math.ceil(180/tileDegrees);
  const index=geometry.index.array, attrs=geometry.attributes, xyz=attrs.position.array;
  const byTile=new Map();
  const start=geometry.drawRange.start, end=Math.min(index.length,start+geometry.drawRange.count);
@@ -11,8 +12,8 @@ export function partitionGeometry(geometry){
   const a=3*index[i],b=3*index[i+1],c=3*index[i+2];
   const xx=xyz[a]+xyz[b]+xyz[c], yy=xyz[a+1]+xyz[b+1]+xyz[c+1], zz=xyz[a+2]+xyz[b+2]+xyz[c+2];
   const lon=Math.atan2(xx,zz)/RAD, lat=Math.atan2(yy,Math.hypot(xx,zz))/RAD;
-  const ix=clamp(Math.floor((lon+180)/45),0,7), iy=clamp(Math.floor((lat+90)/45),0,3);
-  const key=8*iy+ix;
+  const ix=clamp(Math.floor((lon+180)/tileDegrees),0,tilesX-1), iy=clamp(Math.floor((lat+90)/tileDegrees),0,tilesY-1);
+  const key=tilesX*iy+ix;
   let tile=byTile.get(key);
   if(!tile){tile={ix,iy,local:new Map(),vertices:[],triangles:[]}; byTile.set(key,tile);}
   for(let j=0;j<3;j++){
@@ -23,7 +24,7 @@ export function partitionGeometry(geometry){
  }
  const result=[];
  for(const {ix,iy,vertices,triangles} of byTile.values()){
-  const dir=sphereNormal(-157.5+45*ix,-67.5+45*iy);
+  const dir=sphereNormal(-180+tileDegrees*(ix+.5),-90+tileDegrees*(iy+.5));
   let cap=0,rmax=0,rmin=Infinity;
   const tile=new T.BufferGeometry();
   for(const [name,attr] of Object.entries(attrs)){
@@ -64,17 +65,18 @@ export function createVisibility(){
  };
 }
 
-export function zoneBase(baseGroup, target){
+export function zoneBase(baseGroup, target,{tileDegrees=45,discardSource=false}={}){
  const zoneList=[];
  for(const mesh of [...baseGroup.children]){
   if(!mesh.isMesh||mesh.isInstancedMesh||!['Lagoon & tidal shelves','Town, harbour bridges, forests and mountains'].includes(mesh.name))continue;
   mesh.frustumCulled=false;
-  const tiles=partitionGeometry(mesh.geometry);
+  const tiles=partitionGeometry(mesh.geometry,{tileDegrees});
   mesh.visible=false;
   for(const tile of tiles){
    const node=new T.Mesh(tile.geometry, mesh.material);
    node.name=mesh.name+' • tile'; node.frustumCulled=false; target.add(node);zoneList.push({...tile,node});
   }
+  if(discardSource){mesh.geometry.dispose();mesh.geometry=new T.BufferGeometry();}
  }
  return {zoneList,dispose(){for(const z of zoneList){target.remove(z.node);z.geometry.dispose();}}};
 }

@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const names={merged:'合批',base:'一代',full:'全绘',zoned:'分区'};
 const variants={study:['base','merged','full','zoned'],merged:['merged'],all:['base','full','zoned'],pair:['full','zoned'],reverse:['zoned','full'],base:['base'],full:['full'],zoned:['zoned']};
-const scenarios={mixed:'全球综合',static:'建筑与植被',traffic:'动态交通',sea:'海面与生态',sky:'天空岛与航线',close:'城市近景'};
+const scenarios={passage:'跨海＋下潜',mixed:'全球巡航',static:'建筑与植被',traffic:'动态交通',sea:'海面与生态',sky:'天空岛与航线',close:'城市近景'};
 const stages=['静止','旋转','拉近','近景转动','拉远','跨区'];
 const phase=t=>{const p=t%16000;return p<2000?0:p<6200?1:p<8000?2:p<11700?3:p<13200?4:5};
 const round=n=>n==null?null:Math.round(n*100)/100;
@@ -19,14 +19,15 @@ function plan(){
  const {value:variant}=$('variant'),seconds=+$('seconds').value,scenario=$('scenario').value,load=$('load').value;
  const rows=[];
  for(const scale of load==='sweep'?[1,2,3]:[+load])for(const mode of variants[variant]){
-  if(mode==='base'&&rows.some(e=>e.mode==='base'))continue;
-  const config={mode,scenario:mode==='base'?'baseline':scenario,load:mode==='base'?0:scale,seconds};
+  if(mode==='base'&&(scenario==='passage'||rows.some(e=>e.mode==='base')))continue;
+  const config={mode,scenario:mode==='base'?'baseline':scenario,load:mode==='base'?0:scale,seconds:scenario==='passage'?Math.max(40,seconds):seconds};
   rows.push({...config,label:mode==='base'?'一代 · 潮汐邮港':names[mode]+' · '+scenarios[scenario]+' '+scale+' 档'});
  }
  return rows;
 }
 function estimate(){
- const rows=plan(),seconds=rows.length*(rows[0].seconds+2);
+ const rows=plan(),seconds=rows.length*(rows[0]?.seconds+2||0);
+ if(!rows.length){$('message').textContent='第一版没有下潜。请选择有当前版的对照方案。';return;}
  $('message').textContent=rows.length+' 组，约 '+(seconds>=100?round(seconds/60)+' 分钟':seconds+' 秒')+'（另加加载时间）。开始后请保持前台，不转屏、不操作。'
 }
 $('setup').onchange=estimate;estimate();
@@ -98,7 +99,7 @@ function measure(cfg,index,total,signal){
    const canvas=w.document.querySelector('#view canvas'),gl=canvas?.getContext('webgl2');
    if(!gl)return finish('没有可测的 WebGL 2 场景');
    const bench=w.__tinyPlanetBench;
-   if(cfg.mode!=='base'&&!bench)return finish('未加载第二代性能接口');
+   if(cfg.mode!=='base'&&!bench)return finish('未加载当前版性能接口');
    if(w.document.querySelector('#motion')?.getAttribute('aria-pressed')==='true')return finish('检测到“减少动态效果”。未启动动态压测，请先在设备上允许动态效果。');
    const ex=gl.getExtension('WEBGL_debug_renderer_info');
    const renderer=ex?gl.getParameter(ex.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
@@ -108,6 +109,24 @@ function measure(cfg,index,total,signal){
    const trace=[],observations=[];
    const warmTraffic=traffic(w),duration=cfg.seconds*1000;
    let startTs=null,prev=null,commandIndex=0,refresh=-1,samplesAt=0,missedTicks=0,batchedEvents=0,readyTraffic;
+   const passage=cfg.scenario==='passage',pStage=['港口','横渡看城市','靠近礁湾','穿过水线','海床','原路浮回'];
+   const titles=passage?pStage:stages;
+   let stageIndex=0,lastStage=0,reachedFloor=false,returned=false,advances=0;
+   const f=id=>w.document.getElementById(id);
+   const next=()=>f('route-next').click();
+   const waypoint=i=>f('route-steps').children[i].click();
+   function applyPassage(elapsed){
+    const j=bench.journey(),stamp=elapsed-lastStage;
+    const advance=n=>{stageIndex=n;lastStage=elapsed;advances++;};
+    if(stageIndex===0&&j.selected<0){waypoint(0);return;}
+    if(stageIndex===0&&stamp>=4500&&j.reached){waypoint(1);advance(1);return;}
+    if(stageIndex===1&&stamp>=5600&&j.reached){waypoint(2);advance(2);return;}
+    if(stageIndex===2&&stamp>=5100&&j.reached){next();advance(3);return;}
+    if(stageIndex===3&&j.inside){reachedFloor=true;advance(4);return;}
+    if(stageIndex===4&&stamp>=6100){next();advance(5);return;}
+    if(stageIndex===5&&!j.diving&&elapsed>26000)returned=true;
+   }
+   const getPhase=t=>passage?stageIndex:phase(t);
    clearTimeout(deadline);deadline=setTimeout(()=>finish('测试超时，请尝试降低负载。'),duration+85000);
    canvas.addEventListener('webglcontextlost',()=>finish('渲染上下文丢失，这组数据无效。'),{once:true});
    const tick=ts=>{
@@ -123,10 +142,10 @@ function measure(cfg,index,total,signal){
       if(refresh!==second||!elapsed){
        refresh=second;
        $('bar').value=100*Math.min(1,elapsed/duration);
-       $('status').textContent=label+stages[phase(elapsed)]+'　'+Math.ceil(Math.max(0,duration-elapsed)/1000)+' 秒';
+       $('status').textContent=label+titles[getPhase(elapsed)]+'　'+Math.ceil(Math.max(0,duration-elapsed)/1000)+' 秒';
       }
       if(calls){
-       if(prev!==ts)trace.push([round(ts-prev),phase(prev-startTs),calls,Math.round(triangles)]);
+       if(prev!==ts)trace.push([round(ts-prev),getPhase(prev-startTs),calls,Math.round(triangles)]);
        prev=ts;
        if(elapsed>=samplesAt){
         const s=bench?.stats()||w.tidalPlanet?.sample();
@@ -138,12 +157,14 @@ function measure(cfg,index,total,signal){
        const overall=summary(trace.map(d=>d[0]));
        if(!overall.n)return finish('有效绘制帧不足，无法比较');
        const s=bench?.stats()||w.tidalPlanet?.sample();
-       const phases=stages.map((label,i)=>({label,...summary(trace.filter(d=>d[1]===i).map(d=>d[0]))}));
-       return finish(null,{...cfg,renderer,software,ua:navigator.userAgent,width,height,buffer,ratio,firstSubmitMs:round(s?.firstFrame??s?.initial),warmupMs:round(startTs-warmStart),warmTraffic,readyTraffic,endTraffic:traffic(w),startHeap,endHeap:w.performance.memory?.usedJSHeapSize,overall,phases,missedTicks,batchedEvents,calls:range(trace.map(v=>v[2])),triangles:range(trace.map(v=>v[3])),lastSample:s,observations,traceColumns:['frameMs','stageIndex','draws','triangles'],trace});
+       const phases=titles.map((label,i)=>({label,...summary(trace.filter(d=>d[1]===i).map(d=>d[0]))}));
+       return finish(null,{...cfg,renderer,software,ua:navigator.userAgent,width,height,buffer,ratio,firstSubmitMs:round(s?.firstFrame??s?.initial),warmupMs:round(startTs-warmStart),warmTraffic,readyTraffic,endTraffic:traffic(w),startHeap,endHeap:w.performance.memory?.usedJSHeapSize,overall,phases,missedTicks,batchedEvents,passageDone:passage?reachedFloor&&returned:null,passageCheckpoints:passage?advances:null,calls:range(trace.map(v=>v[2])),triangles:range(trace.map(v=>v[3])),lastSample:s,observations,traceColumns:['frameMs','stageIndex','draws','triangles'],trace});
       }
+      if(passage)applyPassage(elapsed);else {
       const end=Math.min(Math.floor(elapsed/100),cfg.seconds*10-1);
       if(end>commandIndex)batchedEvents+=end-commandIndex;
       for(;commandIndex<=end;commandIndex++)command(w,canvas,commandIndex);
+      }
      }
      raf=w.requestAnimationFrame(tick);
     }catch(e){finish(e.message)}
@@ -166,6 +187,7 @@ function show(){
   function note(t){const p=document.createElement('p');p.textContent=t;details.append(p)}
   note(m.n+' 帧间隔 · P50 '+m.p50+' / P99 '+m.p99+' ms · 最差 '+m.worst+' ms · 连续长帧最多 '+m.longest+' 个。');
   note(r.buffer.join('×')+' px · 首绘 '+(r.firstSubmitMs??'未知')+' ms · 传输 '+round(r.endTraffic.transferBytes/1024)+' KiB（含缓存影响）。');
+  if(r.passageDone!==null)note(r.passageDone?'路线已完整抵达海床并返回。':'未走完整条路线，不可当作完整路径成绩。');
   note('渲染器：'+r.renderer+'。');
   el.append(title,line,draws,details);
   if(r.software||m.n<60||r.batchedEvents){const p=document.createElement('p');p.textContent=[r.software?'软件渲染':'',m.n<60?'样本少于 60':'',r.batchedEvents?'部分输入合并处理':''].filter(Boolean).join(' · ');el.append(p)}
@@ -176,7 +198,7 @@ window.stressResult=[];
 let ctrl;
 $('setup').onsubmit=async e=>{
  e.preventDefault();if(ctrl)return;
- const rows=plan();window.stressResult=[];ctrl=new AbortController();
+ const rows=plan();if(!rows.length){estimate();return;}window.stressResult=[];ctrl=new AbortController();
  document.body.dataset.state='running';$('run').hidden=false;$('lab').hidden=true;
  let message='测试结束，仅在本机记录。',state='done';
  try {

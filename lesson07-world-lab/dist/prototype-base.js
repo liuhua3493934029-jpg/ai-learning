@@ -2,7 +2,7 @@
 // front = +Z. Everything is built from a fixed seed; no images or network I/O.
 import * as THREE from './phase1/vendor/three.module.js';
 
-export function createWorld(group, {reservations=[]}={}) {
+export function createWorld(group, {reservations=[],retireFerryLoops=false}={}) {
   const V=THREE.Vector3, M=THREE.Matrix4, pi=Math.PI, rad=pi/180;
   const {sin,cos,sqrt,abs,max,min,pow}=Math, UP=new V(0,1,0), X=new V(1,0,0);
   let seed=3919335;
@@ -363,10 +363,13 @@ export function createWorld(group, {reservations=[]}={}) {
   }
   // Teal glints are small, directionally coherent and lie on the sea, not
   // billboarded against the camera. Keep a broad ship channel below the span.
+  const diveCentre=polar(2,-38);
   for(let i=0;i<1670;i++){
     const n=polar(360*rnd()-180,Math.asin(2*rnd()-1)/rad);
     if(land(...coords(n))>-3)continue;
-    place(n,9.968);stamp(panel,pick([0x67d5d3,0x63c8d4,0x4cc0d0,0xa8e8dd]),0,0,0,.09+rnd()*.31,.018+rnd()*.037,1,flat);
+    const sparkle=pick([0x67d5d3,0x63c8d4,0x4cc0d0,0xa8e8dd]),w=.09+rnd()*.31,h=.018+rnd()*.037;
+    if(retireFerryLoops&&n.dot(diveCentre)>cos(.201))continue;
+    place(n,9.968);stamp(panel,sparkle,0,0,0,w,h,1,flat);
   }
   // Quays and mooring bollards.
   for(const [l,a] of [[-27,-3],[29,3],[-156,-14],[-98,-42],[74,-40]]){
@@ -421,8 +424,10 @@ export function createWorld(group, {reservations=[]}={}) {
     segment(new V(-.39,.008,.061*side),new V(-1.011,.011,.113*side),.022,0xbef9eb);
   }
   const harbours=[[0,-9,13,7],[-3,-34,12,8],[125,-11,5,3],[-152,-66,12,8],[-60,-35,5,3],[150,25,6,6],[45,-9,5,3]];
-  fleet('Packet boats',harbours.length,(t,i)=>{
-    const [l,a,w,h]=harbours[i],p=.098*t+1.8*i;
+  const loops=retireFerryLoops?harbours.slice(2):harbours;
+  fleet('Packet boats',loops.length,(t,i)=>{
+    const j=retireFerryLoops?i+2:i;
+    const [l,a,w,h]=loops[i],p=.098*t+1.8*j;
     const n=polar(l+w*sin(p),a+h*cos(p)),k=polar(l+w*sin(p+.006),a+h*cos(p+.006));
     place(n,9.969+.012*sin(t*2.4+i),k.sub(n).normalize());
   });

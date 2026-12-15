@@ -1,0 +1,166 @@
+import * as T from './phase1/vendor/three.module.js';
+import {basis} from './vertical/model.js';
+import {sphereNormal} from './zones.js';
+
+export const STOPS = Object.freeze([
+ {id:'port',name:'红桥邮港',lon:-1.4,lat:4.3,zoom:2.72,action:'顺着邮路去未来城',caption:'潮水刚退，红桥下还有一班邮船。'},
+ {id:'future',name:'未来城',lon:73,lat:-30,zoom:4.20,action:'转向礁湾',caption:'沿高架环线转一圈，看看临海的站台和街道。'},
+ {id:'reef',name:'浅礁湾',lon:2,lat:-38,zoom:2.95,action:'继续下潜',caption:'张开双指或向上滚轮，潜到旧邮局。'}
+]);
+const REEF_RADIUS=9.96;
+const frame=basis([2,-38,REEF_RADIUS]),inverse=frame.clone().invert();
+const reefN=sphereNormal(2,-38);
+const {clamp,lerp,smoothstep:s}=T.MathUtils;
+const cameraLocal=new T.Vector3(),target=new T.Vector3(),up=new T.Vector3();
+const probe=new T.PerspectiveCamera();
+const lowQ=new T.Quaternion();
+const lowPos=new T.Vector3();
+const bufferedPivot=new T.Vector3();
+
+// Export the local continuous trajectory for deterministic tests.
+// The side offset plus pitch keep the eye above the reef floor and away from its walls.
+export function diveLocal(progress,yaw=.13,pitch=0,out=new T.Vector3()){
+ const p=lerp(.44,.995,clamp(progress,0,1));
+ const r=1.095+5.7*Math.exp(-4.78*p)-.274*s(p,.46,.69)*(1-s(p,.81,.99));
+ const y=16.9*Math.exp(-3.97*p)-.664+pitch*(.21+.36*(1-p));
+ return out.set(Math.sin(yaw)*r,y,Math.cos(yaw)*r);
+}
+export function blendOrbitIntoDive(approach,local,d, out=new T.Vector3()){
+ const z=s(d,0,.36);
+ return out.copy(approach).lerp(local,z);
+}
+export function isReefInterior(p){return p.length()<9.855;}
+export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{},onFocus=()=>{}}){
+ const pointers=new Map(),entry=new T.Vector3(),entryQ=new T.Quaternion();
+ const background=new T.Color(0x1c728c);
+ const fog=new T.FogExp2(0x167897,0);scene.fog=fog;
+ let orbitFov,orbitNear,goal=0,depth=0,heading=.13,turn=heading,tilt=0,wantTilt=0;
+ let selected=-1,reached=false,inside=false;
+ let diving=false,settle=0,requested=0,onExit=null,returning=false;
+ const eventHandlers=[];
+ const listen=(element,type,handler,extra)=>{element.addEventListener(type,handler,extra);eventHandlers.push([element,type,handler,extra]);};
+ const paired=()=>{const [a,b]=pointers.values();return Math.max(10,Math.hypot(a.x-b.x,a.y-b.y));};
+ const viewNormal=(which)=>sphereNormal(which.lon,which.lat);
+ const emit=()=>onStatus({selected,reached,inside,diving,depth,returning});
+ function goTo(n){
+  const i=clamp(n,0,STOPS.length-1),stop=STOPS[i];
+  if(diving){leave(()=>goTo(i));return;}
+  selected=i;reached=false;settle=0;requested=false;
+  input.focus(viewNormal(stop),stop.zoom);
+  onFocus(stop);emit();
+ }
+ function enter(targetDepth=.64){
+  if(diving){if(!returning)goal=1;return;}
+  if(input.normal.dot(reefN)<.988){
+   goTo(2);requested=targetDepth;return;
+  }
+  orbitFov=camera.fov;orbitNear=camera.near;
+  entry.copy(camera.position);entryQ.copy(camera.quaternion);
+  cameraLocal.copy(entry).applyMatrix4(inverse);
+  heading=turn=Math.atan2(cameraLocal.x,cameraLocal.z);tilt=wantTilt=0;
+  depth=.001;goal=targetDepth;diving=true;selected=2;returning=false;requested=false;
+  input.cancel();emit();
+ }
+ function leave(callback){
+  if(!diving){if(callback)callback();return;}
+  depth=Math.max(.001,depth);goal=0;returning=true;onExit=callback??null;pointers.clear();emit();
+ }
+ function scrollZoom(change){
+  if(diving){
+   if(returning) return;
+   goal=clamp(goal+change,0,1);if(goal<.035)leave();return;
+  }
+  if(change>0&&input.normal.dot(reefN)>.988&&(reached&&selected===2||input.progress>.78)){enter();return;}
+  input.zoomBy(Math.exp(change*.9));
+ }
+ const eats=(e)=>{e.preventDefault();e.stopImmediatePropagation();};
+ listen(canvas,'wheel',e=>{
+  if(!diving){
+   if(!(e.deltaY<0&&input.normal.dot(reefN)>.988&&(selected===2&&reached||input.progress>.78)))return;
+  }
+  eats(e);const pixels=e.deltaY*(e.deltaMode===1?15:e.deltaMode===2?300:1);
+  scrollZoom(clamp(-pixels*.00085,-.12,.12));
+ },{capture:true,passive:false});
+ listen(canvas,'pointerdown',e=>{
+  if(!diving){
+   if(e.button===0&&pointers.size<2&&input.normal.dot(reefN)>.988)
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   return;
+  }
+  eats(e);
+  if(returning||e.button!==0||pointers.size>=2)return;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  try{canvas.setPointerCapture(e.pointerId)}catch{}
+ },true);
+ listen(canvas,'pointermove',e=>{
+  if(!diving){
+   const finger=pointers.get(e.pointerId);
+   if(finger){
+    const pairSize=pointers.size===2?paired():0;
+    finger.x=e.clientX;finger.y=e.clientY;
+    if(pairSize&&paired()>pairSize+.8&&input.normal.dot(reefN)>.988&&(selected===2&&reached||input.progress>.78)){eats(e);enter();}
+   }
+   return;
+  }
+  eats(e);
+  const p=pointers.get(e.pointerId);if(!p||returning)return;
+  const d=pointers.size===2?paired():0,dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(d)scrollZoom(Math.log(paired()/d)*.54);
+  else{turn-=dx*.009;wantTilt=clamp(wantTilt+dy*.004,-.18,.35);}
+ },true);
+ const finishPointer=e=>{pointers.delete(e.pointerId);if(diving)eats(e);};
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])listen(canvas,name,finishPointer,true);
+ listen(canvas,'keydown',e=>{
+  if(!diving)return;
+  if(['Home','Escape'].includes(e.key)){eats(e);leave();return;}
+  if(['=','+','ArrowUp','-','ArrowDown'].includes(e.key)){eats(e);scrollZoom(/=|\+|Up/.test(e.key)?.16:-.16);}
+  if(['ArrowLeft','ArrowRight'].includes(e.key)){eats(e);turn+=(e.key.endsWith('Left')?.21:-.21);}
+ },true);
+ function step(dt){
+  if(!diving){
+   const directed=selected>=0&&!reached;
+   if(directed)settle+=dt;
+   input.update(directed?dt*(.19+.66*s(settle,.08,.67)):dt);
+   if(directed){
+    const s1=STOPS[selected];
+    if(input.normal.dot(viewNormal(s1))>.994&&Math.abs(input.zoom-Math.min(s1.zoom,input.maxZoom))<.14&&settle>.27){
+     reached=true;emit();if(requested){const d=requested;requested=0;enter(d);}
+    }
+   }
+   return null;
+  }
+  const k=1-Math.exp(-9*dt);depth=lerp(depth,goal,k);
+  heading=lerp(heading,turn,k);tilt=lerp(tilt,wantTilt,k);
+  const localDepth=lerp(.44,.995,depth);
+  const local=diveLocal(depth,heading,tilt,lowPos);
+  lowPos.applyMatrix4(frame);
+  blendOrbitIntoDive(entry,lowPos,depth,camera.position);
+  bufferedPivot.set(0,-.23-1.031*s(localDepth,.285,.96),0).applyMatrix4(frame);
+  up.set(0,1,0).transformDirection(frame);
+  probe.position.copy(camera.position);probe.up.copy(up);probe.lookAt(bufferedPivot);
+  lowQ.copy(probe.quaternion);camera.quaternion.copy(entryQ).slerp(lowQ,s(depth,0,.33));
+  camera.near=lerp(orbitNear,.032,s(depth,0,.42));camera.fov=lerp(orbitFov,Math.max(47,orbitFov*.91),s(depth,.2,.78));
+  camera.updateMatrixWorld();camera.updateProjectionMatrix();
+  // A genuine geometric crossing, with a narrow hysteresis band to prevent waterline toggling.
+  const was=inside;inside=inside?camera.position.length()<9.885:isReefInterior(camera.position);
+  const tint=s(camera.position.length(),9.74,10.12),sub=1-tint;
+  fog.density=.38*sub;renderer.setClearColor(background,s(sub,.07,.9));
+  if(was!==inside)emit();
+  if(returning&&depth<.005){
+   const cb=onExit;onExit=null;returning=false;inside=false;diving=false;goal=depth=0;
+   camera.fov=orbitFov;camera.near=orbitNear;camera.updateProjectionMatrix();
+   renderer.setClearColor(0,0);fog.density=0;input.update(0);emit();if(cb)cb();
+   return null;
+  }
+  return {dive:localDepth,inside,sub,progress:depth};
+ }
+ return {step,goTo,enter,leave,
+   toggle(){if(diving)leave();else enter();},
+   next(){if(diving){leave();return;}if(selected===2)enter(.96);else goTo(selected+1);},
+   home(){leave(()=>{selected=-1;reached=false;requested=false;input.home();emit();});},
+   zoom(change){scrollZoom(change);},
+   setDepth(d){if(!diving)enter();if(diving&&!returning){goal=clamp(d,0,1);if(goal<.035)leave();}},
+   viewport(fov){if(diving)orbitFov=fov;},
+   cancel(){pointers.clear();input.cancel();},dispose(){for(const [e,type,f,opts] of eventHandlers)e.removeEventListener(type,f,opts);},
+   data:()=>({selected,reached,inside,diving,depth,returning}),};
+}

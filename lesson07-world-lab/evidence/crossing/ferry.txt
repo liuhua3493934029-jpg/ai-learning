@@ -1,0 +1,18 @@
+{
+  markerToEye: 0.2890587349260471,
+  centerToReef: 1.625434145039444,
+  centerToDock: 0.9164777152496155,
+  centerToMarker: 0.49944110927285595,
+  centerToTownVertex: 0.306685157044177,
+  maxLandUnderHull: -3.1474362603789587,
+  maxRadiusUnderHull: 9.96,
+  hullToDock: 0.55132599169897,
+  hullToReef: 1.4213527032326185,
+  hullToEye: 0.22408373058687084,
+  hullToBuoy: 0.13683940716714926,
+  maxStep: 0.009114476978533785,
+  maxTurn: 0.017004193211110567,
+  buoyMaxLand: -6.071245556793293,
+  triangles: [ 997, 576, 920 ]
+} 1130.009113
+eastern turn [ 40.83605385286539, -39.84120351189299 ]

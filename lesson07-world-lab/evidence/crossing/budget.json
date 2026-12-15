@@ -1,0 +1,305 @@
+{
+  "scope": "390×844 deterministic node geometry estimate; resident fields do not include all browser/GPU memory; no FPS",
+  "ps": [
+    {
+      "mode": "merged",
+      "tileDegrees": 60,
+      "load": 1,
+      "resources": 11069726,
+      "phase": {
+        "port": {
+          "calls": 29,
+          "tris": 155373,
+          "peakDraws": 29,
+          "peakTris": 155373
+        },
+        "crossing": {
+          "calls": 24.2,
+          "tris": 149934,
+          "peakDraws": 29,
+          "peakTris": 155373
+        },
+        "city": {
+          "calls": 24,
+          "tris": 150924,
+          "peakDraws": 24,
+          "peakTris": 150924
+        },
+        "reef": {
+          "calls": 23,
+          "tris": 141505,
+          "peakDraws": 23,
+          "peakTris": 141505
+        },
+        "waterline": {
+          "calls": 4.76,
+          "tris": 46713,
+          "peakDraws": 22,
+          "peakTris": 163893
+        },
+        "deep": {
+          "calls": 2,
+          "tris": 24688,
+          "peakDraws": 2,
+          "peakTris": 24688
+        },
+        "return": {
+          "calls": 22.77,
+          "tris": 148862,
+          "peakDraws": 25,
+          "peakTris": 166193
+        }
+      }
+    },
+    {
+      "mode": "zoned",
+      "tileDegrees": 45,
+      "load": 1,
+      "resources": 10725026,
+      "phase": {
+        "port": {
+          "calls": 71.19,
+          "tris": 124288,
+          "peakDraws": 72,
+          "peakTris": 124474
+        },
+        "crossing": {
+          "calls": 53.37,
+          "tris": 94177,
+          "peakDraws": 68,
+          "peakTris": 120085
+        },
+        "city": {
+          "calls": 51,
+          "tris": 91572,
+          "peakDraws": 51,
+          "peakTris": 91612
+        },
+        "reef": {
+          "calls": 60,
+          "tris": 100144,
+          "peakDraws": 60,
+          "peakTris": 100144
+        },
+        "waterline": {
+          "calls": 6.18,
+          "tris": 32329,
+          "peakDraws": 59,
+          "peakTris": 122532
+        },
+        "deep": {
+          "calls": 2,
+          "tris": 24688,
+          "peakDraws": 2,
+          "peakTris": 24688
+        },
+        "return": {
+          "calls": 56.31,
+          "tris": 102699,
+          "peakDraws": 62,
+          "peakTris": 124832
+        }
+      }
+    },
+    {
+      "mode": "zoned",
+      "tileDegrees": 60,
+      "load": 1,
+      "resources": 10717970,
+      "phase": {
+        "port": {
+          "calls": 49.19,
+          "tris": 126830,
+          "peakDraws": 50,
+          "peakTris": 127016
+        },
+        "crossing": {
+          "calls": 41.75,
+          "tris": 104820,
+          "peakDraws": 49,
+          "peakTris": 126828
+        },
+        "city": {
+          "calls": 41,
+          "tris": 103470,
+          "peakDraws": 41,
+          "peakTris": 103510
+        },
+        "reef": {
+          "calls": 45,
+          "tris": 113972,
+          "peakDraws": 45,
+          "peakTris": 113972
+        },
+        "waterline": {
+          "calls": 5.76,
+          "tris": 34232,
+          "peakDraws": 43,
+          "peakTris": 135615
+        },
+        "deep": {
+          "calls": 2,
+          "tris": 24688,
+          "peakDraws": 2,
+          "peakTris": 24688
+        },
+        "return": {
+          "calls": 42.61,
+          "tris": 115803,
+          "peakDraws": 47,
+          "peakTris": 138660
+        }
+      }
+    },
+    {
+      "mode": "merged",
+      "tileDegrees": 60,
+      "load": 3,
+      "resources": 12491542,
+      "phase": {
+        "port": {
+          "calls": 29,
+          "tris": 182309,
+          "peakDraws": 29,
+          "peakTris": 182309
+        },
+        "crossing": {
+          "calls": 24.92,
+          "tris": 173772,
+          "peakDraws": 29,
+          "peakTris": 182309
+        },
+        "city": {
+          "calls": 25,
+          "tris": 175220,
+          "peakDraws": 25,
+          "peakTris": 175220
+        },
+        "reef": {
+          "calls": 26,
+          "tris": 168801,
+          "peakDraws": 26,
+          "peakTris": 168801
+        },
+        "waterline": {
+          "calls": 4.76,
+          "tris": 58999,
+          "peakDraws": 22,
+          "peakTris": 192101
+        },
+        "deep": {
+          "calls": 2,
+          "tris": 34432,
+          "peakDraws": 2,
+          "peakTris": 34432
+        },
+        "return": {
+          "calls": 25.07,
+          "tris": 177455,
+          "peakDraws": 28,
+          "peakTris": 203233
+        }
+      }
+    },
+    {
+      "mode": "zoned",
+      "tileDegrees": 45,
+      "load": 3,
+      "resources": 12146842,
+      "phase": {
+        "port": {
+          "calls": 73.19,
+          "tris": 141320,
+          "peakDraws": 74,
+          "peakTris": 141530
+        },
+        "crossing": {
+          "calls": 54.36,
+          "tris": 106365,
+          "peakDraws": 71,
+          "peakTris": 138389
+        },
+        "city": {
+          "calls": 52,
+          "tris": 104001,
+          "peakDraws": 52,
+          "peakTris": 104164
+        },
+        "reef": {
+          "calls": 63.67,
+          "tris": 117333,
+          "peakDraws": 64,
+          "peakTris": 117372
+        },
+        "waterline": {
+          "calls": 6.19,
+          "tris": 42371,
+          "peakDraws": 59,
+          "peakTris": 140556
+        },
+        "deep": {
+          "calls": 2,
+          "tris": 34432,
+          "peakDraws": 2,
+          "peakTris": 34432
+        },
+        "return": {
+          "calls": 59.02,
+          "tris": 120922,
+          "peakDraws": 66,
+          "peakTris": 151804
+        }
+      }
+    },
+    {
+      "mode": "zoned",
+      "tileDegrees": 60,
+      "load": 3,
+      "resources": 12139786,
+      "phase": {
+        "port": {
+          "calls": 51.19,
+          "tris": 143862,
+          "peakDraws": 52,
+          "peakTris": 144072
+        },
+        "crossing": {
+          "calls": 42.74,
+          "tris": 117009,
+          "peakDraws": 52,
+          "peakTris": 145132
+        },
+        "city": {
+          "calls": 42,
+          "tris": 115899,
+          "peakDraws": 42,
+          "peakTris": 116062
+        },
+        "reef": {
+          "calls": 48.67,
+          "tris": 131161,
+          "peakDraws": 49,
+          "peakTris": 131200
+        },
+        "waterline": {
+          "calls": 5.78,
+          "tris": 44274,
+          "peakDraws": 44,
+          "peakTris": 155491
+        },
+        "deep": {
+          "calls": 2,
+          "tris": 34432,
+          "peakDraws": 2,
+          "peakTris": 34432
+        },
+        "return": {
+          "calls": 45.32,
+          "tris": 134027,
+          "peakDraws": 51,
+          "peakTris": 165632
+        }
+      }
+    }
+  ]
+}

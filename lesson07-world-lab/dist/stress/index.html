@@ -26,7 +26,7 @@
 <option value="zoned">只测分区</option>
 </select></label>
 <label>场景负载<select id="scenario">
-<option value="mixed">全球综合</option><option value="static">建筑与植被</option><option value="traffic">动态交通</option>
+<option value="passage">跨海＋下潜航线</option><option value="mixed">全球巡航</option><option value="static">建筑与植被</option><option value="traffic">动态交通</option>
 <option value="sky">天空岛与航线</option><option value="sea">海面与生态</option><option value="close">城市近景</option>
 </select></label>
 <label>负载档位<select id="load">
@@ -40,8 +40,8 @@
 <p id="message" role="status"></p>
 <section id="results" hidden><div class="top"><h2>试航记录</h2><button id="copy">复制摘要</button><button id="save">导出数据</button></div><div id="list"></div></section>
 <details class="note"><summary>如何读这组数？</summary>
-<p>一代是原版潮汐邮港，不叠加负载。合批将二代地表合为大批次；全绘把二代地表分块但不主动剔除；分区按可见性和距离调度。三者使用同一档内容，适合比较调度开销。先跑一档，再提高负载；也可以调换先后顺序复测，观察发热影响。</p>
-<p>每组使用相同大小的全屏窗口，固定各自的起始分辨率，先预热再回放相同的按键和滚轮输入。单组时长超过 16 秒会重复轨迹。天空、海面和城市场景会从对应地标出发，只比较同一场景的二代版本；一代始终从邮港出发。不要触碰画面、切换到后台或转屏。实拍画面和手势手感请回星球单独检查。</p>
+<p>一代是原版潮汐邮港，不叠加负载。合批将当前版地表合为大批次；全绘把当前版地表分块但不主动剔除；分区按可见性和距离调度。三者使用同一档内容，适合比较调度开销。先跑一档，再提高负载；也可以调换先后顺序复测，观察发热影响。</p>
+<p>每组使用相同大小的全屏窗口，固定各自的起始分辨率，先预热再回放相同的按键和滚轮输入。普通巡航每 16 秒重复；跨海＋下潜需 40 秒以上，分段判断是否真的走到海底，第一版无下潜，因此跳过。天空、海面和城市场景会从对应地标出发，只比较同一场景的当前版版本；一代始终从邮港出发。不要触碰画面、切换到后台或转屏。实拍画面和手势手感请回星球单独检查。</p>
 <p>FPS 是有绘制提交的帧数除以采样时间，非 GPU 实际上屏速度。P95 表示 95% 的绘制帧间隔不超过此值，越低越好。关注超过 50ms 的次数及最长连续长帧。少于 60 个间隔的尾部统计只作提示。后台或尺寸变化时整组作废。</p>
 <p>提交量来自 WebGL2 的三角形及实例绘制调用。几何量不是显存，JS 堆也不是进程总内存。首绘时间包含脚本及资源加载，受缓存影响；传输量按浏览器资源时间线统计。所有记录保留在本页，不自动上传。</p>
 </details>
