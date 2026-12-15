@@ -1,3 +1,5 @@
+import {durations} from './audio.js';
+
 const $=id=>document.getElementById(id);
 const clamp=v=>Math.max(0,Math.min(1,v));
 const ease=v=>{v=clamp(v);return v*v*(3-2*v)};
@@ -7,6 +9,11 @@ const url=new URL('./planet/planet.webp',import.meta.url);
 const projection=await fetch(new URL('./planet/framing.json',import.meta.url)).then(r=>r.ok?r.json():null).catch(()=>null);
 export function planetTransition({stage,still,paint,say,mix,mobile}){
  const layer=$('planet-transition'), sky=$('planet-sky'), globe=$('planet-globe'), sprite=$('planet-baked'), canvas=$('planet-webgl'), cpu=$('planet-software');
+ const subtitle=document.createElement('p');
+ subtitle.id='planet-farewell-subtitle';subtitle.hidden=true;
+ // The visual translation is not a second spoken line or part of the dialogue UI.
+ subtitle.setAttribute('aria-hidden','true');subtitle.textContent='一路顺风。';layer.append(subtitle);
+ let subtitleAnimation;
  let phase='idle', renderer, modulePromise, ready, raf=0, seq=0, elapsed=0, prev=0,last=0, angle=0, voiceSent=false, emitted=false, glTried=false, firstDraw=0, rendererType='still', htmlFrame;
  const frameNodes=[...document.querySelectorAll('#frames img')];
  const dispose=()=>{renderer?.destroy();renderer=null;canvas.hidden=true;cpu.hidden=true;sprite.hidden=false;rendererType='still'};
@@ -20,6 +27,7 @@ export function planetTransition({stage,still,paint,say,mix,mobile}){
  function reset(){
   seq++;cancelAnimationFrame(raf);raf=0;dispose();
   phase='idle';prev=last=elapsed=angle=firstDraw=0;voiceSent=emitted=glTried=false;htmlFrame=null;
+  subtitleAnimation?.cancel();subtitleAnimation=null;subtitle.hidden=true;
   layer.hidden=true;delete document.body.dataset.planetPhase;
   frameNodes.forEach(im=>{im.style.transform='';im.style.transformOrigin=''});
  }
@@ -55,6 +63,18 @@ export function planetTransition({stage,still,paint,say,mix,mobile}){
    htmlFrame.style.transform='translate('+(x-x0)+'px,'+(y-y0)+'px) scale('+Math.min(3.8,size/Math.max(20,d0))+')';
   }
  }
+ function farewell(){
+  const token=seq;
+  function show(){
+   if(token!==seq||phase!=='settled')return;
+   subtitle.hidden=false;
+   const hold=durations.planetFarewell+22;
+   const fade=reduce.matches?0:320;
+   subtitleAnimation=subtitle.animate(fade?[{opacity:1,offset:0},{opacity:1,offset:hold/(hold+fade)},{opacity:0,offset:1}]:[{opacity:1},{opacity:1}],{duration:hold+fade,fill:'forwards'});
+   subtitleAnimation.finished.then(()=>{if(token===seq)subtitle.hidden=true},()=>{});
+  }
+  Promise.resolve(mix('voice','planetFarewell')).then(show,show);
+ }
  function tick(now){
   raf=0;
   if(phase==='idle'||document.hidden)return;
@@ -72,7 +92,7 @@ export function planetTransition({stage,still,paint,say,mix,mobile}){
   if(phase==='settled'){
    angle=reduce.matches||!renderer?0:Math.max(0,elapsed-firstDraw-420)*.000055;
    if(renderer&&now-last>(rendererType==='webgl'?32:83)){try{renderer.draw(angle)}catch{dispose()} last=now}
-   if(!voiceSent&&elapsed>=pushMs+480){voiceSent=true;mix('voice','planetFarewell')}
+   if(!voiceSent&&elapsed>=pushMs+480){voiceSent=true;farewell()}
    if(!emitted&&elapsed>=pushMs+3300){
     emitted=true;$('end').hidden=false;
     window.dispatchEvent(new CustomEvent('dusk:transition-ready',{detail:{fromSlot:'06',nextSlot:'07',angleRadians:angle,frame:{x:.5,y:mobile.matches?.45:.49,diameter:mobile.matches?.639:.594},renderer:rendererType}}));

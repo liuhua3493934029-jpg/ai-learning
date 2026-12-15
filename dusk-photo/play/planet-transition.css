@@ -1,6 +1,7 @@
 #planet-transition{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}
 #planet-sky{position:absolute;inset:0;background:#090b13 url("planet/night.svg") center center/cover no-repeat;opacity:0}
 #planet-globe{position:absolute;transform:translate(-50%,-50%);aspect-ratio:1;pointer-events:none}
+#planet-farewell-subtitle{position:absolute;inset-inline:16px;bottom:max(10%,calc(env(safe-area-inset-bottom) + 32px));margin:0;text-align:center;color:#fff5e5;font-size:clamp(1.05rem,2.8vw,1.45rem);line-height:1.35;letter-spacing:.08em;text-shadow:0 1px 2px #000,0 2px 8px #000;pointer-events:none}
 #planet-globe img,#planet-globe canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 body[data-planet-phase] #lesson-sheet,body[data-planet-phase=moving] #hud,body[data-planet-phase=settled] #hud{display:none!important}
 body[data-planet-phase=settled] #end{z-index:10}
