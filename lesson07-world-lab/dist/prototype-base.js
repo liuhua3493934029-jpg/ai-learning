@@ -1,8 +1,9 @@
+import {buildRoad,carriagePose} from './post-road.js';
 // Tidepost • a small spherical harbour. Local units: radius 10; north = +Y,
 // front = +Z. Everything is built from a fixed seed; no images or network I/O.
 import * as THREE from './phase1/vendor/three.module.js';
 
-export function createWorld(group, {reservations=[],retireFerryLoops=false}={}) {
+export function createWorld(group, {reservations=[],retireFerryLoops=false,story=false}={}) {
   const V=THREE.Vector3, M=THREE.Matrix4, pi=Math.PI, rad=pi/180;
   const {sin,cos,sqrt,abs,max,min,pow}=Math, UP=new V(0,1,0), X=new V(1,0,0);
   let seed=3919335;
@@ -163,6 +164,7 @@ export function createWorld(group, {reservations=[],retireFerryLoops=false}={}) 
     }
   };
   street(-180,180,ring,.43,true);street(-65,71,uptown,.31,false);street(88,234,back,.31,false);
+  if(story)buildRoad({place,ribbon,box,drum,peb});
   // Two ochre-red suspension towers, cables and hangers follow deck camber.
   const bp=(l,side,h)=>{const a=route(l);return origin(a.n,a.r+h).addScaledVector(a.side,side*.268)};
   const drop=l=>abs(l)<10?.26+1.07*(l/10)**2:1.33-.119*(abs(l)-10);
@@ -392,6 +394,16 @@ export function createWorld(group, {reservations=[],retireFerryLoops=false}={}) 
       mesh.instanceMatrix.needsUpdate=true;
     });
     frame.identity();return mesh;
+  }
+  if(story){
+    box(ink,0,.066,0,.248,.061,.133);
+    box(tile,0,.145,0,.192,.118,.129);
+    box(brass,0,.223,0,.213,.039,.146);
+    for(const s of [-1,1]){
+      box(glass,0,.163,.066*s,.115,.044,.009);
+      for(const a of [-1,1])box(ink,a*.077,.045,s*.065,.06,.069,.016);
+    }
+    fleet('Mountain mail coach',1,t=>carriagePose(t,place));
   }
   // Vehicles evaluate the same deck function as the road mesh. Approximate
   // arc-length compensation prevents racing through high-curvature sections.

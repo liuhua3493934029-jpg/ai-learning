@@ -1,3 +1,4 @@
+import {corridor} from './post-road.js';
 import * as T from './phase1/vendor/three.module.js';
 import {createWorld as base} from './prototype-base.js';
 import {zoneBase,createVisibility,sphereNormal} from './zones.js';
@@ -15,12 +16,12 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const ground=new T.Group(),zoned=new T.Group(),details=new T.Group();
  group.add(ground,zoned,details);
  const hideTwoLegacyBoats=journey&&scenario!=='static';
- const b=base(ground,{reservations:REGIONS.filter(r=>!['port','reef','sky'].includes(r.id)).map(r=>[r.lon,r.lat,r.id==='future'?13:11]),retireFerryLoops:hideTwoLegacyBoats});
+ const b=base(ground,{reservations:REGIONS.filter(r=>!['port','reef','sky'].includes(r.id)).map(r=>[r.lon,r.lat,r.id==='future'?13:journey&&r.id==='kingdom'?17:11]).concat(journey?corridor():[]),story:journey,retireFerryLoops:hideTwoLegacyBoats});
  const fishCount=journey||scenario==='sea'||(scenario==='mixed'&&load>1)?(load===1?28:28*load):0;
  const discardSource=mode!=='merged';
  const reef=fishCount?createReef(ground,{count:fishCount,restoreSource:!discardSource}):null;
  const {zoneList,dispose}=mode==='merged'?{zoneList:[],dispose(){}}:zoneBase(ground,zoned,{tileDegrees,discardSource});
- const l=buildLandmarks(T,details,REGIONS,{load:scenario==='traffic'?1:load,sampleRadius:b.sampleRadius,scenario});
+ const l=buildLandmarks(T,details,REGIONS,{load:scenario==='traffic'?1:load,sampleRadius:b.sampleRadius,scenario,story:journey});
  const sky=journey?createSkyHarbor():createSky({count:scenario==='static'?0:3*load});
  const flyers=journey?SKY_HARBOR.animatedCount:(scenario==='static'?0:3*load);
  details.add(sky.root);
@@ -29,7 +30,8 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const seaStops=[{id:'water-a',lon:0,lat:3},{id:'water-b',lon:44,lat:-35.2}];
  const graphLinks=LINKS.filter(link=>['rail','air','boat'].includes(link.mode));
  if(!hideTwoLegacyBoats)graphLinks.push({from:'water-a',to:'water-b',mode:'boat',waypoints:[[0,-18],[2,-38],[22,-43],[37,-43]]});
- const traffic=createTraffic(details,[...REGIONS,...seaStops],graphLinks,b,load,scenario!=='static');
+ const stations=journey?REGIONS.map(r=>r.id==='kingdom'?{...r,lon:-77.2,lat:34.4}:r):REGIONS;
+ const traffic=createTraffic(details,[...stations,...seaStops],graphLinks,b,load,scenario!=='static');
  const ferry=hideTwoLegacyBoats?createJourneyFerry(T,details,b,{load}):null;
  const visibility=createVisibility();
  const bounds=l.pieces.map(x=>{
@@ -39,12 +41,12 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
   return {...x,dir,bounds,maxR:r+bounds.radius,cap:Math.asin(Math.min(1,bounds.radius/Math.max(1e-6,r))),visibleLOD:true};
  });
  const legacyDraws=ground.children.filter(x=>x!==reef?.root&&x!==reef?.water).map(node=>[node,node.visible]);
- const legacyCount=hideTwoLegacyBoats?46:48;
+ const legacyCount=(hideTwoLegacyBoats?46:48)+(journey?1:0);
  const animCity=bounds.reduce((n,v)=>n+(v.root.userData.vehicles??0),0);
  const optional=(x,on)=>Array.isArray(x)?x.forEach(v=>v.visible=on):x&&(x.visible=on);
  const state={active:0,activeZones:0,detailRegions:0,dynamic:0,totalDynamic:legacyCount+animCity+(ferry?1:0)+traffic.total+flyers+fishCount,routeCount:traffic.routes.length+(ferry?1:0),mode,load,scenario,map,tileDegrees,inside:false};
  return {
-  radius:b.radius, maxRadius:Math.max(14.2,journey?14.4:0,...bounds.map(v=>v.maxR)),
+  radius:b.radius, maxRadius:Math.max(14.2,journey?14.4:0,...bounds.map(v=>v.id==='kingdom'&&journey?v.maxRadius:v.maxR)),
   sampleRadius:b.sampleRadius, data:()=>({...state}),
   update(dt,t,camera,height=600,transit){
    const smart=mode==='zoned', inside=!!transit?.inside;

@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c151c"><title>潮汐邮港 · 风帆天空港</title><link rel="stylesheet" href="./atlas.css"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c151c"><title>潮汐邮港 · 风铃王国</title><link rel="stylesheet" href="./atlas.css"></head>
 <body><main id="atlas" aria-label="微缩星球 · 全球布局台">
 <div class="starfield" aria-hidden="true"></div><div id="view" role="region" aria-label="三维星球观察窗，拖动旋转，滚轮或双指缩放"></div>
-<header class="mast"><div class="eyebrow"><i></i> 第七课 <b>／</b> 微缩星球</div><h1>潮汐邮港</h1><p class="sub" lang="en">SKY HARBOR <span>／ IV</span></p></header>
+<header class="mast"><div class="eyebrow"><i></i> 第七课 <b>／</b> 微缩星球</div><h1>潮汐邮港</h1><p class="sub" lang="en">BLUEBELL HILLS <span>／ V</span></p></header>
 <nav class="tool-links" aria-label="世界原型资料"><a href="./stress/">压力测试</a><a href="./map/">区域分布</a><a href="./sky-log/">天空港实拍</a><a href="https://tidal-post-world-lab.qiuchanduxia.chatgpt.site">第二阶段</a></nav>
 <details id="districts" class="districts"><summary>世界图鉴 <span>09</span></summary><div id="district-list"></div></details>
 <div id="fieldnote" hidden><strong></strong><p></p><a hidden></a></div>
-<section class="route" aria-label="红桥至天空港航线">
- <div class="route-tag">独立切片 · 从红桥到天空港</div>
- <div class="route-steps" id="route-steps"><button type="button" data-stop="0">红桥</button><button type="button" data-stop="1">未来城</button><button type="button" data-stop="2">礁湾</button><button type="button" data-stop="3">天空港</button></div>
- <p id="route-status">先从港湾看一眼，再跟上跨海邮路。</p>
- <button type="button" id="route-next">启程</button>
+<section class="route" aria-label="从红桥到童话王国">
+ <div class="route-tag">山谷邮路 · 风铃王国</div>
+ <div class="route-steps" id="route-steps"><button type="button" data-stop="0">红桥</button><button type="button" data-stop="1">未来城</button><button type="button" data-stop="2">礁湾</button><button type="button" data-stop="3">天空港</button><button type="button" data-stop="4">王国</button></div>
+ <p id="route-status">从红桥出发，越过山谷，去找风车。</p>
+ <button type="button" id="route-next">沿山路去王国</button>
  <label id="dive-label" hidden>潜水深度 <input id="dive-depth" type="range" min="0" max="1000" value="0"></label>
 </section><div id="status" role="status">正在打开星球…</div>
 <div class="controls" aria-label="观察控制"><button id="out" title="拉远" aria-label="拉远">−</button><button id="in" title="拉近" aria-label="拉近">+</button><button id="home" title="回到初始视角" aria-label="回到初始视角" class="home"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><path d="M5 9a8 8 0 1 1-.4 5.5M5 4.5V9h4.5"/></svg></button></div>

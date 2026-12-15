@@ -10,7 +10,7 @@ const {createControls} = await source('phase1/controls.js');
 const {createJourney,STOPS} = await source('journey.js');
 const {skyCenter} = await source('sky-camera.js');
 const {sphereNormal} = await source('zones.js');
-assert.deepEqual(STOPS.map(s=>s.id),['port','future','reef','sky']);
+assert.deepEqual(STOPS.map(s=>s.id),['port','future','reef','sky','kingdom']);
 const results=[];
 const fmt=x=>+x.toFixed(4);
 const stepSize=1/60;

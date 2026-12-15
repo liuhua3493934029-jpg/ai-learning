@@ -96,12 +96,12 @@ function setup(){
  document.addEventListener('visibilitychange',()=>document.hidden?suspend():begin());
  addEventListener('pagehide',event=>{suspend();if(!event.persisted){live=false;journey?.dispose();input.dispose();world.dispose();renderer.dispose();}});
  addEventListener('pageshow',()=>begin());
- window.tidalPlanet=Object.freeze({sample:()=>sample?{...sample}:null,mode:'standalone',home:()=>input.home()});
+ window.tidalPlanet=Object.freeze({sample:()=>sample?{...sample}:null,mode:'standalone',home:()=>journey?journey.home():input.home()});
  const normal=(lon,lat)=>{const a=lon*Math.PI/180,b=lat*Math.PI/180;return [Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];};
  const note=$('fieldnote'), list=$('district-list');
  document.body.dataset.bench=String(params.has('fixed'));
  const route=$('route-next'),routeText=$('route-status'),buttons=[...$('route-steps').children];
- const statusUI=({selected,reached,diving,inside,returning,sky,flying,skyReturning})=>{
+ const statusUI=({selected,reached,diving,inside,returning,sky,flying,skyReturning,road,roadReverse})=>{
   document.body.dataset.submerged=String(inside);
   for(let i=0;i<buttons.length;i++)buttons[i].setAttribute('aria-current',String(selected===i));
   $('dive-label').hidden=!diving;
@@ -112,8 +112,10 @@ function setup(){
   } else if(diving){
    route.textContent=returning?'正在浮回海面…':'返回海面';
    routeText.textContent=inside?'拖动环看旧邮局，缩小就能原路浮回去。':'正在穿过水线。可以继续放大，也可以拉回。';
+  } else if(road){
+   route.textContent=roadReverse?'直接到红桥':'直接到王国';routeText.textContent='沿山路飞行中，拖动画面可接手镜头。';
   } else if(selected<0){
-   route.textContent='启程';routeText.textContent='先从港湾看一眼，再顺着航线过去。';
+   route.textContent='沿山路去王国';routeText.textContent='从红桥出发，越过山谷，去找风车。';
   } else {
    route.textContent=STOPS[selected].action;routeText.textContent=reached?STOPS[selected].caption:'镜头正在转向'+STOPS[selected].name+'…';
   }
@@ -140,7 +142,7 @@ function setup(){
  $('home').onclick=()=>{if(journey)journey.home();else input.home();note.hidden=true;currentRegion=null;};
  if(['sky','sea','close'].includes(opts.scenario)){const r=regions.find(r=>r.id===({sky:'sky',sea:'reef',close:'future'})[opts.scenario]);if(r)input.focus(normal(r.lon,r.lat),2);}
  let backend='WebGL 2';try{const gl=renderer.getContext(),ex=gl.getExtension('WEBGL_debug_renderer_info');backend=ex?gl.getParameter(ex.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);}catch{}
- window.__tinyPlanetBench=Object.freeze({pose:(lon,lat,zoom)=>input.focus(normal(lon,lat),zoom),reset:()=>journey?journey.home():input.home(),journey:()=>journey?.data(),stats:()=>({...sample,...world.data(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,backingPixels:renderer.domElement.width*renderer.domElement.height,dpr,backend,firstFrame,region:currentRegion,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures})});
+ window.__tinyPlanetBench=Object.freeze({pose:(lon,lat,zoom)=>journey?journey.focus(normal(lon,lat),zoom):input.focus(normal(lon,lat),zoom),reset:()=>journey?journey.home():input.home(),journey:()=>journey?.data(),stats:()=>({...sample,...world.data(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,backingPixels:renderer.domElement.width*renderer.domElement.height,dpr,backend,firstFrame,region:currentRegion,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures})});
  start=performance.now();begin();
 }
 try{

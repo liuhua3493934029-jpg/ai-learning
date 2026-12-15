@@ -30,3 +30,11 @@ body:has(#perf:not([hidden])) .route{bottom:185px}
 .districts[open]{z-index:6}
 .districts[open] #district-list{max-height:calc(100vh - 135px);max-height:calc(100dvh - 135px);overflow-y:auto;overscroll-behavior:contain}
 @media (orientation:landscape) and (max-height:500px){.route{bottom:88px}}
+
+.route-steps{gap:4px}
+.route-steps button{flex:auto;white-space:nowrap;padding:4px 5px}
+@media(max-height:450px){
+ .route-steps button{padding:4px 2px;font-size:12px}
+ .districts{top:52px;z-index:4}
+ .tool-links{max-width:none;top:11px}
+}

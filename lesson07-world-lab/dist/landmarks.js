@@ -1,8 +1,9 @@
+import {buildKingdom} from './story-kingdom.js';
 import {buildFutureCity,buildLanding} from './future-city.js';
 // Tiny Planet II — original architectural silhouettes, 1 unit ≈ 5.7° on the surface.
 // Same radial frame as Tidepost. Nothing creates a render loop, global cache or light.
 // Each district owns two baked vertex-colour meshes: outline and removable ornament.
-export function buildLandmarks(T, group, regions, {load=1,sampleRadius}={}) {
+export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=false}={}) {
   const pieces=[], π=Math.PI,τ=2*π, rad=π/180, {sin,cos,abs}=Math;
   const density=Math.max(1,Math.min(3,Math.round(+load)||1));
   const S=new T.MeshLambertMaterial({vertexColors:true}), V=T.Vector3;
@@ -124,7 +125,16 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius}={}) {
       const top=.07+N*.327*scale;
       drum(gold,0,top+.17*scale,0,.037,.31*scale,.14);peb(gold,0,top+.307*scale,0,.085,.099,.085);
     }
-    if(id==='kingdom'){
+    function rotor(x,y,z,build){
+      const old=a,origin=f.clone();
+      a=batch();f.identity();build();
+      const part=bake(a,'turning sails');
+      part.applyMatrix4(origin.clone().multiply(tmp.makeTranslation(x,y,z)));
+      f.copy(origin);a=old;return part;
+    }
+    if(id==='kingdom'&&story){
+      buildKingdom({T,root,box,at,drum,peb,footprint,beam,detail,rotor,pick,rnd,patch});
+    } else if(id==='kingdom'){
       at();drum(0x92ac99,0,.036,0,.813,.178,.9,12);
       box(beige,0,.437,0,.906,.727,.744);box(red,0,.705,0,.99,.098,.82);
       for(const i of [-1,1])for(const j of [-1,1])turret(i*.468,j*.373,.169,j<0?1.04:.791);
@@ -216,7 +226,7 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius}={}) {
     }
     // Spiral growth preserves every lower-tier plot when stress loads rise.
     const offset={kingdom:.482,east:.58,polar:.485,future:.601,volcano:.822,desert:.551}[id];
-    for(let j=0;!id.startsWith('future')&&j<density;j++){
+    for(let j=0;!id.startsWith('future')&&!(id==='kingdom'&&story)&&j<density;j++){
       const count=[12,18,24][j],r=[1.402,1.741,2.012][j];
       for(let i=0;i<count;i++){
         const t=(i+offset)*τ/count+j*.096, x=r*sin(t),z=r*cos(t);
