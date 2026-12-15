@@ -149,7 +149,7 @@ export function buildKingdom({T,root,box,at,drum,peb,footprint,beam,detail,rotor
     [-.656,2.085,1.684,.499,0xea9630],[.649,1.971,-1.71,.401,0x428690],
     [-1.368,-.39,2.1,.44,0x4278a1],[1.446,-.826,-.211,.473,0xd24337],
     [-.568,-1.812,2.57,.427,0xd24337],[.166,-1.768,3.092,.43,0x3e7499],
-    [-1.419,1.934,.437,.427,0x3f739f],[1.497,1.728,-.662,.365,0xe58a37]
+    [-1.419,1.934,.437,.427,0x3f739f],[1.454,1.651,-.662,.349,0xe58a37]
   ])cottage(x,z,θ,w,r);
   // Ridge mill with separately baked sail assembly. One extra draw when visible.
   at(-1.73,.825,.45);footprint(shadow,.963,.921,.015);
@@ -196,7 +196,10 @@ export function buildKingdom({T,root,box,at,drum,peb,footprint,beam,detail,rotor
     const θ=π*2*i/32,r=2.382+rnd()*.301;
     if(θ<.438||θ>π*2-.138||θ>3.64&&θ<4.13)continue;
     const h=.164+rnd()*.332,w=h*.81;
-    at(r*sin(θ),r*cos(θ));footprint(shadow,w*1.33,w*1.15,.016);
+    // The first fir after the village entrance sits OUTSIDE the hairpin,
+    // opposite the apricot cottage, to leave both coach lanes clear.
+    if(i===3)at(1.196,2.963);else at(r*sin(θ),r*cos(θ));
+    footprint(shadow,w*1.33,w*1.15,.016);
     box(cocoa,0,h*.301,0,.046,h*.626,.048);
     if(i%5===0)peb(0xe46c50,0,h*.829,0,w,w*1.22,w);
     else {
