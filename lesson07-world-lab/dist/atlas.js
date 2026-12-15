@@ -60,8 +60,8 @@ function frame(now){
  renderer.render(scene,camera);
  if(firstFrame===null){firstFrame=performance.now();status.hidden=true;document.body.dataset.ready='true';}
  const close=(input.zoom??1)>1.65;
- const place=passage?.inside?'潮下遗址':passage?'下潜航道':close?'地标近景':'轨道全景'; if($('place').textContent!==place)$('place').textContent=place;
- if(passage){
+ const place=passage?.sky?'风帆天空港':passage?.inside?'潮下遗址':passage?'下潜航道':close?'地标近景':'轨道全景'; if($('place').textContent!==place)$('place').textContent=place;
+ if(passage?.dive){
   const r=$('dive-depth');if(document.activeElement!==r)r.value=Math.round(passage.progress*1000);
  }
  diagnostics(now,ms);raf=requestAnimationFrame(frame);
@@ -101,12 +101,15 @@ function setup(){
  const note=$('fieldnote'), list=$('district-list');
  document.body.dataset.bench=String(params.has('fixed'));
  const route=$('route-next'),routeText=$('route-status'),buttons=[...$('route-steps').children];
- const statusUI=({selected,reached,diving,inside,returning})=>{
+ const statusUI=({selected,reached,diving,inside,returning,sky,flying,skyReturning})=>{
   document.body.dataset.submerged=String(inside);
   for(let i=0;i<buttons.length;i++)buttons[i].setAttribute('aria-current',String(selected===i));
   $('dive-label').hidden=!diving;
-  route.disabled=returning;
-  if(diving){
+  route.disabled=returning||skyReturning;
+  if(sky){
+   route.textContent=skyReturning?'正在降回轨道…':'回到星球';
+   routeText.textContent=skyReturning?'从码头的来路返回。':flying?'拖动环看风帆码头，双指缩放。':'越过云层，靠近浮岛。';
+  } else if(diving){
    route.textContent=returning?'正在浮回海面…':'返回海面';
    routeText.textContent=inside?'拖动环看旧邮局，缩小就能原路浮回去。':'正在穿过水线。可以继续放大，也可以拉回。';
   } else if(selected<0){
@@ -127,7 +130,7 @@ function setup(){
   b.firstElementChild.style.background=r.color;b.children[1].textContent=String(i+1).padStart(2,'0');b.lastElementChild.textContent=r.name;
   b.onclick=()=>{
    const focus=()=>input.focus(normal(r.lon,r.lat),r.id==='sky'?2.15:r.id==='reef'?2.45:3.65);
-   if(journey&&STOPS.some(x=>x.id===r.id))journey.goTo(STOPS.findIndex(x=>x.id===r.id));else if(journey)journey.leave(focus);else focus();
+   if(journey&&STOPS.some(x=>x.id===r.id))journey.goTo(STOPS.findIndex(x=>x.id===r.id));else if(journey)journey.focus(normal(r.lon,r.lat),3.65);else focus();
    $('districts').open=false;
    currentRegion=r.id;note.hidden=false;note.firstElementChild.textContent=r.name;note.children[1].textContent=r.description;
    const link=note.lastElementChild;if(journey&&STOPS.some(x=>x.id===r.id)){note.hidden=true;return;}link.hidden=!['sky','reef'].includes(r.id);link.href='./vertical/#'+r.id;link.textContent=r.id==='sky'?'试飞到云岛 ↗':'试潜入礁湾 ↗';

@@ -47,6 +47,7 @@ for(const [width,height] of [[390,844],[844,390],[1360,768]]){
    assert.equal(j.data().selected,k);assert(j.data().reached,stop.id);
    assert(camera.position.length()>12,'surface orbit must stay outside max skyline and ground');
   }
+ j.goTo(2);take(135);
   const entryPos=camera.position.clone(),entryQ=camera.quaternion.clone();
   j.enter();take(45);j.setDepth(1);take(95);assert(j.data().inside);assert(dives>=10);assert(camera.position.length()>=9.55);
   assert(w.data().active===0,'no space or land chunks submitted inside');

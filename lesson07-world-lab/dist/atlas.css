@@ -26,3 +26,7 @@ body[data-bench=true] .route{display:none}
 body:has(#perf:not([hidden])) .route{bottom:185px}
 @media(max-width:590px){.route{bottom:72px;left:14px;width:min(262px,calc(100vw - 28px));padding:7px 9px}.route-tag{font-size:10px}.route-steps{margin-top:4px}.route-steps button,#route-next{min-height:34px;padding:4px 8px;font-size:12px}.route p{font-size:11px;margin:4px 0}.route #dive-label{margin-top:4px}.route~#fieldnote{display:none}body:has(#perf:not([hidden])) .route{bottom:150px}}
 @media(max-height:450px){.route{right:14px;left:auto;bottom:70px;width:236px}.route p{display:none}.route-tag{font-size:10px}}
+/* Put the expanded world index above the route, never hide later destinations. */
+.districts[open]{z-index:6}
+.districts[open] #district-list{max-height:calc(100vh - 135px);max-height:calc(100dvh - 135px);overflow-y:auto;overscroll-behavior:contain}
+@media (orientation:landscape) and (max-height:500px){.route{bottom:88px}}

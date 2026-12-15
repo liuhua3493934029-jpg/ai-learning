@@ -2,10 +2,13 @@ import * as T from './phase1/vendor/three.module.js';
 import {basis} from './vertical/model.js';
 import {sphereNormal} from './zones.js';
 
+import {createSkyCamera} from './sky-camera.js';
+
 export const STOPS = Object.freeze([
  {id:'port',name:'红桥邮港',lon:-1.4,lat:4.3,zoom:2.72,action:'顺着邮路去未来城',caption:'潮水刚退，红桥下还有一班邮船。'},
  {id:'future',name:'未来城',lon:73,lat:-30,zoom:4.20,action:'转向礁湾',caption:'沿高架环线转一圈，看看临海的站台和街道。'},
- {id:'reef',name:'浅礁湾',lon:2,lat:-38,zoom:2.95,action:'继续下潜',caption:'张开双指或向上滚轮，潜到旧邮局。'}
+ {id:'reef',name:'浅礁湾',lon:2,lat:-38,zoom:2.95,action:'继续下潜',caption:'张开双指或向上滚轮，潜到旧邮局。'},
+ {id:'sky',name:'风帆天空港',lon:101,lat:-9,zoom:1.95,action:'升到天空港',caption:'飞过云层，近看悬岛上的风帆码头。'}
 ]);
 const REEF_RADIUS=9.96;
 const frame=basis([2,-38,REEF_RADIUS]),inverse=frame.clone().invert();
@@ -31,6 +34,9 @@ export function blendOrbitIntoDive(approach,local,d, out=new T.Vector3()){
 }
 export function isReefInterior(p){return p.length()<9.855;}
 export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{},onFocus=()=>{}}){
+ const flight=createSkyCamera(camera);
+ let skyRequested=false,afterFlight=null;
+ const outside=()=>({sky:flight.active,flying:flight.entered,skyReturning:flight.returning,skyProgress:flight.progress});
  const pointers=new Map(),entry=new T.Vector3(),entryQ=new T.Quaternion();
  const background=new T.Color(0x1c728c);
  const fog=new T.FogExp2(0x167897,0);scene.fog=fog;
@@ -40,14 +46,32 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
  const eventHandlers=[];
  const listen=(element,type,handler,extra)=>{element.addEventListener(type,handler,extra);eventHandlers.push([element,type,handler,extra]);};
  const paired=()=>{const [a,b]=pointers.values();return Math.max(10,Math.hypot(a.x-b.x,a.y-b.y));};
+ const clearFlightPointers=()=>{const ids=[...pointers.keys()];pointers.clear();for(const id of ids){try{if(canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id);}catch{}}};
  const viewNormal=(which)=>sphereNormal(which.lon,which.lat);
- const emit=()=>onStatus({selected,reached,inside,diving,depth,returning});
+ const emit=()=>onStatus({selected,reached,inside,diving,depth,returning,...outside()});
  function goTo(n){
+  skyRequested=false;
+  if(flight.active){exitSky(()=>goTo(n));return;}
   const i=clamp(n,0,STOPS.length-1),stop=STOPS[i];
   if(diving){leave(()=>goTo(i));return;}
   selected=i;reached=false;settle=0;requested=false;
   input.focus(viewNormal(stop),stop.zoom);
   onFocus(stop);emit();
+ }
+ function enterSky(){
+  if(flight.active)return;
+  if(selected!==3||!reached||input.normal.dot(viewNormal(STOPS[3]))<.988||Math.abs(input.zoom-Math.min(STOPS[3].zoom,input.maxZoom))>.24){
+   goTo(3);skyRequested=true;return;
+  }
+  input.cancel();clearFlightPointers();flight.begin();emit();
+ }
+ function exitSky(callback){
+  if(!flight.active){callback?.();return;}
+  clearFlightPointers();flight.leave();afterFlight=callback??null;emit();
+ }
+ function focus(normal,zoom){
+  const go=()=>{selected=-1;reached=false;requested=false;skyRequested=false;input.focus(normal,zoom);emit();};
+  if(flight.active)exitSky(go);else if(diving)leave(go);else go();
  }
  function enter(targetDepth=.64){
   if(diving){if(!returning)goal=1;return;}
@@ -66,6 +90,7 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
   depth=Math.max(.001,depth);goal=0;returning=true;onExit=callback??null;pointers.clear();emit();
  }
  function scrollZoom(change){
+  if(flight.active){flight.zoom(change);return;}
   if(diving){
    if(returning) return;
    goal=clamp(goal+change,0,1);if(goal<.035)leave();return;
@@ -75,25 +100,25 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
  }
  const eats=(e)=>{e.preventDefault();e.stopImmediatePropagation();};
  listen(canvas,'wheel',e=>{
-  if(!diving){
+  if(!diving&&!flight.active){
    if(!(e.deltaY<0&&input.normal.dot(reefN)>.988&&(selected===2&&reached||input.progress>.78)))return;
   }
   eats(e);const pixels=e.deltaY*(e.deltaMode===1?15:e.deltaMode===2?300:1);
   scrollZoom(clamp(-pixels*.00085,-.12,.12));
  },{capture:true,passive:false});
  listen(canvas,'pointerdown',e=>{
-  if(!diving){
+  if(!diving&&!flight.active){
    if(e.button===0&&pointers.size<2&&input.normal.dot(reefN)>.988)
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
    return;
   }
   eats(e);
-  if(returning||e.button!==0||pointers.size>=2)return;
+  if(returning||flight.returning||e.button!==0||pointers.size>=2)return;
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   try{canvas.setPointerCapture(e.pointerId)}catch{}
  },true);
  listen(canvas,'pointermove',e=>{
-  if(!diving){
+  if(!diving&&!flight.active){
    const finger=pointers.get(e.pointerId);
    if(finger){
     const pairSize=pointers.size===2?paired():0;
@@ -103,20 +128,33 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
    return;
   }
   eats(e);
-  const p=pointers.get(e.pointerId);if(!p||returning)return;
+  const p=pointers.get(e.pointerId);if(!p||returning||flight.returning)return;
   const d=pointers.size===2?paired():0,dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(d)scrollZoom(Math.log(paired()/d)*.54);
+  else if(flight.active)flight.turn(dx,dy);
   else{turn-=dx*.009;wantTilt=clamp(wantTilt+dy*.004,-.18,.35);}
  },true);
- const finishPointer=e=>{pointers.delete(e.pointerId);if(diving)eats(e);};
+ const finishPointer=e=>{pointers.delete(e.pointerId);if(diving||flight.active)eats(e);};
  for(const name of ['pointerup','pointercancel','lostpointercapture'])listen(canvas,name,finishPointer,true);
  listen(canvas,'keydown',e=>{
+  if(flight.active){
+   if(['Home','Escape'].includes(e.key)){eats(e);exitSky();return;}
+   if(['=','+','ArrowUp','-','ArrowDown'].includes(e.key)){eats(e);scrollZoom(/=|\+|Up/.test(e.key)?.16:-.16);return;}
+   if(['ArrowLeft','ArrowRight'].includes(e.key)){eats(e);flight.turn(e.key==='ArrowLeft'?-24:24,0);}
+   return;
+  }
   if(!diving)return;
   if(['Home','Escape'].includes(e.key)){eats(e);leave();return;}
   if(['=','+','ArrowUp','-','ArrowDown'].includes(e.key)){eats(e);scrollZoom(/=|\+|Up/.test(e.key)?.16:-.16);}
   if(['ArrowLeft','ArrowRight'].includes(e.key)){eats(e);turn+=(e.key.endsWith('Left')?.21:-.21);}
  },true);
  function step(dt){
+  if(flight.active){
+   const before=flight.entered;
+   if(flight.step(dt)){if(before!==flight.entered)emit();return {sky:true};}
+   const cb=afterFlight;afterFlight=null;emit();if(cb)cb();
+   return null;
+  }
   if(!diving){
    const directed=selected>=0&&!reached;
    if(directed)settle+=dt;
@@ -124,7 +162,7 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
    if(directed){
     const s1=STOPS[selected];
     if(input.normal.dot(viewNormal(s1))>.994&&Math.abs(input.zoom-Math.min(s1.zoom,input.maxZoom))<.14&&settle>.27){
-     reached=true;emit();if(requested){const d=requested;requested=0;enter(d);}
+     reached=true;emit();if(requested){const d=requested;requested=0;enter(d);}else if(skyRequested){skyRequested=false;enterSky();}
     }
    }
    return null;
@@ -154,13 +192,13 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
   }
   return {dive:localDepth,inside,sub,progress:depth};
  }
- return {step,goTo,enter,leave,
+ return {step,goTo,enter,leave,focus,
    toggle(){if(diving)leave();else enter();},
-   next(){if(diving){leave();return;}if(selected===2)enter(.96);else goTo(selected+1);},
-   home(){leave(()=>{selected=-1;reached=false;requested=false;input.home();emit();});},
+   next(){if(flight.active){exitSky();return;}if(diving){leave();return;}if(selected===2)enter(.96);else if(selected===3)enterSky();else goTo(selected+1);},
+   home(){const reset=()=>{selected=-1;reached=false;requested=false;skyRequested=false;input.home();emit();};if(flight.active)exitSky(reset);else leave(reset);},
    zoom(change){scrollZoom(change);},
    setDepth(d){if(!diving)enter();if(diving&&!returning){goal=clamp(d,0,1);if(goal<.035)leave();}},
    viewport(fov){if(diving)orbitFov=fov;},
-   cancel(){pointers.clear();input.cancel();},dispose(){for(const [e,type,f,opts] of eventHandlers)e.removeEventListener(type,f,opts);},
-   data:()=>({selected,reached,inside,diving,depth,returning}),};
+   cancel(){if(flight.active)clearFlightPointers();else pointers.clear();input.cancel();},dispose(){for(const [e,type,f,opts] of eventHandlers)e.removeEventListener(type,f,opts);},
+   data:()=>({selected,reached,inside,diving,depth,returning,...outside()}),};
 }

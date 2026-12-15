@@ -5,6 +5,7 @@ import {REGIONS,LINKS} from './regions.js';
 import {buildLandmarks} from './landmarks.js';
 import {createTraffic} from './traffic.js';
 import {createSky} from './vertical/model.js';
+import {createSkyHarbor,SKY_HARBOR} from './sky-harbor.js';
 import {createReef} from './vertical/reef.js';
 import {createJourneyFerry} from './journey-ferry.js';
 const skyDir=sphereNormal(101,-9),reefDir=sphereNormal(2,-38);
@@ -20,7 +21,11 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const reef=fishCount?createReef(ground,{count:fishCount,restoreSource:!discardSource}):null;
  const {zoneList,dispose}=mode==='merged'?{zoneList:[],dispose(){}}:zoneBase(ground,zoned,{tileDegrees,discardSource});
  const l=buildLandmarks(T,details,REGIONS,{load:scenario==='traffic'?1:load,sampleRadius:b.sampleRadius,scenario});
- const flyers=scenario==='static'?0:3*load,sky=createSky({count:flyers});details.add(sky.root);
+ const sky=journey?createSkyHarbor():createSky({count:scenario==='static'?0:3*load});
+ const flyers=journey?SKY_HARBOR.animatedCount:(scenario==='static'?0:3*load);
+ details.add(sky.root);
+ const skyBounds=new T.Sphere(skyDir.clone().multiplyScalar(SKY_HARBOR.radius),SKY_HARBOR.localRadius);
+ let skyDetail=true; const showSky=()=>visibility.intersects(skyBounds);
  const seaStops=[{id:'water-a',lon:0,lat:3},{id:'water-b',lon:44,lat:-35.2}];
  const graphLinks=LINKS.filter(link=>['rail','air','boat'].includes(link.mode));
  if(!hideTwoLegacyBoats)graphLinks.push({from:'water-a',to:'water-b',mode:'boat',waypoints:[[0,-18],[2,-38],[22,-43],[37,-43]]});
@@ -39,7 +44,7 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const optional=(x,on)=>Array.isArray(x)?x.forEach(v=>v.visible=on):x&&(x.visible=on);
  const state={active:0,activeZones:0,detailRegions:0,dynamic:0,totalDynamic:legacyCount+animCity+(ferry?1:0)+traffic.total+flyers+fishCount,routeCount:traffic.routes.length+(ferry?1:0),mode,load,scenario,map,tileDegrees,inside:false};
  return {
-  radius:b.radius, maxRadius:Math.max(14.2,...bounds.map(v=>v.maxR)),
+  radius:b.radius, maxRadius:Math.max(14.2,journey?14.4:0,...bounds.map(v=>v.maxR)),
   sampleRadius:b.sampleRadius, data:()=>({...state}),
   update(dt,t,camera,height=600,transit){
    const smart=mode==='zoned', inside=!!transit?.inside;
@@ -67,11 +72,20 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
     optional(v.details,v.visibleLOD);
     if(v.root.visible){if(v.visibleLOD)detailCount++;v.root.userData.update?.(t);animVisible+=v.root.userData.vehicles??0;}
    }
-   sky.root.visible=!smart||!visibility.beyond(skyDir,.3,14.25);
-   if(sky.root.visible)sky.update(t);
+   sky.root.visible=!!transit?.sky||!smart||(!visibility.beyond(skyDir,.32,15.2)&&showSky());
+   if(sky.root.visible){
+    if(!smart||transit?.sky)skyDetail=true;
+    else {
+     const size=visibility.diameterPixels(skyBounds);
+     if(skyDetail&&size<93)skyDetail=false;
+     else if(!skyDetail&&size>123)skyDetail=true;
+    }
+    if(sky.details)sky.details.visible=skyDetail;
+    if(scenario!=='static')sky.update(t);
+   }
    let fishVisible=false;
    if(reef){
-    const show=!!transit||!smart||!visibility.beyond(reefDir,.25,10.4);
+    const show=!!transit&&!transit.sky||!smart||!visibility.beyond(reefDir,.25,10.4);
     reef.root.visible=show;
     if(show){
      const depth=transit?.dive??(scenario==='sea'?.52:0);
