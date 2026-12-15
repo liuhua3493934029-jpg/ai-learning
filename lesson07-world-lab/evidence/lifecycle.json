@@ -1,0 +1,91 @@
+{
+  "scope": "Node logical test only; 12 fresh worlds, 25 logical seconds each at 60Hz, 3600 s phase offset after 12.5 s each. Checks disposal notifications and sampled matrix finiteness, not GC reclamation, visual continuity or hardware/GPU behavior.",
+  "iterations": 12,
+  "steps": 1500,
+  "rows": [
+    {
+      "targets": 115,
+      "disposed": 115,
+      "finiteMatrixChecks": 32986,
+      "dynamicMin": 120,
+      "dynamicMax": 264
+    },
+    {
+      "targets": 115,
+      "disposed": 115,
+      "finiteMatrixChecks": 32785,
+      "dynamicMin": 61,
+      "dynamicMax": 258
+    },
+    {
+      "targets": 115,
+      "disposed": 115,
+      "finiteMatrixChecks": 32851,
+      "dynamicMin": 121,
+      "dynamicMax": 263
+    },
+    {
+      "targets": 115,
+      "disposed": 115,
+      "finiteMatrixChecks": 33247,
+      "dynamicMin": 61,
+      "dynamicMax": 265
+    },
+    {
+      "targets": 115,
+      "disposed": 115,
+      "finiteMatrixChecks": 32673,
+      "dynamicMin": 72,
+      "dynamicMax": 259
+    },
+    {
+      "targets": 115,
+      "disposed": 115,
+      "finiteMatrixChecks": 33267,
+      "dynamicMin": 61,
+      "dynamicMax": 265
+    },
+    {
+      "targets": 115,
+      "disposed": 115,
+      "finiteMatrixChecks": 32466,
+      "dynamicMin": 61,
+      "dynamicMax": 259
+    },
+    {
+      "targets": 115,
+      "disposed": 115,
+      "finiteMatrixChecks": 33183,
+      "dynamicMin": 121,
+      "dynamicMax": 265
+    },
+    {
+      "targets": 115,
+      "disposed": 115,
+      "finiteMatrixChecks": 32931,
+      "dynamicMin": 62,
+      "dynamicMax": 260
+    },
+    {
+      "targets": 115,
+      "disposed": 115,
+      "finiteMatrixChecks": 32986,
+      "dynamicMin": 120,
+      "dynamicMax": 264
+    },
+    {
+      "targets": 115,
+      "disposed": 115,
+      "finiteMatrixChecks": 32785,
+      "dynamicMin": 61,
+      "dynamicMax": 258
+    },
+    {
+      "targets": 115,
+      "disposed": 115,
+      "finiteMatrixChecks": 32851,
+      "dynamicMin": 121,
+      "dynamicMax": 263
+    }
+  ]
+}

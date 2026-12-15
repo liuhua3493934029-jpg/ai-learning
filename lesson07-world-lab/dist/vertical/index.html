@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102333"><title>海天之间 · 潮汐邮港</title><link rel="stylesheet" href="vertical.css"></head>
+<body>
+<main>
+<div id="stage"></div>
+<header>
+<a href="../">← 返回星球</a>
+<nav><a id="reef" href="#reef">潮下遗址</a><a id="sky" href="#sky">云上邮局</a></nav>
+</header>
+<div class="title"><span>潮 汐 邮 港　/　纵 向 观 察</span><h1 id="name"></h1></div>
+<p id="loading" role="status">展开微缩世界…</p>
+<footer>
+<div class="hints"><span id="hint">左右拖动环看，双指放大下潜</span><span id="location"></span></div>
+<div class="controls"><button aria-label="拉远" id="minus">−</button><div><input aria-label="相机距离" min="0" max="1000" step="1" type="range" id="depth" value="480"></div><button aria-label="靠近" id="plus">+</button><button aria-label="暂停动画" id="motion">Ⅱ</button></div>
+</footer>
+<output hidden id="perf"></output>
+</main>
+<script type="module" src="vertical.js"></script>
+</body></html>

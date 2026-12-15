@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c1822">
+<title>星球试航 · 负载对照</title>
+<link rel="stylesheet" href="./stress.css">
+</head>
+<body data-state="idle">
+<main id="lab">
+<header><a href="../">‹ 返回星球</a><span>第七课 / 独立实验</span></header>
+<section class="title">
+<div><h1>星球试航</h1><p>同一段旋转和拉近，多少细节会让手机开始掉帧？</p></div>
+<svg aria-hidden="true" viewBox="0 0 154 120" fill="none" stroke="currentColor" stroke-width="1.4">
+<g transform="translate(78,60) rotate(-23)">
+<circle r="45" fill="#1d414a"/><ellipse rx="20" ry="45"/><path d="M-45 0h90M-38 -24Q0 -14 38 -24M-38 24Q0 14 38 24M0 -45V45"/>
+<path d="M-43 -12C-95 -7 -88 21 0 21S94 -7 43 -12" stroke="#f5c289" stroke-width="2"/>
+<path d="M47 16l-13 -6 3 8 -2 8z" fill="#f5c289" stroke="none"/></g></svg>
+</section>
+<form id="setup">
+<label>对照方式<select id="variant">
+<option value="all">一代 → 全绘 → 分区</option>
+<option value="study">一代 → 合批 → 全绘 → 分区</option>
+<option value="merged">只测合批</option>
+<option value="pair">全绘 → 分区</option>
+<option value="reverse">分区 → 全绘</option>
+<option value="base">只测一代</option>
+<option value="full">只测全绘</option>
+<option value="zoned">只测分区</option>
+</select></label>
+<label>场景负载<select id="scenario">
+<option value="mixed">全球综合</option><option value="static">建筑与植被</option><option value="traffic">动态交通</option>
+<option value="sky">天空岛与航线</option><option value="sea">海面与生态</option><option value="close">城市近景</option>
+</select></label>
+<label>负载档位<select id="load">
+<option value="1">一档 · 常规</option><option value="2">二档 · 加密</option><option value="3">三档 · 高压</option><option value="sweep">一至三档依次测</option>
+</select></label>
+<label>每组时长<select id="seconds">
+<option value="16">16 秒</option><option value="40">40 秒</option><option value="120">2 分钟</option><option value="300">5 分钟</option>
+</select></label>
+<button id="start" type="submit">开始试航</button>
+</form>
+<p id="message" role="status"></p>
+<section id="results" hidden><div class="top"><h2>试航记录</h2><button id="copy">复制摘要</button><button id="save">导出数据</button></div><div id="list"></div></section>
+<details class="note"><summary>如何读这组数？</summary>
+<p>一代是原版潮汐邮港，不叠加负载。合批将二代地表合为大批次；全绘把二代地表分块但不主动剔除；分区按可见性和距离调度。三者使用同一档内容，适合比较调度开销。先跑一档，再提高负载；也可以调换先后顺序复测，观察发热影响。</p>
+<p>每组使用相同大小的全屏窗口，固定各自的起始分辨率，先预热再回放相同的按键和滚轮输入。单组时长超过 16 秒会重复轨迹。天空、海面和城市场景会从对应地标出发，只比较同一场景的二代版本；一代始终从邮港出发。不要触碰画面、切换到后台或转屏。实拍画面和手势手感请回星球单独检查。</p>
+<p>FPS 是有绘制提交的帧数除以采样时间，非 GPU 实际上屏速度。P95 表示 95% 的绘制帧间隔不超过此值，越低越好。关注超过 50ms 的次数及最长连续长帧。少于 60 个间隔的尾部统计只作提示。后台或尺寸变化时整组作废。</p>
+<p>提交量来自 WebGL2 的三角形及实例绘制调用。几何量不是显存，JS 堆也不是进程总内存。首绘时间包含脚本及资源加载，受缓存影响；传输量按浏览器资源时间线统计。所有记录保留在本页，不自动上传。</p>
+</details>
+</main>
+<section id="run" hidden><div id="stage"></div><div class="meter"><output id="status"></output><button id="stop" aria-label="停止测试">停止</button><progress id="bar" max="100" value="0"></progress></div></section>
+<script type="module" src="./stress.js"></script></body></html>

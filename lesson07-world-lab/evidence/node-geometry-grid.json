@@ -1,0 +1,1327 @@
+{
+  "scope": "Node estimated WebGL submissions, not actual GPU or frame performance. 390x844, 2s warm-up plus 960 fixed logical steps at dt=1/60. Near interval 8–11.7s. Byte counts: unique resident geometry and instance-array backing buffers (incl hidden mesh source), not total memory or VRAM.",
+  "rows": [
+    {
+      "scenario": "baseline",
+      "load": 0,
+      "mode": "base",
+      "tri": {
+        "mean": 129193,
+        "min": 129193,
+        "max": 129193,
+        "p95": 129193
+      },
+      "nearTri": {
+        "mean": 129193,
+        "min": 129193,
+        "max": 129193,
+        "p95": 129193
+      },
+      "calls": {
+        "mean": 5,
+        "min": 5,
+        "max": 5,
+        "p95": 5
+      },
+      "dyn": {
+        "mean": 48,
+        "min": 48,
+        "max": 48,
+        "p95": 48
+      },
+      "totalDynamic": 48,
+      "allBytes": 7408812,
+      "everSubmittedBytes": 7408812
+    },
+    {
+      "scenario": "mixed",
+      "load": 1,
+      "mode": "merged",
+      "tri": {
+        "mean": 146419.68,
+        "min": 135818,
+        "max": 149810,
+        "p95": 149810
+      },
+      "nearTri": {
+        "mean": 137936.92,
+        "min": 135818,
+        "max": 141078,
+        "p95": 140758
+      },
+      "calls": {
+        "mean": 22.46,
+        "min": 16,
+        "max": 25,
+        "p95": 25
+      },
+      "dyn": {
+        "mean": 97,
+        "min": 97,
+        "max": 97,
+        "p95": 97
+      },
+      "totalDynamic": 97,
+      "allBytes": 8551612,
+      "everSubmittedBytes": 8551612
+    },
+    {
+      "scenario": "mixed",
+      "load": 1,
+      "mode": "full",
+      "tri": {
+        "mean": 146419.68,
+        "min": 135818,
+        "max": 149810,
+        "p95": 149810
+      },
+      "nearTri": {
+        "mean": 137936.92,
+        "min": 135818,
+        "max": 141078,
+        "p95": 140758
+      },
+      "calls": {
+        "mean": 84.46,
+        "min": 78,
+        "max": 87,
+        "p95": 87
+      },
+      "dyn": {
+        "mean": 97,
+        "min": 97,
+        "max": 97,
+        "p95": 97
+      },
+      "totalDynamic": 97,
+      "allBytes": 15192676,
+      "everSubmittedBytes": 8212264
+    },
+    {
+      "scenario": "mixed",
+      "load": 1,
+      "mode": "zoned",
+      "tri": {
+        "mean": 108110.54,
+        "min": 65676,
+        "max": 131581,
+        "p95": 130915
+      },
+      "nearTri": {
+        "mean": 67829.05,
+        "min": 65676,
+        "max": 71660,
+        "p95": 70513
+      },
+      "calls": {
+        "mean": 61.47,
+        "min": 36,
+        "max": 74,
+        "p95": 74
+      },
+      "dyn": {
+        "mean": 73.11,
+        "min": 48,
+        "max": 93,
+        "p95": 90
+      },
+      "totalDynamic": 97,
+      "allBytes": 15192676,
+      "everSubmittedBytes": 8020624,
+      "landmarks": {
+        "kingdom: silhouette": 1616,
+        "kingdom: ornament": 744,
+        "east: silhouette": 2424,
+        "east: ornament": 1400,
+        "future: silhouette": 1920,
+        "future: ornament": 732,
+        "polar: silhouette": 1084,
+        "polar: ornament": 384,
+        "desert: silhouette": 1116,
+        "desert: ornament": 384,
+        "volcano: silhouette": 1880,
+        "volcano: ornament": 340
+      }
+    },
+    {
+      "scenario": "mixed",
+      "load": 2,
+      "mode": "merged",
+      "tri": {
+        "mean": 182416.03,
+        "min": 154078,
+        "max": 192642,
+        "p95": 192642
+      },
+      "nearTri": {
+        "mean": 156908.49,
+        "min": 154078,
+        "max": 162678,
+        "p95": 162678
+      },
+      "calls": {
+        "mean": 25.66,
+        "min": 17,
+        "max": 29,
+        "p95": 29
+      },
+      "dyn": {
+        "mean": 202,
+        "min": 202,
+        "max": 202,
+        "p95": 202
+      },
+      "totalDynamic": 202,
+      "allBytes": 10756608,
+      "everSubmittedBytes": 10756608
+    },
+    {
+      "scenario": "mixed",
+      "load": 2,
+      "mode": "full",
+      "tri": {
+        "mean": 182416.03,
+        "min": 154078,
+        "max": 192642,
+        "p95": 192642
+      },
+      "nearTri": {
+        "mean": 156908.49,
+        "min": 154078,
+        "max": 162678,
+        "p95": 162678
+      },
+      "calls": {
+        "mean": 87.66,
+        "min": 79,
+        "max": 91,
+        "p95": 91
+      },
+      "dyn": {
+        "mean": 202,
+        "min": 202,
+        "max": 202,
+        "p95": 202
+      },
+      "totalDynamic": 202,
+      "allBytes": 17390580,
+      "everSubmittedBytes": 10410168
+    },
+    {
+      "scenario": "mixed",
+      "load": 2,
+      "mode": "zoned",
+      "tri": {
+        "mean": 128714.67,
+        "min": 67288,
+        "max": 170319,
+        "p95": 168751
+      },
+      "nearTri": {
+        "mean": 71196.35,
+        "min": 67288,
+        "max": 85075,
+        "p95": 85075
+      },
+      "calls": {
+        "mean": 63.46,
+        "min": 36,
+        "max": 78,
+        "p95": 77
+      },
+      "dyn": {
+        "mean": 126.31,
+        "min": 48,
+        "max": 193,
+        "p95": 190
+      },
+      "totalDynamic": 202,
+      "allBytes": 17390580,
+      "everSubmittedBytes": 10262448,
+      "landmarks": {
+        "kingdom: silhouette": 2388,
+        "kingdom: ornament": 1272,
+        "east: silhouette": 3664,
+        "east: ornament": 1580,
+        "future: silhouette": 3792,
+        "future: ornament": 1896,
+        "polar: silhouette": 1900,
+        "polar: ornament": 960,
+        "desert: silhouette": 1980,
+        "desert: ornament": 816,
+        "volcano: silhouette": 3176,
+        "volcano: ornament": 340
+      }
+    },
+    {
+      "scenario": "mixed",
+      "load": 3,
+      "mode": "merged",
+      "tri": {
+        "mean": 203038.16,
+        "min": 168194,
+        "max": 215482,
+        "p95": 215482
+      },
+      "nearTri": {
+        "mean": 172009.78,
+        "min": 168194,
+        "max": 178558,
+        "p95": 178558
+      },
+      "calls": {
+        "mean": 25.7,
+        "min": 17,
+        "max": 29,
+        "p95": 29
+      },
+      "dyn": {
+        "mean": 279,
+        "min": 279,
+        "max": 279,
+        "p95": 279
+      },
+      "totalDynamic": 279,
+      "allBytes": 11739704,
+      "everSubmittedBytes": 11739704
+    },
+    {
+      "scenario": "mixed",
+      "load": 3,
+      "mode": "full",
+      "tri": {
+        "mean": 203038.16,
+        "min": 168194,
+        "max": 215482,
+        "p95": 215482
+      },
+      "nearTri": {
+        "mean": 172009.78,
+        "min": 168194,
+        "max": 178558,
+        "p95": 178558
+      },
+      "calls": {
+        "mean": 87.7,
+        "min": 79,
+        "max": 91,
+        "p95": 91
+      },
+      "dyn": {
+        "mean": 279,
+        "min": 279,
+        "max": 279,
+        "p95": 279
+      },
+      "totalDynamic": 279,
+      "allBytes": 18373676,
+      "everSubmittedBytes": 11393264
+    },
+    {
+      "scenario": "mixed",
+      "load": 3,
+      "mode": "zoned",
+      "tri": {
+        "mean": 141053.36,
+        "min": 69144,
+        "max": 189447,
+        "p95": 187647
+      },
+      "nearTri": {
+        "mean": 74963.27,
+        "min": 69144,
+        "max": 94471,
+        "p95": 94471
+      },
+      "calls": {
+        "mean": 63.59,
+        "min": 36,
+        "max": 78,
+        "p95": 77
+      },
+      "dyn": {
+        "mean": 165.7,
+        "min": 48,
+        "max": 264,
+        "p95": 260
+      },
+      "totalDynamic": 279,
+      "allBytes": 18373676,
+      "everSubmittedBytes": 11225888,
+      "landmarks": {
+        "kingdom: silhouette": 3432,
+        "kingdom: ornament": 1992,
+        "east: silhouette": 5400,
+        "east: ornament": 1832,
+        "future: silhouette": 6288,
+        "future: ornament": 2904,
+        "polar: silhouette": 2988,
+        "polar: ornament": 1728,
+        "desert: silhouette": 3132,
+        "desert: ornament": 1392,
+        "volcano: silhouette": 4904,
+        "volcano: ornament": 340
+      }
+    },
+    {
+      "scenario": "static",
+      "load": 1,
+      "mode": "full",
+      "tri": {
+        "mean": 141635.68,
+        "min": 131034,
+        "max": 145026,
+        "p95": 145026
+      },
+      "nearTri": {
+        "mean": 133152.92,
+        "min": 131034,
+        "max": 136294,
+        "p95": 135974
+      },
+      "calls": {
+        "mean": 80.46,
+        "min": 74,
+        "max": 83,
+        "p95": 83
+      },
+      "dyn": {
+        "mean": 48,
+        "min": 48,
+        "max": 48,
+        "p95": 48
+      },
+      "totalDynamic": 48,
+      "allBytes": 15171420,
+      "everSubmittedBytes": 8174184
+    },
+    {
+      "scenario": "static",
+      "load": 1,
+      "mode": "zoned",
+      "tri": {
+        "mean": 105465.08,
+        "min": 64752,
+        "max": 127709,
+        "p95": 126635
+      },
+      "nearTri": {
+        "mean": 67369.16,
+        "min": 64752,
+        "max": 70736,
+        "p95": 70297
+      },
+      "calls": {
+        "mean": 58.77,
+        "min": 35,
+        "max": 71,
+        "p95": 70
+      },
+      "dyn": {
+        "mean": 48,
+        "min": 48,
+        "max": 48,
+        "p95": 48
+      },
+      "totalDynamic": 48,
+      "allBytes": 15171420,
+      "everSubmittedBytes": 7982544
+    },
+    {
+      "scenario": "static",
+      "load": 2,
+      "mode": "full",
+      "tri": {
+        "mean": 149611.73,
+        "min": 133846,
+        "max": 154766,
+        "p95": 154766
+      },
+      "nearTri": {
+        "mean": 136676.49,
+        "min": 133846,
+        "max": 142446,
+        "p95": 142446
+      },
+      "calls": {
+        "mean": 80.53,
+        "min": 74,
+        "max": 83,
+        "p95": 83
+      },
+      "dyn": {
+        "mean": 48,
+        "min": 48,
+        "max": 48,
+        "p95": 48
+      },
+      "totalDynamic": 48,
+      "allBytes": 15928548,
+      "everSubmittedBytes": 8931312
+    },
+    {
+      "scenario": "static",
+      "load": 2,
+      "mode": "zoned",
+      "tri": {
+        "mean": 110560.3,
+        "min": 67402,
+        "max": 134569,
+        "p95": 133170
+      },
+      "nearTri": {
+        "mean": 69472.73,
+        "min": 67402,
+        "max": 73781,
+        "p95": 73781
+      },
+      "calls": {
+        "mean": 58.95,
+        "min": 35,
+        "max": 71,
+        "p95": 70
+      },
+      "dyn": {
+        "mean": 48,
+        "min": 48,
+        "max": 48,
+        "p95": 48
+      },
+      "totalDynamic": 48,
+      "allBytes": 15928548,
+      "everSubmittedBytes": 8783592
+    },
+    {
+      "scenario": "static",
+      "load": 3,
+      "mode": "full",
+      "tri": {
+        "mean": 159961.86,
+        "min": 137690,
+        "max": 167334,
+        "p95": 167334
+      },
+      "nearTri": {
+        "mean": 141505.78,
+        "min": 137690,
+        "max": 148054,
+        "p95": 148054
+      },
+      "calls": {
+        "mean": 80.56,
+        "min": 74,
+        "max": 83,
+        "p95": 83
+      },
+      "dyn": {
+        "mean": 48,
+        "min": 48,
+        "max": 48,
+        "p95": 48
+      },
+      "totalDynamic": 48,
+      "allBytes": 16905828,
+      "everSubmittedBytes": 9908592
+    },
+    {
+      "scenario": "static",
+      "load": 3,
+      "mode": "zoned",
+      "tri": {
+        "mean": 117486.84,
+        "min": 69258,
+        "max": 143813,
+        "p95": 141779
+      },
+      "nearTri": {
+        "mean": 72314.03,
+        "min": 69258,
+        "max": 77401,
+        "p95": 77401
+      },
+      "calls": {
+        "mean": 59.08,
+        "min": 36,
+        "max": 71,
+        "p95": 70
+      },
+      "dyn": {
+        "mean": 48,
+        "min": 48,
+        "max": 48,
+        "p95": 48
+      },
+      "totalDynamic": 48,
+      "allBytes": 16905828,
+      "everSubmittedBytes": 9741216
+    },
+    {
+      "scenario": "traffic",
+      "load": 1,
+      "mode": "full",
+      "tri": {
+        "mean": 146419.68,
+        "min": 135818,
+        "max": 149810,
+        "p95": 149810
+      },
+      "nearTri": {
+        "mean": 137936.92,
+        "min": 135818,
+        "max": 141078,
+        "p95": 140758
+      },
+      "calls": {
+        "mean": 84.46,
+        "min": 78,
+        "max": 87,
+        "p95": 87
+      },
+      "dyn": {
+        "mean": 97,
+        "min": 97,
+        "max": 97,
+        "p95": 97
+      },
+      "totalDynamic": 97,
+      "allBytes": 15192676,
+      "everSubmittedBytes": 8212264
+    },
+    {
+      "scenario": "traffic",
+      "load": 1,
+      "mode": "zoned",
+      "tri": {
+        "mean": 108110.54,
+        "min": 65676,
+        "max": 131581,
+        "p95": 130915
+      },
+      "nearTri": {
+        "mean": 67829.05,
+        "min": 65676,
+        "max": 71660,
+        "p95": 70513
+      },
+      "calls": {
+        "mean": 61.47,
+        "min": 36,
+        "max": 74,
+        "p95": 74
+      },
+      "dyn": {
+        "mean": 73.11,
+        "min": 48,
+        "max": 93,
+        "p95": 90
+      },
+      "totalDynamic": 97,
+      "allBytes": 15192676,
+      "everSubmittedBytes": 8020624
+    },
+    {
+      "scenario": "traffic",
+      "load": 2,
+      "mode": "full",
+      "tri": {
+        "mean": 151203.68,
+        "min": 140602,
+        "max": 154594,
+        "p95": 154594
+      },
+      "nearTri": {
+        "mean": 142720.92,
+        "min": 140602,
+        "max": 145862,
+        "p95": 145542
+      },
+      "calls": {
+        "mean": 84.46,
+        "min": 78,
+        "max": 87,
+        "p95": 87
+      },
+      "dyn": {
+        "mean": 146,
+        "min": 146,
+        "max": 146,
+        "p95": 146
+      },
+      "totalDynamic": 146,
+      "allBytes": 15196364,
+      "everSubmittedBytes": 8215952
+    },
+    {
+      "scenario": "traffic",
+      "load": 2,
+      "mode": "zoned",
+      "tri": {
+        "mean": 110763.81,
+        "min": 66010,
+        "max": 135613,
+        "p95": 135151
+      },
+      "nearTri": {
+        "mean": 68298.35,
+        "min": 66010,
+        "max": 72584,
+        "p95": 70657
+      },
+      "calls": {
+        "mean": 61.49,
+        "min": 36,
+        "max": 74,
+        "p95": 74
+      },
+      "dyn": {
+        "mean": 98.31,
+        "min": 48,
+        "max": 137,
+        "p95": 134
+      },
+      "totalDynamic": 146,
+      "allBytes": 15196364,
+      "everSubmittedBytes": 8024312
+    },
+    {
+      "scenario": "traffic",
+      "load": 3,
+      "mode": "full",
+      "tri": {
+        "mean": 155987.68,
+        "min": 145386,
+        "max": 159378,
+        "p95": 159378
+      },
+      "nearTri": {
+        "mean": 147504.92,
+        "min": 145386,
+        "max": 150646,
+        "p95": 150326
+      },
+      "calls": {
+        "mean": 84.46,
+        "min": 78,
+        "max": 87,
+        "p95": 87
+      },
+      "dyn": {
+        "mean": 195,
+        "min": 195,
+        "max": 195,
+        "p95": 195
+      },
+      "totalDynamic": 195,
+      "allBytes": 15200052,
+      "everSubmittedBytes": 8219640
+    },
+    {
+      "scenario": "traffic",
+      "load": 3,
+      "mode": "zoned",
+      "tri": {
+        "mean": 113431.96,
+        "min": 66010,
+        "max": 139690,
+        "p95": 139426
+      },
+      "nearTri": {
+        "mean": 68779,
+        "min": 66010,
+        "max": 73508,
+        "p95": 71389
+      },
+      "calls": {
+        "mean": 61.49,
+        "min": 36,
+        "max": 74,
+        "p95": 74
+      },
+      "dyn": {
+        "mean": 123.7,
+        "min": 48,
+        "max": 180,
+        "p95": 176
+      },
+      "totalDynamic": 195,
+      "allBytes": 15200052,
+      "everSubmittedBytes": 8028000
+    },
+    {
+      "scenario": "sky",
+      "load": 1,
+      "mode": "full",
+      "tri": {
+        "mean": 144567,
+        "min": 135818,
+        "max": 149810,
+        "p95": 149810
+      },
+      "nearTri": {
+        "mean": 137112.05,
+        "min": 135818,
+        "max": 137698,
+        "p95": 137698
+      },
+      "calls": {
+        "mean": 83.74,
+        "min": 78,
+        "max": 87,
+        "p95": 87
+      },
+      "dyn": {
+        "mean": 97,
+        "min": 97,
+        "max": 97,
+        "p95": 97
+      },
+      "totalDynamic": 97,
+      "allBytes": 15192676,
+      "everSubmittedBytes": 8212264
+    },
+    {
+      "scenario": "sky",
+      "load": 1,
+      "mode": "zoned",
+      "tri": {
+        "mean": 103109.64,
+        "min": 60977,
+        "max": 131518,
+        "p95": 128462
+      },
+      "nearTri": {
+        "mean": 65629.38,
+        "min": 60977,
+        "max": 68804,
+        "p95": 68144
+      },
+      "calls": {
+        "mean": 59.77,
+        "min": 34,
+        "max": 75,
+        "p95": 74
+      },
+      "dyn": {
+        "mean": 71.51,
+        "min": 50,
+        "max": 91,
+        "p95": 90
+      },
+      "totalDynamic": 97,
+      "allBytes": 15192676,
+      "everSubmittedBytes": 8078584
+    },
+    {
+      "scenario": "sky",
+      "load": 2,
+      "mode": "full",
+      "tri": {
+        "mean": 157097.6,
+        "min": 143414,
+        "max": 164334,
+        "p95": 164334
+      },
+      "nearTri": {
+        "mean": 145653.78,
+        "min": 143414,
+        "max": 146590,
+        "p95": 146590
+      },
+      "calls": {
+        "mean": 83.79,
+        "min": 78,
+        "max": 87,
+        "p95": 87
+      },
+      "dyn": {
+        "mean": 146,
+        "min": 146,
+        "max": 146,
+        "p95": 146
+      },
+      "totalDynamic": 146,
+      "allBytes": 15953492,
+      "everSubmittedBytes": 8973080
+    },
+    {
+      "scenario": "sky",
+      "load": 2,
+      "mode": "zoned",
+      "tri": {
+        "mean": 111854.09,
+        "min": 63983,
+        "max": 142555,
+        "p95": 139930
+      },
+      "nearTri": {
+        "mean": 68761.05,
+        "min": 63983,
+        "max": 71756,
+        "p95": 71756
+      },
+      "calls": {
+        "mean": 60.29,
+        "min": 34,
+        "max": 75,
+        "p95": 74
+      },
+      "dyn": {
+        "mean": 94.84,
+        "min": 52,
+        "max": 132,
+        "p95": 130
+      },
+      "totalDynamic": 146,
+      "allBytes": 15953492,
+      "everSubmittedBytes": 8973080
+    },
+    {
+      "scenario": "sky",
+      "load": 3,
+      "mode": "full",
+      "tri": {
+        "mean": 171874.18,
+        "min": 152042,
+        "max": 181686,
+        "p95": 181686
+      },
+      "nearTri": {
+        "mean": 155410.22,
+        "min": 152042,
+        "max": 156946,
+        "p95": 156946
+      },
+      "calls": {
+        "mean": 83.79,
+        "min": 78,
+        "max": 87,
+        "p95": 87
+      },
+      "dyn": {
+        "mean": 195,
+        "min": 195,
+        "max": 195,
+        "p95": 195
+      },
+      "totalDynamic": 195,
+      "allBytes": 16934460,
+      "everSubmittedBytes": 9954048
+    },
+    {
+      "scenario": "sky",
+      "load": 3,
+      "mode": "zoned",
+      "tri": {
+        "mean": 122204.33,
+        "min": 65983,
+        "max": 155975,
+        "p95": 152330
+      },
+      "nearTri": {
+        "mean": 72521.59,
+        "min": 65983,
+        "max": 76264,
+        "p95": 76264
+      },
+      "calls": {
+        "mean": 60.51,
+        "min": 34,
+        "max": 76,
+        "p95": 74
+      },
+      "dyn": {
+        "mean": 117.91,
+        "min": 54,
+        "max": 175,
+        "p95": 170
+      },
+      "totalDynamic": 195,
+      "allBytes": 16934460,
+      "everSubmittedBytes": 9954048
+    },
+    {
+      "scenario": "sea",
+      "load": 1,
+      "mode": "full",
+      "tri": {
+        "mean": 164841.72,
+        "min": 142970,
+        "max": 172630,
+        "p95": 172630
+      },
+      "nearTri": {
+        "mean": 151088.7,
+        "min": 142970,
+        "max": 160998,
+        "p95": 160998
+      },
+      "calls": {
+        "mean": 87.65,
+        "min": 80,
+        "max": 91,
+        "p95": 91
+      },
+      "dyn": {
+        "mean": 125,
+        "min": 125,
+        "max": 125,
+        "p95": 125
+      },
+      "totalDynamic": 125,
+      "allBytes": 16627636,
+      "everSubmittedBytes": 9647224
+    },
+    {
+      "scenario": "sea",
+      "load": 1,
+      "mode": "zoned",
+      "tri": {
+        "mean": 120268.93,
+        "min": 75949,
+        "max": 154575,
+        "p95": 148689
+      },
+      "nearTri": {
+        "mean": 81554.31,
+        "min": 75949,
+        "max": 87132,
+        "p95": 87132
+      },
+      "calls": {
+        "mean": 63.72,
+        "min": 42,
+        "max": 79,
+        "p95": 77
+      },
+      "dyn": {
+        "mean": 90.2,
+        "min": 58,
+        "max": 118,
+        "p95": 117
+      },
+      "totalDynamic": 125,
+      "allBytes": 16627636,
+      "everSubmittedBytes": 9589192
+    },
+    {
+      "scenario": "sea",
+      "load": 2,
+      "mode": "full",
+      "tri": {
+        "mean": 182884.48,
+        "min": 156778,
+        "max": 192642,
+        "p95": 192642
+      },
+      "nearTri": {
+        "mean": 165145.68,
+        "min": 156778,
+        "max": 175382,
+        "p95": 175382
+      },
+      "calls": {
+        "mean": 87.71,
+        "min": 80,
+        "max": 91,
+        "p95": 91
+      },
+      "dyn": {
+        "mean": 202,
+        "min": 202,
+        "max": 202,
+        "p95": 202
+      },
+      "totalDynamic": 202,
+      "allBytes": 17390580,
+      "everSubmittedBytes": 10410168
+    },
+    {
+      "scenario": "sea",
+      "load": 2,
+      "mode": "zoned",
+      "tri": {
+        "mean": 132442.81,
+        "min": 79277,
+        "max": 169511,
+        "p95": 165515
+      },
+      "nearTri": {
+        "mean": 86314.07,
+        "min": 79277,
+        "max": 101888,
+        "p95": 99992
+      },
+      "calls": {
+        "mean": 64.08,
+        "min": 42,
+        "max": 79,
+        "p95": 77
+      },
+      "dyn": {
+        "mean": 132.51,
+        "min": 68,
+        "max": 189,
+        "p95": 187
+      },
+      "totalDynamic": 202,
+      "allBytes": 17390580,
+      "everSubmittedBytes": 10310952
+    },
+    {
+      "scenario": "sea",
+      "load": 3,
+      "mode": "full",
+      "tri": {
+        "mean": 203200.75,
+        "min": 168902,
+        "max": 215482,
+        "p95": 215482
+      },
+      "nearTri": {
+        "mean": 180285.68,
+        "min": 168902,
+        "max": 191262,
+        "p95": 191262
+      },
+      "calls": {
+        "mean": 87.72,
+        "min": 79,
+        "max": 91,
+        "p95": 91
+      },
+      "dyn": {
+        "mean": 279,
+        "min": 279,
+        "max": 279,
+        "p95": 279
+      },
+      "totalDynamic": 279,
+      "allBytes": 18373676,
+      "everSubmittedBytes": 11393264
+    },
+    {
+      "scenario": "sea",
+      "load": 3,
+      "mode": "zoned",
+      "tri": {
+        "mean": 146627.85,
+        "min": 82985,
+        "max": 188031,
+        "p95": 185927
+      },
+      "nearTri": {
+        "mean": 91682.95,
+        "min": 82985,
+        "max": 117404,
+        "p95": 117404
+      },
+      "calls": {
+        "mean": 64.36,
+        "min": 42,
+        "max": 79,
+        "p95": 78
+      },
+      "dyn": {
+        "mean": 174.67,
+        "min": 78,
+        "max": 259,
+        "p95": 257
+      },
+      "totalDynamic": 279,
+      "allBytes": 18373676,
+      "everSubmittedBytes": 11237888
+    },
+    {
+      "scenario": "close",
+      "load": 1,
+      "mode": "full",
+      "tri": {
+        "mean": 144334.49,
+        "min": 135498,
+        "max": 149810,
+        "p95": 149810
+      },
+      "nearTri": {
+        "mean": 136138.43,
+        "min": 135498,
+        "max": 137858,
+        "p95": 137858
+      },
+      "calls": {
+        "mean": 83.72,
+        "min": 77,
+        "max": 87,
+        "p95": 87
+      },
+      "dyn": {
+        "mean": 97,
+        "min": 97,
+        "max": 97,
+        "p95": 97
+      },
+      "totalDynamic": 97,
+      "allBytes": 15192676,
+      "everSubmittedBytes": 8212264
+    },
+    {
+      "scenario": "close",
+      "load": 1,
+      "mode": "zoned",
+      "tri": {
+        "mean": 106360.73,
+        "min": 75555,
+        "max": 131154,
+        "p95": 126949
+      },
+      "nearTri": {
+        "mean": 79904.19,
+        "min": 75555,
+        "max": 83429,
+        "p95": 83175
+      },
+      "calls": {
+        "mean": 61.54,
+        "min": 42,
+        "max": 74,
+        "p95": 72
+      },
+      "dyn": {
+        "mean": 74.25,
+        "min": 57,
+        "max": 89,
+        "p95": 87
+      },
+      "totalDynamic": 97,
+      "allBytes": 15192676,
+      "everSubmittedBytes": 8154232
+    },
+    {
+      "scenario": "close",
+      "load": 2,
+      "mode": "full",
+      "tri": {
+        "mean": 157189.66,
+        "min": 143094,
+        "max": 164334,
+        "p95": 164334
+      },
+      "nearTri": {
+        "mean": 144579.62,
+        "min": 143094,
+        "max": 149102,
+        "p95": 149102
+      },
+      "calls": {
+        "mean": 83.94,
+        "min": 77,
+        "max": 87,
+        "p95": 87
+      },
+      "dyn": {
+        "mean": 146,
+        "min": 146,
+        "max": 146,
+        "p95": 146
+      },
+      "totalDynamic": 146,
+      "allBytes": 15953492,
+      "everSubmittedBytes": 8973080
+    },
+    {
+      "scenario": "close",
+      "load": 2,
+      "mode": "zoned",
+      "tri": {
+        "mean": 115596.99,
+        "min": 79342,
+        "max": 141606,
+        "p95": 138129
+      },
+      "nearTri": {
+        "mean": 84680.15,
+        "min": 82431,
+        "max": 87785,
+        "p95": 87531
+      },
+      "calls": {
+        "mean": 61.89,
+        "min": 43,
+        "max": 74,
+        "p95": 73
+      },
+      "dyn": {
+        "mean": 100.74,
+        "min": 67,
+        "max": 129,
+        "p95": 127
+      },
+      "totalDynamic": 146,
+      "allBytes": 15953492,
+      "everSubmittedBytes": 8873864
+    },
+    {
+      "scenario": "close",
+      "load": 3,
+      "mode": "full",
+      "tri": {
+        "mean": 172233.43,
+        "min": 151722,
+        "max": 181686,
+        "p95": 181686
+      },
+      "nearTri": {
+        "mean": 154482.86,
+        "min": 151722,
+        "max": 161234,
+        "p95": 161234
+      },
+      "calls": {
+        "mean": 83.99,
+        "min": 77,
+        "max": 87,
+        "p95": 87
+      },
+      "dyn": {
+        "mean": 195,
+        "min": 195,
+        "max": 195,
+        "p95": 195
+      },
+      "totalDynamic": 195,
+      "allBytes": 16934460,
+      "everSubmittedBytes": 9954048
+    },
+    {
+      "scenario": "close",
+      "load": 3,
+      "mode": "zoned",
+      "tri": {
+        "mean": 127700.86,
+        "min": 87675,
+        "max": 157641,
+        "p95": 152135
+      },
+      "nearTri": {
+        "mean": 89963.61,
+        "min": 87675,
+        "max": 93013,
+        "p95": 92687
+      },
+      "calls": {
+        "mean": 62.6,
+        "min": 43,
+        "max": 76,
+        "p95": 74
+      },
+      "dyn": {
+        "mean": 127.12,
+        "min": 76,
+        "max": 171,
+        "p95": 166
+      },
+      "totalDynamic": 195,
+      "allBytes": 16934460,
+      "everSubmittedBytes": 9954048
+    }
+  ]
+}
