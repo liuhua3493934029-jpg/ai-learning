@@ -57,7 +57,7 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
    if(!road&&(selected<0||reached||diving||flight.active))return;
    // Cancel both the current camera target and any queued auto-entry.
    road=null;requested=false;skyRequested=false;
-   input.zoomBy(1/input.zoom);selected=-1;reached=false;emit();
+   input.focus(input.normal,input.zoom);input.zoomBy(1);selected=-1;reached=false;emit();
  }
  function followRoad(reverse){
    const destination=reverse?0:4;

@@ -32,7 +32,8 @@ for(const [width,height]of [[390,844],[320,568],[844,390],[1100,740]]){
   j.home();step(190);j.next();step(d);j.home();step(200);assert(camera.position.distanceTo(home)<.002&&!j.data().road&&j.data().selected===-1);
   j.next();step(d);j.goTo(3);step(250);end(3);j.next();step(180);assert(j.data().flying);
   j.goTo(2);step(300);end(2);j.next();step(170);assert(j.data().inside);j.goTo(4);step(305);end(4);
-  j.home();step(180);j.next();step(d);dispatch('pointerdown');dispatch('pointermove',width*.67);dispatch('pointercancel');step(240);assert(!j.data().road&&!input.dragging);
+  j.home();step(180);j.next();step(d);const radius=camera.position.length();dispatch('pointerdown');dispatch('pointermove',width*.67);dispatch('pointercancel');step(240);assert(!j.data().road&&!input.dragging);
+  assert(Math.abs(camera.position.length()-radius)<.0001,'Takeover must preserve the camera radius');
  }
  for(let deg=-180;deg<180;deg+=15){
   j.home();step(180);const dst=camera.position.distanceTo(input.normal.clone().multiplyScalar(world.radius));
