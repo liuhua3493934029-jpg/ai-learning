@@ -20,7 +20,8 @@ function setShot(id){
 function frameURL(stem){
  if(/^s(10|18)$/.test(stem))return stem+(mobile.matches?'-portrait.webp':'-landscape.webp');
  const variant=stem+(mobile.matches?'-phone':'')+'.webp';
- if(stem==='s24')return 'clean/farewell-'+variant;
+ if(stem==='s24')return 'clean/farewell-'+variant+'?v=ahoge33';
+ if(/^handoff\/wide-(?:remember|take|offer|receive|stow|smile|palms)$/.test(stem))return variant+'?v=ahoge33';
  return /^(opening|handoff)\//.test(stem)?variant:/^s(?:21-(?:default|adjusted)|24)$/.test(stem)?'clean/'+variant:art+variant;
 }
 function preload(stem){

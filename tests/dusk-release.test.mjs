@@ -39,7 +39,7 @@ test('all 24 story beats and both replies have landscape/portrait art or camera 
  }
  for(const matches of [false,true]){
   const frame=vm.runInNewContext(resolveCode+';frameURL',{mobile:{matches},art:'../art/assets/'});
-  for(const stem of stems)await exists(frame(stem));
+  for(const stem of stems)await exists(frame(stem).split('?')[0]);
  }
  for(const f of ['pout','guide-v8','smile-v8','invite-v8','surprise-v8','classroom-golden-wide','classroom-golden-portrait'])await exists('../assets/'+f+'.webp');
  for(const path of ['clean/wink.webp','../art/assets/s23-message.svg','planet/planet.webp','planet/planet-map.webp','dusk-opening.woff','dusk-album.woff'])await exists(path);
