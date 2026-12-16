@@ -178,5 +178,5 @@ export function createSkyHarbor(){
    airship.rotation.set(.058*sin(a),Math.atan2(1.74*sin(a),2.04*cos(a)),.09*sin(a),'YXZ');
  }
  update(0);
- return {root,details,update,dispose(){disposeGroup(root)}};
+ return {root,details,airship,update,dispose(){disposeGroup(root)}};
 }

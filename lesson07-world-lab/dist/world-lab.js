@@ -5,7 +5,7 @@ import {createWorld as base} from './prototype-base.js';
 import {zoneBase,createVisibility,sphereNormal} from './zones.js';
 import {REGIONS,LINKS} from './regions.js';
 import {buildLandmarks} from './landmarks.js';
-import {createTraffic} from './traffic.js';
+import {createTraffic,routeProfile} from './traffic.js';
 import {createSky} from './vertical/model.js';
 import {createSkyHarbor,SKY_HARBOR} from './sky-harbor.js';
 import {createReef} from './vertical/reef.js';
@@ -14,11 +14,19 @@ const skyDir=sphereNormal(101,-9),reefDir=sphereNormal(2,-38);
 export {REGIONS};
 const localBound=id=>id==='east'||id==='polar'||id==='volcano'||id==='desert';
 
-export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='double',tileDegrees=60,journey=true}={}){
+export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='double',tileDegrees=60,journey=true,interactive=false}={}){
  const ground=new T.Group(),zoned=new T.Group(),details=new T.Group();
  group.add(ground,zoned,details);
  const hideTwoLegacyBoats=journey&&scenario!=='static';
- const b=base(ground,{reservations:REGIONS.filter(r=>!['port','reef','sky'].includes(r.id)).map(r=>[r.lon,r.lat,r.id==='future'?13:journey?(r.id==='desert'?18:r.id==='volcano'?20:17):11]).concat(journey?corridor():[]),story:journey,retireFerryLoops:hideTwoLegacyBoats});
+ const railReserve=[];
+ if(interactive){
+   const stops=REGIONS.map(r=>r.id==='kingdom'?{...r,lon:-77.2,lat:34.4}:r.id==='east'?{...r,lon:91.4,lat:36.8}:r);
+   const index=new Map(stops.map(r=>[r.id,r]));
+   for(const link of LINKS.filter(l=>l.mode==='rail'))
+     for(const p of routeProfile(link,index,{sampleRadius:()=>10.18}).samples)
+       railReserve.push(p.normalize());
+ }
+ const b=base(ground,{railReserve,reservations:REGIONS.filter(r=>!['port','reef','sky'].includes(r.id)).map(r=>[r.lon,r.lat,r.id==='future'?13:journey?(r.id==='desert'?18:r.id==='volcano'?20:17):11]).concat(journey?corridor():[]),story:journey,retireFerryLoops:hideTwoLegacyBoats});
  const fishCount=journey||scenario==='sea'||(scenario==='mixed'&&load>1)?(load===1?28:28*load):0;
  const discardSource=mode!=='merged';
  const reef=fishCount?(journey?createOcean:createReef)(ground,{count:fishCount,restoreSource:!discardSource}):null;
@@ -32,10 +40,11 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const graphLinks=LINKS.filter(link=>['rail','air','boat'].includes(link.mode));
  if(!hideTwoLegacyBoats)graphLinks.push({from:'water-a',to:'water-b',mode:'boat',waypoints:[[0,-18],[2,-38],[22,-43],[37,-43]]});
  const stations=journey?REGIONS.map(r=>r.id==='kingdom'?{...r,lon:-77.2,lat:34.4}:r.id==='east'?{...r,lon:91.4,lat:36.8}:r.id==='volcano'?{...r,lon:179.18,lat:-38.15}:r):REGIONS;
- const traffic=createTraffic(details,[...stations,...seaStops],graphLinks,b,load,scenario!=='static');
+ const traffic=createTraffic(details,[...stations,...seaStops],graphLinks,b,load,scenario!=='static',interactive);
  const railLines=traffic.routes.filter(r=>r.mode==='rail');
+ if(interactive)railLines[2].clearBed=true;
  const l=buildLandmarks(T,details,REGIONS,{load:scenario==='traffic'?1:load,sampleRadius:b.sampleRadius,scenario,story:journey,railLines});
- const ferry=hideTwoLegacyBoats?createJourneyFerry(T,details,b,{load}):null;
+ const ferry=hideTwoLegacyBoats?createJourneyFerry(T,details,b,{load,interactive}):null;
  const visibility=createVisibility();
  const bounds=l.pieces.map(x=>{
   x.root.updateWorldMatrix(true,true);
@@ -52,7 +61,7 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const state={active:0,activeZones:0,detailRegions:0,dynamic:0,totalDynamic:legacyCount+animCity+(ferry?1:0)+traffic.total+flyers+fishCount+(reef?.extraTotal??0),routeCount:traffic.routes.length+(ferry?1:0),mode,load,scenario,map,tileDegrees,inside:false};
  return {
   radius:b.radius, maxRadius:Math.max(14.2,journey?14.4:0,...bounds.map(v=>(v.id==='kingdom'||localBound(v.id))&&journey?v.maxRadius:v.maxR)),
-  sampleRadius:b.sampleRadius, data:()=>({...state}),
+  traffic,ferry,sky,bounds,sampleRadius:b.sampleRadius, data:()=>({...state}),
   update(dt,t,camera,height=600,transit){
    const smart=mode==='zoned', inside=!!transit?.inside;
    if(state.inside!==inside){

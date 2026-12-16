@@ -45,7 +45,7 @@ function vehicle(kind){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
  return {mat,g};
 }
-export function createTraffic(group,regions,links,surface,load,enabled=true){
+export function createTraffic(group,regions,links,surface,load,enabled=true,rideMode=false){
  const byId=new Map(regions.map(x=>[x.id,x]));
  const routes=links.map(x=>routeProfile(x,byId,surface)).filter(Boolean);
  const rot=new Q(),basis=new S(),mt=new S(),n=new V(),p=new V(),p2=new V(),heading=new V(),side=new V();
@@ -54,7 +54,7 @@ export function createTraffic(group,regions,links,surface,load,enabled=true){
  const batches=[];
  for(const mode of ['rail','boat','air']){
   const my=routes.filter(x=>x.mode===mode);
-  if(!my.length||!enabled)continue;
+  if(!my.length||!enabled||rideMode&&mode==='rail')continue;
   const {mat,g}=vehicle(mode);
   const count=(mode==='rail' ? 8 : mode==='boat' ? 7 : 5)*load;
   const total=count*my.length;
@@ -86,13 +86,24 @@ export function createTraffic(group,regions,links,surface,load,enabled=true){
     let cursor=0;
     for(let i=0;i<total;i++){
      const r=my[Math.floor(i/count)], initial=(i%count+.2*Math.sin(i))/count;
-     const phase=wrap(initial+t*(mode==='air'?.92:mode==='boat'?.42:.59)/(2*r.len));
-     const dir=phase<.5?1:-1, u=phase<.5?2*phase:2-2*phase;
+     const loop=rideMode&&mode==='air';
+     const phase=wrap((loop?(i%count)/count:initial)+t*(mode==='air'?.92:mode==='boat'?.42:.59)/(2*r.len));
+     const dir=phase<.5?1:-1;
+     const theta=2*Math.PI*phase;
+     const u=loop?.5-.42*Math.cos(theta):phase<.5?2*phase:2-2*phase;
      r.point(u,p);n.copy(p).normalize();
      if(optimized&&(visibility.beyond(n,.033,p.length()+.5)||!visibility.intersects(stampSph)))continue;
      r.point(T.MathUtils.clamp(u+(u>.998?-.001:.001),0,1),p2);
      heading.subVectors(p2,p).normalize().multiplyScalar(dir*(u>.998?-1:1));
      side.crossVectors(heading,n).normalize();heading.crossVectors(n,side).normalize();
+     if(loop){
+       // Smooth closed racetrack: reciprocal traffic stays on opposite
+       // sides; stagger altitude at intersections between routes.
+       if(dir<0){heading.negate();side.negate();}
+       p.addScaledVector(side,.62*Math.sin(theta)).addScaledVector(n,.16*Math.floor(i/count));
+       heading.multiplyScalar(.42*r.len*Math.sin(theta)).addScaledVector(side,.62*Math.cos(theta)).normalize();
+       side.crossVectors(heading,n).normalize();
+     }
      rot.setFromRotationMatrix(basis.makeBasis(heading,n,side));
      mesh.setMatrixAt(cursor,mt.compose(p,rot,scale));mesh.setColorAt(cursor,color.set(palettes[mode][i%4]));cursor++;
     }

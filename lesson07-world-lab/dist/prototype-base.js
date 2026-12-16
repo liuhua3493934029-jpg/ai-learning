@@ -3,7 +3,7 @@ import {buildRoad,carriagePose} from './post-road.js';
 // front = +Z. Everything is built from a fixed seed; no images or network I/O.
 import * as THREE from './phase1/vendor/three.module.js';
 
-export function createWorld(group, {reservations=[],retireFerryLoops=false,story=false}={}) {
+export function createWorld(group, {railReserve=[],reservations=[],retireFerryLoops=false,story=false}={}) {
   const V=THREE.Vector3, M=THREE.Matrix4, pi=Math.PI, rad=pi/180;
   const {sin,cos,sqrt,abs,max,min,pow}=Math, UP=new V(0,1,0), X=new V(1,0,0);
   let seed=3919335;
@@ -256,13 +256,13 @@ export function createWorld(group, {reservations=[],retireFerryLoops=false,story
       if(rnd()<.6)box(roof,0,.267,d*.5+.043,w*.76,.033,.112);
     }
   }
-  const reserved = n => reservations.some(([lon,lat,a])=>n.dot(polar(lon,lat))>cos(a*rad));
+  const reserved = (n,margin) => railReserve.some(p=>p.distanceToSquared(n)<(margin*.098)**2)||reservations.some(([lon,lat,a])=>n.dot(polar(lon,lat))>cos(a*rad));
   function plot(l,fn,offset,tower=false){
     const a=route(l,fn),n=shift(a.n,a.side,offset);
     const r=tower?.434:.397;
     if(land(...coords(n))<4.9||busy(n,r)||!offroad(n,r))return;
     const p0=pos.length,i0=idx.length;building(n,a.t,tower);reserve.push([n,r]);
-    if(reserved(n)){pos.length=nor.length=rgb.length=p0;idx.length=i0;}
+    if(reserved(n,.68)){pos.length=nor.length=rgb.length=p0;idx.length=i0;}
   }
   // A low waterfront, then stepped roofs and the north-ridge skyline.
   for(const [fn,start,end] of [[uptown,-61,67],[ring,-164,175],[back,95,229]]){
@@ -343,7 +343,7 @@ export function createWorld(group, {reservations=[],retireFerryLoops=false,story
       const k=rnd(),w=.49+k*.71;
       if(!offroad(n,w)||busy(n,w*.47)||land(...coords(n))<3)continue;
       const p0=pos.length,i0=idx.length;summit(n,.67+1.36*k,w);reserve.push([n,.59*w]);
-      if(reserved(n)){pos.length=nor.length=rgb.length=p0;idx.length=i0;}
+      if(reserved(n,.92*w+.19)){pos.length=nor.length=rgb.length=p0;idx.length=i0;}
     }
   }
   const leafy=[0x76b64c,0x50ab72,0x4e9755,0x9cc347,0x319875,0xe99f40];
@@ -359,7 +359,7 @@ export function createWorld(group, {reservations=[],retireFerryLoops=false,story
       drum(pine,0,h*.45,0,0,h*.294,h*.55,6);
       drum(pick([0x32835f,0x379b6c,0x418362]),0,h*.715,0,0,h*.229,h*.62,6);
     }else peb(pick(leafy),0,h*.61,0,h*.79,h*.895,h*.79);
-    if(reserved(n)){pos.length=nor.length=rgb.length=p0;idx.length=i0;}
+    if(reserved(n,.405)){pos.length=nor.length=rgb.length=p0;idx.length=i0;}
   }
   for(let i=0;i<2000;i++){
     const l=360*rnd()-180,a=Math.asin(2*rnd()-1)/rad,d=land(l,a);

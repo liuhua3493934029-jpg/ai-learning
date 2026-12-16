@@ -50,6 +50,13 @@ export function buildDesert({at,draw,box,peb,drum,beam,detail,footprint,shape,pi
   const ridge=sections.map(([dz,dy])=>Array.from({length:N+1},(_,i)=>{
    const l=2*i/N-1,a=1-l*l,b=l*w,c=(dz*(a*.81+.19)+.65*l*l+.1*sin(5*l))*d;
    normal(x+b*cos(yaw)+c*sin(yaw),z+c*cos(yaw)-b*sin(yaw),point).multiplyScalar(10.189+h*dy*a*(1+.14*l));
+   if(rails?.[2]?.clearBed){
+    // Reserve only the short service cutting, not the whole western dune.
+    const r=point.length();point.setLength(10.22);
+    let d2=Infinity;for(const q of rails[2].samples)d2=Math.min(d2,q.distanceToSquared(point));
+    const k=T.MathUtils.smoothstep(Math.sqrt(d2),.16,.43);
+    point.setLength(T.MathUtils.lerp(Math.min(r,10.204),r,k));
+   }
    return [point.dot(east),point.dot(axis)-10.18,point.dot(south)];
   }));
   for(let j=0;j<4;j++){

@@ -1,0 +1,33 @@
+/* Fold the atlas away while travelling. The ticket only appears aboard. */
+body[data-riding] :is(.mast,.districts,.tool-links,.route,.legend,.controls,#fieldnote){display:none}
+#ride{position:absolute;inset:0;pointer-events:none;color:var(--paper);font-size:13px;--gap:max(18px,env(safe-area-inset-bottom));background:linear-gradient(#07162165,transparent 22%,transparent 80%,#07162165)}
+#ride button{pointer-events:auto;font:600 14px/1.2 system-ui;padding:0 17px;min-height:44px}
+#service-name{font:600 21px/1.4 "Noto Serif SC",serif;letter-spacing:.12em;text-shadow:0 1px 8px #071621}
+.ride-title{position:absolute;left:max(18px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));pointer-events:none;text-shadow:0 1px 5px #071621}
+.ride-title small{display:block;font:500 11px system-ui;letter-spacing:.1em;color:#f9dfb7;margin-top:4px}
+#ride-exit{position:absolute;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));display:flex;gap:7px;background:#0b1c26ce;border:1px solid #dceed44f}
+.ride-ticket{position:absolute;bottom:var(--gap);left:50%;transform:translateX(-50%);display:flex;padding:4px;border:1px solid #cef6ec5c;background:#0b1c26ee;border-radius:32px}
+#ride .ride-ticket button{white-space:nowrap;min-width:76px}
+.ride-ticket button[aria-pressed=true]{background:#f2ca8b;color:#183041}
+#seat-cut{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse,#e8d1b4,#203844);opacity:0}
+#view::before{content:"";position:absolute;inset:0;z-index:-1;transition:opacity .8s;opacity:0;background:linear-gradient(#224961,#84b6c2 39%,#ffe5b9 53%,#87c3c3 71%,#5994a7)}
+@media(max-height:460px){.ride-ticket{bottom:9px}.ride-title{top:12px}#ride-exit{top:12px}}
+#view{isolation:isolate}
+body[data-riding]:not([data-riding=air]) #view::before{opacity:1}
+body[data-riding] #finder,body[data-bench=true] #finder,body[data-riding] #find-pin{display:none}
+#finder{position:absolute;right:max(28px,env(safe-area-inset-right));top:max(25px,env(safe-area-inset-top));display:flex;align-items:center;border:1px solid #92baa450;background:#10242ef2;border-radius:18px;padding:3px}
+#finder button{width:54px;height:48px;font:500 11px/1.05 system-ui;letter-spacing:.07em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:15px}
+#finder button svg{height:22px;width:22px;fill:none;stroke:#f3c98e;stroke-width:1.58;stroke-linejoin:round;stroke-linecap:round}
+#finder button[aria-pressed=true]{background:#35605e}
+.districts{top:max(92px,calc(env(safe-area-inset-top) + 64px))}
+#find-pin{position:absolute;top:0;left:0;pointer-events:none;color:#fff6e4;font:600 12px system-ui;padding:6px 12px;background:#0a212cf2;border:1px solid #b5f6df94;border-radius:18px;white-space:nowrap;margin-top:-10px}
+#find-pin::after{content:"";position:absolute;width:8px;height:8px;bottom:-5px;left:50%;transform:translateX(-50%) rotate(45deg);border-bottom:1px solid #b5f6df94;border-right:1px solid #b5f6df94;background:#0a212c}
+@media(max-width:590px),(max-height:475px){
+ #finder{right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top))}
+ #finder button{width:46px;height:44px;font-size:10px}
+ #finder button svg{width:19px;height:19px}
+ .districts{top:max(74px,calc(env(safe-area-inset-top) + 60px))}
+}
+@media(max-width:345px){.mast h1{font-size:30px}.mast{left:12px}.mast .eyebrow{font-size:10px}#finder{right:10px}}
+@media(max-height:430px){.mast h1{font-size:30px}.districts{top:74px;right:14px}.districts:not([open]){min-width:0}.districts summary{font-size:11px;padding:5px 8px}}
+@media(prefers-reduced-motion:reduce){#view::before{transition:none}}

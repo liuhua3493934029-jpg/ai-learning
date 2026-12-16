@@ -60,11 +60,11 @@ function packet(T){
   body.dispose();g.computeBoundingSphere();
   return mesh(g);
 }
-export function createJourneyFerry(T,group,surface,{load=1}={}){
+export function createJourneyFerry(T,group,surface,{load=1,interactive=false}={}){
   // Bend north of the central reef entry rather than crossing the diving camera.
   // At either end, turn in the basin short of the shoreline and bridge.
   const route=routeProfile({from:'port',to:'east',mode:'boat',waypoints:[[0,-18],[8.5,-28.4],[22,-43],[37,-43]]},
-    new Map([['port',{lon:0,lat:3}],['east',{lon:44,lat:-35.2}]]),surface);
+    new Map([['port',{lon:0,lat:interactive?18:3}],['east',{lon:44,lat:-35.2}]]),surface);
   if(!route||load<=0)return {ready:false,update(){},dispose(){}};
   const root=new T.Group(),boat=packet(T);
   root.name='Tidepost · express';boat.name='Red letter';root.add(boat);group.add(root);
@@ -99,10 +99,11 @@ export function createJourneyFerry(T,group,surface,{load=1}={}){
   }
   const wake=mesh(foam.flush());wake.name='Wash';root.add(wake);
   const cam=new T.Vector3();
-  return {root,boat,places,ready:true,period:PERIOD,
-    update(t,camera,{inside=false}={}){
-      root.visible=!inside;
-      if(inside)return;
+  // The mast, wash and all cabin measurements share one scale for
+  // clearance below both transoms of Red Bridge. No shrink on approach.
+  const scale=interactive?.536:1;
+  boat.scale.setScalar(scale);wake.scale.setScalar(scale);
+  function pose(t) {
       // Cosine at the moorings, steady speed underway. Heading turns over
       // the same interval in which the displacement approaches zero.
       const a=(t+2)*2*Math.PI/PERIOD;
@@ -112,10 +113,17 @@ export function createJourneyFerry(T,group,surface,{load=1}={}){
       fwd.applyAxisAngle(n,turn);side.crossVectors(fwd,n);
       boat.position.copy(n).multiplyScalar(SEA+.005*Math.sin(2.12*t));
       boat.quaternion.setFromRotationMatrix(axes.makeBasis(fwd,n,side));
+      return Math.abs(Math.sin(a));
+  }
+  return {root,boat,places,pose,ready:true,period:PERIOD,
+    update(t,camera,{inside=false}={}){
+      root.visible=!inside;
+      if(inside)return;
+      const speed=pose(t);
       wake.position.copy(n).multiplyScalar(SEA);wake.quaternion.copy(boat.quaternion);
-      const speed=Math.abs(Math.sin(a));
+
       wake.visible=speed>.18;
-      wake.scale.x=.76+.24*T.MathUtils.smoothstep(speed,.18,.53);
+      wake.scale.x=scale*(.76+.24*T.MathUtils.smoothstep(speed,.18,.53));
       cam.copy(camera.position);root.worldToLocal(cam);
       const d=cam.length();
       // Keep the silhouette until well beyond the horizon.

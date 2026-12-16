@@ -1,0 +1,89 @@
+// Pointer arbitration lives on the canvas. Only a short, stationary,
+// single-pointer release can pick; orbit/pinch retain their original handlers.
+import * as T from './phase1/vendor/three.module.js';
+const V=T.Vector3,ray=new T.Raycaster(),dir=new V(),v=new V();
+const _point=new V(),normal=new V();
+export function boarding({camera,scene,canvas,rides,journey,interactions,board,look,change,leave,resume}){
+ let pin=null;
+ const touches=new Map(),listeners=[],touch=matchMedia('(pointer:coarse)').matches;
+ const on=(obj,k,fn)=>{obj.addEventListener(k,fn,{capture:true,passive:false});listeners.push(()=>obj.removeEventListener(k,fn,{capture:true}))};
+ const targets=()=>[...(!journey.data().diving?rides.lines.flatMap(l=>l.targets):[]),...interactions.targets()];
+ function project(o,rect,occlusion=false){
+   const {point,radius}=o;
+   v.copy(point).project(camera);const d=point.distanceTo(camera.position);
+   const x=rect.left+(v.x+1)*rect.width/2,y=rect.top+(1-v.y)*rect.height/2;
+   const r=radius*rect.height*camera.projectionMatrix.elements[5]/(2*Math.max(.01,d));
+   let visible=v.z<1&&v.z>-1&&x>=0&&y>=0&&x<rect.width&&y<rect.height;
+   if(visible&&!o.underwater){
+     // Analytic sphere rejection prevents clicks through the far side.
+     dir.copy(point).sub(camera.position).normalize();
+     _point.copy(camera.position).addScaledVector(dir,T.MathUtils.clamp(-camera.position.dot(dir),0,d));
+     visible=_point.lengthSq()>9.88**2;
+   }
+   if(visible&&occlusion){
+     // Nearer opaque architecture takes precedence. Only raycast on tap.
+     const blockers=[];
+     scene.traverseVisible(obj=>{
+       if(!obj.isMesh||obj.isInstancedMesh||obj.material?.transparent||obj===o.object||obj.parent===o.object)return;
+       blockers.push(obj);
+     });
+     ray.set(camera.position,dir.copy(point).sub(camera.position).normalize());
+     ray.near=camera.near;ray.far=Math.max(0,d-1.3*radius);
+     if(ray.far>ray.near)visible=!ray.intersectObjects(blockers,false).length;
+   }
+   return {id:o.id,mode:o.mode||'local',x,y,visible,r};
+ }
+ function pick(x,y){
+   const rect=canvas.getBoundingClientRect(),near=[];
+   for(const o of targets()){
+     const t=project(o,rect);
+     if(!t.visible)continue;
+     const d=Math.hypot(x-t.x,y-t.y),limit=Math.max(touch?17:10,Math.min(58,t.r*1.15+4));
+     if(d<=limit&&(o.mode||t.r>=1.5))near.push({o,score:d/limit});
+   }
+   for(const {o} of near.sort((a,b)=>a.score-b.score)){
+     if(!project(o,rect,true).visible)continue;
+     if(o.mode)board(o.id);
+     else{if(o.activate()!==false)resume(o.id);}
+     return;
+   }
+ }
+ const eat=e=>{e.preventDefault();e.stopImmediatePropagation()};
+ const down=e=>{
+   if(e.button!==0)return;
+   for(const p of touches.values())p.cancelled=true;
+   touches.set(e.pointerId,{ride:pin?.pointerId===e.pointerId?pin.target:null,x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,stamp:e.timeStamp,cancelled:touches.size>0||!!rides.current});
+   pin=null;
+   if(rides.current){eat(e);canvas.setPointerCapture(e.pointerId)}
+ };
+ const move=e=>{
+   if(rides.current)eat(e);
+   const p=touches.get(e.pointerId);if(!p)return;
+   if(Math.hypot(e.clientX-p.ox,e.clientY-p.oy)>(touch?8:5))p.cancelled=true;
+   if(rides.current&&touches.size===1)look(e.clientX-p.x,e.clientY-p.y);
+   p.x=e.clientX;p.y=e.clientY;
+ };
+ function end(e){
+   const p=touches.get(e.pointerId);touches.delete(e.pointerId);
+   if(rides.current){eat(e);return;}
+   if(!p||e.type!=='pointerup'||p.cancelled||e.timeStamp-p.stamp>480)return;
+   if(Math.hypot(e.clientX-p.ox,e.clientY-p.oy)>(touch?8:5))return;
+   // Let the original camera release capture before taking over.
+   queueMicrotask(()=>{if(!rides.current){if(p.ride)board(p.ride.id);else pick(p.ox,p.oy);}});
+ }
+ // Journey's own dive / sky handlers stop events at the canvas. Observe
+ // releases first, at the viewport, without suppressing the orbit controls.
+ const route=(name,fn)=>on(canvas.parentElement||canvas,name,e=>{if(e.target===canvas)fn(e)});
+ route('pointerdown',down);route('pointermove',move);
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])route(name,end);
+ route('wheel',e=>{if(rides.current)eat(e)});
+ on(window,'keydown',e=>{
+   if(!rides.current)return;
+   if(e.key==='Escape'){leave();eat(e);}
+   else if(/^[123]$/.test(e.key)){change(Number(e.key)-1);eat(e);}
+   else if(e.key.startsWith('Arrow')){look(e.key==='ArrowLeft'?-34:e.key==='ArrowRight'?34:0,e.key==='ArrowUp'?-26:e.key==='ArrowDown'?26:0);eat(e);}
+ });
+ return {pin:(pointerId,target)=>{pin={pointerId,target}},locate:(o,check)=>project(o,canvas.getBoundingClientRect(),check),cancel:()=>{pin=null;touches.clear();},dispose:()=>listeners.forEach(f=>f()),collect(check=false){
+  const rect=canvas.getBoundingClientRect();return targets().map(t=>project(t,rect,check));
+ }};
+}

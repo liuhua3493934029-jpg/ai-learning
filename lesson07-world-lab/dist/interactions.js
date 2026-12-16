@@ -1,0 +1,307 @@
+// 九境 • little mechanisms. Only the active vignette draws, via ≤3 reusable
+// batches. No textures, second animation loop, DOM, hit proxies or physics.
+// All shapes, motions and placements are original. Three.js MIT, same as atlas.
+import {basis, sites} from './vertical/model.js';
+import {sphereNormal} from './zones.js';
+import {REGIONS} from './regions.js';
+
+const {sin,cos,PI,atan,atan2,asin,abs,min,max}=Math, tau=2*PI, rad=PI/180;
+const clamp=x=>min(1,max(0,x)), ease=x=>clamp(x)**2*(3-2*clamp(x));
+const breath=(p,k=.12)=>ease(p/k)*ease((1-p)/k);
+const gold=0xffbd32,cream=0xfff2c2,coral=0xff4931,ink=0x174461,mint=0x53ffdb;
+const windmill='kingdom: turning sails';
+
+export function createInteractions({THREE:T,scene,world}){
+  const V=T.Vector3,M=T.Matrix4, colour=new T.Color(), pose=new T.Object3D();
+  const root=new T.Group();
+  root.matrixAutoUpdate=false;
+  root.visible=false;
+  root.name='九境 • 旅行小景';
+  const surface=[],water=[];
+  let clock=0,active=null,inside=false,disposed=false,batches=null,material;
+
+  // Use the same local axes as landmarks.js. Fixing a degree offset instead
+  // would move the snow station away from the mail slot near the pole.
+  function plot(id,x=0,z=0,yaw=0){
+    const {lon,lat}=REGIONS.find(d=>d.id===id);
+    const east=sphereNormal(lon+90,0), up=sphereNormal(lon,lat);
+    const n=up.clone().multiplyScalar(10.18).addScaledVector(east,x)
+      .addScaledVector(new V().crossVectors(east,up),z).normalize();
+    const south=new V().crossVectors(east,n).normalize(), e=new V().crossVectors(n,south);
+    const r=world.sampleRadius(atan2(n.x,n.z)/rad,asin(n.y)/rad);
+    return new M().makeBasis(e,n,south).multiply(new M().makeRotationY(yaw)).setPosition(n.multiplyScalar(r));
+  }
+  function register(id,label,frame,x,y,z,radius,duration,paint,underwater=false) {
+    const slot={id,label,frame,point:new V(x,y,z).applyMatrix4(frame),radius,duration,paint,underwater,
+      activate(){
+        if(disposed||inside!==underwater)return false;
+        if(active?.slot===slot && clock-active.start<duration-.12)return false;
+        if(!batches)prepare();
+        active={slot,start:clock};
+        root.matrix.copy(frame);root.matrixWorldNeedsUpdate=true;
+        return true;
+      }};
+    (underwater?water:surface).push(slot);
+  }
+  function prepare(){
+    material=new T.MeshLambertMaterial();
+    const pool=(g,n)=>{
+      const b=new T.InstancedMesh(g,material,n);
+      b.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      b.setColorAt(0,colour);b.instanceColor.setUsage(T.DynamicDrawUsage);
+      b.frustumCulled=false;b.count=0;b.visible=false;
+      // These painted particles are never additional input targets.
+      b.raycast=()=>{};
+      root.add(b);return b;
+    };
+    batches=[pool(new T.BoxGeometry(),90),pool(new T.IcosahedronGeometry(.5,0),108),
+      pool(new T.TorusGeometry(1,.046,5,24),13)];
+    scene.add(root);
+  }
+  function place(type,c,x,y,z,w,h,d,rx=0,ry=0,rz=0,gain=1.6){
+    if(w<.0002||h<.0002||d<.0002)return;
+    const b=batches[type],i=b.count++;
+    pose.position.set(x,y,z);pose.scale.set(w,h,d);
+    pose.rotation.set(rx,ry,rz,'YXZ');pose.updateMatrix();
+    b.setMatrixAt(i,pose.matrix);b.setColorAt(i,colour.setHex(c).multiplyScalar(gain));
+  }
+  const box=(...a)=>place(0,...a), gem=(...a)=>place(1,...a);
+  const ring=(c,x,y,z,r,rx=PI/2,ry=0,rz=0,k=3)=>place(2,c,x,y,z,r,r,r,rx,ry,rz,k);
+  const star=(c,x,y,z,r)=>gem(c,x,y,z,r,r,r,0,0,0,5);
+  function mail(x,y,z,s,yaw,tilt){
+    // Cream envelope, folded vermilion flap and wax seal on both sides.
+    const X=cos(yaw),Z=sin(yaw);
+    box(cream,x,y,z,.355*s,.208*s,.027*s,0,yaw,tilt);
+    for(const j of [-1,1]){
+      for(const k of [-1,1]){
+        const u=(.081*k*cos(tilt)-.049*sin(tilt))*s,v=(.081*k*sin(tilt)+.049*cos(tilt))*s;
+        box(coral,x+u*X+j*.015*s*Z,y+v,z-u*Z+j*.015*s*X,.19*s,.018*s,.009*s,0,yaw,tilt+.49*k);
+      }
+      gem(coral,x+j*.016*s*Z,y,z+j*.016*s*X,.062*s,.062*s,.034*s,0,yaw);
+    }
+  }
+  // ① Bridge towers relay the tide signal along the exact curved suspension
+  // cables. Sample once; do not traverse or modify the baked harbour mesh.
+  function pier(l){
+    const lat=a=>8+7*sin(2*a*rad)-3*sin(4*a*rad)+4*sin(a*rad);
+    const n=sphereNormal(l,lat(l)),t=sphereNormal(l+.01,lat(l+.01)).sub(n).normalize();
+    const side=t.cross(n).normalize(),r=10.21+.14*ease(1-abs(l)/22);
+    return new M().makeBasis(new V().crossVectors(n,side),n,side).setPosition(n.multiplyScalar(r));
+  }
+  const snags=[];
+  for(let j=-18;j<=18;j++){
+    const f=pier(j),h=abs(j)<10?.26+1.07*(j/10)**2:1.33-.119*(abs(j)-10);
+    for(const side of [-1,1])snags.push({j,v:new V(0,h+.058,side*.268).applyMatrix4(f)});
+  }
+  const towers=[-10,10].map(l=>pier(l));
+  function signal(p){
+    for(const {j,v} of snags){
+      const pulse=(p*2.1-(j+18)/57+1)%1;
+      const k=breath(p)*(.39+1.13*(1-ease(pulse*3.2)));
+      star(pulse<.071?mint:j%3?gold:cream,v.x,v.y,v.z,.196*k);
+    }
+    for(const [i,tower] of towers.entries()){
+      const v=new V(0,1.487,0).applyMatrix4(tower);
+      for(let j=0;j<6;j++){
+        const k=(p*2.2+i*.48+.048*j)%1;
+        const a=i?1:-1,d=.55*k;
+        const x=v.x+a*d, y=v.y+1.22*sin(PI*k), z=v.z+.31*sin(k*tau);
+        star(j?cream:coral,x,y,z,breath(p)*sin(k*PI)*(.301-.043*j));
+      }
+    }
+  }
+  for(const [i,m] of towers.entries()){
+    const p=new V(0,.98,0).applyMatrix4(m);
+    register(i?'port-east':'port','红桥 · 潮信',new M(),p.x,p.y,p.z,.596,4.1,signal);
+  }
+  const span=new V(0,.18,0).applyMatrix4(pier(0));
+  register('port-span','红桥 · 潮信',new M(),span.x,span.y,span.z,.408,4.1,signal);
+
+  // ② Spin up the real mill; exactly two extra turns so it settles back
+  // onto the world clock without a discontinuity. Chaff is carried east.
+  const sails=scene.getObjectByName(windmill);
+  register('kingdom','风铃王国 · 麦浪',plot('kingdom',-1.73,.825,.45),0,.889,.38,.692,4.8,p=>{
+    if(sails?.parent?.visible)sails.rotateZ(-tau*2*ease(p));
+    for(let j=0;j<31;j++){
+      const q=(p*1.38+j*.389)%1, a=j*2.399+tau*q;
+      const y=.7+.34*sin(a)+q*.84;
+      const s=breath(q)*breath(p)*(.057+.028*cos(j));
+      gem(j%3?gold:cream,-.47+q*2.86,y,.48+.365*cos(a),s,s*2.8,s*.61,a*.31,q*tau,a,3);
+    }
+  });
+
+  // ③ The orange control tower scans the rail viaduct, lifting a stack of
+  // luminous rotating arcs from its observation deck.
+  const a=.287,city=plot('future',.891*cos(a)+.641*sin(a),.891*sin(a)-.641*cos(a),-a);
+  register('future','未来城 · 脉冲塔',city,0,1.106,0,.468,4.5,p=>{
+    const v=breath(p);
+    for(let j=0;j<3;j++){
+      const u=(p*2+j/3)%1,r=.329+.706*ease(u),y=1.095+1.228*u;
+      for(let k=0;k<18;k++){
+        if(k%6===0)continue;
+        const b=k*tau/18+p*6*(j%2?1:-1);
+        box(k%6===1?gold:mint,sin(b)*r,y,cos(b)*r,.29*r,.073*v*breath(u),.051*v*breath(u),0,b,0,4.7);
+      }
+    }
+    for(let k=0;k<10;k++){
+      const b=k*tau/10;
+      box(cream,.301*sin(b),1.112,.301*cos(b),.049,.091*v,.021,0,b,0,5);
+    }
+  });
+
+  // ④ Traditional paper lanterns with an inner wick, bindings and a tassel.
+  for(const z of [.92,-1.13]){
+    const u=1.47*z+.23;
+    register(z>0?'east':'east-north','青瓦水巷 · 放天灯',plot('east',.345*sin(u),z,atan(.345*1.47*cos(u))),0,.417,0,.668,6,p=>{
+      for(let j=0;j<7;j++){
+        const q=clamp((p-.058*j)/.652),s=.193*breath(q,.18)*(1+.14*sin(j*7));
+        const x=sin(j*4.2)*(.51+.43*q)+.14*sin(q*7+j),y=.615+q*(1.8+.39*cos(j*3)),d=.121+.365*sin(7.8*j+q*2);
+        gem(j%3?coral:gold,x,y,d,s*1.25,s*1.57,s*1.25,0,q*4,0,5);
+        for(const k of [-1,1])box(gold,x,y+k*.52*s,d,.72*s,.115*s,.72*s,0,q*4);
+        star(cream,x,y-.59*s,d,s*.39);
+        box(coral,x+.042*s,y-.84*s,d,s*.11,s*.471,s*.109,0,q*4,.14*sin(q*9+j));
+      }
+    });
+  }
+  // ⑤ Alpine mail dispatch. The clock sends one sealed letter over the roofs.
+  register('polar','雪线邮站 · 一封急件',plot('polar',-.2,-.716,.329),.37,.965,.035,.491,5.3,p=>{
+    const q=ease(p);
+    const x=.45-2.73*q+.59*sin(q*tau),y=.65+1.65*sin(q*PI)+.894*q,z=.54+.719*sin(q*tau);
+    mail(x,y,z,1.48*breath(p),.48*cos(q*tau),.234*sin(q*9));
+    for(let j=0;j<29;j++){
+      const u=(p+j/29)%1, b=2.4*j+u*2.1;
+      star(j%2?cream:0x9ae6ff,.368+u*1.09*cos(b),1.82+.763*sin(PI*u)-1.75*u*u,.036+u*1.066*sin(b),
+        .087*breath(p)*breath(u,.21));
+    }
+  });
+
+  // ⑥ The brass instrument plots a seven-star asterism; points connect in
+  // order and three inner planets rise into a moving armillary.
+  const dipper=[[-.99,.34],[-.761,.194],[-.465,.29],[-.115,.086],[.284,-.136],[.65,-.091],[.921,.141]];
+  register('desert','星盘驿 · 观星',plot('desert',.592,-.91,-.19),0,1.565,0,.641,6.15,p=>{
+    const v=breath(p),u=ease(p*2.9), h=1.59+.921*u;
+    ring(gold,0,h,0,.401*v,.85,p*tau);
+    ring(mint,0,h,0,.356*v,-.243,-p*tau);
+    star(cream,0,h,0,.223*v);
+    for(let i=0;i<7;i++){
+      const q=ease((p-.047*i)*11)*v,[x,z]=dipper[i],y=h+.215+.328*z;
+      star(i%2?mint:cream,x*q,y,z*q,.147*q);
+      if(i===0)continue;
+      const [xx,zz]=dipper[i-1], dx=x-xx,dz=(z-zz)*1.052, length=Math.hypot(dx,dz);
+      box(gold,(xx+x)*.5*q,h+.215+.164*(zz+z),(zz+z)*.5*q,length*q,.024*q,.024*q,
+        0,-atan2(z-zz,dx),atan2(.328*(z-zz),Math.hypot(dx,z-zz)),3.6);
+    }
+  });
+
+  // ⑦ A strombolian pulse: separate fountains, broken basalt crust and
+  // fading cinders. Individual grains follow ballistic arcs, not a glow decal.
+  register('volcano','烬海岬 · 熔泉',basis([-168,-32,10.18]),0,1.558,-.12,.65,4.8,p=>{
+    for(let j=0;j<58;j++){
+      const u=(p*2.74+.718*j)%1,b=2.399*j,d=u*(.58+.377*cos(j*4.1));
+      const k=breath(p), h=4*u*(1-u)*(.81+.59*sin(j*5.9))*k;
+      const w=breath(u,.18)*k*(.094+.072*cos(j*1.65));
+      gem(j%4?j%2?gold:coral:0x9f3725,sin(b)*d,1.519+h-.591*d*d,cos(b)*d-.12,
+        w,w*(j%4?1.92:1.27),w*.86,b,u*5,1.24*(u-.5),j%4?6:2.4);
+    }
+    for(let j=0;j<10;j++){
+      const u=(p*1.412+j/10)%1,k=sin(PI*u)*breath(p);
+      gem(j%2?0xdb8871:0xa17375,u*1.25+.275*sin(4*j),1.64+2.24*u,-.45+.316*sin(j*3.5),.691*k,.58*k,.721*k,0,j,0,1.148);
+    }
+  });
+
+  // ⑧ The diving bell breathes out pearl rings and a small golden school.
+  function bubble(p){
+    const k=breath(p);
+    for(let i=0;i<7;i++){
+      const q=(2.45*p+i/7)%1,x=.59+.091*sin(q*6+i),y=-1.219+q*.889,z=.31+.075*cos(q*6+i);
+      const r=(.026+.064*q)*k*breath(q);
+      ring(i%2?mint:cream,x,y,z,r,.208*sin(i),.32*sin(i));
+      star(cream,x-r*.692,y+r*.723,z,r*.241);
+    }
+    for(let i=0;i<9;i++){
+      const a=-p*tau*1.25+i*.21, d=.398+.074*cos(i*7);
+      const x=.59+sin(a)*d,y=-1.124+.364*p+.059*sin(2*a+i*7),z=.31+d*cos(a);
+      const s=.14*breath(p)*(.73+.25*cos(i*3));
+      gem(i%3?gold:coral,x,y,z,s*1.23,s*.715,s*.559,0,a,0,3.6);
+      gem(cream,x+.712*cos(a)*s,y,z-.712*sin(a)*s,s*.526,s*.667,s*.185,0,a);
+      star(ink,x-.285*cos(a)*s,y+.117*s,z+.285*sin(a)*s,s*.251);
+    }
+  }
+  register('reef','礁湾 · 潜水钟',basis(sites.reef),.59,-1.445,.31,.195,5.3,bubble,true);
+
+  // ⑨ Cloud clock. Gyroscope wheels spin and dispatch a flock of swifts.
+  const gyro=scene.getObjectByName('黄铜经纬环');
+  register('sky','天空港 · 候鸟归航',basis(sites.sky),-.12,.862,-.09,.64,5.92,p=>{
+    if(gyro?.parent?.visible)gyro.rotation.y=clock*.43+tau*2*ease(p);
+    for(let j=0;j<9;j++){
+      const q=clamp((p-.034*j)/.726), a=q*1.39*tau+.191*j, d=.29+q*1.94+.214*sin(j*4);
+      const x=-.12+sin(a)*d,y=1.39+.196*sin(j*3)+.392*sin(PI*q)+.23*q,z=-.09+cos(a)*d;
+      const s=breath(q)*(.104+.014*cos(j)),f=.75*sin(12*tau*q+j);
+      gem(j%3?cream:gold,x,y,z,1.84*s,s*.718,s*.71,0,a);
+      for(const i of [-1,1]){
+        const h=sin(f)*.674*s,b=i*cos(f)*.751*s;
+        box(i===1?cream:0x94ebff,x+sin(a)*b,y+h,z+cos(a)*b,.69*s,.186*s,1.59*s,-f*i,a,0,2.2);
+      }
+    }
+  });
+
+  // Optional finds. No checklist, badges, prompts, unlocks or stored progress.
+  register('skymail','空邮筒 · 远方来信',basis(sites.sky),.413,.133,.451,.113,5.2,p=>{
+    const q=ease(p),a=q*PI;
+    mail(.413+1.16*sin(a),.214+1.19*sin(a)+.483*q,.451+.412*sin(3*a)+.774*q,
+      1.34*breath(p),.39-.672*sin(3*a),.247*cos(3*a));
+  });
+  for(const [j,[lon,lat]] of [[-34,-27],[8,-74]].entries()){
+    register(j?'comet-south':'comet','观测台 · 彗尾',basis([lon,lat,10.16]),0,.94,.429,.818,5,p=>{
+      for(let i=0;i<36;i++){
+        const q=clamp(1.43*p-.011*i),h=breath(q)*(.315-.0084*i);
+        star(i%3?mint:cream,-3.29+6.58*q,1.412+1.53*sin(PI*q)+.053*sin(i*9),.861-.686*q+.044*sin(i*1.8),h);
+      }
+    });
+  }
+  for(const [j,[lon,lat]] of [[26,-24],[155,-40],[-108,-39]].entries()){
+    register(['cove','cove-west','cove-south'][j],'守夜灯塔 · 掠海光',basis([lon,lat,10.16]),0,1.152,0,.496,5.45,p=>{
+      const a=p*tau*1.54, v=breath(p);
+      star(cream,0,1.474,0,.474*v);
+      for(let i=0;i<27;i++){
+        const d=.166+.072*i;
+        const b=a-.086*d;
+        const w=.104*breath(i/28)*v;
+        gem(i%4?gold:cream,sin(b)*d,1.474-.139*d,cos(b)*d,w,w,w,0,0,0,5);
+      }
+    });
+  }
+  function stop(){
+    if(!active)return;
+    // world.update supplies the authoritative phases on every visible frame.
+    active=null;root.visible=false;
+  }
+  return {
+    targets:()=>disposed?[]:inside?water:surface,
+    update(t,dt,opts){
+      if(disposed)return;
+      clock=t;
+      inside=!!opts?.inside;
+      if(!active)return;
+      const {slot,start}=active,p=(t-start)/slot.duration;
+      if(p>=1||p<0||inside!==slot.underwater){stop();return;}
+      for(const b of batches)b.count=0;
+      slot.paint(p);root.visible=true;
+      for(const b of batches){
+        b.visible=b.count>0;
+        if(!b.visible)continue;
+        b.instanceMatrix.needsUpdate=b.instanceColor.needsUpdate=true;
+      }
+    },
+    active:()=>active?.slot.id??null,
+    clear:stop,
+    dispose(){
+      disposed=true;stop();
+      if(!batches)return;
+      root.removeFromParent();
+      for(const b of batches){b.geometry.dispose();b.dispose();}
+      material.dispose();batches=null;
+    }
+  };
+}
+
