@@ -56,6 +56,9 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
  let orbitFov,orbitNear,goal=0,depth=0,heading=.13,turn=heading,tilt=0,wantTilt=0;
  let selected=-1,reached=false,inside=false;
  let diving=false,settle=0,requested=0,onExit=null,returning=false;
+ // Manual zoom enters at a shallower waypoint and uses a gentler descent gain.
+ // Preset dives, the depth slider, and outward zoom keep their original behavior.
+ const manualEntryDepth=.52, descentGain=.75;
  const eventHandlers=[];
  const listen=(element,type,handler,extra)=>{element.addEventListener(type,handler,extra);eventHandlers.push([element,type,handler,extra]);};
  const paired=()=>{const [a,b]=pointers.values();return Math.max(10,Math.hypot(a.x-b.x,a.y-b.y));};
@@ -127,9 +130,9 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
   if(flight.active){flight.zoom(change);return;}
   if(diving){
    if(returning) return;
-   goal=clamp(goal+change,0,1);if(goal<.035)leave();return;
+   goal=clamp(goal+(change>0?change*descentGain:change),0,1);if(goal<.035)leave();return;
   }
-  if(change>0&&input.normal.dot(reefN)>.988&&(reached&&selected===2||input.progress>.78)){enter();return;}
+  if(change>0&&input.normal.dot(reefN)>.988&&(reached&&selected===2||input.progress>.78)){enter(manualEntryDepth);return;}
   input.zoomBy(Math.exp(change*.9));
  }
  const eats=(e)=>{e.preventDefault();e.stopImmediatePropagation();};
@@ -159,7 +162,7 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
    if(finger){
     const pairSize=pointers.size===2?paired():0;
     finger.x=e.clientX;finger.y=e.clientY;
-    if(pairSize&&paired()>pairSize+.8&&input.normal.dot(reefN)>.988&&(selected===2&&reached||input.progress>.78)){eats(e);enter();}
+    if(pairSize&&paired()>pairSize+.8&&input.normal.dot(reefN)>.988&&(selected===2&&reached||input.progress>.78)){eats(e);enter(manualEntryDepth);}
    }
    return;
   }
