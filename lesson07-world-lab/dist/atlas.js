@@ -1,3 +1,6 @@
+import {coastTrial,surfaceOnly} from './vertical/shoal.js';
+import {createAmbient} from './life/ambient.js';
+import {createLightCycle,lightCycleMode} from './life/light-cycle.js';
 import {createDirector} from './ride-director.js';
 import {desertLens} from './desert.js';
 import {volcanoLens} from './volcano.js';
@@ -11,7 +14,7 @@ const params=new URLSearchParams(location.search);
 const opts={lifeUpgrade:params.get('life')!=='base'&&params.get('harbor')!=='base',harborUpgrade:params.get('harbor')!=='base',interactive:!params.has("noJourney"),load:Math.max(1,Math.min(3,+params.get('load')||1)),mode:['full','merged'].includes(params.get('mode'))?params.get('mode'):'zoned',scenario:params.get('scenario')??'mixed',tileDegrees:params.get('tiles')==='45'?45:60,journey:!params.has('noJourney')};
 const usingTouch=matchMedia('(pointer:coarse)').matches;
 $('hint').textContent=usingTouch?'拖动旋转 · 点车搭乘':'拖动旋转 · 点击车辆搭乘';
-let director, renderer, scene, camera, input, world, journey, createControls, createWorld, regions=[], currentRegion=null;
+let director, ambient, lights, renderer, scene, camera, input, world, journey, createControls, createWorld, regions=[], currentRegion=null;
 let w=0,h=0, dpr=1, quality=0, slow=0, stable=0;
 let live=true, raf=0, previous=0,start=0, t=0, paused=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let tick=0, frames=[], sample=null, lost=false, firstFrame=null;
@@ -64,7 +67,9 @@ function frame(now){
  if(!paused)t+=ms/1000;
  const passage=director?director.step(t,dt):journey?journey.step(dt):(input.update(dt),null);
  world.update(paused?0:dt,t,camera,h,passage);director?.after(t,dt,passage);
+ lights?.update(t,camera,h,passage);
  renderer.render(scene,camera);
+ ambient?.update(camera,{sky:!!passage?.sky,inside:!!passage?.inside,ride:document.body.dataset.riding||null});
  if(firstFrame===null){firstFrame=performance.now();status.hidden=true;document.body.dataset.ready='true';}
  const close=(input.zoom??1)>1.65;
  const place=passage?.sky?'风帆天空港':passage?.inside?'潮下遗址':passage?'下潜航道':close?'地标近景':'轨道全景'; if($('place').textContent!==place)$('place').textContent=place;
@@ -80,6 +85,9 @@ function unavailable(){
  document.querySelectorAll('button').forEach(b=>b.disabled=true);
 }
 function setup(){
+ const wantAudio=opts.journey&&!params.has('fixed')&&params.get('life')!=='base';
+ if(!wantAudio)document.body.dataset.ambientUi='off';
+ if(wantAudio)ambient=createAmbient({button:$('ambient-sound')});
  renderer=new T.WebGLRenderer({alpha:true,antialias:!usingTouch,powerPreference:'default'});
  renderer.setClearColor(0,0);renderer.outputColorSpace=T.SRGBColorSpace;
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
@@ -91,6 +99,8 @@ function setup(){
  const rim=new T.DirectionalLight(0x9dd8ee,0.48);rim.position.set(7,1,-11);scene.add(rim);
  const group=new T.Group();scene.add(group);
  world=createWorld(group,opts);
+ const lightMode=lightCycleMode(params);
+ if(lightMode&&opts.journey)lights=createLightCycle({parent:group,sun,hemi,rim,mode:lightMode,sampleRadius:world.sampleRadius,harbor:opts.harborUpgrade&&opts.interactive,harborVisible:()=>world.harbor()?.detail?.visible});
  input=createControls(camera,renderer.domElement,{radius:world.radius,maxRadius:world.maxRadius,lens:opts.journey?((n,p,a)=>Math.max(canalLens(n,p,a),polarLens(n,p,a),desertLens(n,p,a),volcanoLens(n,p,a))):null});
  resize();new ResizeObserver(resize).observe(host);
  $('out').onclick=()=>input.zoomBy(1/1.28);
@@ -101,7 +111,7 @@ function setup(){
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;suspend();status.hidden=false;status.textContent='图形已暂停，正在等待恢复…';});
  renderer.domElement.addEventListener('webglcontextrestored',()=>{lost=false;status.hidden=true;begin();});
  document.addEventListener('visibilitychange',()=>document.hidden?suspend():begin());
- addEventListener('pagehide',event=>{suspend();if(!event.persisted){live=false;director?.dispose();journey?.dispose();input.dispose();world.dispose();renderer.dispose();}});
+ addEventListener('pagehide',event=>{suspend();if(!event.persisted){live=false;director?.dispose();journey?.dispose();input.dispose();world.dispose();lights?.dispose();renderer.dispose();ambient?.dispose();}});
  addEventListener('pageshow',()=>begin());
  window.tidalPlanet=Object.freeze({sample:()=>sample?{...sample}:null,mode:'standalone',home:()=>journey?journey.home():input.home()});
  const normal=(lon,lat)=>{const a=lon*Math.PI/180,b=lat*Math.PI/180;return [Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];};
@@ -118,6 +128,7 @@ function setup(){
  fold(true);
  buttons.forEach((b,i)=>b.title=STOPS[i].name);
  const hints=['试试红桥的两座桥塔。','留意橙色高塔的尖顶。','潜到海底，轻触旧邮局旁的潜水钟。','升到浮岛，轻触码头上的钟楼。','转动麦田边的风车。','点一点水巷里弯弯的拱桥。','红色钟楼正等着发一封急件。','沙丘之间，星盘正对着天空。','火山口还在冒热气。'];
+ if(coastTrial)hints[2]='海龟游过旧邮局。轻触金色钟顶，看看谁来了。';
  const statusUI=({selected,reached,diving,inside,returning,sky,flying,skyReturning,excursion,polar,canal,road,roadReverse})=>{
   document.body.dataset.submerged=String(inside);
   tag.textContent=selected<0?'九境环游 · 自由探索':'九境环游 · '+STOPS[selected].name;
@@ -161,7 +172,7 @@ function setup(){
    if(journey&&STOPS.some(x=>x.id===r.id))journey.goTo(STOPS.findIndex(x=>x.id===r.id));else if(journey)journey.focus(normal(r.lon,r.lat),3.65);else focus();
    $('districts').open=false;fold(false);
    currentRegion=r.id;note.hidden=false;note.firstElementChild.textContent=r.name;note.children[1].textContent=r.description;
-   const link=note.lastElementChild;if(journey&&STOPS.some(x=>x.id===r.id)){note.hidden=true;return;}link.hidden=!['sky','reef'].includes(r.id);link.href='./vertical/#'+r.id;link.textContent=r.id==='sky'?'试飞到云岛 ↗':'试潜入礁湾 ↗';
+   const link=note.lastElementChild;if(journey&&STOPS.some(x=>x.id===r.id)){note.hidden=true;return;}link.hidden=!['sky','reef'].includes(r.id)||(surfaceOnly&&r.id==='reef');link.href='./vertical/#'+r.id;link.textContent=r.id==='sky'?'试飞到云岛 ↗':'试潜入礁湾 ↗';
   };
   list.append(b);
  }
@@ -172,7 +183,7 @@ function setup(){
  else if(journey&&params.get('view')==='quay')journey.focus(normal(-15,-.5),4.2);
  if(journey)director=createDirector({scene,world,camera,canvas:renderer.domElement,input,journey,resume:()=>{paused=false;updatePause();}});
  let backend='WebGL 2';try{const gl=renderer.getContext(),ex=gl.getExtension('WEBGL_debug_renderer_info');backend=ex?gl.getParameter(ex.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);}catch{}
- window.__tinyPlanetBench=Object.freeze({life:()=>world.life(),harbor:()=>world.harbor(),ride:(check=false)=>director?.data(check),pose:(lon,lat,zoom)=>journey?journey.focus(normal(lon,lat),zoom):input.focus(normal(lon,lat),zoom),reset:()=>journey?journey.home():input.home(),journey:()=>journey?.data(),stats:()=>({...sample,...world.data(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,backingPixels:renderer.domElement.width*renderer.domElement.height,dpr,backend,firstFrame,region:currentRegion,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures})});
+ window.__tinyPlanetBench=Object.freeze({life:()=>world.life(),ambient:()=>ambient?.stats(),light:()=>lights?.data(),harbor:()=>world.harbor(),ride:(check=false)=>director?.data(check),pose:(lon,lat,zoom)=>journey?journey.focus(normal(lon,lat),zoom):input.focus(normal(lon,lat),zoom),reset:()=>journey?journey.home():input.home(),journey:()=>journey?.data(),stats:()=>({...sample,...world.data(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,backingPixels:renderer.domElement.width*renderer.domElement.height,dpr,backend,firstFrame,region:currentRegion,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures})});
  start=performance.now();begin();
 }
 try{

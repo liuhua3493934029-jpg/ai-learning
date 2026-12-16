@@ -2,6 +2,7 @@
 // vertices for the translucent meniscus; never blend the whole globe.
 import * as T from '../phase1/vendor/three.module.js';
 import {build,dispose,anchored,sites,basis} from './model.js';
+import {makeShoal} from './shoal.js';
 const V=T.Vector3, M=T.Matrix4, {sin,cos,PI}=Math;
 const axis=new V(0,1,0).transformDirection(basis(sites.reef));
 // Separate function scopes: detached source buffers must not survive tiling.
@@ -9,7 +10,7 @@ function capture(g){
   const I=g.index,original=I.array.slice(),range={...g.drawRange};
   return ()=>{I.array.set(original);I.needsUpdate=true;g.setDrawRange(range.start,range.count)};
 }
-function cutShelf(world,restoreSource){
+function cutShelf(world,restoreSource,coastal){
   const floor=world.getObjectByName('Lagoon & tidal shelves');
   if(!floor)throw Error('Missing tidal shelf geometry');
 
@@ -32,17 +33,18 @@ function cutShelf(world,restoreSource){
   }
   patch.setIndex(inner.map(j=>remap.get(j)));
   // Use a graded opacity rim instead of exposing an angular seam.
-  const rgba=[],edge=[];
+  const rgba=[],edge=[],shores=[];
   idx.forEach((j,k)=>{
     const phi=axis.angleTo(v.fromBufferAttribute(p,j));
     edge.push(T.MathUtils.smoothstep(phi,.113,.161));
+    if(coastal)shores.push(T.MathUtils.smoothstep(phi,.064,.161));
     rgba.push(...v.fromBufferAttribute(patch.attributes.color,k).toArray(),1)
   });
   const tint=new T.Float32BufferAttribute(rgba,4);
   patch.setAttribute('color',tint);
   const water=new T.Mesh(patch,new T.MeshLambertMaterial({vertexColors:true,transparent:true,depthWrite:false}));
   water.renderOrder=2;world.add(water);
-  return {water,tint,edge,restore};
+  return {water,tint,edge,shores,restore};
 }
 
 // Small custom faces for billowing sail cloth, seagrass, fins and the bowl.
@@ -114,10 +116,33 @@ function shoal(count){
   }};
 }
 
-export function createReef(world,{count=32,restoreSource=true}={}){
-  const {water,tint,edge,restore}=cutShelf(world,restoreSource);
+export function createReef(world,{count=32,restoreSource=true,coastal=false,surfaceOnly=false}={}){
+  const {water,tint,edge,shores,restore}=cutShelf(world,restoreSource,coastal);
   const root=anchored('reef');world.add(root);
   const deep=new T.Group();root.add(deep);
+  const shallow=coastal?makeShoal(root):null;
+  const {fish,move}=surfaceOnly?{}:buildDeep(deep,count);
+  let previous=1,prevGlint=0;
+  function update(t,dive,submerged=false,camera,height=600){
+    const glint=shallow?.(t,dive,submerged,camera,height)??0;
+    const opacity=1-T.MathUtils.smoothstep(dive,.43,.78);
+    if(Math.abs(previous-opacity)>.0003||Math.abs(prevGlint-glint)>.0003){
+      for(let k=0;k<edge.length;k++){
+        const film=opacity+(1-opacity)*edge[k];
+        tint.setW(k,glint?Math.min(film,1-glint*(1-shores[k])):film);
+      }
+      prevGlint=glint;
+      tint.needsUpdate=true;previous=opacity;
+    }
+    water.visible=!submerged;
+    deep.visible=!surfaceOnly&&dive>.422;
+    if(deep.visible)move(t);
+  }
+  update(0,0);
+  return {root,water,deep,fish,shallow:shallow?.root,update,dispose(){restore?.();dispose(water);dispose(root)}};
+}
+
+function buildDeep(deep,count){
   const aqua=0x167c9e,ink=0x163d65,lapis=0x194f75,mint=0x47b7ae,shell=0xffdb9a,
     scarlet=0xf05066,amber=0xffad3b,cyan=0x9ae7d8,brass=0xd98c37;
   const {box,rock,line,drum,flush}=build();
@@ -259,18 +284,6 @@ export function createReef(world,{count=32,restoreSource=true}={}){
   }
   const ruins=new T.Mesh(masonry,new T.MeshBasicMaterial({vertexColors:true}));
   ruins.name='潮下旧邮局';deep.add(ruins);
-  const {fish,move}=shoal(count);deep.add(fish);
-  let previous=1;
-  function update(t,dive,submerged=false){
-    const opacity=1-T.MathUtils.smoothstep(dive,.43,.78);
-    if(Math.abs(previous-opacity)>.0003){
-      for(let k=0;k<edge.length;k++)tint.setW(k,opacity+(1-opacity)*edge[k]);
-      tint.needsUpdate=true;previous=opacity;
-    }
-    water.visible=!submerged;
-    deep.visible=dive>.422;
-    if(deep.visible)move(t);
-  }
-  update(0,0);
-  return {root,water,deep,fish,update,dispose(){restore?.();dispose(water);dispose(root)}};
+  const school=shoal(count);deep.add(school.fish);
+  return school;
 }

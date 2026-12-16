@@ -35,7 +35,7 @@ function makeRig(cell){
      if(rx||ry||rz)unit.compose(p.set(x,y,z),q.setFromEuler(angles.set(rx,ry,rz,'XYZ')),scale.set(w,h,d));
      else unit.makeScale(w,h,d).setPosition(x,y,z);
      model.multiplyMatrices(frame,unit).toArray(bank.matrices,i*16);
-     col.setHex(hex).toArray(bank.rgb,i*3);
+     (hex.isColor ? hex : col.setHex(hex)).toArray(bank.rgb,i*3);
    };
  }
  const box=part(cell.box),wedge=part(cell.wedge);

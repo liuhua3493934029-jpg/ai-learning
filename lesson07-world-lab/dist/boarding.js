@@ -15,7 +15,8 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
    const r=radius*rect.height*camera.projectionMatrix.elements[5]/(2*Math.max(.01,d));
    const margin=o.id==='reef'?r:0;
    let visible=v.z<1&&v.z>-1&&x>=rect.left-margin&&y>=rect.top-margin&&x<rect.left+rect.width+margin&&y<rect.top+rect.height+margin;
-   if(visible&&!o.underwater){
+   if(o.shoal)visible=visible&&o.exposed();
+   if(visible&&!o.underwater&&!o.shoal){
      // Analytic sphere rejection prevents clicks through the far side.
      dir.copy(point).sub(camera.position).normalize();
      _point.copy(camera.position).addScaledVector(dir,T.MathUtils.clamp(-camera.position.dot(dir),0,d));
@@ -37,7 +38,7 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
  // Only the bell shares this deep-water pass. Test the actual tapped ray,
  // not the off-screen centre, against the nearest opaque surface. The
  // salvage mesh also contains distant shells; exclude those in local space.
- function hitsBell(x,y,rect){
+ function hitsBell(x,y,rect,shoal){
    ray.setFromCamera({x:2*(x-rect.left)/rect.width-1,y:1-2*(y-rect.top)/rect.height},camera);
    ray.near=camera.near;ray.far=camera.far;
    const opaque=[];
@@ -45,6 +46,7 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
      if(obj.isMesh&&!obj.isInstancedMesh&&!obj.material?.transparent)opaque.push(obj);
    });
    const hit=ray.intersectObjects(opaque,false)[0];
+   if(shoal)return hit?.object===shoal;
    if(hit?.object.name!=='潮下 · 采珠潜水钟与扇贝')return false;
    const p=hit.object.worldToLocal(hit.point);
    return Math.hypot(p.x-.59,p.z-.31)<.176&&p.y> -1.674;
@@ -53,7 +55,11 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
    const rect=canvas.getBoundingClientRect(),near=[];
    for(const o of targets()){
      if(o.id==='reef'){
-       if(hitsBell(x,y,rect)&&o.activate()!==false)resume(o.id);
+       if(o.shoal){
+         const p=project(o,rect);
+         if(!p.visible||p.r<3||Math.hypot(p.x-x,p.y-y)>p.r*1.35+2||!hitsBell(x,y,rect,o.shoal))continue;
+       }else if(!hitsBell(x,y,rect))return;
+       if(o.activate()!==false)resume(o.id);
        return;
      }
      const t=project(o,rect);

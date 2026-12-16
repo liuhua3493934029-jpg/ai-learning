@@ -75,3 +75,14 @@ body[data-riding] #finder,body[data-bench=true] #finder,body[data-riding] #find-
 }
 @media(prefers-reduced-motion:reduce){#sky-letter[data-phase] article{animation:none}#sky-letter::backdrop{transition:none}}
 body:has(#sky-letter[open]) #atlas > :is(.route,.legend,.controls,#finder,#districts,#perf,.mast) {visibility:hidden}
+
+/* Environmental audio is separate, accessible on and off the vehicle. */
+#ambient-sound{position:absolute;top:max(126px,calc(env(safe-area-inset-top) + 98px));right:max(28px,env(safe-area-inset-right));min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;color:#e7c595;background:#10242eea;border:1px solid #92baa450}
+#ambient-sound[aria-pressed="true"]{background:#284752;color:#ffecc6}
+#ambient-sound .sound-wave,#ambient-sound[aria-pressed="true"] .sound-mute{display:none}
+#ambient-sound[aria-pressed="true"] .sound-wave{display:block}
+#ambient-sound:disabled{opacity:.47}
+body[data-bench="true"] #ambient-sound,body[data-ambient-ui="off"] #ambient-sound{display:none}
+body[data-riding] #ambient-sound{top:max(69px,calc(env(safe-area-inset-top) + 53px));right:max(16px,env(safe-area-inset-right))}
+@media(max-width:590px),(max-height:475px){#ambient-sound{top:max(108px,calc(env(safe-area-inset-top) + 94px));right:max(14px,env(safe-area-inset-right))}}
+body:has(#sky-letter[open]) #ambient-sound{visibility:hidden}

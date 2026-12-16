@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import * as T from '../dist/phase1/vendor/three.module.js';
+import { createWorld } from '../dist/world-lab.js';
+import { carriagePose } from '../dist/post-road.js';
+import { createKingdomDetail, kingdomYardFrame, kingdomYardStory, makeKingdomScenes } from '../dist/living-kingdom-detail.js';
+
+const V=T.Vector3;
+const group=new T.Group(),world=createWorld(group,{interactive:true});
+const art=createKingdomDetail(group,world),frame=kingdomYardFrame(world),inverse=frame.clone().invert();
+group.updateMatrixWorld(true);
+const issue=(coat,hat,opts)=>{assert.ok(Number.isFinite(coat)&&Number.isFinite(hat));for(const v of Object.values(opts))assert.ok(Number.isFinite(v));};
+const phases=new Set(),scene=makeKingdomScenes(world)[0];let boxes=0,people=0,maxBoxes=0,carryDelta=0;
+const rig={frame(...a){assert.ok(a.every(Number.isFinite));},box(...a){assert.ok(a.every(Number.isFinite));boxes++;},
+ person(x,y,z,angle,coat,hat,opts){assert.ok([x,y,z,angle].every(Number.isFinite));issue(coat,hat,opts);people++;}};
+for(let i=0;i<60*75;i++){
+ const t=i/60;
+ const s=kingdomYardStory(t),p=kingdomYardStory(t+1/60);
+ if(s.t<24.98)carryDelta=Math.max(carryDelta,new V(...s.parcel).distanceTo(new V(...p.parcel)));
+ for(let lod=0;lod<3;lod++){boxes=people=0;phases.add(scene.step(rig,t,lod,{pixel:100}));maxBoxes=Math.max(maxBoxes,boxes+17*people);assert.ok(boxes+17*people<=scene.capacity);}
+}
+assert.equal(phases.size,5);
+assert.ok(carryDelta<.020,'parcel may not abruptly jump between counter, cart and carrier');
+const positions=[];
+for(let i=0;i<1800;i++)carriagePose(i/30,(n,r)=>positions.push(n.clone().multiplyScalar(r).applyMatrix4(inverse)));
+const minRoad=Math.min(...positions.map(p=>Math.hypot(p.x,p.z))),p=new V();
+let minRail=Infinity;
+for(const line of world.traffic.routes.filter(r=>r.mode==='rail'))for(let i=0;i<400;i++){line.point(i/400,p);p.applyMatrix4(inverse);minRail=Math.min(minRail,Math.hypot(p.x,p.z));}
+assert.ok(minRoad>.82 && minRail>2,'coach and rail footprint margins');
+const camera=new T.PerspectiveCamera(70,390/844,.12,160),height=844;
+const aim=new V().setFromMatrixPosition(frame);
+camera.position.copy(new V(1,1.52,3).applyMatrix4(frame));camera.lookAt(aim);camera.updateMatrixWorld(true);
+art.update(0,camera,height);
+const near=art.data();
+assert.equal(near.draws,2);
+assert.ok(near.tris<2500);
+camera.position.copy(aim).normalize().multiplyScalar(-36);camera.lookAt(0,0,0);camera.updateMatrixWorld(true);
+art.update(1,camera,height);
+assert.equal(art.data().draws,0);
+art.dispose();assert.equal(art.root.parent,null);world.dispose();
+console.log(JSON.stringify({kind:'Node geometry & story, not browser FPS',near,minRoad,minRail,phases:[...phases],maxBoxes,carryDelta},null,2));

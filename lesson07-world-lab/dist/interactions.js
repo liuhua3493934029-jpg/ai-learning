@@ -1,3 +1,4 @@
+import {bellName,bellAnchor} from './vertical/shoal.js';
 // 九境 • little mechanisms. Only the active vignette draws, via ≤3 reusable
 // batches. One native letter reader, no second loop or physics.
 // All shapes, motions and placements are original. Three.js MIT, same as atlas.
@@ -235,6 +236,17 @@ export function createInteractions({THREE:T,scene,world,camera,canvas}){
   }
   register('reef','礁湾 · 潜水钟',basis(sites.reef),.59,-1.445,.31,.195,5.3,bubble,true);
 
+  // The same story is legible from above, without capturing normal zoom.
+  const shallowBell=scene.getObjectByName(bellName);
+  if(shallowBell){
+    const near=basis(sites.reef).multiply(new M().makeTranslation(...bellAnchor))
+      .multiply(new M().makeScale(1,.435,1)).multiply(new M().makeTranslation(-.59,1.445,-.31));
+    register('reef','浅礁 · 水镜钟',near,.59,-1.445,.31,.22,5.3,bubble);
+    const slot=surface[surface.length-1];
+    slot.shoal=shallowBell;
+    slot.exposed=()=>shallowBell.parent?.visible&&shallowBell.parent.parent?.visible;
+  }
+
   // ⑨ Cloud clock. Gyroscope wheels spin and dispatch a flock of swifts.
   const gyro=scene.getObjectByName('黄铜经纬环');
   register('sky','天空港 · 候鸟归航',basis(sites.sky),-.12,.862,-.09,.64,5.92,p=>{
@@ -347,6 +359,7 @@ export function createInteractions({THREE:T,scene,world,camera,canvas}){
     let winner=null,best=Infinity;
     for(const slot of list){
       const {id,point}=slot;
+      if(slot.shoal&&!slot.exposed())continue;
       if(opts?.sky&&id!=='sky'&&id!=='skymail')continue;
       if(id==='port-span'||(!opts?.sky&&id==='sky'))continue;
       if(id==='skymail'&&(!letter||!world.sky?.root.visible))continue;

@@ -1,3 +1,4 @@
+import {coastTrial,surfaceOnly} from './vertical/shoal.js';
 import {desertLook} from './desert.js';
 import {volcanoLook} from './volcano.js';
 import {polarLook} from './polar.js';
@@ -12,7 +13,7 @@ import {createSkyCamera} from './sky-camera.js';
 export const STOPS = Object.freeze([
  {id:'port',name:'红桥邮港',lon:-1.4,lat:4.3,zoom:2.72,action:'沿山路去王国',caption:'潮水刚退，红桥下还有一班邮船。'},
  {id:'future',name:'未来城',lon:73,lat:-30,zoom:4.20,action:'转向礁湾',caption:'沿高架环线转一圈，看看临海的站台和街道。'},
- {id:'reef',name:'浅礁湾',lon:2,lat:-38,zoom:2.95,action:'继续下潜',caption:'在采珠艇旁放大，下潜看斑点鳐。'},
+ {id:'reef',name:'浅礁湾',lon:2,lat:-38,zoom:2.95,action:surfaceOnly?'转向天空港':'继续下潜',caption:coastTrial?'在水镜下寻找拱廊和海龟。':'在采珠艇旁放大，下潜看斑点鳐。'},
  {id:'sky',name:'风帆天空港',lon:101,lat:-9,zoom:1.95,action:'升到天空港',caption:'飞过云层，近看悬岛上的风帆码头。'},
  {id:'kingdom',name:'风铃王国',lon:-69,lat:26.54,zoom:4.20,action:'沿山路回红桥',caption:'沿石阶看向钟楼，磨坊的风帆还在转。'},
  {id:'east',name:'青瓦水巷',lon:72,lat:37,zoom:3.96,action:'沿水巷看古镇',caption:'石桥下，乌篷船穿过两岸的早市。'},
@@ -110,6 +111,7 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
   if(flight.active)exitSky(go);else if(diving)leave(go);else go();
  }
  function enter(targetDepth=.64){
+  if(surfaceOnly)return;
   if(diving){if(!returning)goal=1;return;}
   if(input.normal.dot(reefN)<.988){
    goTo(2);requested=targetDepth;return;
@@ -132,14 +134,14 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
    if(returning) return;
    goal=clamp(goal+(change>0?change*descentGain:change),0,1);if(goal<.035)leave();return;
   }
-  if(change>0&&input.normal.dot(reefN)>.988&&(reached&&selected===2||input.progress>.78)){enter(manualEntryDepth);return;}
+  if(!coastTrial&&change>0&&input.normal.dot(reefN)>.988&&(reached&&selected===2||input.progress>.78)){enter(manualEntryDepth);return;}
   input.zoomBy(Math.exp(change*.9));
  }
  const eats=(e)=>{e.preventDefault();e.stopImmediatePropagation();};
  listen(canvas,'wheel',e=>{
   interruptCourse();
   if(!diving&&!flight.active){
-   if(!(e.deltaY<0&&input.normal.dot(reefN)>.988&&(selected===2&&reached||input.progress>.78)))return;
+   if(coastTrial||!(e.deltaY<0&&input.normal.dot(reefN)>.988&&(selected===2&&reached||input.progress>.78)))return;
   }
   eats(e);const pixels=e.deltaY*(e.deltaMode===1?15:e.deltaMode===2?300:1);
   scrollZoom(clamp(-pixels*.00085,-.12,.12));
@@ -147,7 +149,7 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
  listen(canvas,'pointerdown',e=>{
   interruptCourse();
   if(!diving&&!flight.active){
-   if(e.button===0&&pointers.size<2&&input.normal.dot(reefN)>.988)
+   if(!coastTrial&&e.button===0&&pointers.size<2&&input.normal.dot(reefN)>.988)
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
    return;
   }
@@ -268,7 +270,7 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
  }
  return {step,cruise,goTo,enter,leave,focus,
    toggle(){if(diving)leave();else enter();},
-   next(){if(canal){goTo(selected);return;}if(itineraries[selected]){cruise(selected);return;}if(road){goTo(road.reverse?0:4);return;}if(flight.active){exitSky();return;}if(diving){leave();return;}if(selected===2)enter(.96);else if(selected===3)enterSky();else if(selected===1)goTo(2);else followRoad(selected===4);},
+   next(){if(canal){goTo(selected);return;}if(itineraries[selected]){cruise(selected);return;}if(road){goTo(road.reverse?0:4);return;}if(flight.active){exitSky();return;}if(diving){leave();return;}if(selected===2){if(surfaceOnly)goTo(3);else enter(.96);}else if(selected===3)enterSky();else if(selected===1)goTo(2);else followRoad(selected===4);},
    home(){road=canal=null;const reset=()=>{selected=-1;reached=false;requested=false;skyRequested=false;input.home();emit();};if(flight.active)exitSky(reset);else leave(reset);},
    zoom(change){scrollZoom(change);},
    setDepth(d){if(!diving)enter();if(diving&&!returning){goal=clamp(d,0,1);if(goal<.035)leave();}},

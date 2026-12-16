@@ -1,6 +1,7 @@
 // Pearl Sound: same radial frame, original wreck, arch, fish and dive path.
 import * as T from './phase1/vendor/three.module.js';
 import {createReef} from './vertical/reef.js';
+import {coastTrial,surfaceOnly} from './vertical/shoal.js';
 import {build} from './vertical/model.js';
 const {sin,cos,PI,sqrt}=Math,TAU=2*PI,V=T.Vector3;
 const sky=0x83e8df,white=0xfff3d4,ink=0x1b3c58,jade=0x1d9592,
@@ -238,14 +239,14 @@ function rays(){
 // The extra boat and rays are analytic in world time: a hidden hemisphere
 // never advances local clocks or loops. No depth-only redraw is introduced.
 export function createOcean(world,opts){
- const reef=createReef(world,opts),[islands,trim]=pearlShoals(),boat=tender(),pair=rays();
+ const reef=createReef(world,{...opts,coastal:coastTrial,surfaceOnly}),[islands,trim]=pearlShoals(),boat=tender(),pair=surfaceOnly?null:rays();
  const land=new T.Group();land.add(islands,trim,boat.o);reef.root.add(land);
- reef.deep.add(salvage(),pair.o);
+ if(pair)reef.deep.add(salvage(),pair.o);
  const center=new V().setFromMatrixPosition(reef.root.matrix);
  const updateBase=reef.update;
- reef.extraTotal=3;reef.extraVisible=0;
+ reef.extraTotal=(pair?3:1)+(coastTrial?10:0);reef.extraVisible=0;
  reef.update=(time,depth,submerged,camera,height=600)=>{
-  updateBase(time,depth,submerged);
+  updateBase(time,depth,submerged,camera,height);
   land.visible=!submerged;
   if(land.visible){
    const ppm=camera?height*camera.zoom/(2*Math.tan(camera.fov*PI/360)*camera.position.distanceTo(center)):90;
@@ -253,7 +254,7 @@ export function createOcean(world,opts){
    boat.move(time);
   }
   if(reef.deep.visible)pair.move(time);
-  reef.extraVisible=(land.visible?1:0)+(reef.deep.visible?2:0);
+  reef.extraVisible=(land.visible?1:0)+(reef.deep.visible?2:0)+(reef.shallow?.visible?10:0);
  };
  reef.update(0,0,false);
  return reef;
