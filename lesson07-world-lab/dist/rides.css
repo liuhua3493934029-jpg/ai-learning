@@ -31,3 +31,47 @@ body[data-riding] #finder,body[data-bench=true] #finder,body[data-riding] #find-
 @media(max-width:345px){.mast h1{font-size:30px}.mast{left:12px}.mast .eyebrow{font-size:10px}#finder{right:10px}}
 @media(max-height:430px){.mast h1{font-size:30px}.districts{top:74px;right:14px}.districts:not([open]){min-width:0}.districts summary{font-size:11px;padding:5px 8px}}
 @media(prefers-reduced-motion:reduce){#view::before{transition:none}}
+
+/* A folded sheet with a hand-set harbour imprint; the world stays behind it. */
+#sky-letter {
+  --ink:#183e4a; --seal:#ac462d; --fold:rgba(151,112,56,.09);
+  background:transparent; border:0; padding:0; overflow:visible;
+  width:min(23.5rem,calc(100vw - 36px));max-width:none; color:var(--ink);
+}
+#sky-letter::backdrop {background:#06162300;transition:background .4s}
+#sky-letter[data-phase="reading"]::backdrop{background:#06162380}
+#sky-letter article {
+  position:relative;isolation:isolate;box-shadow:0 14px 45px #04121660;
+  padding:2em 1.6em 0;font:clamp(16px,4.6vw,19px)/1.94 "Kaiti SC",STKaiti,KaiTi,"Noto Serif SC",serif;
+  max-height:calc(100dvh - 30px);overflow:auto;overscroll-behavior:contain;
+  background:linear-gradient(110deg,#fff8df 0%,#fcf2d6 55%,#fffae7);
+}
+#sky-letter article::before{position:absolute;inset:0;content:"";z-index:-1;background:linear-gradient(transparent 48%,var(--fold) 50%,#fff8 50.3%,transparent 53%);pointer-events:none}
+#sky-letter h2{font-weight:600;line-height:1.5;font-family:inherit;font-size:1.08em;letter-spacing:.07em;margin:.4em 0 .8em}
+#sky-letter p{margin:0;letter-spacing:.025em}
+#sky-letter footer{text-align:right;font-size:.85em;letter-spacing:.08em;margin:.85em 0 0}
+#sky-letter .postmark{width:28%;position:absolute;top:.7em;right:.7em;color:var(--seal);transform:rotate(-11deg)}
+#sky-letter .harbour{display:block;width:calc(100% + 3.2em);margin:.4em -1.6em 0}
+#sky-letter button{font-size:14px;line-height:1.2;background:#113744f7;min-height:44px;padding:0 17px;border:1px solid #f8f1da88}
+#sky-letter button:focus-visible{outline-color:#fdbe6e}
+#letter-close{position:absolute;bottom:.88em;right:.9em}
+#letter-skip{position:fixed;bottom:max(env(safe-area-inset-bottom),6rem);left:50%;transform:translateX(-50%)}
+#sky-letter[data-phase="flying"] article,#sky-letter:not([data-phase="flying"]) #letter-skip{display:none}
+#sky-letter[data-phase="reading"] article{animation:unseal .56s cubic-bezier(.17,.81,.24,1) both}
+#sky-letter[data-phase="leaving"] article{animation:send-off .35s ease-in both}
+@keyframes unseal{
+  from{transform:translate(var(--dx),var(--dy)) scale(.1) rotate(-12deg);opacity:.2;clip-path:inset(20% 0)}
+  62%{clip-path:inset(0);opacity:1}
+  to{transform:none;clip-path:inset(0)}
+}
+@keyframes send-off{to{transform:translate(8vw,-15vh) scale(.33) rotate(8deg);opacity:0;clip-path:inset(20% 0)}}
+@media(max-height:440px){
+ #sky-letter article{padding-top:.6em;font-size:16px;line-height:1.52}
+ #sky-letter h2{margin:0 0 .45em}
+ #sky-letter .postmark{width:20%;top:.3em}
+ #sky-letter footer{margin:.35em 0 0}
+ #sky-letter .harbour{margin-top:0}
+ #letter-close{bottom:.5em}
+}
+@media(prefers-reduced-motion:reduce){#sky-letter[data-phase] article{animation:none}#sky-letter::backdrop{transition:none}}
+body:has(#sky-letter[open]) #atlas > :is(.route,.legend,.controls,#finder,#districts,#perf,.mast) {visibility:hidden}

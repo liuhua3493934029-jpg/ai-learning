@@ -240,7 +240,11 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
   const local=diveLocal(depth,heading,tilt,lowPos);
   lowPos.applyMatrix4(frame);
   blendOrbitIntoDive(entry,lowPos,depth,camera.position);
-  bufferedPivot.set(0,-.23-1.031*s(localDepth,.285,.96),0).applyMatrix4(frame);
+  // Keep both the old post office and the bell in the portrait composition,
+  // whatever bearing was inherited from the previous destination. Tilt the
+  // gaze gradually below the waterline; the eye, orbit and return stay intact.
+  const bellWeight=.66*(1-s(camera.aspect,.68,1.32))*s(depth,.37,.64);
+  bufferedPivot.set(.59*bellWeight,-.23-1.031*s(localDepth,.285,.96),.31*bellWeight).applyMatrix4(frame);
   up.set(0,1,0).transformDirection(frame);
   probe.position.copy(camera.position);probe.up.copy(up);probe.lookAt(bufferedPivot);
   lowQ.copy(probe.quaternion);camera.quaternion.copy(entryQ).slerp(lowQ,s(depth,0,.33));

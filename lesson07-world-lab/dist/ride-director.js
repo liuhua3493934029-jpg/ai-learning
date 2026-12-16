@@ -104,7 +104,13 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume})
        const range=clamp((1-aspect)*.87,0,.61);
        let back=rail?1.45+range:air?2.04+range:1.46+range;
        let height=rail?1.17+.26*range:air?1.03:.596+.23*range;
-       if(line.mode==='boat')back=1.02+.57*range;
+       if(line.mode==='boat'){
+        back=1.02+.57*range;
+        // Rise over the deck in the bridge basin. The boat stays on the
+        // original route; only the external chase seat gains clearance.
+        const bridgeBasin=s(n.y,-.09,.085);
+        height+=1.54*bridgeBasin;back-=.24*bridgeBasin;
+      }
        if(line.id==='aero'){back=3.61+range;height=2.72+range;}
        let offset=rail?.39:air?.68:.43;
        if(rail&&line.id==='south'){
@@ -202,10 +208,10 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume})
   after(t,dt,passage){
    const inside=!!passage?.inside;fleet.root.visible=!inside;
    fleet.lod(camera,fleet.current?.id,phase==='leaving'?0:view);
-   fx.update(t,dt,passage);finder.after(dt);
+   fx.update(t,dt,passage,!!fleet.current);finder.after(dt);
   },
   viewport(fov){if(orbit)orbit.fov=fov;return !!fleet.current;},
-  data:(check=false)=>({id:fleet.current?.id??null,mode:fleet.current?.mode??null,view,phase,yaw,pitch,active:fx.active(),
+  data:(check=false)=>({id:fleet.current?.id??null,mode:fleet.current?.mode??null,view,phase,yaw,pitch,active:fx.active(),cue:fx.cue(),
     subjects:picker.collect(check),camera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),fov:camera.fov}}),
   dispose(){finder.dispose();picker.dispose();disposeCab();fx.dispose();fleet.dispose();},
  };

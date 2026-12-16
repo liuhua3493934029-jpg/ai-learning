@@ -1,6 +1,7 @@
 // 九境 • little mechanisms. Only the active vignette draws, via ≤3 reusable
-// batches. No textures, second animation loop, DOM, hit proxies or physics.
+// batches. One native letter reader, no second loop or physics.
 // All shapes, motions and placements are original. Three.js MIT, same as atlas.
+import {skyLetter} from './sky-letter.js';
 import {basis, sites} from './vertical/model.js';
 import {sphereNormal} from './zones.js';
 import {REGIONS} from './regions.js';
@@ -11,8 +12,11 @@ const breath=(p,k=.12)=>ease(p/k)*ease((1-p)/k);
 const gold=0xffbd32,cream=0xfff2c2,coral=0xff4931,ink=0x174461,mint=0x53ffdb;
 const windmill='kingdom: turning sails';
 
-export function createInteractions({THREE:T,scene,world}){
+export function createInteractions({THREE:T,scene,world,camera,canvas}){
   const V=T.Vector3,M=T.Matrix4, colour=new T.Color(), pose=new T.Object3D();
+  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches;
+  const letter=canvas?skyLetter(canvas,stop,reduced):null;
+  const letterTip=new V();
   const root=new T.Group();
   root.matrixAutoUpdate=false;
   root.visible=false;
@@ -38,6 +42,7 @@ export function createInteractions({THREE:T,scene,world}){
         if(active?.slot===slot && clock-active.start<duration-.12)return false;
         if(!batches)prepare();
         active={slot,start:clock};
+        if(id==='skymail')letter?.begin();
         root.matrix.copy(frame);root.matrixWorldNeedsUpdate=true;
         return true;
       }};
@@ -247,9 +252,9 @@ export function createInteractions({THREE:T,scene,world}){
 
   // Optional finds. No checklist, badges, prompts, unlocks or stored progress.
   register('skymail','空邮筒 · 远方来信',basis(sites.sky),.413,.133,.451,.113,5.2,p=>{
-    const q=ease(p),a=q*PI;
-    mail(.413+1.16*sin(a),.214+1.19*sin(a)+.483*q,.451+.412*sin(3*a)+.774*q,
-      1.34*breath(p),.39-.672*sin(3*a),.247*cos(3*a));
+    const q=ease(min(p,.46)),a=q*PI;
+    letterTip.set(.413+1.16*sin(a),.214+1.19*sin(a)+.483*q,.451+.412*sin(3*a)+.774*q);
+    mail(letterTip.x,letterTip.y,letterTip.z,1.34*breath(p),.39-.672*sin(3*a),.247*cos(3*a));
   });
   for(const [j,[lon,lat]] of [[-34,-27],[8,-74]].entries()){
     register(j?'comet-south':'comet','观测台 · 彗尾',basis([lon,lat,10.16]),0,.94,.429,.818,5,p=>{
@@ -271,6 +276,100 @@ export function createInteractions({THREE:T,scene,world}){
       }
     });
   }
+  // A wink in the scenery, never a screen-space marker. At most one cue,
+  // on the same clock, materials and instance buffers as an active scene.
+  // Test the view at 5 Hz, not per mesh per frame. Ordinary depth testing
+  // hides samples behind buildings. Suppress them in cabins and while reading.
+  const aim=new V(),viewDir=new V();
+  let nextCheck=0,subject=null,since=0,lastCue=null;
+  function nearby(opts){
+    const list=inside?water:surface;
+    let winner=null,best=Infinity;
+    for(const slot of list){
+      const {id,point}=slot;
+      if(opts?.sky&&id!=='sky'&&id!=='skymail')continue;
+      if(id==='port-span'||(!opts?.sky&&(id==='skymail'||id==='sky')))continue;
+      aim.copy(point).project(camera);
+      if(aim.z>=1||aim.z<=-1||abs(aim.x)>.98||abs(aim.y)>.84)continue;
+      if(!inside){
+        viewDir.copy(camera.position).sub(point);
+        if(viewDir.dot(point)<0||viewDir.lengthSq()>22**2)continue;
+      }
+      const score=aim.x*aim.x+aim.y*aim.y+(id==='sky'?.42:0);
+      if(score<best){winner=slot;best=score;}
+    }
+    return winner;
+  }
+  function idle(t,opts,riding){
+    if(!canvas||riding||reduced||letter?.busy()||(!inside&&opts?.dive)){
+      subject=null;nextCheck=0;return;
+    }
+    if(t>=nextCheck||(subject&&subject.underwater!==inside)){
+      nextCheck=t+.2;
+      const next=nearby(opts);
+      if(next!==subject){subject=next;since=t;}
+    }
+    if(!subject)return;
+    const id=subject.id;
+    const u=((t-since)%(id==='skymail'?4.4:6.2))-.24;
+    const p=u/(id==='reef'?2.25:id==='skymail'?1.92:1.48);
+    if(p<=0||p>=1)return;
+    const k=breath(p,.3),wave=sin(PI*p);
+    if(!batches)prepare();
+    root.matrix.copy(subject.frame);root.matrixWorldNeedsUpdate=true;
+    for(const b of batches)b.count=0;
+    if(id==='reef'){
+      for(let i=0;i<3;i++){
+        const q=clamp((p-i*.16)/.68),x=.59+.034*sin(q*6+i),y=-1.22+.46*q;
+        ring(0xbbfbff,x,y,.31,.028*breath(q,.26),.22,1.9*q+i,0,4);
+      }
+    }else if(id==='skymail'){
+      // Raise the mail flag and let one cream corner catch the sun.
+      const h=.19+.154*wave;
+      box(gold,.486,.18+.069*wave,.45,.016*k,.17*wave,.016*k);
+      box(0xff4620,.543,h,.45,.119*k,.081*k,.024,0,.36,.13*sin(t*4),4.2);
+      box(cream,.411,.151,.514+.046*k,.112*k,.057*k,.014,.55,.03,.15,5);
+      star(gold,.49,h+.048,.45,.071*k);
+    }else if(id.startsWith('comet')){
+      const a=sin(PI*p),s=.098*a;
+      box(cream,0,1.569,1.115,s,.62*k,s,0,0,.28,6);
+      box(mint,0,1.569,1.115,.55*k,s,s,0,0,.28,5);
+      star(cream,0,1.57,1.126,.265*k);
+    }else if(id.startsWith('cove')){
+      const a=p*PI*1.1;
+      star(cream,0,1.474,0,.437*k);
+      for(let i=1;i<6;i++){
+        const d=.185*i,w=(.119-.015*i)*k;
+        gem(gold,sin(a)*d,1.474-.18*d,cos(a)*d,w,w,.222*k,0,a,0,4);
+      }
+    }else if(id==='sky'){
+      ring(gold,-.12,1.338,-.09,.39*k,p*PI,0,0,4);
+    }else if(id.startsWith('port')){
+      const pos=subject.point;
+      aim.copy(pos).setLength(pos.length()+.46);
+      star(gold,aim.x,aim.y,aim.z,.224*k);
+    }else if(id==='future'){
+      ring(mint,0,1.12+.46*p,0,.46*k);
+    }else if(id.startsWith('east')){
+      gem(gold,0,.58+.34*wave,0,.15*k,.205*k,.15*k,0,t,0,4);
+    }else if(id==='kingdom'){
+      for(let i=0;i<3;i++)star(gold,p*.78-.3,.91+.2*sin(p*5+i),.58,.089*k);
+    }else if(id==='polar'){
+      star(cream,.37,.965+.38*wave,.035,.176*k);
+    }else if(id==='desert'){
+      for(let i=0;i<3;i++)star(cream,.3*cos(t+i*2.09),1.77+.11*wave,.3*sin(t+i*2.09),.122*k);
+    }else if(id==='volcano'){
+      for(let i=0;i<3;i++)star(gold,.17*cos(i*2.1),1.53+.42*wave,.17*sin(i*2.1),.1*k);
+    }
+    lastCue=id;publish();
+  }
+  function publish(){
+    root.visible=true;
+    for(const b of batches){
+      b.visible=b.count>0;
+      if(b.visible)b.instanceMatrix.needsUpdate=b.instanceColor.needsUpdate=true;
+    }
+  }
   function stop(){
     if(!active)return;
     // world.update supplies the authoritative phases on every visible frame.
@@ -278,25 +377,30 @@ export function createInteractions({THREE:T,scene,world}){
   }
   return {
     targets:()=>disposed?[]:inside?water:surface,
-    update(t,dt,opts){
+    update(t,dt,opts,riding=false){
       if(disposed)return;
       clock=t;
       inside=!!opts?.inside;
-      if(!active)return;
+      lastCue=null;
+      if(!active){root.visible=false;idle(t,opts,riding);return;}
+      subject=null;nextCheck=0;
       const {slot,start}=active,p=(t-start)/slot.duration;
+      if(letter&&slot.id==='skymail'&&(p>=.46||reduced)){
+        for(const b of batches)b.count=0;
+        slot.paint(.46);
+        letterTip.applyMatrix4(slot.frame).project(camera);
+        letter.reveal(letterTip.x,letterTip.y);
+        stop();return;
+      }
       if(p>=1||p<0||inside!==slot.underwater){stop();return;}
       for(const b of batches)b.count=0;
-      slot.paint(p);root.visible=true;
-      for(const b of batches){
-        b.visible=b.count>0;
-        if(!b.visible)continue;
-        b.instanceMatrix.needsUpdate=b.instanceColor.needsUpdate=true;
-      }
+      slot.paint(p);publish();
     },
     active:()=>active?.slot.id??null,
+    cue:()=>lastCue,
     clear:stop,
     dispose(){
-      disposed=true;stop();
+      disposed=true;stop();letter?.dispose();
       if(!batches)return;
       root.removeFromParent();
       for(const b of batches){b.geometry.dispose();b.dispose();}

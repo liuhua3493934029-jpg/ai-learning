@@ -13,7 +13,8 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
    v.copy(point).project(camera);const d=point.distanceTo(camera.position);
    const x=rect.left+(v.x+1)*rect.width/2,y=rect.top+(1-v.y)*rect.height/2;
    const r=radius*rect.height*camera.projectionMatrix.elements[5]/(2*Math.max(.01,d));
-   let visible=v.z<1&&v.z>-1&&x>=0&&y>=0&&x<rect.width&&y<rect.height;
+   const margin=o.id==='reef'?r:0;
+   let visible=v.z<1&&v.z>-1&&x>=rect.left-margin&&y>=rect.top-margin&&x<rect.left+rect.width+margin&&y<rect.top+rect.height+margin;
    if(visible&&!o.underwater){
      // Analytic sphere rejection prevents clicks through the far side.
      dir.copy(point).sub(camera.position).normalize();
@@ -33,9 +34,28 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
    }
    return {id:o.id,mode:o.mode||'local',x,y,visible,r};
  }
+ // Only the bell shares this deep-water pass. Test the actual tapped ray,
+ // not the off-screen centre, against the nearest opaque surface. The
+ // salvage mesh also contains distant shells; exclude those in local space.
+ function hitsBell(x,y,rect){
+   ray.setFromCamera({x:2*(x-rect.left)/rect.width-1,y:1-2*(y-rect.top)/rect.height},camera);
+   ray.near=camera.near;ray.far=camera.far;
+   const opaque=[];
+   scene.traverseVisible(obj=>{
+     if(obj.isMesh&&!obj.isInstancedMesh&&!obj.material?.transparent)opaque.push(obj);
+   });
+   const hit=ray.intersectObjects(opaque,false)[0];
+   if(hit?.object.name!=='潮下 · 采珠潜水钟与扇贝')return false;
+   const p=hit.object.worldToLocal(hit.point);
+   return Math.hypot(p.x-.59,p.z-.31)<.176&&p.y> -1.674;
+ }
  function pick(x,y){
    const rect=canvas.getBoundingClientRect(),near=[];
    for(const o of targets()){
+     if(o.id==='reef'){
+       if(hitsBell(x,y,rect)&&o.activate()!==false)resume(o.id);
+       return;
+     }
      const t=project(o,rect);
      if(!t.visible)continue;
      const d=Math.hypot(x-t.x,y-t.y),limit=Math.max(touch?17:10,Math.min(58,t.r*1.15+4));
