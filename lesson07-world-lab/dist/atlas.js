@@ -1,3 +1,5 @@
+import {desertLens} from './desert.js';
+import {volcanoLens} from './volcano.js';
 import {polarLens} from './polar.js';
 import {canalLens} from './canal.js';
 import * as T from './phase1/vendor/three.module.js';
@@ -86,7 +88,7 @@ function setup(){
  const rim=new T.DirectionalLight(0x9dd8ee,0.48);rim.position.set(7,1,-11);scene.add(rim);
  const group=new T.Group();scene.add(group);
  world=createWorld(group,opts);
- input=createControls(camera,renderer.domElement,{radius:world.radius,maxRadius:world.maxRadius,lens:opts.journey?((n,p,a)=>Math.max(canalLens(n,p,a),polarLens(n,p,a))):null});
+ input=createControls(camera,renderer.domElement,{radius:world.radius,maxRadius:world.maxRadius,lens:opts.journey?((n,p,a)=>Math.max(canalLens(n,p,a),polarLens(n,p,a),desertLens(n,p,a),volcanoLens(n,p,a))):null});
  resize();new ResizeObserver(resize).observe(host);
  $('out').onclick=()=>input.zoomBy(1/1.28);
  $('in').onclick=()=>input.zoomBy(1.28);
@@ -103,8 +105,19 @@ function setup(){
  const note=$('fieldnote'), list=$('district-list');
  document.body.dataset.bench=String(params.has('fixed'));
  const route=$('route-next'),routeText=$('route-status'),buttons=[...$('route-steps').children];
- const statusUI=({selected,reached,diving,inside,returning,sky,flying,skyReturning,polar,canal,road,roadReverse})=>{
+ const toggle=$('route-toggle');
+ const tag=toggle.firstElementChild;
+ const fold=closed=>{
+  toggle.setAttribute('aria-expanded',String(!closed));
+  toggle.setAttribute('aria-label',tag.textContent+(closed?'，展开路线':'，收起路线'));
+ };
+ toggle.onclick=()=>fold(toggle.getAttribute('aria-expanded')==='true');
+ fold(matchMedia('(max-height:690px) and (orientation:portrait), (max-height:350px)').matches);
+ buttons.forEach((b,i)=>b.title=STOPS[i].name);
+ const statusUI=({selected,reached,diving,inside,returning,sky,flying,skyReturning,excursion,polar,canal,road,roadReverse})=>{
   document.body.dataset.submerged=String(inside);
+  tag.textContent=selected<0?'九境环游 · 自由探索':'九境环游 · '+STOPS[selected].name;
+  fold(toggle.getAttribute('aria-expanded')==='false');
   for(let i=0;i<buttons.length;i++)buttons[i].setAttribute('aria-current',String(selected===i));
   $('dive-label').hidden=!diving;
   route.disabled=returning||skyReturning;
@@ -113,7 +126,10 @@ function setup(){
    routeText.textContent=skyReturning?'从码头的来路返回。':flying?'拖动环看风帆码头，双指缩放。':'越过云层，靠近浮岛。';
   } else if(diving){
    route.textContent=returning?'正在浮回海面…':'返回海面';
-   routeText.textContent=inside?'拖动环看旧邮局，缩小就能原路浮回去。':'正在穿过水线。可以继续放大，也可以拉回。';
+   routeText.textContent=inside?'环看旧邮局与潜水钟，缩小浮回海面。':'正在穿过水线。可以继续放大，也可以拉回。';
+  } else if(excursion==='desert'||excursion==='volcano'){
+   route.textContent='回到'+STOPS[selected].name+'全景';
+   routeText.textContent=excursion==='desert'?'越过沙丘与绿洲，拖动可随时停下。':'沿熔河飞过黑岩海岸，拖动可随时停下。';
   } else if(polar){
    route.textContent='回到邮站全景';routeText.textContent='穿过钟楼和松林，拖动可随时停下。';
   } else if(canal){
@@ -121,7 +137,7 @@ function setup(){
   } else if(road){
    route.textContent=roadReverse?'直接到红桥':'直接到王国';routeText.textContent='沿山路飞行中，拖动画面可接手镜头。';
   } else if(selected<0){
-   route.textContent='沿铁轨看冰峡';routeText.textContent='去雪线邮站，看邮车穿过蓝冰拱门。';
+   route.textContent=STOPS[7].action;routeText.textContent=STOPS[7].caption;
   } else {
    route.textContent=STOPS[selected].action;routeText.textContent=reached?STOPS[selected].caption:'镜头正在转向'+STOPS[selected].name+'…';
   }
@@ -129,7 +145,7 @@ function setup(){
  if(opts.journey)journey=createJourney({camera,canvas:renderer.domElement,input,renderer,scene,onStatus:statusUI,onFocus:()=>{note.hidden=true;}});
  else document.body.dataset.bench='true';
  $('dive-depth').oninput=e=>journey?.setDepth(+e.currentTarget.value/1000);
- route.onclick=()=>journey?.data().selected===-1?journey.cruise(6):journey?.next();buttons.forEach((b,i)=>b.onclick=()=>journey?.goTo(i));
+ route.onclick=()=>journey?.data().selected===-1?journey.cruise(7):journey?.next();buttons.forEach((b,i)=>b.onclick=()=>journey?.goTo(i));
  $('out').onclick=()=>journey?journey.zoom(-.29):input.zoomBy(1/1.28);
  $('in').onclick=()=>journey?journey.zoom(.29):input.zoomBy(1.28);
  for(const [i,r] of regions.entries()){
@@ -139,7 +155,7 @@ function setup(){
   b.onclick=()=>{
    const focus=()=>input.focus(normal(r.lon,r.lat),r.id==='sky'?2.15:r.id==='reef'?2.45:3.65);
    if(journey&&STOPS.some(x=>x.id===r.id))journey.goTo(STOPS.findIndex(x=>x.id===r.id));else if(journey)journey.focus(normal(r.lon,r.lat),3.65);else focus();
-   $('districts').open=false;
+   $('districts').open=false;fold(false);
    currentRegion=r.id;note.hidden=false;note.firstElementChild.textContent=r.name;note.children[1].textContent=r.description;
    const link=note.lastElementChild;if(journey&&STOPS.some(x=>x.id===r.id)){note.hidden=true;return;}link.hidden=!['sky','reef'].includes(r.id);link.href='./vertical/#'+r.id;link.textContent=r.id==='sky'?'试飞到云岛 ↗':'试潜入礁湾 ↗';
   };

@@ -31,19 +31,59 @@ body:has(#perf:not([hidden])) .route{bottom:185px}
 .districts[open] #district-list{max-height:calc(100vh - 135px);max-height:calc(100dvh - 135px);overflow-y:auto;overscroll-behavior:contain}
 @media (orientation:landscape) and (max-height:500px){.route{bottom:88px}}
 
-.route-steps{gap:4px}
-.route-steps button{flex:auto;white-space:nowrap;padding:4px 5px}
-@media(max-height:450px){
- .route-steps button{padding:4px 2px;font-size:12px}
+/* All nine stops stay visible. Narrow devices use two rows rather than
+   shrinking the labels; fold the panel away for unobstructed viewing. */
+.route{max-width:472px;padding:5px 10px 9px;bottom:max(100px,calc(68px + env(safe-area-inset-bottom)))}
+.route-steps{gap:4px;margin:0}
+.route-steps button{flex:auto;padding-inline:5px;white-space:nowrap}
+.route-tag{width:100%;display:flex;justify-content:space-between;gap:8px;min-height:32px;border-radius:7px;padding:2px 4px;text-align:left}
+.route-tag i{width:8px;height:8px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg);margin:0 5px 3px}
+.route-tag[aria-expanded=false] i{transform:rotate(225deg);margin:4px 5px 0}
+.route-tag[aria-expanded=false]~*{display:none}
+.route:has(.route-tag[aria-expanded=false]){padding-block:1px;width:fit-content}
+@media(max-width:590px),(max-height:500px){
+ .route{width:min(318px,calc(100vw - 28px));bottom:max(80px,calc(62px + env(safe-area-inset-bottom)));padding:2px 8px 7px}
+ .route-steps{display:grid;grid-template-columns:repeat(20,1fr)}
+ .route-steps button{grid-column:span 4;font-size:12px;min-height:34px;padding:3px}
+ .route-steps button:nth-child(n+6){grid-column:span 5}
+ .route p{margin-block:5px;font-size:11px}
+ .route-tag{font-size:11px}
+}
+@media(max-width:360px),(max-height:650px){
+ .route p,.legend small{display:none}
+ #route-next{margin-top:5px}
+ .mast h1{font-size:30px}
+ .legend{padding-block:3px}
+}
+@media(max-height:500px){
+ .route{left:auto;right:max(14px,env(safe-area-inset-right));width:min(282px,calc(100vw - 28px));bottom:max(88px,calc(66px + env(safe-area-inset-bottom)))}
+ .route-steps button{min-height:29px}
+ .route-tag{min-height:28px}
  .districts{top:52px;z-index:4}
  .tool-links{max-width:none;top:11px}
+ .controls,.legend{bottom:max(13px,env(safe-area-inset-bottom))}
+ .mast{left:14px;top:14px}
+ .mast .sub{display:none}
 }
-@media (max-width:590px){.route{width:min(308px,calc(100vw - 28px))}}
-@media (max-height:450px){.route{width:277px}}
-.route-steps button{padding-inline:4px}
-/* The district tower rises behind the top-left mast on wide screens. */
+@media(max-height:350px){
+ .route{bottom:max(71px,calc(58px + env(safe-area-inset-bottom)))}
+ .route #dive-label{margin-top:1px}
+ #route-next{min-height:28px}
+}
+@media(max-height:500px) and (max-width:517px){.tool-links{display:none}.districts{top:10px}}
 @media(min-width:591px){#atlas:has([data-stop="5"][aria-current=true]) .mast h1{font-size:clamp(28px,3.9vw,48px)}}
-
-.route-steps button{padding-inline:2px}
-@media(max-width:355px),(max-height:450px){.route-steps{gap:2px}.route-steps button{font-size:11px;padding-inline:1px}}
-@media (max-width:350px){.mast h1{font-size:30px}}
+/* A compact nine-key chart in landscape fits alongside the globe instead
+   of sitting across the harbour, even at the short 568 × 320 viewport. */
+@media(orientation:landscape) and (max-width:1330px){
+ .route{width:clamp(172px,calc(50vw - 38vh - 36px),256px)}
+ .route-steps{display:grid;grid-template-columns:repeat(3,1fr)}
+ .route-steps button,.route-steps button:nth-child(n+6){grid-column:span 1;font-size:12px;padding-inline:2px}
+}
+@media(orientation:landscape) and (max-height:350px){
+ .route{padding-block:1px 4px}
+ .route-steps{gap:3px}
+ .route-tag{min-height:25px;font-size:10px}
+ .route-steps button{min-height:27px}
+ .route #dive-label{font-size:10px}
+ #route-next{margin-top:3px;padding:3px}
+}

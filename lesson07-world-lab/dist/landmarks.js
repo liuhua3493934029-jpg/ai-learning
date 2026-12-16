@@ -1,3 +1,5 @@
+import {buildDesert} from './desert.js';
+import {buildVolcano} from './volcano.js';
 import {buildPolar} from './polar.js';
 import {buildCanal} from './canal.js';
 import {buildKingdom} from './story-kingdom.js';
@@ -45,7 +47,7 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=fal
       for(let i=0;i<A.position.count;i++){
         p.fromBufferAttribute(A.position,i).applyMatrix4(m);
         n.fromBufferAttribute(A.normal,i).applyNormalMatrix(nm);
-        const k=(1-.16*Math.max(0,.5-A.position.getY(i)))*(id.startsWith('future')?1.38:id==='east'&&story?1.19:id==='polar'&&story?1.31:1);
+        const k=(1-.16*Math.max(0,.5-A.position.getY(i)))*(id.startsWith('future')?1.38:id==='east'&&story?1.19:id==='polar'&&story?1.31:id==='desert'&&story?1.28:id==='volcano'&&story?1.3:1);
         a.position.push(p.x,p.y,p.z);a.normal.push(n.x,n.y,n.z);a.color.push(C.r*k,C.g*k,C.b*k);
       }
       if(g.index){const I=g.index.array;for(let i=0;i<I.length;i++)a.index.push(base+I[i])}
@@ -198,6 +200,10 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=fal
       for(let i=0;i<6;i++){
         at(.117+i*.159,.396+.229*sin(i*.681),i*.625);drum(i%2?0xa2dce9:0x54b2d5,0,.159,0,.115,.39+rnd()*.273,.815,5);
       }
+    } else if(id==='desert'&&story){
+      buildDesert({at,draw,box,peb,drum,beam,detail,footprint,shape,pick,rnd,rails:railLines});
+    } else if(id==='volcano'&&story){
+      buildVolcano({at,draw,box,peb,drum,beam,detail,footprint,shape,pick,rnd});
     } else if(id==='desert'){
       patch(0xe0ab65,2.074,.025,.101);
       for(const [x,z,H,W] of [[-.436,-.365,1.297,.919],[.415,-.615,.798,.546]]){
@@ -232,7 +238,7 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=fal
     }
     // Spiral growth preserves every lower-tier plot when stress loads rise.
     const offset={kingdom:.482,east:.58,polar:.485,future:.601,volcano:.822,desert:.551}[id];
-    for(let j=0;!id.startsWith('future')&&!(story&&(id==='kingdom'||id==='east'||id==='polar'&&railLines))&&j<density;j++){
+    for(let j=0;!id.startsWith('future')&&!(story&&(id==='kingdom'||id==='east'||id==='desert'||id==='volcano'||id==='polar'&&railLines))&&j<density;j++){
       const count=[12,18,24][j],r=[1.402,1.741,2.012][j];
       for(let i=0;i<count;i++){
         const t=(i+offset)*τ/count+j*.096, x=r*sin(t),z=r*cos(t);

@@ -12,17 +12,17 @@ sed -e 's/camera.getEffectiveFOV()/camera.fov/' \
     -e '/camera.updateMatrixWorld();/a\
     syncLens();\
   }\
-  function syncLens(){\
+  function syncLens(damping=1){\
     if (opts.lens) {\
       const lens = opts.lens(up.set(0,0,1).applyQuaternion(q),logZ/maxLog,camera.aspect);\
-      if (Math.abs(camera.zoom-lens)>1e-8) { camera.zoom=lens; camera.updateProjectionMatrix(); return true; }\
+      if (Math.abs(camera.zoom-lens)>1e-8) { camera.zoom+=damping*(lens-camera.zoom); camera.updateProjectionMatrix(); return true; }\
     }\
     return false;' \
     -e '/^      if (anchor) {$/a\
         syncLens();' \
     -e '/q.multiply(spin.setFromUnitVectors(next, prev)).normalize();/a\
         // When focus crosses the optical shoulder keep the tapped ray pinned.\
-        for (let i=0;i<8 && syncLens();i++){\
+        for (let i=0;i<16 && syncLens(.57);i++){\
           prev.copy(next); ground(anchor,next);\
           q.multiply(spin.setFromUnitVectors(next,prev)).normalize();\
         }' \
@@ -34,4 +34,4 @@ sed -e 's/camera.getEffectiveFOV()/camera.fov/' \
     ../lesson07-tiny-planet/dist/controls.js > dist/phase1/controls.js
 grep -q 'northUp = false' dist/phase1/controls.js
 grep -q 'compass.lookAt' dist/phase1/controls.js
-grep -q 'syncLens();i++' dist/phase1/controls.js
+grep -Fq 'syncLens(.57);i++' dist/phase1/controls.js

@@ -19,7 +19,7 @@ for(let run=0;run<iterations;run++){
   if(f%150===0){const r=REGIONS[(run+f/150)%REGIONS.length];controls.focus(sphereNormal(r.lon,r.lat),f%300?3.55:1.62)}
   if(f%150===100)controls.home();
   controls.update(1/60);world.update(1/60,f/60+(f>=750?3600:0),camera,844);
-  const n=world.data().dynamic;assert(n<=279&&n>=48);min=Math.min(min,n);max=Math.max(max,n);
+  const n=world.data().dynamic;assert(n<=world.data().totalDynamic&&n>=48);min=Math.min(min,n);max=Math.max(max,n);
   if(advance||f%15===0||f===749||f===1499){
    root.updateMatrixWorld(true);
    root.traverse(o=>{assert(o.matrixWorld.elements.every(Number.isFinite));finiteMatrixChecks++;

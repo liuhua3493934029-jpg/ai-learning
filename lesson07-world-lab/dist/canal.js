@@ -14,7 +14,7 @@ export function canalLook(p,out){
 // Optical close focus only, with a soft shoulder outside this district. Keep the
 // original eye clearance above every skyline, including the floating islands.
 export function canalLens(normal,progress,aspect){
- const fall=T.MathUtils.smoothstep(normal.dot(axis),.872,.978);
+ const fall=T.MathUtils.smoothstep(normal.dot(axis),.755,.978);
  return 1+(.998-.998*T.MathUtils.smoothstep(aspect,.92,1.42))*fall*T.MathUtils.smoothstep(progress,.816,1);
 }
 export function boatPath(t){
