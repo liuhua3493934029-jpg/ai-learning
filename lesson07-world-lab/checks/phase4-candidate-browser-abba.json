@@ -1,0 +1,1242 @@
+[
+  {
+    "index": 0,
+    "browser": "131.0.6778.0",
+    "viewport": "390x844 @ 1, touch emulated, fixed",
+    "load": {
+      "navigation": [
+        {
+          "transferSize": 3398,
+          "encodedBodySize": 3098,
+          "responseEnd": 7.399999999906868
+        }
+      ],
+      "resources": [
+        {
+          "file": "atlas.css",
+          "transferSize": 3717,
+          "encodedBodySize": 3417
+        },
+        {
+          "file": "rides.css",
+          "transferSize": 2706,
+          "encodedBodySize": 2406
+        },
+        {
+          "file": "atlas.js",
+          "transferSize": 6201,
+          "encodedBodySize": 5901
+        },
+        {
+          "file": "ride-director.js",
+          "transferSize": 4854,
+          "encodedBodySize": 4554
+        },
+        {
+          "file": "desert.js",
+          "transferSize": 5845,
+          "encodedBodySize": 5545
+        },
+        {
+          "file": "volcano.js",
+          "transferSize": 5175,
+          "encodedBodySize": 4875
+        },
+        {
+          "file": "polar.js",
+          "transferSize": 4572,
+          "encodedBodySize": 4272
+        },
+        {
+          "file": "canal.js",
+          "transferSize": 5127,
+          "encodedBodySize": 4827
+        },
+        {
+          "file": "journey.js",
+          "transferSize": 5966,
+          "encodedBodySize": 5666
+        },
+        {
+          "file": "phase1/vendor/three.module.js",
+          "transferSize": 79628,
+          "encodedBodySize": 79328
+        },
+        {
+          "file": "stars.svg",
+          "transferSize": 1837,
+          "encodedBodySize": 1537
+        },
+        {
+          "file": "zones.js",
+          "transferSize": 2174,
+          "encodedBodySize": 1874
+        },
+        {
+          "file": "wayfinder.js",
+          "transferSize": 1839,
+          "encodedBodySize": 1539
+        },
+        {
+          "file": "boarding.js",
+          "transferSize": 2887,
+          "encodedBodySize": 2587
+        },
+        {
+          "file": "ride-window.js",
+          "transferSize": 3275,
+          "encodedBodySize": 2975
+        },
+        {
+          "file": "ride-fleet.js",
+          "transferSize": 4326,
+          "encodedBodySize": 4026
+        },
+        {
+          "file": "interactions.js",
+          "transferSize": 8293,
+          "encodedBodySize": 7993
+        },
+        {
+          "file": "vertical/model.js",
+          "transferSize": 3328,
+          "encodedBodySize": 3028
+        },
+        {
+          "file": "sky-camera.js",
+          "transferSize": 1645,
+          "encodedBodySize": 1345
+        },
+        {
+          "file": "post-road.js",
+          "transferSize": 1903,
+          "encodedBodySize": 1603
+        },
+        {
+          "file": "phase1/vendor/three.core.min.js",
+          "transferSize": 101605,
+          "encodedBodySize": 101305
+        },
+        {
+          "file": "sky-letter.js",
+          "transferSize": 974,
+          "encodedBodySize": 674
+        },
+        {
+          "file": "regions.js",
+          "transferSize": 1593,
+          "encodedBodySize": 1293
+        },
+        {
+          "file": "phase1/controls.js",
+          "transferSize": 3895,
+          "encodedBodySize": 3595
+        },
+        {
+          "file": "world-lab.js",
+          "transferSize": 3437,
+          "encodedBodySize": 3137
+        },
+        {
+          "file": "ocean-expanse.js",
+          "transferSize": 5939,
+          "encodedBodySize": 5639
+        },
+        {
+          "file": "prototype-base.js",
+          "transferSize": 9617,
+          "encodedBodySize": 9317
+        },
+        {
+          "file": "landmarks.js",
+          "transferSize": 7011,
+          "encodedBodySize": 6711
+        },
+        {
+          "file": "traffic.js",
+          "transferSize": 3071,
+          "encodedBodySize": 2771
+        },
+        {
+          "file": "sky-harbor.js",
+          "transferSize": 4717,
+          "encodedBodySize": 4417
+        },
+        {
+          "file": "vertical/reef.js",
+          "transferSize": 6496,
+          "encodedBodySize": 6196
+        },
+        {
+          "file": "journey-ferry.js",
+          "transferSize": 3493,
+          "encodedBodySize": 3193
+        },
+        {
+          "file": "harbor-life.js",
+          "transferSize": 5908,
+          "encodedBodySize": 5608
+        },
+        {
+          "file": "harbor-detail.js",
+          "transferSize": 3984,
+          "encodedBodySize": 3684
+        },
+        {
+          "file": "story-kingdom.js",
+          "transferSize": 4457,
+          "encodedBodySize": 4157
+        },
+        {
+          "file": "future-city.js",
+          "transferSize": 4988,
+          "encodedBodySize": 4688
+        }
+      ],
+      "stats": {
+        "active": 33,
+        "activeZones": 36,
+        "detailRegions": 1,
+        "dynamic": 67,
+        "totalDynamic": 102,
+        "routeCount": 7,
+        "mode": "zoned",
+        "load": 1,
+        "scenario": "mixed",
+        "map": "double",
+        "tileDegrees": 60,
+        "inside": false,
+        "calls": 69,
+        "triangles": 170577,
+        "backingPixels": 329160,
+        "dpr": 1,
+        "backend": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "firstFrame": 1403.8000000000466,
+        "region": null,
+        "geometries": 69,
+        "textures": 0
+      }
+    },
+    "scenes": [
+      {
+        "label": "home",
+        "frames": 60,
+        "p50": 33.29999999999973,
+        "p95": 83.29999999999973,
+        "p99": 100,
+        "long50": 5,
+        "drawP95": 69,
+        "triP95": 170577
+      },
+      {
+        "label": "port",
+        "frames": 60,
+        "p50": 33.30000000000018,
+        "p95": 50,
+        "p99": 50,
+        "long50": 1,
+        "drawP95": 63,
+        "triP95": 158551
+      },
+      {
+        "label": "kingdom",
+        "frames": 60,
+        "p50": 33.29999999999927,
+        "p95": 33.400000000001455,
+        "p99": 50.100000000000364,
+        "long50": 2,
+        "drawP95": 50,
+        "triP95": 133574
+      },
+      {
+        "label": "reef",
+        "frames": 60,
+        "p50": 33.19999999999891,
+        "p95": 50,
+        "p99": 66.60000000000036,
+        "long50": 3,
+        "drawP95": 58,
+        "triP95": 142799
+      }
+    ],
+    "heap": [
+      {
+        "name": "Nodes",
+        "value": 457
+      },
+      {
+        "name": "JSHeapUsedSize",
+        "value": 26291676
+      },
+      {
+        "name": "JSHeapTotalSize",
+        "value": 42700800
+      }
+    ]
+  },
+  {
+    "index": 1,
+    "browser": "131.0.6778.0",
+    "viewport": "390x844 @ 1, touch emulated, fixed",
+    "load": {
+      "navigation": [
+        {
+          "transferSize": 3543,
+          "encodedBodySize": 3243,
+          "responseEnd": 2.8999999999068677
+        }
+      ],
+      "resources": [
+        {
+          "file": "atlas.css",
+          "transferSize": 3717,
+          "encodedBodySize": 3417
+        },
+        {
+          "file": "rides.css",
+          "transferSize": 2941,
+          "encodedBodySize": 2641
+        },
+        {
+          "file": "atlas.js",
+          "transferSize": 6568,
+          "encodedBodySize": 6268
+        },
+        {
+          "file": "stars.svg",
+          "transferSize": 1837,
+          "encodedBodySize": 1537
+        },
+        {
+          "file": "vertical/shoal.js",
+          "transferSize": 3827,
+          "encodedBodySize": 3527
+        },
+        {
+          "file": "life/ambient.js",
+          "transferSize": 3868,
+          "encodedBodySize": 3568
+        },
+        {
+          "file": "life/light-cycle.js",
+          "transferSize": 4744,
+          "encodedBodySize": 4444
+        },
+        {
+          "file": "ride-director.js",
+          "transferSize": 4854,
+          "encodedBodySize": 4554
+        },
+        {
+          "file": "volcano.js",
+          "transferSize": 5175,
+          "encodedBodySize": 4875
+        },
+        {
+          "file": "desert.js",
+          "transferSize": 5845,
+          "encodedBodySize": 5545
+        },
+        {
+          "file": "polar.js",
+          "transferSize": 4572,
+          "encodedBodySize": 4272
+        },
+        {
+          "file": "canal.js",
+          "transferSize": 5127,
+          "encodedBodySize": 4827
+        },
+        {
+          "file": "phase1/vendor/three.module.js",
+          "transferSize": 79628,
+          "encodedBodySize": 79328
+        },
+        {
+          "file": "journey.js",
+          "transferSize": 6074,
+          "encodedBodySize": 5774
+        },
+        {
+          "file": "vertical/model.js",
+          "transferSize": 3328,
+          "encodedBodySize": 3028
+        },
+        {
+          "file": "regions.js",
+          "transferSize": 1593,
+          "encodedBodySize": 1293
+        },
+        {
+          "file": "zones.js",
+          "transferSize": 2174,
+          "encodedBodySize": 1874
+        },
+        {
+          "file": "wayfinder.js",
+          "transferSize": 1839,
+          "encodedBodySize": 1539
+        },
+        {
+          "file": "boarding.js",
+          "transferSize": 3345,
+          "encodedBodySize": 3045
+        },
+        {
+          "file": "ride-fleet.js",
+          "transferSize": 4326,
+          "encodedBodySize": 4026
+        },
+        {
+          "file": "ride-window.js",
+          "transferSize": 3275,
+          "encodedBodySize": 2975
+        },
+        {
+          "file": "interactions.js",
+          "transferSize": 9910,
+          "encodedBodySize": 9610
+        },
+        {
+          "file": "post-road.js",
+          "transferSize": 1903,
+          "encodedBodySize": 1603
+        },
+        {
+          "file": "sky-camera.js",
+          "transferSize": 1645,
+          "encodedBodySize": 1345
+        },
+        {
+          "file": "phase1/vendor/three.core.min.js",
+          "transferSize": 101605,
+          "encodedBodySize": 101305
+        },
+        {
+          "file": "sky-letter.js",
+          "transferSize": 974,
+          "encodedBodySize": 674
+        },
+        {
+          "file": "phase1/controls.js",
+          "transferSize": 3895,
+          "encodedBodySize": 3595
+        },
+        {
+          "file": "world-lab.js",
+          "transferSize": 3648,
+          "encodedBodySize": 3348
+        },
+        {
+          "file": "ocean-expanse.js",
+          "transferSize": 6013,
+          "encodedBodySize": 5713
+        },
+        {
+          "file": "prototype-base.js",
+          "transferSize": 9617,
+          "encodedBodySize": 9317
+        },
+        {
+          "file": "landmarks.js",
+          "transferSize": 7011,
+          "encodedBodySize": 6711
+        },
+        {
+          "file": "traffic.js",
+          "transferSize": 3071,
+          "encodedBodySize": 2771
+        },
+        {
+          "file": "sky-harbor.js",
+          "transferSize": 4717,
+          "encodedBodySize": 4417
+        },
+        {
+          "file": "vertical/reef.js",
+          "transferSize": 6864,
+          "encodedBodySize": 6564
+        },
+        {
+          "file": "journey-ferry.js",
+          "transferSize": 3493,
+          "encodedBodySize": 3193
+        },
+        {
+          "file": "life/index.js",
+          "transferSize": 616,
+          "encodedBodySize": 316
+        },
+        {
+          "file": "living-kingdom-detail.js",
+          "transferSize": 5436,
+          "encodedBodySize": 5136
+        },
+        {
+          "file": "life/quarter-detail.js",
+          "transferSize": 5468,
+          "encodedBodySize": 5168
+        },
+        {
+          "file": "life/land-detail.js",
+          "transferSize": 4573,
+          "encodedBodySize": 4273
+        },
+        {
+          "file": "harbor-life.js",
+          "transferSize": 5908,
+          "encodedBodySize": 5608
+        },
+        {
+          "file": "harbor-detail.js",
+          "transferSize": 3984,
+          "encodedBodySize": 3684
+        },
+        {
+          "file": "story-kingdom.js",
+          "transferSize": 4457,
+          "encodedBodySize": 4157
+        },
+        {
+          "file": "future-city.js",
+          "transferSize": 4988,
+          "encodedBodySize": 4688
+        },
+        {
+          "file": "life/runtime.js",
+          "transferSize": 3731,
+          "encodedBodySize": 3431
+        },
+        {
+          "file": "life/harbor-scenes.js",
+          "transferSize": 4833,
+          "encodedBodySize": 4533
+        },
+        {
+          "file": "life/ocean-scenes.js",
+          "transferSize": 4795,
+          "encodedBodySize": 4495
+        },
+        {
+          "file": "life/land-scenes.js",
+          "transferSize": 4647,
+          "encodedBodySize": 4347
+        },
+        {
+          "file": "life/sky-scenes.js",
+          "transferSize": 2986,
+          "encodedBodySize": 2686
+        },
+        {
+          "file": "life/industry-scenes.js",
+          "transferSize": 4283,
+          "encodedBodySize": 3983
+        },
+        {
+          "file": "life/route-links.js",
+          "transferSize": 3180,
+          "encodedBodySize": 2880
+        }
+      ],
+      "stats": {
+        "active": 33,
+        "activeZones": 36,
+        "detailRegions": 1,
+        "dynamic": 67,
+        "totalDynamic": 112,
+        "routeCount": 7,
+        "mode": "zoned",
+        "load": 1,
+        "scenario": "mixed",
+        "map": "double",
+        "tileDegrees": 60,
+        "inside": false,
+        "calls": 71,
+        "triangles": 173261,
+        "backingPixels": 329160,
+        "dpr": 1,
+        "backend": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "firstFrame": 972.3000000000466,
+        "region": null,
+        "geometries": 71,
+        "textures": 0
+      }
+    },
+    "scenes": [
+      {
+        "label": "home",
+        "frames": 60,
+        "p50": 33.29999999999973,
+        "p95": 50,
+        "p99": 83.29999999999995,
+        "long50": 3,
+        "drawP95": 71,
+        "triP95": 173997
+      },
+      {
+        "label": "port",
+        "frames": 60,
+        "p50": 33.30000000000018,
+        "p95": 50,
+        "p99": 50.100000000000364,
+        "long50": 2,
+        "drawP95": 70,
+        "triP95": 167501
+      },
+      {
+        "label": "kingdom",
+        "frames": 60,
+        "p50": 33.29999999999927,
+        "p95": 50.100000000000364,
+        "p99": 50.100000000000364,
+        "long50": 4,
+        "drawP95": 54,
+        "triP95": 137402
+      },
+      {
+        "label": "reef",
+        "frames": 60,
+        "p50": 33.29999999999927,
+        "p95": 50,
+        "p99": 66.70000000000073,
+        "long50": 2,
+        "drawP95": 64,
+        "triP95": 153051
+      }
+    ],
+    "heap": [
+      {
+        "name": "Nodes",
+        "value": 458
+      },
+      {
+        "name": "JSHeapUsedSize",
+        "value": 23317236
+      },
+      {
+        "name": "JSHeapTotalSize",
+        "value": 40230912
+      }
+    ]
+  },
+  {
+    "index": 1,
+    "browser": "131.0.6778.0",
+    "viewport": "390x844 @ 1, touch emulated, fixed",
+    "load": {
+      "navigation": [
+        {
+          "transferSize": 3543,
+          "encodedBodySize": 3243,
+          "responseEnd": 2.3999999999068677
+        }
+      ],
+      "resources": [
+        {
+          "file": "atlas.css",
+          "transferSize": 3717,
+          "encodedBodySize": 3417
+        },
+        {
+          "file": "rides.css",
+          "transferSize": 2941,
+          "encodedBodySize": 2641
+        },
+        {
+          "file": "atlas.js",
+          "transferSize": 6568,
+          "encodedBodySize": 6268
+        },
+        {
+          "file": "stars.svg",
+          "transferSize": 1837,
+          "encodedBodySize": 1537
+        },
+        {
+          "file": "vertical/shoal.js",
+          "transferSize": 3827,
+          "encodedBodySize": 3527
+        },
+        {
+          "file": "life/ambient.js",
+          "transferSize": 3868,
+          "encodedBodySize": 3568
+        },
+        {
+          "file": "life/light-cycle.js",
+          "transferSize": 4744,
+          "encodedBodySize": 4444
+        },
+        {
+          "file": "desert.js",
+          "transferSize": 5845,
+          "encodedBodySize": 5545
+        },
+        {
+          "file": "ride-director.js",
+          "transferSize": 4854,
+          "encodedBodySize": 4554
+        },
+        {
+          "file": "volcano.js",
+          "transferSize": 5175,
+          "encodedBodySize": 4875
+        },
+        {
+          "file": "polar.js",
+          "transferSize": 4572,
+          "encodedBodySize": 4272
+        },
+        {
+          "file": "canal.js",
+          "transferSize": 5127,
+          "encodedBodySize": 4827
+        },
+        {
+          "file": "phase1/vendor/three.module.js",
+          "transferSize": 79628,
+          "encodedBodySize": 79328
+        },
+        {
+          "file": "journey.js",
+          "transferSize": 6074,
+          "encodedBodySize": 5774
+        },
+        {
+          "file": "vertical/model.js",
+          "transferSize": 3328,
+          "encodedBodySize": 3028
+        },
+        {
+          "file": "regions.js",
+          "transferSize": 1593,
+          "encodedBodySize": 1293
+        },
+        {
+          "file": "zones.js",
+          "transferSize": 2174,
+          "encodedBodySize": 1874
+        },
+        {
+          "file": "wayfinder.js",
+          "transferSize": 1839,
+          "encodedBodySize": 1539
+        },
+        {
+          "file": "boarding.js",
+          "transferSize": 3345,
+          "encodedBodySize": 3045
+        },
+        {
+          "file": "ride-window.js",
+          "transferSize": 3275,
+          "encodedBodySize": 2975
+        },
+        {
+          "file": "ride-fleet.js",
+          "transferSize": 4326,
+          "encodedBodySize": 4026
+        },
+        {
+          "file": "interactions.js",
+          "transferSize": 9910,
+          "encodedBodySize": 9610
+        },
+        {
+          "file": "post-road.js",
+          "transferSize": 1903,
+          "encodedBodySize": 1603
+        },
+        {
+          "file": "sky-camera.js",
+          "transferSize": 1645,
+          "encodedBodySize": 1345
+        },
+        {
+          "file": "phase1/vendor/three.core.min.js",
+          "transferSize": 101605,
+          "encodedBodySize": 101305
+        },
+        {
+          "file": "sky-letter.js",
+          "transferSize": 974,
+          "encodedBodySize": 674
+        },
+        {
+          "file": "phase1/controls.js",
+          "transferSize": 3895,
+          "encodedBodySize": 3595
+        },
+        {
+          "file": "world-lab.js",
+          "transferSize": 3648,
+          "encodedBodySize": 3348
+        },
+        {
+          "file": "ocean-expanse.js",
+          "transferSize": 6013,
+          "encodedBodySize": 5713
+        },
+        {
+          "file": "prototype-base.js",
+          "transferSize": 9617,
+          "encodedBodySize": 9317
+        },
+        {
+          "file": "landmarks.js",
+          "transferSize": 7011,
+          "encodedBodySize": 6711
+        },
+        {
+          "file": "journey-ferry.js",
+          "transferSize": 3493,
+          "encodedBodySize": 3193
+        },
+        {
+          "file": "traffic.js",
+          "transferSize": 3071,
+          "encodedBodySize": 2771
+        },
+        {
+          "file": "sky-harbor.js",
+          "transferSize": 4717,
+          "encodedBodySize": 4417
+        },
+        {
+          "file": "vertical/reef.js",
+          "transferSize": 6864,
+          "encodedBodySize": 6564
+        },
+        {
+          "file": "life/index.js",
+          "transferSize": 616,
+          "encodedBodySize": 316
+        },
+        {
+          "file": "living-kingdom-detail.js",
+          "transferSize": 5436,
+          "encodedBodySize": 5136
+        },
+        {
+          "file": "life/quarter-detail.js",
+          "transferSize": 5468,
+          "encodedBodySize": 5168
+        },
+        {
+          "file": "life/land-detail.js",
+          "transferSize": 4573,
+          "encodedBodySize": 4273
+        },
+        {
+          "file": "harbor-life.js",
+          "transferSize": 5908,
+          "encodedBodySize": 5608
+        },
+        {
+          "file": "harbor-detail.js",
+          "transferSize": 3984,
+          "encodedBodySize": 3684
+        },
+        {
+          "file": "story-kingdom.js",
+          "transferSize": 4457,
+          "encodedBodySize": 4157
+        },
+        {
+          "file": "future-city.js",
+          "transferSize": 4988,
+          "encodedBodySize": 4688
+        },
+        {
+          "file": "life/runtime.js",
+          "transferSize": 3731,
+          "encodedBodySize": 3431
+        },
+        {
+          "file": "life/harbor-scenes.js",
+          "transferSize": 4833,
+          "encodedBodySize": 4533
+        },
+        {
+          "file": "life/land-scenes.js",
+          "transferSize": 4647,
+          "encodedBodySize": 4347
+        },
+        {
+          "file": "life/ocean-scenes.js",
+          "transferSize": 4795,
+          "encodedBodySize": 4495
+        },
+        {
+          "file": "life/industry-scenes.js",
+          "transferSize": 4283,
+          "encodedBodySize": 3983
+        },
+        {
+          "file": "life/sky-scenes.js",
+          "transferSize": 2986,
+          "encodedBodySize": 2686
+        },
+        {
+          "file": "life/route-links.js",
+          "transferSize": 3180,
+          "encodedBodySize": 2880
+        }
+      ],
+      "stats": {
+        "active": 33,
+        "activeZones": 36,
+        "detailRegions": 1,
+        "dynamic": 67,
+        "totalDynamic": 112,
+        "routeCount": 7,
+        "mode": "zoned",
+        "load": 1,
+        "scenario": "mixed",
+        "map": "double",
+        "tileDegrees": 60,
+        "inside": false,
+        "calls": 71,
+        "triangles": 173261,
+        "backingPixels": 329160,
+        "dpr": 1,
+        "backend": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "firstFrame": 1037.6999999999534,
+        "region": null,
+        "geometries": 71,
+        "textures": 0
+      }
+    },
+    "scenes": [
+      {
+        "label": "home",
+        "frames": 60,
+        "p50": 33.30000000000018,
+        "p95": 66.70000000000005,
+        "p99": 83.40000000000009,
+        "long50": 8,
+        "drawP95": 71,
+        "triP95": 173997
+      },
+      {
+        "label": "port",
+        "frames": 60,
+        "p50": 33.30000000000018,
+        "p95": 33.400000000000546,
+        "p99": 66.59999999999945,
+        "long50": 2,
+        "drawP95": 70,
+        "triP95": 167393
+      },
+      {
+        "label": "kingdom",
+        "frames": 60,
+        "p50": 33.29999999999927,
+        "p95": 50,
+        "p99": 66.60000000000036,
+        "long50": 3,
+        "drawP95": 54,
+        "triP95": 137426
+      },
+      {
+        "label": "reef",
+        "frames": 60,
+        "p50": 33.29999999999927,
+        "p95": 66.70000000000073,
+        "p99": 83.39999999999964,
+        "long50": 7,
+        "drawP95": 64,
+        "triP95": 154035
+      }
+    ],
+    "heap": [
+      {
+        "name": "Nodes",
+        "value": 459
+      },
+      {
+        "name": "JSHeapUsedSize",
+        "value": 24061004
+      },
+      {
+        "name": "JSHeapTotalSize",
+        "value": 40493056
+      }
+    ]
+  },
+  {
+    "index": 0,
+    "browser": "131.0.6778.0",
+    "viewport": "390x844 @ 1, touch emulated, fixed",
+    "load": {
+      "navigation": [
+        {
+          "transferSize": 3398,
+          "encodedBodySize": 3098,
+          "responseEnd": 2.5
+        }
+      ],
+      "resources": [
+        {
+          "file": "atlas.css",
+          "transferSize": 3717,
+          "encodedBodySize": 3417
+        },
+        {
+          "file": "rides.css",
+          "transferSize": 2706,
+          "encodedBodySize": 2406
+        },
+        {
+          "file": "atlas.js",
+          "transferSize": 6201,
+          "encodedBodySize": 5901
+        },
+        {
+          "file": "ride-director.js",
+          "transferSize": 4854,
+          "encodedBodySize": 4554
+        },
+        {
+          "file": "volcano.js",
+          "transferSize": 5175,
+          "encodedBodySize": 4875
+        },
+        {
+          "file": "desert.js",
+          "transferSize": 5845,
+          "encodedBodySize": 5545
+        },
+        {
+          "file": "canal.js",
+          "transferSize": 5127,
+          "encodedBodySize": 4827
+        },
+        {
+          "file": "polar.js",
+          "transferSize": 4572,
+          "encodedBodySize": 4272
+        },
+        {
+          "file": "phase1/vendor/three.module.js",
+          "transferSize": 79628,
+          "encodedBodySize": 79328
+        },
+        {
+          "file": "journey.js",
+          "transferSize": 5966,
+          "encodedBodySize": 5666
+        },
+        {
+          "file": "stars.svg",
+          "transferSize": 1837,
+          "encodedBodySize": 1537
+        },
+        {
+          "file": "wayfinder.js",
+          "transferSize": 1839,
+          "encodedBodySize": 1539
+        },
+        {
+          "file": "boarding.js",
+          "transferSize": 2887,
+          "encodedBodySize": 2587
+        },
+        {
+          "file": "ride-fleet.js",
+          "transferSize": 4326,
+          "encodedBodySize": 4026
+        },
+        {
+          "file": "ride-window.js",
+          "transferSize": 3275,
+          "encodedBodySize": 2975
+        },
+        {
+          "file": "interactions.js",
+          "transferSize": 8293,
+          "encodedBodySize": 7993
+        },
+        {
+          "file": "zones.js",
+          "transferSize": 2174,
+          "encodedBodySize": 1874
+        },
+        {
+          "file": "post-road.js",
+          "transferSize": 1903,
+          "encodedBodySize": 1603
+        },
+        {
+          "file": "vertical/model.js",
+          "transferSize": 3328,
+          "encodedBodySize": 3028
+        },
+        {
+          "file": "sky-camera.js",
+          "transferSize": 1645,
+          "encodedBodySize": 1345
+        },
+        {
+          "file": "phase1/vendor/three.core.min.js",
+          "transferSize": 101605,
+          "encodedBodySize": 101305
+        },
+        {
+          "file": "sky-letter.js",
+          "transferSize": 974,
+          "encodedBodySize": 674
+        },
+        {
+          "file": "regions.js",
+          "transferSize": 1593,
+          "encodedBodySize": 1293
+        },
+        {
+          "file": "phase1/controls.js",
+          "transferSize": 3895,
+          "encodedBodySize": 3595
+        },
+        {
+          "file": "world-lab.js",
+          "transferSize": 3437,
+          "encodedBodySize": 3137
+        },
+        {
+          "file": "ocean-expanse.js",
+          "transferSize": 5939,
+          "encodedBodySize": 5639
+        },
+        {
+          "file": "prototype-base.js",
+          "transferSize": 9617,
+          "encodedBodySize": 9317
+        },
+        {
+          "file": "traffic.js",
+          "transferSize": 3071,
+          "encodedBodySize": 2771
+        },
+        {
+          "file": "landmarks.js",
+          "transferSize": 7011,
+          "encodedBodySize": 6711
+        },
+        {
+          "file": "sky-harbor.js",
+          "transferSize": 4717,
+          "encodedBodySize": 4417
+        },
+        {
+          "file": "vertical/reef.js",
+          "transferSize": 6496,
+          "encodedBodySize": 6196
+        },
+        {
+          "file": "journey-ferry.js",
+          "transferSize": 3493,
+          "encodedBodySize": 3193
+        },
+        {
+          "file": "harbor-life.js",
+          "transferSize": 5908,
+          "encodedBodySize": 5608
+        },
+        {
+          "file": "harbor-detail.js",
+          "transferSize": 3984,
+          "encodedBodySize": 3684
+        },
+        {
+          "file": "story-kingdom.js",
+          "transferSize": 4457,
+          "encodedBodySize": 4157
+        },
+        {
+          "file": "future-city.js",
+          "transferSize": 4988,
+          "encodedBodySize": 4688
+        }
+      ],
+      "stats": {
+        "active": 33,
+        "activeZones": 36,
+        "detailRegions": 1,
+        "dynamic": 67,
+        "totalDynamic": 102,
+        "routeCount": 7,
+        "mode": "zoned",
+        "load": 1,
+        "scenario": "mixed",
+        "map": "double",
+        "tileDegrees": 60,
+        "inside": false,
+        "calls": 69,
+        "triangles": 170577,
+        "backingPixels": 329160,
+        "dpr": 1,
+        "backend": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "firstFrame": 959.6999999999534,
+        "region": null,
+        "geometries": 69,
+        "textures": 0
+      }
+    },
+    "scenes": [
+      {
+        "label": "home",
+        "frames": 60,
+        "p50": 33.29999999999973,
+        "p95": 50.100000000000364,
+        "p99": 99.90000000000009,
+        "long50": 4,
+        "drawP95": 69,
+        "triP95": 170577
+      },
+      {
+        "label": "port",
+        "frames": 60,
+        "p50": 33.29999999999927,
+        "p95": 50,
+        "p99": 50.100000000000364,
+        "long50": 3,
+        "drawP95": 63,
+        "triP95": 158551
+      },
+      {
+        "label": "kingdom",
+        "frames": 60,
+        "p50": 33.29999999999927,
+        "p95": 50,
+        "p99": 66.70000000000073,
+        "long50": 2,
+        "drawP95": 50,
+        "triP95": 133670
+      },
+      {
+        "label": "reef",
+        "frames": 60,
+        "p50": 33.30000000000109,
+        "p95": 50,
+        "p99": 50,
+        "long50": 1,
+        "drawP95": 58,
+        "triP95": 142799
+      }
+    ],
+    "heap": [
+      {
+        "name": "Nodes",
+        "value": 453
+      },
+      {
+        "name": "JSHeapUsedSize",
+        "value": 25171708
+      },
+      {
+        "name": "JSHeapTotalSize",
+        "value": 42700800
+      }
+    ]
+  }
+]

@@ -43,7 +43,19 @@ const server=http.createServer((req,res)=>{
   const p=await b.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1}),errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   await p.addInitScript(()=>{
-   window.contexts=[];window.testMeter=[];
+   window.contexts=[];window.testMeter=[];window.ambientWorkers=[];
+   const NativeWorker=window.Worker;
+   window.Worker=class extends NativeWorker{
+    constructor(url,options){
+     super(url,options);
+     if(!url.toString().endsWith('/ambient-worker.js'))return;
+     this.tracked={posted:0,returned:0,terminated:false};
+     ambientWorkers.push(this.tracked);
+     this.addEventListener('message',e=>{this.tracked.returned++;this.tracked.samples=e.data.pcm.length});
+    }
+    postMessage(...data){if(this.tracked)this.tracked.posted++;return super.postMessage(...data);}
+    terminate(){if(this.tracked)this.tracked.terminated=true;super.terminate();}
+   };
    const Audio=window.AudioContext,connect=AudioNode.prototype.connect;
    Object.defineProperty(window,'AudioContext',{value:class extends Audio{constructor(){super();contexts.push(this);}},configurable:true});
    AudioNode.prototype.connect=function(dest,...rest){
@@ -68,23 +80,28 @@ const server=http.createServer((req,res)=>{
   const route=async i=>{await click('#route-toggle');await click('#route-steps button:nth-child('+(i+1)+')');await wait(()=>__tinyPlanetBench.journey().reached);await click('#route-toggle');};
   await p.goto(url);await wait(()=>window.ambientQA&&document.body.dataset.ready==='true');
   await p.evaluate(()=>document.querySelector('#amb-qa').click()); // synthetic event must not create audio
-  await click('#home');assert.equal(await p.evaluate(()=>contexts.length),0);
+  await click('#home');assert.deepEqual(await p.evaluate(()=>[contexts.length,ambientWorkers.length]),[0,0]);
   assert(!(await st()).on);
   await click('#amb-qa');await playing();
-  console.log('Orbit:',await st(),await p.evaluate(()=>readLevel()));
+  const statsWorker=await p.evaluate(()=>ambientWorkers);
+  assert.equal(statsWorker.length,1);
+  assert(statsWorker[0].returned>0&&statsWorker[0].samples===13*12000);
+  console.log('Orbit:',await st(),await p.evaluate(()=>readLevel()),statsWorker);
   await route(3);
   await click('#route-toggle');await click('#route-next');await wait(()=>__tinyPlanetBench.journey().flying);await click('#route-toggle');
   await wait(()=>ambientQA.stats().zones.some(z=>z.id==='sky'&&z.gain>.45)&&readLevel()>.008);
   console.log('Sky:',await st(),await p.evaluate(()=>readLevel()));
   await p.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
   await stopped();assert((await st()).on);
+  assert(await p.evaluate(()=>ambientWorkers.every(m=>m.terminated)));
+  assert(!(await st()).worker&&!(await st()).pending);
   await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
   await playing();
   await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
   await stopped();await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));await playing();
   await click('#amb-qa');await stopped();assert(!(await st()).on);
   await click('#amb-qa');await playing();
-  assert((await st()).zones.length<=2);
+  assert((await st()).zones.length<=2&&(await st()).buffers<=4);
   assert.equal(await p.evaluate(()=>contexts.length),1);
   await p.evaluate(()=>stopAmbient());
   await wait(()=>contexts.at(-1).state==='closed');
@@ -109,6 +126,29 @@ const server=http.createServer((req,res)=>{
   await denied.locator('#amb-qa').click();
   await denied.waitForFunction(()=>/重试/.test(document.querySelector('#amb-qa').title));
   assert.equal(await denied.evaluate(()=>ambientQA.stats().connected),false);
-  console.log('Unsupported and policy rejection paths passed');
+  await denied.close();
+  const noWorker=await b.newPage();
+  await noWorker.addInitScript(()=>{window.Worker=undefined;});
+  await noWorker.goto(url);await noWorker.waitForFunction(()=>!!window.ambientQA);
+  assert(await noWorker.locator('#amb-qa').isDisabled());
+  assert.equal(await noWorker.evaluate(()=>ambientQA.stats().supported),false);
+  await noWorker.close();
+  const earlyMute=await b.newPage();
+  // Let the real request start, but defer the worker script until mute. It
+  // must not run or populate the cache after its owning session has ended.
+  let deliver;
+  let waiting=new Promise(r=>deliver=r);
+  await earlyMute.route('**/ambient-worker.js',async route=>{await waiting;await route.continue().catch(()=>{});});
+  await earlyMute.goto(url);await earlyMute.waitForFunction(()=>window.ambientQA&&document.body.dataset.ready==='true');
+  await earlyMute.locator('#amb-qa').click();await earlyMute.waitForFunction(()=>!!ambientQA.stats().pending);
+  await earlyMute.locator('#amb-qa').click();deliver();
+  await earlyMute.waitForTimeout(400);
+  assert.deepEqual(await earlyMute.evaluate(()=>{
+   const a=ambientQA.stats();return [a.buffers,a.pending,a.worker,a.on,a.state];
+  }),[0,null,false,false,'suspended']);
+  await earlyMute.locator('#amb-qa').click();
+  await earlyMute.waitForFunction(()=>ambientQA.stats().zones.length>0&&ambientQA.stats().buffers>0);
+  await earlyMute.close();
+  console.log('Unsupported Audio/Worker, resume policy rejection, early mute/stale PCM, retry passed');
  }finally{await b.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});

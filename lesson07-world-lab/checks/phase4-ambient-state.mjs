@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import * as T from '../dist/phase1/vendor/three.module.js';
 import {REGIONS} from '../dist/regions.js';
 import {sphereNormal} from '../dist/zones.js';
-import {ambientMix,renderAmbience} from '../dist/life/ambient.js';
+import {ambientMix} from '../dist/life/ambient.js';
+import {renderAmbience} from '../dist/life/ambient-worker.js';
 const camera=new T.PerspectiveCamera(75,390/844,.12,150);
 const direct=(r,h,inside=false)=>{
  camera.position.copy(sphereNormal(r.lon,r.lat)).multiplyScalar(h);

@@ -12,7 +12,10 @@ const ease = (t, a, b) => {
 const tint = (hex, gain=2.15) => new Color(hex).multiplyScalar(gain);
 const ivory = tint(0xfff3d5), ink = tint(0x264463), brass = tint(0xffbd40, 2.95);
 const flame = tint(0xff622e, 3.47), glass = tint(0x00a6bb), frost = tint(0xabffed);
-const steel = tint(0x537487), smithy = tint(0x8a462d), red = tint(0xe9432b, 2.86);
+const steel = tint(0x537487), smithy = tint(0x8a462d);
+const basalt = tint(0x574450, 2.32), ashstone = tint(0x725c63, 2.18);
+const rust = tint(0xa8613d, 2.45), rustLight = tint(0xc68653, 2.17);
+const forgeWood = tint(0x85634f, 1.88), sootyMetal = tint(0x4d6476, 2.33);
 const charcoal = tint(0x413954), copper = tint(0xfc9044), jade = tint(0x65cfc8);
 
 // Rooftop charging stations on the residential crescent, south of the eastbound
@@ -97,54 +100,68 @@ function smelter(rig, time, lod) {
   const head = (ease(t, 12.7, 13.06) - ease(t, 13.11, 14))
              + (ease(t, 15.12, 15.48) - ease(t, 15.55, 16.43));
   rig.frame(AX, 0, AZ, heading);
-  // Two straight rails with an orange enamel lift carriage beneath.
+  // Work is a warm accent; the scaffold itself should disappear into the cape.
+  // Keep the mine's narrow iron rails well below the orange lava's brightness.
   const tilt = atan2(lo - hi, length);
   for (const s of [-1,1])
-    rig.box(s < 0 ? steel : brass, length/2, (hi+lo)/2, s*.107, hypot(length,hi-lo), .027, .026, 0,0,tilt);
+    rig.box(s < 0 ? sootyMetal : rustLight,length/2,(hi+lo)/2,s*.107,hypot(length,hi-lo),.025,.023,0,0,tilt);
   for (const i of [0,1]) {
     const d = i * length, h = i ? lo : hi;
     const deck = h - .83;
-    rig.box(charcoal, d, deck-.059, .016, .736, .105, .694);
-    rig.box(brass, d, deck, .016, .731, .038, .69);
+    // Wellheads built in dark, irregular strata; cooler toe and chamfered
+    // working lip instead of a broad square sheet of painted metal.
+    rig.box(basalt,d-.047,deck-.173,0,i?.62:.61,.299,i?.54:.58,0,.07);
+    rig.box(ashstone,d+.01,deck-.071,0,i?.723:.67,.115,.623,0,-.033);
     for(const s of [-1,1]) {
-      rig.box(steel, d-.025, deck-.436, s*.199, .347, .784, .079);
-      rig.box(red, d, h-.411, s*.235, .084, .817, .075);
+      rig.box(basalt,d+.015*s,deck-.346,s*.186,.367,.44,.156,0,s*.28);
+      rig.box(forgeWood,d+.02,deck,s*.217,i?.66:.563,.038,.226);
+      // Slim slightly splayed trestles with bolted knees. Distinguish the
+      // uphill loading gantry (open bracing) from the forge portal (thick rib).
+      rig.box(i?rust:sootyMetal,d,h-.407,s*.211,i?.059:.065,.82,.054,-s*.112);
       if(lod) {
-        rig.box(ink, d-.151, h-.538, s*.235, .043,.591,.053,0,0,-.523);
-        rig.box(ivory, d, h-.186, s*.235, .088,.081,.078);
+        rig.box(i?charcoal:rust,d-.116,h-.527,s*.234,.034,.539,.041,0,0,-.422);
+        rig.box(rustLight,d,h-.207,s*.195,.088,.057,.081);
+        rig.box(ashstone,d+.15,deck-.01,s*.259,.111,.105,.108);
       }
     }
-    rig.box(brass, d, h+.069, 0, .137,.112,.577);
-    rig.box(charcoal, d, h+.133, 0, .118,.034,.518);
-    rig.box(i ? (heat>.1 ? flame : ivory) : (ore>.5 ? brass : ivory), d,h+.19,0,.081,.078,.084);
+    rig.box(i?sootyMetal:rust,d,h+.043,0,i?.136:.113,.127,.523);
+    rig.box(rustLight,d,h+.116,0,.096,.031,.462);
+    if(i===1) {
+      // Low furnace cowl + chimney, clear of the moving counterweight.
+      rig.box(charcoal,d+.292,h-.303,-.173,.087,.347,.088,0,0,-.067);
+      rig.box(ashstone,d+.278,h-.125,-.173,.108,.034,.105);
+    } else {
+      rig.box(rust,d-.146,h+.015,.018,.265,.036,.512,0,0,.113);
+    }
+    rig.box(i ? (heat>.1 ? flame : rustLight) : (ore>.5 ? brass : rustLight),d,h+.164,0,.061,.058,.066);
   }
   // Ore hopper and funnel; the lower station consumes the load with two blows.
   rig.box(smithy, -.243,hi-.535, 0,.197,.56,.277);
-  rig.box(brass,-.243,hi-.255,0,.233,.062,.309);
+  rig.box(rustLight,-.243,hi-.255,0,.233,.062,.309);
   rig.box(charcoal,-.243,hi-.177,0,.145,.116,.251);
   // The feeder extends while the bucket is parked. Retract before departure.
   const feed = ease(t, 0, .4) - ease(t, 1.94, 2.44);
-  rig.box(copper,-.171+.063*feed,hi-.139,0,.142+.126*feed,.042,.109,0,0,-.17);
+  rig.box(rustLight,-.171+.063*feed,hi-.139,0,.142+.126*feed,.042,.109,0,0,-.17);
   rig.box(ink,length+.122,lo-.683,0,.426,.26,.364);
   rig.box(heat>.04 ? flame : smithy,length+.122,lo-.534,0,.34,.055,.271);
   rig.box(charcoal,length+.275,lo-.349-.119*head,0,.081,.122,.326);
-  rig.box(brass,length+.275,lo-.261-.119*head,0,.046,.093,.099);
+  rig.box(rustLight,length+.275,lo-.261-.119*head,0,.046,.093,.099);
   if(lod){
     rig.box(ink,length+.275,lo-.191,0,.052,.324,.063);
     rig.box(steel,length+.138,lo-.037,0,.319,.042,.052);
     for(let j=0;j<4;j++)rig.box(heat>j/4 ? brass : smithy, length+.26-.092*j,lo-.657,.186,.051,.117,.024);
-    for (const s of [-1,1])rig.box(ivory,length+.122,lo-.507,s*.16,.425,.058,.038);
+    for (const s of [-1,1])rig.box(rust,length+.122,lo-.507,s*.16,.425,.058,.038);
   }
   const d = p * length, h = hi+(lo-hi)*p;
   rig.box(ink,d,h-.008,0,.246,.067,.265,0,0,tilt);
   for(const s of [-1,1]) {
-    rig.box(ivory,d,h-.169,s*.148,.042,.32,.025);
+    rig.box(sootyMetal,d,h-.169,s*.148,.042,.32,.025);
     if (lod) rig.box(ink,d,h-.332,s*.148,.085,.065,.046);
   }
   // Carry the ore down, tip it at the furnace and climb back empty.
   const a=-tip*1.08;
   rig.box(copper,d,h-.332,0,.246,.178,.258,0,0,a);
-  rig.box(brass,d+.066*tip,h-.332+.082*cos(a),0,.275,.041,.274,0,0,a);
+  rig.box(rustLight,d+.066*tip,h-.332+.082*cos(a),0,.275,.041,.274,0,0,a);
   if(ore>0) {
     const fall=ease(t,10.26,11.18);
     rig.box(brass,d+.136*tip,h-.21-.266*fall,0,.152*ore,.078*ore,.174*ore);
@@ -160,5 +177,5 @@ function smelter(rig, time, lod) {
 
 export const industryScenes = [
   {id:'future-relay',anchor:[73,-31,10.18],radius:2.7,capacity:52,step:relay},
-  {id:'ember-cable',anchor:[-168,-32,10.18],radius:3.1,capacity:92,step:smelter}
+  {id:'ember-cable',anchor:[-168,-32,10.18],radius:3.1,capacity:98,step:smelter}
 ];

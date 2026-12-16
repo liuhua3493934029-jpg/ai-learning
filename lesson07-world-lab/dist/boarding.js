@@ -38,14 +38,17 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
  // Only the bell shares this deep-water pass. Test the actual tapped ray,
  // not the off-screen centre, against the nearest opaque surface. The
  // salvage mesh also contains distant shells; exclude those in local space.
- function hitsBell(x,y,rect,shoal){
+ function nearestOpaque(x,y,rect){
    ray.setFromCamera({x:2*(x-rect.left)/rect.width-1,y:1-2*(y-rect.top)/rect.height},camera);
    ray.near=camera.near;ray.far=camera.far;
    const opaque=[];
    scene.traverseVisible(obj=>{
      if(obj.isMesh&&!obj.isInstancedMesh&&!obj.material?.transparent)opaque.push(obj);
    });
-   const hit=ray.intersectObjects(opaque,false)[0];
+   return ray.intersectObjects(opaque,false)[0];
+ }
+ function hitsBell(x,y,rect,shoal){
+   const hit=nearestOpaque(x,y,rect);
    if(shoal)return hit?.object===shoal;
    if(hit?.object.name!=='潮下 · 采珠潜水钟与扇贝')return false;
    const p=hit.object.worldToLocal(hit.point);
@@ -68,6 +71,20 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
      // Match a moving envelope, not a large circular hit zone over the clock.
      if(o.airmail&&Math.abs(y-t.y)>Math.max(touch?14:8,t.r*.8+3))continue;
      if(d<=limit&&(o.mode||t.r>=1.5))near.push({o,score:d/limit});
+   }
+   // A passing airship can share the postbox's screen-space radius.
+   // Only prefer the mailbox when the actual foremost solid surface is
+   // its lacquered box, not when the tap lands on an airship in front.
+   const mail=near.find(({o})=>o.id==='skymail')?.o;
+   if(mail&&near.some(({o})=>o.mode==='air')){
+     const hit=nearestOpaque(x,y,rect);
+     if(hit?.object.parent?.name==='云上授时港'){
+       const local=hit.object.parent.worldToLocal(hit.point);
+       if(local.x>=.344&&local.x<=.482&&local.y>=.009&&local.y<=.222&&local.z>=.394&&local.z<=.509){
+         if(mail.activate()!==false)resume(mail.id);
+         return;
+       }
+     }
    }
    for(const {o} of near.sort((a,b)=>a.score-b.score)){
      if(!project(o,rect,true).visible)continue;

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import * as T from '../dist/phase1/vendor/three.module.js';
 import {sphereNormal} from '../dist/zones.js';
+import {createWorld} from '../dist/world-lab.js';
 import {createLightCycle,lightCycleMode,worldDusk} from '../dist/life/light-cycle.js';
 
 for(const [q,expected] of [['',null],['?light=base',null],['?light=blue','blue'],['?light=cycle','cycle']])
@@ -53,3 +54,35 @@ cycle.dispose();cycle.dispose();
 assert.equal(parent.children.length,0);
 assert.deepEqual(original(),before);
 console.log({future,polar,port,samples,stableUpload:true,restoresLights:true});
+
+// Test the added emitters against their real opaque fixture meshes, not just
+// the mathematical orbit. A short ray from each face must hit the painted
+// surface behind it about one millimetre past the emission centre.
+const grounds=new T.Group(),model=createWorld(grounds,{interactive:true});
+grounds.updateMatrixWorld(true);
+const lights=createLightCycle({parent,mode:'blue',harbor:true,sampleRadius:model.sampleRadius});
+const mesh=parent.children[0],mx=new T.Matrix4(),normal=new T.Vector3(),p=new T.Vector3();
+const ray=new T.Raycaster(undefined,undefined,0,.024);
+const anchored={};
+for(const [name,lon,lat,num] of [['kingdom',-69,26,8],['east',72,37,16]]){
+ pose(lon,lat,14);lights.update(0,camera,844);
+ const target=model.bounds.find(x=>x.id===name).root;
+ let contacts=0;
+ for(let i=0;i<mesh.count;i++){
+  mesh.getMatrixAt(i,mx);p.setFromMatrixPosition(mx);normal.setFromMatrixColumn(mx,2).normalize();
+  ray.set(p.addScaledVector(normal,.014),normal.negate());
+  const hit=ray.intersectObject(target,true)[0];
+  if(hit){
+   assert(hit.distance>.0147&&hit.distance<.0163,'light is inset into or hovering over its fixture');
+   contacts++;
+  }
+ }
+ assert.equal(contacts,num,'not every added light is attached to its region');
+ assert.equal(lights.data().draws,1);
+ assert(lights.data().triangles<=1896);
+ anchored[name]=contacts;
+}
+assert.equal(lights.data().capacity*12,1896,'world exceeded fixed fixture budget');
+lights.dispose();model.dispose();
+assert.equal(parent.children.length,0);
+console.log({anchored,maxTriangles:1896,additionalDraws:0});

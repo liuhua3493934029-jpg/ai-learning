@@ -20,9 +20,9 @@ function wedgeGeometry(){
 function staging(n){
  return {matrices:new Float32Array(n*16),rgb:new Float32Array(n*3),capacity:n,count:0,offset:-1};
 }
-function makeRig(cell){
+function makeRig(cell,palette){
  const frame=new M(),unit=new M(),model=new M(),q=new T.Quaternion(),angles=new T.Euler();
- const p=new V(),scale=new V(),col=new T.Color();
+ const p=new V(),scale=new V();
  const setFrame=(x=0,y=0,z=0,yaw=0,pitch=0,roll=0,size=1)=>{
    unit.compose(p.set(x,y,z),q.setFromEuler(angles.set(pitch,yaw,roll,'YXZ')),scale.setScalar(size));
    frame.multiplyMatrices(cell.placement,unit);
@@ -35,7 +35,17 @@ function makeRig(cell){
      if(rx||ry||rz)unit.compose(p.set(x,y,z),q.setFromEuler(angles.set(rx,ry,rz,'XYZ')),scale.set(w,h,d));
      else unit.makeScale(w,h,d).setPosition(x,y,z);
      model.multiplyMatrices(frame,unit).toArray(bank.matrices,i*16);
-     (hex.isColor ? hex : col.setHex(hex)).toArray(bank.rgb,i*3);
+     // Numeric sRGB costume colours recur across every rig. Linear tints
+     // bypass this bounded world-local cache, including animated colours.
+     let c=hex;
+     if(!c.isColor){
+       c=palette.get(hex);
+       if(!c){
+         c=new T.Color(hex);
+         if(palette.size<512)palette.set(hex,c);
+       }
+     }
+     c.toArray(bank.rgb,i*3);
    };
  }
  const box=part(cell.box),wedge=part(cell.wedge);
@@ -71,7 +81,7 @@ function makeRig(cell){
  return {frame:setFrame,box,wedge,person};
 }
 
-function createCell(scene,options){
+function createCell(scene,options,palette){
  const placement=scene.anchor.isMatrix4?scene.anchor.clone():basis(scene.anchor);
  const center=new V().setFromMatrixPosition(placement),distance=center.length();
  const sphere=new T.Sphere(center,scene.radius);
@@ -79,7 +89,7 @@ function createCell(scene,options){
    cap:Math.asin(Math.min(1,scene.radius/distance)),outer:distance+scene.radius,
    box:staging(scene.capacity),wedge:staging(scene.wedges||0),active:false,
    context:{...options,pixel:0,camera:null},lod:-1,last:-Infinity,updates:0,action:null,dirty:false};
- cell.rig=makeRig(cell);return cell;
+ cell.rig=makeRig(cell,palette);return cell;
 }
 function makeBatch(parent,cells,name,geometry,material){
  const capacity=cells.reduce((n,c)=>n+c[name].capacity,0);
@@ -94,7 +104,7 @@ function makeBatch(parent,cells,name,geometry,material){
  return {
    mesh,stride,
    sync(){
-     let n=0,changed=false;
+     let n=0,first=Infinity,end=0;
      for(const c of cells){
        const bank=c[name];
        if(!c.active||!bank.count)continue;
@@ -102,14 +112,19 @@ function makeBatch(parent,cells,name,geometry,material){
          const {count,matrices,rgb}=bank;
          mesh.instanceMatrix.array.set(matrices.subarray(0,count*16),n*16);
          mesh.instanceColor.array.set(rgb.subarray(0,count*3),n*3);
-         bank.offset=n;changed=true;
+         bank.offset=n;first=Math.min(first,n);end=n+count;
        }
        n+=bank.count;
      }
      mesh.visible=n>0;mesh.count=n;
-     if(changed){
+     if(end){
        for(const a of [mesh.instanceMatrix,mesh.instanceColor]){
-         a.clearUpdateRanges();a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true;
+         // One GL range per attribute; unchanged ends need no upload.
+         // A hidden/skipped draw may still have an unsent range.
+         const pending=a.updateRanges[0];
+         const lo=pending?Math.min(pending.start,first*a.itemSize):first*a.itemSize;
+         const hi=pending?Math.max(pending.start+pending.count,end*a.itemSize):end*a.itemSize;
+         a.clearUpdateRanges();a.addUpdateRange(lo,hi-lo);a.needsUpdate=true;
        }
      }
    },
@@ -118,7 +133,8 @@ function makeBatch(parent,cells,name,geometry,material){
 }
 export function createWorldLife(parent,surface,scenes,options={}){
  if(new Set(scenes.map(s=>s.id)).size!==scenes.length)throw new Error('Duplicate world life id');
- const cells=scenes.map(s=>createCell(s,{surface,...options}));
+ const palette=new Map();
+ const cells=scenes.map(s=>createCell(s,{surface,...options},palette));
  const material=new T.MeshLambertMaterial();
  const batches=[makeBatch(parent,cells,'box',new T.BoxGeometry(),material),
                 makeBatch(parent,cells,'wedge',wedgeGeometry(),material)].filter(Boolean);

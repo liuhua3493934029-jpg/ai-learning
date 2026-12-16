@@ -99,6 +99,36 @@ function worldWindows(sampleRadius,harbor){
    }
   }
  });
+ // These are small interior glows, not interchangeable strings of bulbs.
+ // Reserve 24 added instances across two districts (max 1,896 tris even
+ // if every region submits). Keep the astronomical dial, bridge interactions
+ // and hidden objects free of competing emissive decoration.
+ cell('windbell',-69,26,10.85,2.49,(box)=>{
+  // Windmill windows and only the two visible castle flank towers.
+  const mill=plot(-69,26,-1.73,.825,.45,sampleRadius);
+  for(const x of [-.11,.11])box(mill,x,.669,.226,.053,.111,.004,warm,0);
+  const castle=plot(-69,26,0,-.41,0,sampleRadius);
+  for(const side of [-1,1])for(const angle of [-PI/3,0,PI/3]){
+   const radius=.212,H=side>0?1.036:1.159;
+   const frame=castle.clone().multiply(new T.Matrix4().makeTranslation(side*.616,H-radius*.99,.363))
+    .multiply(new T.Matrix4().makeRotationY(angle));
+   box(frame,0,0,radius*.955+.012,radius*.308,radius*.58,.004,amber,2);
+  }
+ });
+ cell('water-lane',72,37,10.52,1.77,(box)=>{
+  const paper=pigment(0xff8d4d,2.75);
+  const size=.75, outer=.065*size, apothem=outer*cos(PI/8);
+  for(const z of [.92,-1.13]){
+   const x=.345*sin(1.47*z+.23), yaw=Math.atan(.345*1.47*cos(1.47*z+.23));
+   const bridge=plot(72,37,x,z,yaw,sampleRadius);
+   for(const side of [-1,1])for(const angle of [-7*PI/8,-PI/8,PI/8,7*PI/8]){
+    const frame=bridge.clone().multiply(new T.Matrix4().makeTranslation(side*.637,.438,.18))
+     .multiply(new T.Matrix4().makeRotationY(angle));
+    // Match the eight-sided paper cover; don't draw over its golden fittings.
+    box(frame,0,0,apothem+.001,.027,.068,.0025,paper,0);
+   }
+  }
+ });
  if(harbor)cell('red-bridge',0,8,10.48,3.69,(box)=>{
   const lat=a=>8+7*sin(2*a*PI/180)-3*sin(4*a*PI/180)+4*sin(a*PI/180);
   for (const l of [-16,-5,5,16]){

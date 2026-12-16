@@ -4,43 +4,58 @@ import * as T from '../phase1/vendor/three.module.js';
 import {build} from './model.js';
 const {cos,sin,PI}=Math,TAU=2*PI;
 const {smoothstep}=T.MathUtils;
-const mode=new URLSearchParams(globalThis.location?.search||'').get('ocean');
+const params=new URLSearchParams(globalThis.location?.search||'');
+// Normal experimental atlas: surface is readable without diving; the old
+// depth route is explicit, not a side effect of ordinary wheel/pinch. Keep
+// the previous discovery mode selectable for the complete A/B comparison.
+const atlas=globalThis.document?.getElementById?.('atlas')&&!params.has('noJourney')&&params.get('life')!=='base';
+const mode=params.get('ocean')||(atlas?'dive':null);
 export const surfaceOnly=mode==='shoal', coastTrial=surfaceOnly||mode==='dive';
 export const bellName='浅礁 · 水镜钟';
 export const bellAnchor=[.846,-.33,.168];
 const brass=0xffb33c, blue=0x195078,teal=0x348994,ivory=0xffefb3;
 const painted=(b,name)=>{
  const g=b.flush(),c=g.attributes.color,n=g.attributes.normal;
- const p=g.attributes.position;
  for(let i=0;i<c.count;i++){
-  let light=.68+.33*n.getY(i)+.22*n.getZ(i)-.17*n.getX(i);
-  if(p.getY(i)<-.639&&p.getY(i)>-.74){
-   // Break the artificial circular outline of the submerged sandbanks.
-   const x=p.getX(i),z=p.getZ(i),a=Math.atan2(z,x),d=Math.hypot(x,z);
-   if(d>.8&&d<1.5){
-    const k=1+.071*sin(4*a)+.103*cos(3*a+.3)+.044*cos(7*a);
-    p.setX(i,x*k);p.setZ(i,z*k);
-    light*=.78+.161*sin(3*a-.8)+.059*cos(6*a);
-   }
-  }
+  const light=.68+.33*n.getY(i)+.22*n.getZ(i)-.17*n.getX(i);
   c.setXYZ(i,c.getX(i)*light,c.getY(i)*light,c.getZ(i)*light*1.06);
  }
  g.deleteAttribute('normal');
  const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true}));m.name=name;return m;
 };
+// A shallow ridge joins the jetty to the southeast island. Blend sand into
+// the same open-water blue as the surrounding lagoon; a separate round disk
+// or radial ring of coral was too easy to mistake for a teleporter.
+function addBank(mesh){
+ const g=mesh.geometry,P=Array.from(g.attributes.position.array),C=Array.from(g.attributes.color.array),I=Array.from(g.index.array);
+ const start=P.length/3,count=16,deep=new T.Color(0x075570),green=new T.Color(0x118991),sand=new T.Color(0x66b59f),c=new T.Color();
+ for(let j=0;j<=count;j++)for(let i=0;i<=count;i++){
+  const x=(i-count/2)*.306,z=(j-count/2)*.306;
+  const lane=z+.19-.34*x-.43*x*x-.098*cos(x*5.4);
+  const gradient=1-smoothstep(Math.abs(lane),.04,.71+.24*cos(x*3));
+  const spur=1-smoothstep(Math.hypot((x-.23)*.71,z+.63),0,.47);
+  const mound=Math.max(gradient,spur*.69)*(1-smoothstep(Math.abs(x),1.44,1.87));
+  const depth=.945-.294*mound;
+  P.push(x,-depth,z);
+  c.copy(deep).lerp(green,smoothstep(mound,0,.69)).lerp(sand,smoothstep(mound,.3,1));
+  c.multiplyScalar(.87+.1*cos(19*z+5*x)+.08*sin(x*12-17*z));
+  C.push(c.r,c.g,c.b);
+  if(i<count&&j<count){
+   const a=start+j*(count+1)+i,b=a+count+1;
+   I.push(a,b,a+1,a+1,b,b+1);
+  }
+ }
+ g.setAttribute('position',new T.Float32BufferAttribute(P,3));
+ g.setAttribute('color',new T.Float32BufferAttribute(C,3));
+ g.setIndex(I);g.computeBoundingSphere();return mesh;
+}
 function oldPost(){
  const b=build();
- // Bowl under a thick, completely opaque rim. Sand path and column shadows
- // carry the envelope motif of the old post office at a readable scale.
- b.drum(0x175f7b,0,-.77,0,2.31,2.32,.16,32);
- b.drum(0x2b9b9e,0,-.695,0,1.22,1.31,.06,28);
- b.drum(0xa9d4ad,0,-.661,0,.91,1.01,.043,24);
- for(let j=0;j<13;j++){
-  const a=j*2.4,l=.54+.23*cos(a*4),x=l*cos(a),w=l*sin(a);
-  b.rock(j%3?0x6bb6a2:0xffe0a6,x,-.643,w,.12+.047*cos(a*6),.021,.064+.035*sin(a*4),[0,-a,0]);
+ // Fragments of the path link the bell to the post arch; no enclosing ring.
+ for(let i=0;i<7;i++){
+  const r=i/6;
+  b.box(i%2?0x80bc98:0x65b09b,-.17+r*.86,-.63,-.26+.36*r*r,.115,.032,.177,[0,-.17-i*.084,0]);
  }
- b.rock(0x57a898,-.12,-.635,-.32,1.34,.024,.46);
- for(let i=0;i<7;i++)b.box(i%2?0xffde96:0xcde5ad,-.15+.046*sin(i),-.633,i*.122-.23,.29,.018,.099,[0,i*.035,0]);
  const c=-.16,r=.283,z=-.37;
  for(const x of [c-r,c+r,-.81]){
   b.drum(blue,x,-.481,z,.077,.088,.336,7);
@@ -56,9 +71,15 @@ function oldPost(){
  b.box(blue,c,-.231,z+.088,.336,.218,.045,[-.56,0,0]);
  b.box(ivory,c,-.209,z+.111,.299,.184,.033,[-.56,0,0]);
  for(const s of [-1,1])b.line(0xc94832,[c+.143*s,-.118,z+.098],[c,-.212,z+.154],.016);
- for(let i=0;i<18;i++){
-  const a=i*2.4,l=.87+.29*sin(i*1.05)**2,x=l*cos(a),w=l*sin(a),h=.198+.101*sin(a*2);
-  b.rock(i%2?0x368c91:0x23778b,x,-.57,w,.32,h,.321);
+ const banks=[
+  [-1.14,-.25],[-.96,-.54],[-.82,-.15],[-.72,-.48],[-.57,-.75],
+  [-1.08,.18],[-.87,.26],[-.67,.05],[-.41,.11],
+  [.23,-.73],[.55,-.84],[.75,-.66],
+  [.55,.38],[.85,.57],[.64,.79],[1.03,.74],[1.13,.28],[1.13,-.09]
+ ];
+ for(const [i,[x,w]] of banks.entries()){
+  const a=i*2.4,h=.215+.11*sin(a*2);
+  b.rock(i%2?0x368c91:0x23778b,x,-.606,w,.33,h+.1,.331);
   if(i%3===0||Math.hypot(x-bellAnchor[0],w-bellAnchor[2])<.32)continue;
   for(let j=-1;j<=1;j++){
    const q=a+.59*j,cy=-.42+h*.43-.04*Math.abs(j);
@@ -66,7 +87,7 @@ function oldPost(){
    b.rock(ivory,x+.141*cos(q),cy,w+.141*sin(q),.072,.063,.072);
   }
  }
- return painted(b,'浅礁 · 拱廊与珊瑚');
+ return addBank(painted(b,'浅礁 · 拱廊与珊瑚'));
 }
 function bell(){
  const b=build();

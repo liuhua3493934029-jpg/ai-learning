@@ -1,0 +1,806 @@
+{
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "environment": "Android touch and user-agent emulation / Chromium SwiftShader, not phone hardware",
+  "targets": [
+    {
+      "id": "port",
+      "guide": 0,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "port",
+            "mode": "local",
+            "x": 122.83878261404965,
+            "y": 385.41462117810414,
+            "visible": true,
+            "r": 25.23064846967397,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 123,
+              "y": 385,
+              "active": "port",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "port-east",
+      "guide": 0,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "port-east",
+            "mode": "local",
+            "x": 286.8747394632682,
+            "y": 369.222868384987,
+            "visible": true,
+            "r": 24.50234611666543,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 287,
+              "y": 369,
+              "active": "port-east",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "port-span",
+      "guide": 0,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "port-span",
+            "mode": "local",
+            "x": 205.13184170154568,
+            "y": 389.6043707481826,
+            "visible": true,
+            "r": 16.631545648844313,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 205,
+              "y": 390,
+              "active": "port-span",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "future",
+      "guide": 1,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "future",
+            "mode": "local",
+            "x": 284.5712161571069,
+            "y": 372.007840679983,
+            "visible": true,
+            "r": 32.369828795742805,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 285,
+              "y": 372,
+              "active": "future",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reef",
+      "guide": 2,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "reef",
+            "mode": "local",
+            "x": 225.55373987148326,
+            "y": 423.2752212958805,
+            "visible": true,
+            "r": 9.280472694584375,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 226,
+              "y": 423,
+              "active": "reef",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kingdom",
+      "guide": 4,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "kingdom",
+            "mode": "local",
+            "x": 53.487605917372434,
+            "y": 437.80851342000716,
+            "visible": true,
+            "r": 50.16665616039716,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 53,
+              "y": 438,
+              "active": "kingdom",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "east",
+      "guide": 5,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "east",
+            "mode": "local",
+            "x": 245.87435555362146,
+            "y": 446.6420067532138,
+            "visible": true,
+            "r": 61.672151768672705,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 246,
+              "y": 447,
+              "active": "east",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "east-north",
+      "guide": 5,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "east-north",
+            "mode": "local",
+            "x": 174.2484519745279,
+            "y": 328.88760907825196,
+            "visible": true,
+            "r": 51.60830441101184,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 174,
+              "y": 329,
+              "active": "east-north",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "polar",
+      "guide": 6,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "polar",
+            "mode": "local",
+            "x": 214.50251844082757,
+            "y": 324.4195735430691,
+            "visible": true,
+            "r": 32.79498796460441,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 215,
+              "y": 324,
+              "active": "polar",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "desert",
+      "guide": 7,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "desert",
+            "mode": "local",
+            "x": 234.0387288918611,
+            "y": 303.575024838229,
+            "visible": true,
+            "r": 42.05044750017195,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 234,
+              "y": 304,
+              "active": "desert",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "volcano",
+      "guide": 8,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "volcano",
+            "mode": "local",
+            "x": 207.73967860773155,
+            "y": 327.288082707877,
+            "visible": true,
+            "r": 46.11655662862595,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 208,
+              "y": 327,
+              "active": "volcano",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sky",
+      "guide": 3,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "sky",
+            "mode": "local",
+            "x": 190.93985168168666,
+            "y": 390.81929894092815,
+            "visible": true,
+            "r": 38.38934323522025,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 191,
+              "y": 391,
+              "active": "sky",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "skymail",
+      "guide": 3,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "skymail",
+            "mode": "local",
+            "x": 205.76851008900044,
+            "y": 447.06807211495203,
+            "visible": true,
+            "r": 7.154926605252049,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 206,
+              "y": 447,
+              "active": null,
+              "modal": null,
+              "ride": "harbor"
+            },
+            {
+              "x": 202,
+              "y": 447,
+              "active": "skymail",
+              "modal": "flying",
+              "ride": null
+            }
+          ]
+        }
+      ],
+      "letter": {
+        "line": "今晚，红桥下的水很静。你的飞艇从海里飞过去了。我朝水里挥了挥手。你在天上看见了吗？",
+        "sig": "潮汐邮港 · 守灯人",
+        "expected": true
+      },
+      "restored": true
+    },
+    {
+      "id": "comet",
+      "guide": null,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "assisted",
+          "ok": false,
+          "reason": "not visible/small",
+          "point": {
+            "id": "comet",
+            "mode": "local",
+            "x": -129.54332775927415,
+            "y": 1182.3986635540696,
+            "visible": false,
+            "r": 17.82203997002565
+          },
+          "tried": []
+        },
+        {
+          "kind": "assisted",
+          "look": [
+            -34,
+            -27,
+            3.4
+          ],
+          "ok": false,
+          "reason": "not visible/small",
+          "point": {
+            "id": "comet",
+            "mode": "local",
+            "x": 177.4091981018289,
+            "y": 594.4626136054006,
+            "visible": false,
+            "r": 12.424108244997617,
+            "element": "CANVAS"
+          },
+          "tried": []
+        },
+        {
+          "kind": "assisted",
+          "look": [
+            -41,
+            -31,
+            3.9
+          ],
+          "ok": false,
+          "reason": "not visible/small",
+          "point": {
+            "id": "comet",
+            "mode": "local",
+            "x": 121.73233471114202,
+            "y": 995.4770154588116,
+            "visible": false,
+            "r": 35.02078051608765
+          },
+          "tried": []
+        },
+        {
+          "kind": "assisted",
+          "look": [
+            -26,
+            -36,
+            4.25
+          ],
+          "ok": true,
+          "point": {
+            "id": "comet",
+            "mode": "local",
+            "x": 147.32026000025326,
+            "y": 551.2835227183108,
+            "visible": true,
+            "r": 71.69624549616113,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 130,
+              "y": 684,
+              "active": null,
+              "modal": null,
+              "ride": null
+            },
+            {
+              "x": 134,
+              "y": 551,
+              "active": "comet",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "comet-south",
+      "guide": null,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "assisted",
+          "ok": true,
+          "point": {
+            "id": "comet-south",
+            "mode": "local",
+            "x": 242.08702444543331,
+            "y": 374.05687668266285,
+            "visible": true,
+            "r": 40.84030705504292,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 242,
+              "y": 374,
+              "active": "comet-south",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cove",
+      "guide": null,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "assisted",
+          "ok": true,
+          "point": {
+            "id": "cove",
+            "mode": "local",
+            "x": 186.14615540134434,
+            "y": 380.50925964959686,
+            "visible": true,
+            "r": 25.76956804794787,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 186,
+              "y": 381,
+              "active": "cove",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cove-west",
+      "guide": null,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "assisted",
+          "ok": true,
+          "point": {
+            "id": "cove-west",
+            "mode": "local",
+            "x": 220.2798139419147,
+            "y": 374.34872013046646,
+            "visible": true,
+            "r": 25.46739110849324,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 220,
+              "y": 374,
+              "active": "cove-west",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cove-south",
+      "guide": null,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "assisted",
+          "ok": true,
+          "point": {
+            "id": "cove-south",
+            "mode": "local",
+            "x": 225.98677079018415,
+            "y": 417.9194636594624,
+            "visible": true,
+            "r": 26.98773224313522,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 226,
+              "y": 418,
+              "active": "cove-south",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "crossings": [
+    {
+      "name": "sky-to-reef / normal pinch remains on surface",
+      "ok": true,
+      "observations": {
+        "old": {
+          "selected": 2,
+          "reached": true,
+          "inside": false,
+          "diving": false,
+          "depth": 0,
+          "returning": false,
+          "excursion": null,
+          "excursionProgress": 0,
+          "polar": false,
+          "polarProgress": 0,
+          "canal": false,
+          "canalProgress": 0,
+          "road": false,
+          "roadProgress": 0,
+          "roadReverse": false,
+          "sky": false,
+          "flying": false,
+          "skyReturning": false,
+          "skyProgress": 0
+        },
+        "after": {
+          "selected": 2,
+          "reached": true,
+          "inside": false,
+          "diving": false,
+          "depth": 0,
+          "returning": false,
+          "excursion": null,
+          "excursionProgress": 0,
+          "polar": false,
+          "polarProgress": 0,
+          "canal": false,
+          "canalProgress": 0,
+          "road": false,
+          "roadProgress": 0,
+          "roadReverse": false,
+          "sky": false,
+          "flying": false,
+          "skyReturning": false,
+          "skyProgress": 0
+        },
+        "point": {
+          "id": "reef",
+          "mode": "local",
+          "x": 206.5017216505603,
+          "y": 407.76378355642044,
+          "visible": true,
+          "r": 9.142452700868336,
+          "element": "CANVAS"
+        },
+        "afterPoint": {
+          "id": "reef",
+          "mode": "local",
+          "x": 218.3076046199919,
+          "y": 409.7060058500107,
+          "visible": true,
+          "r": 13.716920260209031,
+          "element": "CANVAS"
+        }
+      }
+    },
+    {
+      "name": "explicit old depth and deep bell",
+      "ok": true,
+      "observations": {
+        "ok": true,
+        "point": {
+          "id": "reef",
+          "mode": "local",
+          "x": 229.33084986479858,
+          "y": 436.0134004827824,
+          "visible": true,
+          "r": 57.778945178195904,
+          "element": "CANVAS"
+        },
+        "tried": [
+          {
+            "x": 229,
+            "y": 436,
+            "active": "reef",
+            "modal": null,
+            "ride": null
+          }
+        ],
+        "view": {
+          "width": 390,
+          "height": 844
+        }
+      }
+    },
+    {
+      "name": "depth exit returns to free camera",
+      "ok": true,
+      "observations": {
+        "state": {
+          "selected": 2,
+          "reached": true,
+          "inside": false,
+          "diving": false,
+          "depth": 0,
+          "returning": false,
+          "excursion": null,
+          "excursionProgress": 0,
+          "polar": false,
+          "polarProgress": 0,
+          "canal": false,
+          "canalProgress": 0,
+          "road": false,
+          "roadProgress": 0,
+          "roadReverse": false,
+          "sky": false,
+          "flying": false,
+          "skyReturning": false,
+          "skyProgress": 0
+        }
+      }
+    },
+    {
+      "name": "drag across flying letter does not open reader",
+      "ok": true,
+      "observations": {
+        "point": {
+          "id": "skymail-flight",
+          "mode": "local",
+          "x": 240.28460462491296,
+          "y": 413.5625173478254,
+          "visible": true,
+          "r": 8.717452028891813,
+          "element": "CANVAS"
+        },
+        "after": null
+      }
+    },
+    {
+      "name": "flying letter tap before ascent",
+      "ok": true,
+      "observations": {
+        "flight": {
+          "ok": true,
+          "point": {
+            "id": "skymail-flight",
+            "mode": "local",
+            "x": 243.0028086711729,
+            "y": 415.6604098571187,
+            "visible": true,
+            "r": 9.526606721147855,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 243,
+              "y": 416,
+              "active": "skymail",
+              "modal": "flying",
+              "ride": null
+            }
+          ]
+        },
+        "words": {
+          "line": "今晚，红桥下的水很静。你的飞艇从海里飞过去了。我朝水里挥了挥手。你在天上看见了吗？",
+          "sig": "潮汐邮港 · 守灯人",
+          "expected": true
+        },
+        "state": {
+          "selected": 3,
+          "reached": true,
+          "inside": false,
+          "diving": false,
+          "depth": 0,
+          "returning": false,
+          "excursion": null,
+          "excursionProgress": 0,
+          "polar": false,
+          "polarProgress": 0,
+          "canal": false,
+          "canalProgress": 0,
+          "road": false,
+          "roadProgress": 0,
+          "roadReverse": false,
+          "sky": false,
+          "flying": false,
+          "skyReturning": false,
+          "skyProgress": 0
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "backend": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "completed": true,
+  "elapsedMs": 187903
+}

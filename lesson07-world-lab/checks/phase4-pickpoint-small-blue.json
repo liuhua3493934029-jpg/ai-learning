@@ -1,0 +1,299 @@
+{
+  "viewport": {
+    "width": 320,
+    "height": 568
+  },
+  "environment": "Android touch and user-agent emulation / Chromium SwiftShader, not phone hardware",
+  "targets": [
+    {
+      "id": "reef",
+      "guide": 2,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "reef",
+            "mode": "local",
+            "x": 190.02001619375122,
+            "y": 301.2652816920227,
+            "visible": true,
+            "r": 7.737984586076371,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 190,
+              "y": 301,
+              "active": "reef",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sky",
+      "guide": 3,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "sky",
+            "mode": "local",
+            "x": 156.08974227826303,
+            "y": 253.9704130178051,
+            "visible": true,
+            "r": 36.948020001528484,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 156,
+              "y": 254,
+              "active": "sky",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "skymail",
+      "guide": 3,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "skymail",
+            "mode": "local",
+            "x": 170.47129087024513,
+            "y": 308.3761739091536,
+            "visible": true,
+            "r": 6.953787241656863,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 170,
+              "y": 308,
+              "active": "skymail",
+              "modal": "flying",
+              "ride": null
+            }
+          ]
+        }
+      ],
+      "letter": {
+        "line": "今晚，红桥下的水很静。你的飞艇从海里飞过去了。我朝水里挥了挥手。你在天上看见了吗？",
+        "sig": "潮汐邮港 · 守灯人",
+        "expected": true
+      },
+      "restored": true
+    }
+  ],
+  "crossings": [
+    {
+      "name": "sky-to-reef / normal pinch remains on surface",
+      "ok": true,
+      "observations": {
+        "old": {
+          "selected": 2,
+          "reached": true,
+          "inside": false,
+          "diving": false,
+          "depth": 0,
+          "returning": false,
+          "excursion": null,
+          "excursionProgress": 0,
+          "polar": false,
+          "polarProgress": 0,
+          "canal": false,
+          "canalProgress": 0,
+          "road": false,
+          "roadProgress": 0,
+          "roadReverse": false,
+          "sky": false,
+          "flying": false,
+          "skyReturning": false,
+          "skyProgress": 0
+        },
+        "after": {
+          "selected": 2,
+          "reached": true,
+          "inside": false,
+          "diving": false,
+          "depth": 0,
+          "returning": false,
+          "excursion": null,
+          "excursionProgress": 0,
+          "polar": false,
+          "polarProgress": 0,
+          "canal": false,
+          "canalProgress": 0,
+          "road": false,
+          "roadProgress": 0,
+          "roadReverse": false,
+          "sky": false,
+          "flying": false,
+          "skyReturning": false,
+          "skyProgress": 0
+        },
+        "point": {
+          "id": "reef",
+          "mode": "local",
+          "x": 181.89627076139453,
+          "y": 293.56492297664346,
+          "visible": true,
+          "r": 7.7003013137555465,
+          "element": "CANVAS"
+        },
+        "afterPoint": {
+          "id": "reef",
+          "mode": "local",
+          "x": 207.09810849095106,
+          "y": 307.397109693768,
+          "visible": true,
+          "r": 12.18685659849516,
+          "element": "CANVAS"
+        }
+      }
+    },
+    {
+      "name": "explicit old depth and deep bell",
+      "ok": true,
+      "observations": {
+        "ok": true,
+        "point": {
+          "id": "reef",
+          "mode": "local",
+          "x": 233.41931943598473,
+          "y": 331.2141046523888,
+          "visible": true,
+          "r": 62.42128295198921,
+          "element": "CANVAS"
+        },
+        "tried": [
+          {
+            "x": 233,
+            "y": 331,
+            "active": "reef",
+            "modal": null,
+            "ride": null
+          }
+        ],
+        "view": {
+          "width": 320,
+          "height": 568
+        }
+      }
+    },
+    {
+      "name": "depth exit returns to free camera",
+      "ok": true,
+      "observations": {
+        "state": {
+          "selected": 2,
+          "reached": true,
+          "inside": false,
+          "diving": false,
+          "depth": 0,
+          "returning": false,
+          "excursion": null,
+          "excursionProgress": 0,
+          "polar": false,
+          "polarProgress": 0,
+          "canal": false,
+          "canalProgress": 0,
+          "road": false,
+          "roadProgress": 0,
+          "roadReverse": false,
+          "sky": false,
+          "flying": false,
+          "skyReturning": false,
+          "skyProgress": 0
+        }
+      }
+    },
+    {
+      "name": "drag across flying letter does not open reader",
+      "ok": true,
+      "observations": {
+        "point": {
+          "id": "skymail-flight",
+          "mode": "local",
+          "x": 166.58598182653574,
+          "y": 312.65993618494326,
+          "visible": true,
+          "r": 7.200274920542056,
+          "element": "CANVAS"
+        },
+        "after": null
+      }
+    },
+    {
+      "name": "flying letter tap before ascent",
+      "ok": true,
+      "observations": {
+        "flight": {
+          "ok": true,
+          "point": {
+            "id": "skymail-flight",
+            "mode": "local",
+            "x": 189.74887818458743,
+            "y": 322.95522415250286,
+            "visible": true,
+            "r": 7.9996470219841775,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 190,
+              "y": 323,
+              "active": "skymail",
+              "modal": "flying",
+              "ride": null
+            }
+          ]
+        },
+        "words": {
+          "line": "今晚，红桥下的水很静。你的飞艇从海里飞过去了。我朝水里挥了挥手。你在天上看见了吗？",
+          "sig": "潮汐邮港 · 守灯人",
+          "expected": true
+        },
+        "state": {
+          "selected": 3,
+          "reached": true,
+          "inside": false,
+          "diving": false,
+          "depth": 0,
+          "returning": false,
+          "excursion": null,
+          "excursionProgress": 0,
+          "polar": false,
+          "polarProgress": 0,
+          "canal": false,
+          "canalProgress": 0,
+          "road": false,
+          "roadProgress": 0,
+          "roadReverse": false,
+          "sky": false,
+          "flying": false,
+          "skyReturning": false,
+          "skyProgress": 0
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "backend": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "completed": true,
+  "elapsedMs": 26359
+}

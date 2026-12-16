@@ -33,11 +33,18 @@ function cutShelf(world,restoreSource,coastal){
   }
   patch.setIndex(inner.map(j=>remap.get(j)));
   // Use a graded opacity rim instead of exposing an angular seam.
-  const rgba=[],edge=[],shores=[];
+  const rgba=[],edge=[],shores=[],toLocal=coastal?basis(sites.reef).invert():null;
   idx.forEach((j,k)=>{
     const phi=axis.angleTo(v.fromBufferAttribute(p,j));
     edge.push(T.MathUtils.smoothstep(phi,.113,.161));
-    if(coastal)shores.push(T.MathUtils.smoothstep(phi,.064,.161));
+    if(coastal){
+      const {x,z}=v.applyMatrix4(toLocal);
+      const cross=Math.abs(z+.14-.38*x-.27*x*x);
+      const across=T.MathUtils.smoothstep(cross,.51,1.22);
+      // The physical edge must remain opaque. Open more over the west jetty
+      // and southeast channel; close sooner over their outer slopes.
+      shores.push(Math.max(T.MathUtils.smoothstep(phi,.091,.161),.76*across));
+    }
     rgba.push(...v.fromBufferAttribute(patch.attributes.color,k).toArray(),1)
   });
   const tint=new T.Float32BufferAttribute(rgba,4);
