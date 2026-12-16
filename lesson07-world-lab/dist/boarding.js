@@ -29,7 +29,7 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
        blockers.push(obj);
      });
      ray.set(camera.position,dir.copy(point).sub(camera.position).normalize());
-     ray.near=camera.near;ray.far=Math.max(0,d-1.3*radius);
+     ray.near=camera.near;ray.far=Math.max(0,d-(o.airmail ? .035 : 1.3*radius));
      if(ray.far>ray.near)visible=!ray.intersectObjects(blockers,false).length;
    }
    return {id:o.id,mode:o.mode||'local',x,y,visible,r};
@@ -59,6 +59,8 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
      const t=project(o,rect);
      if(!t.visible)continue;
      const d=Math.hypot(x-t.x,y-t.y),limit=Math.max(touch?17:10,Math.min(58,t.r*1.15+4));
+     // Match a moving envelope, not a large circular hit zone over the clock.
+     if(o.airmail&&Math.abs(y-t.y)>Math.max(touch?14:8,t.r*.8+3))continue;
      if(d<=limit&&(o.mode||t.r>=1.5))near.push({o,score:d/limit});
    }
    for(const {o} of near.sort((a,b)=>a.score-b.score)){

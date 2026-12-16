@@ -47,6 +47,7 @@ export function createInteractions({THREE:T,scene,world,camera,canvas}){
         return true;
       }};
     (underwater?water:surface).push(slot);
+    return slot;
   }
   function prepare(){
     material=new T.MeshLambertMaterial();
@@ -251,11 +252,69 @@ export function createInteractions({THREE:T,scene,world,camera,canvas}){
   });
 
   // Optional finds. No checklist, badges, prompts, unlocks or stored progress.
-  register('skymail','空邮筒 · 远方来信',basis(sites.sky),.413,.133,.451,.113,5.2,p=>{
+  const mailbox=register('skymail','空邮筒 · 远方来信',basis(sites.sky),.413,.133,.451,.113,5.2,p=>{
     const q=ease(min(p,.46)),a=q*PI;
     letterTip.set(.413+1.16*sin(a),.214+1.19*sin(a)+.483*q,.451+.412*sin(3*a)+.774*q);
     mail(letterTip.x,letterTip.y,letterTip.z,1.34*breath(p),.39-.672*sin(3*a),.247*cos(3*a));
   });
+  // The gust starts at the real slot and returns there. The little courier
+  // uses the existing two shape buffers, depth test and world clock. Its
+  // centre is also the tap target; there is no overlay or invisible unlock.
+  const flying={id:'skymail-flight',point:new V(),radius:0,airmail:true,
+    activate(){
+      if(!inFlight||!mailbox.activate())return false;
+      active.caught={point:flying.point.clone(),size:flightSize,yaw:bank,tilt:roll,beat};
+      inFlight=false;
+      return true;
+    }};
+  let inFlight=false,flightSize=0,bank=0,roll=0,beat=0;
+  const breeze=new V(),caught=new V(),wingPitch=new M();
+  function airpost(point,size,yaw,tilt,flap){
+    // A banked, depth-tested envelope. Show the sealed face even looking
+    // straight down at the island, when a vertical card would be edge-on.
+    root.matrix.makeRotationFromQuaternion(camera.quaternion)
+      .multiply(wingPitch.makeRotationX(-.23+.18*flap)).setPosition(point);
+    root.matrixWorldNeedsUpdate=true;
+    mail(0,0,0,size,yaw,tilt);
+    // Indigo/red edge and bright ochre wax leave a readable silhouette at 1x.
+    const c=cos(tilt),s=sin(tilt),x=cos(yaw),z=sin(yaw);
+    box(ink,0,0,0,.374*size,.227*size,.018*size,0,yaw,tilt);
+    for(let i=-2;i<=2;i++){
+      const u=(.06*i*c+.082*s)*size,w=(.06*i*s-.082*c)*size;
+      box(i%2?ink:coral,u*x+.016*size*z,w,-u*z+.016*size*x,
+        .036*size,.017*size,.007*size,0,yaw,tilt+.24);
+    }
+    gem(gold,.034*size*z,0,.034*size*x,.036*size,.036*size,.014*size,0,yaw,0,3);
+    // Two folded paper feathers at each crease beat out of phase.
+    for(const side of [-1,1])for(let i=0;i<2;i++){
+      const bend=.38+.45*flap-.24*i,span=.046-.014*i;
+      const dx=side*(.174+span*cos(bend)),dy=.063-.048*i+span*sin(bend);
+      const u=(dx*c-dy*s)*size,v=(dx*s+dy*c)*size;
+      box(i?0xffbd43:0xfff8df,u*x,v,-u*z,span*2.15*size,.044*size,.015*size,
+        0,yaw,tilt+side*bend,2.6);
+    }
+  }
+  function glide(u){
+    // Away from the tower and over the open channel east of the pier.
+    // An eddy holds the letter within reach for several seconds.
+    const k=ease(u/1.3)*ease((6.8-u)/1.47),a=tau*u/6.8;
+    flying.point.set(.413+k*(1.04+.20*sin(a)),.15+k*(1.22+.14*sin(2*a)),
+      .51+k*(.30-.235*cos(a))).applyMatrix4(mailbox.frame);
+    bank=.45*sin(2*a+.5);roll=.26*cos(2*a)-.14*sin(a);beat=sin(7*a);
+    flightSize=1.43*ease(k*1.45);
+    flying.radius=flightSize*.186;
+    inFlight=k>.54;
+    airpost(flying.point,flightSize,bank,roll,beat);
+  }
+  function deliver(from,p){
+    // Keep the first frame at the actual place the player touched. The
+    // short approach ends on the same point used by the native reader.
+    const q=ease(p/.46),axis=breeze.set(0,0,-1).applyQuaternion(camera.quaternion);
+    const d=axis.dot(caught.copy(from.point).sub(camera.position));
+    caught.copy(camera.position).addScaledVector(axis,d*.69);
+    letterTip.lerpVectors(from.point,caught,q);
+    airpost(letterTip,from.size*(1+.52*q),from.yaw*(1-q),from.tilt*(1-q)+.18*sin(PI*q),from.beat*(1-q));
+  }
   for(const [j,[lon,lat]] of [[-34,-27],[8,-74]].entries()){
     register(j?'comet-south':'comet','观测台 · 彗尾',basis([lon,lat,10.16]),0,.94,.429,.818,5,p=>{
       for(let i=0;i<36;i++){
@@ -276,6 +335,7 @@ export function createInteractions({THREE:T,scene,world,camera,canvas}){
       }
     });
   }
+  const withFlight=[...surface,flying];
   // A wink in the scenery, never a screen-space marker. At most one cue,
   // on the same clock, materials and instance buffers as an active scene.
   // Test the view at 5 Hz, not per mesh per frame. Ordinary depth testing
@@ -288,20 +348,21 @@ export function createInteractions({THREE:T,scene,world,camera,canvas}){
     for(const slot of list){
       const {id,point}=slot;
       if(opts?.sky&&id!=='sky'&&id!=='skymail')continue;
-      if(id==='port-span'||(!opts?.sky&&(id==='skymail'||id==='sky')))continue;
+      if(id==='port-span'||(!opts?.sky&&id==='sky'))continue;
+      if(id==='skymail'&&(!letter||!world.sky?.root.visible))continue;
       aim.copy(point).project(camera);
       if(aim.z>=1||aim.z<=-1||abs(aim.x)>.98||abs(aim.y)>.84)continue;
       if(!inside){
         viewDir.copy(camera.position).sub(point);
-        if(viewDir.dot(point)<0||viewDir.lengthSq()>22**2)continue;
+        if(viewDir.dot(point)<0||viewDir.lengthSq()>(id==='skymail'?27:22)**2)continue;
       }
-      const score=aim.x*aim.x+aim.y*aim.y+(id==='sky'?.42:0);
+      const score=aim.x*aim.x+aim.y*aim.y+(id==='sky'?.42:id==='skymail'?-.12:0);
       if(score<best){winner=slot;best=score;}
     }
     return winner;
   }
   function idle(t,opts,riding){
-    if(!canvas||riding||reduced||letter?.busy()||(!inside&&opts?.dive)){
+    if(!canvas||riding||letter?.busy()||(!inside&&opts?.dive)){
       subject=null;nextCheck=0;return;
     }
     if(t>=nextCheck||(subject&&subject.underwater!==inside)){
@@ -311,8 +372,10 @@ export function createInteractions({THREE:T,scene,world,camera,canvas}){
     }
     if(!subject)return;
     const id=subject.id;
-    const u=((t-since)%(id==='skymail'?4.4:6.2))-.24;
-    const p=u/(id==='reef'?2.25:id==='skymail'?1.92:1.48);
+    const isMail=id==='skymail';
+    if((reduced&&!isMail)||(isMail&&!world.sky.root.visible))return;
+    const u=reduced?2.7:((t-since)%(isMail?9.4:6.2))-.24;
+    const p=u/(id==='reef'?2.25:isMail?7.25:1.48);
     if(p<=0||p>=1)return;
     const k=breath(p,.3),wave=sin(PI*p);
     if(!batches)prepare();
@@ -324,8 +387,9 @@ export function createInteractions({THREE:T,scene,world,camera,canvas}){
         ring(0xbbfbff,x,y,.31,.028*breath(q,.26),.22,1.9*q+i,0,4);
       }
     }else if(id==='skymail'){
-      // Raise the mail flag and let one cream corner catch the sun.
-      const h=.19+.154*wave;
+      if(u>.45){glide(u-.45);lastCue=id;publish();return;}
+      // A glint at the slot just before the wind lifts the letter.
+      const wave=sin(PI*u/.45),k=wave,h=.19+.154*wave;
       box(gold,.486,.18+.069*wave,.45,.016*k,.17*wave,.016*k);
       box(0xff4620,.543,h,.45,.119*k,.081*k,.024,0,.36,.13*sin(t*4),4.2);
       box(cream,.411,.151,.514+.046*k,.112*k,.057*k,.014,.55,.03,.15,5);
@@ -376,25 +440,27 @@ export function createInteractions({THREE:T,scene,world,camera,canvas}){
     active=null;root.visible=false;
   }
   return {
-    targets:()=>disposed?[]:inside?water:surface,
+    targets:()=>disposed?[]:inside?water:inFlight?withFlight:surface,
     update(t,dt,opts,riding=false){
       if(disposed)return;
       clock=t;
       inside=!!opts?.inside;
-      lastCue=null;
+      lastCue=null;inFlight=false;
       if(!active){root.visible=false;idle(t,opts,riding);return;}
       subject=null;nextCheck=0;
-      const {slot,start}=active,p=(t-start)/slot.duration;
+      const {slot,start,caught:from}=active,p=(t-start)/(from?1.88:slot.duration);
       if(letter&&slot.id==='skymail'&&(p>=.46||reduced)){
         for(const b of batches)b.count=0;
-        slot.paint(.46);
-        letterTip.applyMatrix4(slot.frame).project(camera);
+        if(from)deliver(from,.46);
+        else{slot.paint(.46);letterTip.applyMatrix4(slot.frame);}
+        letterTip.project(camera);
         letter.reveal(letterTip.x,letterTip.y);
         stop();return;
       }
       if(p>=1||p<0||inside!==slot.underwater){stop();return;}
       for(const b of batches)b.count=0;
-      slot.paint(p);publish();
+      if(from)deliver(from,p);else slot.paint(p);
+      publish();
     },
     active:()=>active?.slot.id??null,
     cue:()=>lastCue,
