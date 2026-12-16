@@ -200,7 +200,7 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume})
    fleet.lod(camera,fleet.current?.id,phase==='leaving'?0:view);
    fx.update(t,dt,passage);finder.after(dt);
   },
-  viewport(fov){if(orbit)orbit.fov=fov;},
+  viewport(fov){if(orbit)orbit.fov=fov;return !!fleet.current;},
   data:(check=false)=>({id:fleet.current?.id??null,mode:fleet.current?.mode??null,view,phase,side,yaw,pitch,active:fx.active(),
     subjects:picker.collect(check),camera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),fov:camera.fov}}),
   dispose(){finder.dispose();picker.dispose();disposeCab();fx.dispose();fleet.dispose();},

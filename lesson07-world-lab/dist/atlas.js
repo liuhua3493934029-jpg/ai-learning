@@ -25,8 +25,8 @@ function resize(){
    dpr=ratio;renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
    camera.aspect=w/h;
    const nextFov=Math.max(39,2*Math.atan(Math.tan(.35)/camera.aspect)*180/Math.PI);
-   director?.viewport(nextFov);
-   if(journey?.data().diving)journey.viewport(nextFov);else camera.fov=nextFov;
+   const riding=director?.viewport(nextFov);
+   if(journey?.data().diving)journey.viewport(nextFov);else if(!riding)camera.fov=nextFov;
    camera.updateProjectionMatrix();
  }
 }

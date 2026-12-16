@@ -76,8 +76,9 @@ const args=['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftsha
       const fixed=(await state()).camera;
       const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
       const close=(a,b)=>a.every((x,i)=>Math.abs(x-b[i])<1e-8);
+      let expected=0;
       const move=async(dx)=>{
-       const before=(await state()).yaw,expected=before-dx*.005;
+       expected-=dx*.005;
        await swipe(dx,0);
        await p.waitForFunction(v=>{const d=__tinyPlanetBench.ride().yaw-v;
         return Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))<.022;
@@ -108,6 +109,7 @@ const args=['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftsha
        }
       }
       assert(horizontal<(w===390?-4:-2)*Math.PI,'uninterrupted full turns');
+      console.log(w,'forward turns',(-horizontal/(2*Math.PI)).toFixed(2));
       for(let i=0;i<6;i++){
        const before=(await state()).yaw,d=await move(-dx);
        assert(close(d.camera.position,fixed.position),'reverse turn must not orbit');
@@ -115,7 +117,8 @@ const args=['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftsha
       }
       const frames=await p.evaluate(()=>{const f=window.rideFrames;window.rideFrames=null;return f;});
       assert(frames.length>20,'sample camera continuity during horizontal input');
-      assert(frames.every(f=>close(f.position,fixed.position)&&f.fov===fixed.fov),'no shift or zoom during interpolation');
+      const shifted=frames.find(f=>!close(f.position,fixed.position)||f.fov!==fixed.fov);
+      assert(!shifted,'no shift or zoom during interpolation: '+JSON.stringify({fixed,shifted}));
       const steps=frames.slice(1).map((f,i)=>2*Math.acos(Math.min(1,Math.abs(f.quaternion.reduce((sum,v,k)=>sum+v*frames[i].quaternion[k],0)))));
       assert(Math.max(...steps)<.62,'no discontinuity at ±π / yaw rebase');
       await swipe(0,-36);await pitch(.162);await swipe(0,72);await pitch(-.162);
