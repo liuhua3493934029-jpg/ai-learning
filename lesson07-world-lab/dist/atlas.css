@@ -87,3 +87,18 @@ body:has(#perf:not([hidden])) .route{bottom:185px}
  .route #dive-label{font-size:10px}
  #route-next{margin-top:3px;padding:3px}
 }
+
+/* In the bridge only: keep the photographed stars fixed, no lab chrome. */
+html[data-handoff],html[data-handoff] #atlas{background:transparent}
+html[data-handoff] .starfield{display:none}
+html[data-handoff] #atlas>:not(#view){transition:opacity .65s}
+html[data-handoff=armed] #atlas>:not(#view){opacity:0;visibility:hidden}
+html[data-handoff] .tool-links{display:flex;gap:5px}
+html[data-handoff] .tool-links :is(button,a){display:grid;place-items:center;min-height:36px;border:1px solid var(--line);font:500 13px system-ui;background:#0e202aec;border-radius:40px;padding:4px 10px;color:#e5dac5}
+html[data-handoff] .districts{top:max(78px,calc(env(safe-area-inset-top) + 48px))}
+@media(max-width:590px){html[data-handoff] .tool-links{max-width:calc(100vw - 164px);top:max(14px,env(safe-area-inset-top))}
+ html[data-handoff] .tool-links :is(button,a){padding-inline:8px;font-size:12px}
+ html[data-handoff] .districts{top:max(61px,calc(env(safe-area-inset-top) + 48px))}}
+@media(max-height:500px){html[data-handoff] .tool-links{top:max(8px,env(safe-area-inset-top))}html[data-handoff] .districts{top:max(49px,calc(env(safe-area-inset-top) + 42px))}}
+@media(max-width:330px){html[data-handoff] .mast h1{font-size:26px}}
+@media(prefers-reduced-motion:reduce){html[data-handoff] #atlas>:not(#view){transition:none}}

@@ -1,4 +1,4 @@
-import {planetTransition} from './planet-transition.js?v=farewell-1';
+import {planetTransition} from './planet-transition.js?v=nine-1';
 import {createCourseReader} from './course-reader.js';
 const $=id=>document.getElementById(id);
 const stems=['handoff/wide-remember','handoff/wide-take','handoff/wide-offer'];

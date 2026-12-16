@@ -1,6 +1,6 @@
 import {createCamera,captureFixed} from './camera.js';
 import * as sound from './audio.js';
-import {createLessonPaper} from './lesson-paper.js?v=farewell-1';
+import {createLessonPaper} from './lesson-paper.js?v=nine-1';
 
 const $=id=>document.getElementById(id);
 const art='../art/assets/';
@@ -184,18 +184,21 @@ async function visit(n){
   if(s.leadMs)delay(s.leadMs,cue,t);else cue();
  }else delay(s.ms,go,t);
 }
-function start(){
+function start(at=0){
  lessonPaper.reset();
  if(!data){failure('暂时无法读取剧本，请刷新后重试。');return}
  clearCue();cameraLeave();flash(false);hidePhoto();++frameSeq;
  for(const p of Object.values(photos))if(p?.startsWith('blob:'))URL.revokeObjectURL(p);
  photos={};$('photo').removeAttribute('src');branch=null;delete document.body.dataset.branch;
  visible($('end'),false);visible($('start-card'),false);visible($('hud'));mix('stop');mix('unlock');mix('setMuted',muted);mix('music');
- enabled=true;visit(0);
+ enabled=true;visit(at);
 }
 $('next').onclick=()=>{if(nextLine&&performance.now()>=allowAt)nextLine()};
 const lessonPaper=createLessonPaper({paint,preload,say,mix,frames,getSlot:()=>slot,getSerial:()=>serial});
-$('start').onclick=start;$('replay').onclick=start;
+// Only this opt-in review entry skips to S24; replay always starts the full story.
+const fromPaper=location.hash==='#from-paper';
+if(fromPaper)$('start').textContent='从告别开始';
+$('start').onclick=()=>start(fromPaper?23:0);$('replay').onclick=()=>start();
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'声音关':'声音开';$('mute').setAttribute('aria-pressed',String(muted));mix('setMuted',muted)};
 document.addEventListener('keydown',e=>{if(e.repeat||!['Space','Enter'].includes(e.code)||!nextLine||e.target!==document.body)return;if(performance.now()>=allowAt){e.preventDefault();nextLine()}});
 window.addEventListener('pagehide',()=>{mix('stop');});

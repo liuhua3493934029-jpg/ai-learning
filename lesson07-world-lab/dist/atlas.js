@@ -8,6 +8,11 @@ const $=id=>document.getElementById(id);
 const host=$('view'), status=$('status'), perf=$('perf');
 const params=new URLSearchParams(location.search);
 const opts={load:Math.max(1,Math.min(3,+params.get('load')||1)),mode:['full','merged'].includes(params.get('mode'))?params.get('mode'):'zoned',scenario:params.get('scenario')??'mixed',tileDegrees:params.get('tiles')==='45'?45:60,journey:!params.has('noJourney')};
+// In the independent handoff, the parent owns the timing and the starfield.
+// No WebGL allocations on import, no autonomous control before the voice ends.
+const handoff=location.hash==='#from-dusk'&&window.parent!==window;
+const notify=event=>{if(handoff)parent.postMessage({channel:'nine-horizons',event},location.origin)};
+let released=!handoff;
 const usingTouch=matchMedia('(pointer:coarse)').matches;
 $('hint').textContent=usingTouch?'单指转动 · 双指靠近':'拖动转动 · 滚轮靠近';
 let renderer, scene, camera, input, world, journey, createControls, createWorld, regions=[], currentRegion=null;
@@ -23,9 +28,12 @@ function resize(){
  if(changed||Math.abs(dpr-ratio)>.025){
    dpr=ratio;renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
    camera.aspect=w/h;
-   const nextFov=Math.max(39,2*Math.atan(Math.tan(.35)/camera.aspect)*180/Math.PI);
+   // The square bake and both live orientations have the same short-side lens.
+   const nextFov=handoff ? 2*Math.atan(Math.tan(.35)/Math.min(1,camera.aspect))*180/Math.PI
+                        : Math.max(39,2*Math.atan(Math.tan(.35)/camera.aspect)*180/Math.PI);
    if(journey?.data().diving)journey.viewport(nextFov);else camera.fov=nextFov;
    camera.updateProjectionMatrix();
+   if(!released&&firstFrame!==null)begin();
  }
 }
 function updatePause(){
@@ -59,20 +67,23 @@ function frame(now){
  const ms=previous?now-previous:16.7; previous=now;
  const dt=Math.min(.05,ms/1000);
  const passage=journey?journey.step(dt):(input.update(dt),null);
- if(!paused)t+=ms/1000;
+ if(!paused&&released)t+=ms/1000;
  world.update(paused?0:dt,t,camera,h,passage);
  renderer.render(scene,camera);
- if(firstFrame===null){firstFrame=performance.now();status.hidden=true;document.body.dataset.ready='true';}
+ if(firstFrame===null){firstFrame=performance.now();status.hidden=true;document.body.dataset.ready='true';notify('painted');}
  const close=(input.zoom??1)>1.65;
  const place=passage?.sky?'风帆天空港':passage?.inside?'潮下遗址':passage?'下潜航道':close?'地标近景':'轨道全景'; if($('place').textContent!==place)$('place').textContent=place;
  if(passage?.dive){
   const r=$('dive-depth');if(document.activeElement!==r)r.value=Math.round(passage.progress*1000);
  }
+ // Keep exactly one presented WebGL frame behind the voice. Redraw on resize only.
+ if(!released){raf=0;return}
  diagnostics(now,ms);raf=requestAnimationFrame(frame);
 }
 function begin(){if(!raf&&!document.hidden&&live&&!lost){previous=0;frames=[];tick=performance.now();raf=requestAnimationFrame(frame)}}
 function suspend(){journey?journey.cancel():input?.cancel?.();cancelAnimationFrame(raf);raf=0;previous=0;frames=[];}
 function unavailable(){
+ if(handoff){ notify('failed'); return; }
  status.hidden=false;status.textContent='当前浏览器未能启动 3D。仍可打开「区域分布」查看世界规划；可换支持 WebGL 2 的设备试玩。';
  document.querySelectorAll('button').forEach(b=>b.disabled=true);
 }
@@ -165,9 +176,27 @@ function setup(){
  if(['sky','sea','close'].includes(opts.scenario)){const r=regions.find(r=>r.id===({sky:'sky',sea:'reef',close:'future'})[opts.scenario]);if(r)input.focus(normal(r.lon,r.lat),2);}
  let backend='WebGL 2';try{const gl=renderer.getContext(),ex=gl.getExtension('WEBGL_debug_renderer_info');backend=ex?gl.getParameter(ex.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);}catch{}
  window.__tinyPlanetBench=Object.freeze({pose:(lon,lat,zoom)=>journey?journey.focus(normal(lon,lat),zoom):input.focus(normal(lon,lat),zoom),reset:()=>journey?journey.home():input.home(),journey:()=>journey?.data(),stats:()=>({...sample,...world.data(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,backingPixels:renderer.domElement.width*renderer.domElement.height,dpr,backend,firstFrame,region:currentRegion,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures})});
+ if(handoff)fold(true);
  start=performance.now();begin();
 }
 try{
  [{createControls},{createWorld,REGIONS:regions}]=await Promise.all([import('./phase1/controls.js'),import('./world-lab.js')]);
- setup();
+ if(handoff){
+  document.documentElement.dataset.handoff='armed';
+  const actions=document.querySelector('.tool-links');
+  const replay=document.createElement('button');replay.type='button';replay.textContent='再看一遍';replay.id='atlas-replay';
+  replay.onclick=()=>notify('replay');
+  const back=document.createElement('a');back.href='../../?theme=space&world=dusk';back.target='_top';back.textContent='返回星空';
+  actions.setAttribute('aria-label','故事导航');actions.replaceChildren(replay,back);
+  let launched=false;
+  addEventListener('message',event=>{
+   if(event.source!==parent||event.origin!==location.origin||event.data?.channel!=='nine-horizons')return;
+   if(event.data.event==='launch'&&!launched){
+    launched=true;try{setup()}catch(e){console.error(e);unavailable()}
+   } else if(event.data.event==='release'&&firstFrame!==null&&!released){
+    released=true;previous=0;document.documentElement.dataset.handoff='open';begin();
+   }
+  });
+  notify('armed');
+ }else setup();
 }catch(e){console.error(e);unavailable();}
