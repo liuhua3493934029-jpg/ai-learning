@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#251d25">
 <title>照片里没有你 · 第六课</title>
 <link rel="stylesheet" href="play.css">
-<link rel="stylesheet" href="lesson-paper.css">
+<link rel="stylesheet" href="lesson-paper.css?v=course-link">
 <link rel="stylesheet" href="planet-transition.css?v=nine-1">
 <link rel="preload" as="image" href="../art/assets/s01.webp" media="(min-width:561px),(orientation:landscape)">
 <link rel="preload" as="image" href="../art/assets/s01-phone.webp" media="(max-width:560px) and (orientation:portrait)">
@@ -23,12 +23,7 @@
  <section id="dialogue" aria-label="对白" hidden><span class="name" id="speaker">许栀</span><p id="line" aria-live="polite"></p><button id="next" aria-label="下一句" type="button">继续</button></section>
  <section id="choices" aria-label="选择回应" hidden></section>
  <div id="lesson-print" aria-hidden="true" hidden>
-   <span class="print-kicker">黄昏教室　/　第六课</span>
    <strong class="print-title" id="lesson-print-title"></strong>
-   <span class="print-zh" id="lesson-print-subtitle"></span>
-   <p id="lesson-print-intro"></p>
-   <b class="print-case" id="lesson-print-heading"></b>
-   <ul id="lesson-print-bullets"></ul>
    <span class="print-cta">点纸阅读</span>
  </div>
  <button id="lesson-sheet" type="button" aria-label="接过讲义" hidden></button>
@@ -36,10 +31,10 @@
  <dialog id="lesson-reader" aria-labelledby="lesson-title">
   <div class="reader-mat">
    <article id="lesson-article" class="reading-sheet" tabindex="-1">
-    <div class="reader-top"><span>黄昏教室 · 许栀的讲义 06</span><button id="lesson-back" type="button">放回讲义</button></div>
+    <div class="reader-top"><button id="lesson-back" type="button">放回讲义</button></div>
     <h1 id="lesson-title"></h1>
-    <div id="lesson-original"></div>
-    <footer class="paper-end"><button id="lesson-done" type="button" aria-pressed="false">标记完成</button><p id="lesson-read-note" role="status">学习进度保存在此浏览器。</p><button id="lesson-return" type="button" hidden>读完了，把讲义还给许栀</button></footer>
+    <div class="paper-course-link"><a id="lesson-course-link" target="_blank" rel="noopener noreferrer">打开原课程 <span aria-hidden="true">↗</span></a></div>
+    <footer class="paper-end"><button id="lesson-done" type="button" aria-pressed="false">标记完成</button><button id="lesson-return" type="button" hidden>读完了，把讲义还给许栀</button></footer>
    </article>
   </div>
  </dialog>
@@ -47,6 +42,6 @@
  <p id="status" role="status" hidden></p>
 </section>
 </main>
-<script type="module" src="play.js?v=nine-1"></script>
+<script type="module" src="play.js?v=nine-2"></script>
 </body>
 </html>

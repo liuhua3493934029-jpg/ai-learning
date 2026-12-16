@@ -1,6 +1,6 @@
 import {createCamera,captureFixed} from './camera.js';
 import * as sound from './audio.js';
-import {createLessonPaper} from './lesson-paper.js?v=nine-1';
+import {createLessonPaper} from './lesson-paper.js?v=nine-2';
 
 const $=id=>document.getElementById(id);
 const art='../art/assets/';

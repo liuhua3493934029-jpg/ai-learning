@@ -1,5 +1,5 @@
 import {planetTransition} from './planet-transition.js?v=nine-1';
-import {createCourseReader} from './course-reader.js';
+import {createCourseReader} from './course-reader.js?v=course-link';
 const $=id=>document.getElementById(id);
 const stems=['handoff/wide-remember','handoff/wide-take','handoff/wide-offer'];
 const layout=await fetch(new URL('./handoff/layout.json',import.meta.url)).then(r=>r.ok?r.json():null).catch(()=>null);

@@ -12,7 +12,7 @@ body[data-lesson-paper] #end button{font-size:.76rem;opacity:.89}
 .reader-mat{height:100%;overflow:auto;overscroll-behavior:contain;padding:max(20px,env(safe-area-inset-top)) 18px max(25px,env(safe-area-inset-bottom));scrollbar-color:#ac8267 #38252b}
 .reading-sheet{width:min(100%,820px);margin:0 auto;padding:clamp(20px,6vw,70px);background:repeating-linear-gradient(0deg,#86532105 0 1px,transparent 1px 5px),radial-gradient(ellipse at 9% 0%,#ffefd1,transparent 32%),#fff8e8;border:1px solid #edc99d;box-shadow:0 18px 68px #150915a6,inset 0 0 70px #9a5a1c1c;border-radius:4px;transform-origin:top left;line-height:1.78;font-family:var(--font);color:#3d2b25;overflow-wrap:anywhere}
 .reading-sheet:focus{outline:none}
-.reader-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 14px;border-bottom:1px solid #b88b6d70;color:#795345;font-size:.82rem;letter-spacing:.06em}
+.reader-top{display:flex;justify-content:flex-end;padding:0 0 14px;border-bottom:1px solid #b88b6d70}
 .reader-top button,.paper-end button{background:#f0d9b7;border:1px solid #a87959;border-radius:4px;padding:7px 12px;color:#56382c;line-height:1.2}
 .reader-top button:focus-visible,.paper-end button:focus-visible,.reading-sheet a:focus-visible{outline:2px solid #63351d;outline-offset:2px}
 .reading-sheet h1{font-size:clamp(1.85rem,5.6vw,3.65rem);letter-spacing:-.025em;line-height:1.08;margin:.65em 0 .55em;color:#4e3130}
@@ -24,7 +24,8 @@ body[data-lesson-paper] #end button{font-size:.76rem;opacity:.89}
 .reading-sheet th,.reading-sheet td{padding:.45em;border-bottom:1px solid #ad7b5350}
 .reading-sheet a{color:#754631;text-underline-offset:.17em}
 .reading-sheet img{max-width:100%;height:auto}
-.paper-end{padding-top:25px;border-top:1px solid #b88b6d70;margin-top:36px}
+.paper-end{display:flex;align-items:flex-start;flex-wrap:wrap;gap:9px;padding-top:19px;border-top:1px solid #b88b6d70;margin-top:22px}
+.paper-end #lesson-return{margin:0}
 @media(max-width:560px) and (orientation:portrait){.reader-mat{padding-inline:9px}#lesson-sheet{gap:4px;padding:4% 2%}}
 .paper-byline{margin:0 0 2.1em;font-size:.91em;color:#755340}
 .paper-byline span{padding-left:.46em}
