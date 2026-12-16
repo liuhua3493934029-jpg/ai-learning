@@ -1,58 +1,5 @@
-// Passenger geometry is mounted on the vehicle, independently of the view.
-// The ship and airship bays retain the limited front-facing aperture.
+// Each cabin is a single opaque mesh with true window openings.
 import {build,mesh} from './vertical/model.js';
-export function cabin(kind,aspect){
- const g=build(),{box,line,drum,rock}=g;
- const marine=kind==='boat',air=kind==='air';
- const ink=0x182737,brass=0xe3a454,light=0xffe59e,wall=marine?0x2b696d:air?0x733e2b:0x385459;
- const fabric=marine?0x18959c:air?0x903e31:0x116765,trim=marine?0xe3dbbf:0xb4713e;
- const windowH=.568,windowW=windowH*aspect;
- const bound=2.4+windowW;
- // Broad outer panels surround a brass recess with cut corners, a
- // shadow bead, varnished inner wood and a heavy sill.
- for(const sign of [-1,1]){
-   box(wall,sign*(windowW+1.33),0,-1.02,2.66,6,.13);
-   box(wall,0,sign*(windowH+1.34),-1.02,2*windowW,2.68,.13);
-   for(const [offset,thickness,z,c] of [[.065,.12,-.904,trim],[.022,.024,-.919,brass],[.002,.023,-.957,ink]]){
-     box(c,sign*(windowW+offset),0,z,thickness,windowH*2+.084,.04);
-     box(c,0,sign*(windowH+offset),z,windowW*2,thickness,.04);
-     for(const hi of [-1,1]){
-       box(c,sign*(windowW+offset-.043),hi*(windowH+offset-.043),z,.138,thickness,.043,[0,0,-sign*hi*Math.PI/4]);
-     }
-   }
-   for(const y of [-.39,.39])drum(brass,sign*(windowW+.05),y,-.88,.016,.016,.014,8,[Math.PI/2,0,0]);
-   // The textile pleats alternate between cool face and shadow.
-   for(let k=0;k<5;k++){
-     const x=sign*(windowW+.026+k*.059),scale=1-k*.07;
-     line(k%2?fabric:wall,[x-.088*sign,.755,-.876],[x+.046*sign,-.115,-.822],.054*scale);
-     line(k%2?wall:fabric,[x+.046*sign,-.115,-.822],[x-.022*sign,-.581,-.89],.054*scale);
-   }
-   box(brass,sign*(windowW+.14),-.12,-.786,.24,.047,.049);
-   box(light,sign*(windowW+.14),-.109,-.76,.23,.011,.018);
-   if(!air){
-    box(ink,sign*(windowW+.122),-.53,-.68,.32,.39,.16,[0,0,sign*.07]);
-    box(fabric,sign*(windowW+.113),-.51,-.687,.31,.39,.157,[0,0,sign*.07]);
-    box(trim,sign*(windowW+.11),-.355,-.609,.27,.014,.014,[0,0,sign*.07]);
-   }
- }
- box(ink,0,-.575,-.879,bound*2,.096,.175);
- box(trim,0,-.531,-.873,bound*2,.031,.192);
- box(brass,0,-.515,-.798,bound*2,.015,.032);
- box(ink,0,.602,-.876,bound*2,.098,.166);
- box(wall,0,.626,-.869,bound*2,.116,.178);
- // A tiny hanging charm, like the postmark on the front of the locomotive.
- const x=windowW*.72;
- line(ink,[x,.78,-.85],[x,.42,-.85],.005);
- drum(brass,x,.391,-.85,.027,.043,.057,9);
- rock(light,x,.356,-.85,.027,.034,.034);
- line(brass,[x,.36,-.85],[x,.30,-.85],.004);
- box(marine?0x6abfd6:0xde5436,x,.283,-.85,.038,.077,.008,[0,0,.12]);
- box(light,x,.30,-.845,.029,.007,.003);
- const o=mesh(g.flush());o.name='实景观景舱 · 窗框、帘布、铃铛与座椅';
- o.material.emissive.setRGB(.012,.013,.017);
- return o;
-}
-
 // A complete coach, with the eye between the walls and no geometry bound
 // to head rotation. Local X is the carriage length, Y up, Z across it.
 export function railCabin(){
@@ -132,4 +79,72 @@ export function railCabin(){
  const m=mesh(g.flush());m.name='铁路中间车厢 · 双侧车窗、座椅与车门';
  m.material.emissive.setRGB(.016,.020,.022);
  return m;
+}
+
+export function vesselCabin(kind){
+ const {box,line,drum,rock,flush}=build();
+ const air=kind==='air';
+ const ink=air?0x203947:0x164552, wall=air?0x724833:0x448383, floor=air?0x79593f:0x745c47;
+ const accent=air?0xac5042:0x29888d, brass=0xe1a34c, cream=0xffe2ac, panel=air?0x8f563b:0xe0ceb1;
+ const half=air?2.32:2.48,halfW=air?1.25:1.37,lo=-1.16,hi=1.21,top=.83,sill=air?-.95:-.65;
+ const leaves=[[-half+.21,-.94],[-.81,.81],[.94,half-.21]];
+ const bulk=[[-half,-half+.21],[-.94,-.81],[.81,.94],[half-.21,half]];
+ function band(c,a,b,h0,h1,z,thick){box(c,(a+b)/2,(h0+h1)/2,z,b-a,h1-h0,thick);}
+ for(const side of [-1,1]){
+   const z=halfW*side,inner=z-side*.07;
+   band(wall,-half,half,lo,sill+.011,z,.13);
+   band(wall,-half,half,top-.011,hi,z,.13);
+   for(const [a,b] of bulk)band(wall,a,b,sill,top,z,.13);
+   for(const [a,b] of leaves){
+     for(const [y,c] of [[sill,ink],[top,brass]])band(c,a-.04,b+.04,y-.052,y+.052,inner,.091);
+     band(panel,a-.062,b+.062,sill-.074,sill-.031,inner-side*.051,.127);
+     for(const x of [a,b]){
+       band(ink,x-.045,x+.045,sill,top,inner,.10);
+       band(brass,x-.019,x+.019,sill+.037,top-.037,inner-side*.060,.018);
+       for(const y of [sill+.09,top-.09]){
+         const corner=x===a?1:-1,upper=y>0?1:-1;
+         line(brass,[x,y,inner-side*.068],[x+.076*corner,y+.071*upper,inner-side*.068],.028);
+       }
+     }
+   }
+   // Low aisle benches are located well outside the seat's near plane.
+   for(const x of [-1.62,1.62]){
+     const z0=side*(halfW-.26);
+     box(panel,x,lo+.238,z0,1.08,.38,.47);
+     box(ink,x,lo+.447,z0,1.13,.12,.50);
+     box(accent,x,lo+.511,z0,1.07,.09,.46);
+     if(!air)box(accent,x,-.44,z0+side*.21,1.045,.37,.086);
+     else for(const ex of [-1,1])box(brass,x+ex*.48,-.548,z0,.053,.057,.46);
+   }
+ }
+ box(floor,0,lo-.08,0,2*half+.13,.17,2*halfW+.13);
+ box(wall,0,hi+.07,0,2*half+.13,.17,2*halfW+.13);
+ box(ink,0,lo+.015,0,2*half-.11,.020,.56);
+ for(const e of [-1,1]){
+   const x=e*half,inner=x-e*.112;
+   box(panel,x,(lo+hi)/2,0,.18,hi-lo+.14,2*halfW+.12);
+   box(wall,inner,.006,0,.074,1.96,1.018);
+   box(ink,inner-e*.051,-.006,0,.039,1.78,.891);
+   box(accent,inner-e*.078,-.009,0,.039,1.72,.826);
+   drum(brass,inner-e*.112,.415,0,.285,.285,.046,16,[0,0,Math.PI/2]);
+   drum(ink,inner-e*.142,.415,0,.249,.249,.035,16,[0,0,Math.PI/2]);
+   drum(air?0x657a80:0x476982,inner-e*.170,.415,0,.200,.200,.021,16,[0,0,Math.PI/2]);
+   box(brass,inner-e*.095,-.239,.29,.064,.045,.132);
+   if(!air){
+     for(let i=0;i<16;i++){
+       const a=i*Math.PI/8,y=.09+.238*Math.cos(a),z=.936+.238*Math.sin(a);
+       rock(i%4===0?cream:0xcf5f43,inner-e*.069,y,z,.061,.083,.083);
+     }
+   }else{
+     box(ink,inner-e*.055,.039,-.947,.037,.402,.326);
+     for(let i=0;i<3;i++)drum(i===0?accent:brass,inner-e*.09,.146-i*.102,-.90,.032,.032,.044,10,[0,0,Math.PI/2]);
+   }
+ }
+ for(const x of [-1.49,1.49]){
+   box(brass,x,hi-.083,0,.257,.124,1.20);
+   box(cream,x,hi-.155,0,.146,.035,.996);
+ }
+ const o=mesh(flush());o.name=air?'吊舱 · 黄铜桁架及双侧观景窗':'邮轮舷舱 · 双侧舷窗与救生圈';
+ o.material.emissive.setRGB(.016,.020,.022);
+ return o;
 }

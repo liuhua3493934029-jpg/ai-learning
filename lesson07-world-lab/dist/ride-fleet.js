@@ -154,7 +154,7 @@ function makeBoat(ferry){
  const target={id:'ferry',mode:'boat',point:new V(),radius:.25,object:o};
  return {id:'ferry',mode:'boat',name:'红桥邮轮',targets:[target],p,q,scale:o.scale.x,
    update(t){ferry.pose(t);target.point.set(0,.09,0).applyQuaternion(q).add(p);},
-   lod(){},
+   lod(camera,riding,view){if(riding&&view===2)o.visible=false;},
  };
 }
 function makeAir(root,sky,local){
@@ -182,7 +182,7 @@ function makeAir(root,sky,local){
       q.setFromRotationMatrix(axes.makeBasis(f,n,side));
       o.position.copy(p);o.quaternion.copy(q);
     }
-   },lod(){}
+   },lod(camera,riding,view){o.visible=!riding||view!==2;}
  };
 }
 export function createFleet(scene,world){

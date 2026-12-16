@@ -2,10 +2,10 @@ import * as T from './phase1/vendor/three.module.js';
 import {wayfinder} from './wayfinder.js';
 import {boarding} from './boarding.js';
 import {createFleet} from './ride-fleet.js';
-import {cabin,railCabin} from './ride-window.js';
+import {vesselCabin,railCabin} from './ride-window.js';
 import {createInteractions} from './interactions.js';
 const {sin,cos,atan,PI,exp,min,max}=Math,{lerp,clamp,smoothstep:s}=T.MathUtils;
-const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4;
+const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4,X=new V(1,0,0);
 const el=id=>document.getElementById(id);
 const seats={rail:['追车','车头','车窗'],boat:['船尾','船首','舷窗'],air:['随行','俯瞰','吊舱']};
 const snapshot=c=>({p:c.position.clone(),q:c.quaternion.clone(),fov:c.fov,near:c.near,zoom:c.zoom});
@@ -14,18 +14,19 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume})
  const fleet=createFleet(scene,world),fx=createInteractions({THREE:T,scene,world,camera,canvas});
  const f=new V(),z=new V(),n=new V(),a=new V(),d=new V(),m=new M();
  const desired=new T.PerspectiveCamera(),lookAt=new V(),edge=new V(),source=new V();
- const entry=new Q(),unit=new Q(),point=new V(),q=new Q(),delta=new Q(),base=new Q(),euler=new T.Euler();
+ const entry=new Q(),unit=new Q(),point=new V(),q=new Q(),delta=new Q(),euler=new T.Euler();
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const buttons=[...document.querySelectorAll('[data-seat]')],sheet=el('ride'),veil=el('seat-cut'),exit=el('ride-exit');
- let orbit=null,origin=null,departure=null,view=0,dest=0,side=1,phase='free',elapsed=0;
+ let orbit=null,origin=null,departure=null,view=0,dest=0,phase='free',elapsed=0;
  let firstPose=true,queued=-1,yaw=0,pitch=0,wantYaw=0,wantPitch=0,cab=null,cabKey='';
  function disposeCab(){if(cab){cab.removeFromParent();cab.geometry.dispose();cab.material.dispose();cab=null;}}
  function board(id){
    const line=fleet.lines.find(l=>l.id===id);if(!line||fleet.current||journey.data().diving)return;
    finder.clear();journey.cancel();orbit=origin=snapshot(camera);fx.clear();fleet.current=line;
-   phase='boarding';firstPose=true;queued=-1;elapsed=0;dest=view=yaw=pitch=wantYaw=wantPitch=0;side=1;
+   phase='boarding';firstPose=true;queued=-1;elapsed=0;dest=view=yaw=pitch=wantYaw=wantPitch=0;
    document.body.dataset.riding=line.mode;el('districts').open=false;sheet.hidden=false;
    el('service-name').textContent=line.name;
+   el('seat-hint').textContent='拖动 360° 环看';
    buttons.forEach((b,i)=>{b.textContent=seats[line.mode][i];b.setAttribute('aria-pressed',String(i===view))});
    exit.querySelector('span').textContent=({rail:'下车',boat:'下船',air:'离艇'})[line.mode];
    resume('board');canvas.focus({preventScroll:true});
@@ -44,56 +45,59 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume})
  }
  function change(i){
    if(!fleet.current||phase==='leaving')return;
-   if(phase==='boarding'){queued=i;return;}
-   if(i===view&&i!==2){wantYaw=wantPitch=0;return;}
+   if(phase==='boarding'){queued=i===view?-1:i;return;}
+   if(i===(phase==='switching'&&dest!==-1?dest:view))return;
    dest=i;elapsed=0;phase='switching';
  }
  function look(dx,dy){
-   if(!fleet.current)return;
+   if(!fleet.current||phase!=='seated')return;
    const railWindow=view===2&&fleet.current.mode==='rail';
-   const limit=view===2?min(.49,camera.aspect*.404):view===1?1.38:1.22;
-   const nextYaw=wantYaw-dx*.005;
-   // Only the rail-window yaw is unbounded. Interpolate the accumulated
-   // angle, not a wrapped +π/-π target, so turns carry through the seam.
-   wantYaw=railWindow?nextYaw:clamp(nextYaw,-limit,limit);
+   // Keep every viewing position fixed and accumulate look angle before
+   // easing. No wrap of the target alone, so no jump at the ±π seam.
+   wantYaw-=dx*.005;
    // Screen Y increases downwards; lifting the finger raises the view.
    wantPitch=clamp(wantPitch-dy*.0045,railWindow?-.46:view===2?-.25:-.41,railWindow?.46:view===2?.24:.51);
  }
  const picker=boarding({camera,scene,canvas,rides:fleet,journey,interactions:fx,board,look,change,leave,resume});
  const finder=wayfinder({fleet,journey,input,picker,resume});
  buttons.forEach((b,i)=>b.onclick=()=>change(i));exit.onclick=leave;
- function windowPose(line,aspect){
-   const rail=line.mode==='rail',id=rail?'rail':line.mode+'-'+aspect;
-   if(!cab||id!==cabKey){disposeCab();cab=rail?railCabin():cabin(line.mode,aspect);scene.add(cab);cabKey=id;}
+ function windowPose(line){
+   const rail=line.mode==='rail',air=line.mode==='air',id=line.mode;
+   if(!cab||id!==cabKey){disposeCab();cab=rail?railCabin():vesselCabin(id);scene.add(cab);cabKey=id;}
    cab.visible=true;
    cab.scale.setScalar(.064);
    desired.fov=67;
    if(rail){
-     // The visible cabin and fixed eye both ride on the physical middle
-     // coach, not on the look quaternion or the driver's reversing frame.
-     const car=line.cars[1];
-     base.copy(car.quaternion);
+     // Bind to the middle coach, not to the driver's reversing frame.
+     const car=line.cars[1],base=car.quaternion;
      n.set(0,1,0).applyQuaternion(base);z.set(0,0,1).applyQuaternion(base);
      cab.position.copy(car.position).addScaledVector(n,.163);
+     desired.position.copy(cab.position).addScaledVector(z,.024);
      cab.quaternion.copy(base);
-     desired.position.copy(cab.position).addScaledVector(z,side*.024);
-     const across=side>0?PI+atan(.24):-atan(.24);
-     desired.quaternion.copy(base).multiply(q.setFromEuler(euler.set(pitch-atan(.17),across+yaw,0,'YXZ')));
-     return;
+     desired.quaternion.copy(base).multiply(q.setFromEuler(euler.set(pitch-atan(.17),PI+atan(.24)+yaw,0,'YXZ')));
+   }else{
+     // Preserve the accepted porthole/gondola eye and angle. The complete
+     // interior is mounted on the craft, never on the look quaternion.
+     desired.position.copy(line.p).addScaledVector(n,air?-.216:.104).addScaledVector(z,air?.138:.097);
+     cab.position.copy(desired.position).addScaledVector(z,-.024);
+     cab.quaternion.copy(line.q);
+     d.copy(z).addScaledVector(n,air?-.93:-.23).addScaledVector(f,.24).normalize();
+     desired.quaternion.setFromRotationMatrix(m.lookAt(desired.position,a.copy(desired.position).add(d),n));
+     lookAround();
    }
-   if(line.mode==='boat') desired.position.copy(line.p).addScaledVector(n,.104).addScaledVector(z,side*.097);
-   else desired.position.copy(line.p).addScaledVector(n,-.216).addScaledVector(z,side*.138);
-   d.copy(z).multiplyScalar(side).addScaledVector(n,line.mode==='air'?-.93:-.23).addScaledVector(f,.24).normalize();
-   cab.position.copy(desired.position);
-   cab.quaternion.setFromRotationMatrix(m.lookAt(desired.position,a.copy(desired.position).add(d),n));
-   desired.quaternion.copy(cab.quaternion);
+ }
+ function lookAround(){
+   // Turn about the vehicle's up axis, not the tilted view's local up.
+   // This matters most when rotating while looking down from the airship.
+   desired.quaternion.premultiply(q.setFromAxisAngle(n,yaw))
+     .multiply(q.setFromAxisAngle(X,pitch));
  }
  function pose(line,aspect,t){
    const rail=line.mode==='rail',air=line.mode==='air';
    f.set(1,0,0).applyQuaternion(line.q);z.set(0,0,1).applyQuaternion(line.q);n.set(0,1,0).applyQuaternion(line.q);
    if(cab)cab.visible=false;
    desired.aspect=aspect;desired.near=.018;desired.zoom=1;
-   if(view===2){windowPose(line,aspect);if(rail)return;}
+   if(view===2){windowPose(line);return;}
    else{
      const eye=desired.position;
      if(!view){
@@ -126,13 +130,15 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume})
        lookAt.copy(eye).addScaledVector(f,.67).addScaledVector(n,-1.03);
        desired.fov=77+max(0,1-aspect)*12;
      }else{
-       eye.copy(line.p).addScaledVector(n,.18+.006*sin(t*2.11)).addScaledVector(f,.139);
+       // Keep the fixed bow berth just clear of the rear-facing roof lip.
+       // At the former .139 mount the roof corner was inside the near plane.
+       eye.copy(line.p).addScaledVector(n,.18+.006*sin(t*2.11)).addScaledVector(f,.165);
        lookAt.copy(eye).addScaledVector(f,1).addScaledVector(n,-.205+.011*sin(t*1.67));
        desired.fov=66+max(0,1-aspect)*21;
      }
      desired.quaternion.setFromRotationMatrix(m.lookAt(eye,lookAt,n));
    }
-   desired.quaternion.multiply(q.setFromEuler(euler.set(pitch,yaw,0,'YXZ')));
+   lookAround();
  }
  function blend(a,b,k,aim){
   // A spherical arc (not a chord). Its radial lift leaves room for roofs,
@@ -170,10 +176,8 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume})
     const k=reduced?1:min(elapsed/.33,1);
     veil.style.opacity=String(.96*sin(PI*k)**3);
     if(k>=.5&&dest!==-1){
-     if(dest===view&&view===2)side*=-1;
      view=dest;dest=-1;yaw=pitch=wantYaw=wantPitch=0;
      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===view)));
-     el('seat-hint').textContent=view===2?(line.mode==='rail'?'360° 环看 · 再点一次换边':'拖动环看 · 再点一次换边'):'拖动环看';
     }
     if(k>=1)phase='seated';
    }
@@ -201,7 +205,7 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume})
    fx.update(t,dt,passage);finder.after(dt);
   },
   viewport(fov){if(orbit)orbit.fov=fov;return !!fleet.current;},
-  data:(check=false)=>({id:fleet.current?.id??null,mode:fleet.current?.mode??null,view,phase,side,yaw,pitch,active:fx.active(),
+  data:(check=false)=>({id:fleet.current?.id??null,mode:fleet.current?.mode??null,view,phase,yaw,pitch,active:fx.active(),
     subjects:picker.collect(check),camera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),fov:camera.fov}}),
   dispose(){finder.dispose();picker.dispose();disposeCab();fx.dispose();fleet.dispose();},
  };
