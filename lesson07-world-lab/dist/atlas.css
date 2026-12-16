@@ -43,3 +43,7 @@ body:has(#perf:not([hidden])) .route{bottom:185px}
 .route-steps button{padding-inline:4px}
 /* The district tower rises behind the top-left mast on wide screens. */
 @media(min-width:591px){#atlas:has([data-stop="5"][aria-current=true]) .mast h1{font-size:clamp(28px,3.9vw,48px)}}
+
+.route-steps button{padding-inline:2px}
+@media(max-width:355px),(max-height:450px){.route-steps{gap:2px}.route-steps button{font-size:11px;padding-inline:1px}}
+@media (max-width:350px){.mast h1{font-size:30px}}

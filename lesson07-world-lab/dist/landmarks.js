@@ -1,10 +1,11 @@
+import {buildPolar} from './polar.js';
 import {buildCanal} from './canal.js';
 import {buildKingdom} from './story-kingdom.js';
 import {buildFutureCity,buildLanding} from './future-city.js';
 // Tiny Planet II — original architectural silhouettes, 1 unit ≈ 5.7° on the surface.
 // Same radial frame as Tidepost. Nothing creates a render loop, global cache or light.
 // Each district owns two baked vertex-colour meshes: outline and removable ornament.
-export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=false}={}) {
+export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=false,railLines}={}) {
   const pieces=[], π=Math.PI,τ=2*π, rad=π/180, {sin,cos,abs}=Math;
   const density=Math.max(1,Math.min(3,Math.round(+load)||1));
   const S=new T.MeshLambertMaterial({vertexColors:true}), V=T.Vector3;
@@ -44,7 +45,7 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=fal
       for(let i=0;i<A.position.count;i++){
         p.fromBufferAttribute(A.position,i).applyMatrix4(m);
         n.fromBufferAttribute(A.normal,i).applyNormalMatrix(nm);
-        const k=(1-.16*Math.max(0,.5-A.position.getY(i)))*(id.startsWith('future')?1.38:id==='east'&&story?1.19:1);
+        const k=(1-.16*Math.max(0,.5-A.position.getY(i)))*(id.startsWith('future')?1.38:id==='east'&&story?1.19:id==='polar'&&story?1.31:1);
         a.position.push(p.x,p.y,p.z);a.normal.push(n.x,n.y,n.z);a.color.push(C.r*k,C.g*k,C.b*k);
       }
       if(g.index){const I=g.index.array;for(let i=0;i<I.length;i++)a.index.push(base+I[i])}
@@ -186,6 +187,8 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=fal
       const carriage=fn=>{const hold=a,data=batch();a=data;at();fn();a=hold;return geometry(data)};
       const fn=id==='future'?buildFutureCity:buildLanding;
       fn({T,root,density,at,draw,box,peb,drum,beam,detail,footprint,patch,shape,carriage,axis:U,material:S});
+    } else if(id==='polar'&&story&&railLines){
+      buildPolar({at,draw,box,peb,drum,beam,detail,footprint,shape,pick,rnd,rails:railLines});
     } else if(id==='polar'){
       patch(0xc1e5ed,2.027,.022,.096);
       for(const [x,z,H,W] of [[0,-.37,1.675,.654],[-.837,-.552,1.34,.52],[.797,-.244,1.187,.575],[-.57,.103,.937,.361]]){
@@ -229,7 +232,7 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=fal
     }
     // Spiral growth preserves every lower-tier plot when stress loads rise.
     const offset={kingdom:.482,east:.58,polar:.485,future:.601,volcano:.822,desert:.551}[id];
-    for(let j=0;!id.startsWith('future')&&!(story&&(id==='kingdom'||id==='east'))&&j<density;j++){
+    for(let j=0;!id.startsWith('future')&&!(story&&(id==='kingdom'||id==='east'||id==='polar'&&railLines))&&j<density;j++){
       const count=[12,18,24][j],r=[1.402,1.741,2.012][j];
       for(let i=0;i<count;i++){
         const t=(i+offset)*τ/count+j*.096, x=r*sin(t),z=r*cos(t);
