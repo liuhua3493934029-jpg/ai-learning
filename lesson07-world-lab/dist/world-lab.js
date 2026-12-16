@@ -16,7 +16,7 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const ground=new T.Group(),zoned=new T.Group(),details=new T.Group();
  group.add(ground,zoned,details);
  const hideTwoLegacyBoats=journey&&scenario!=='static';
- const b=base(ground,{reservations:REGIONS.filter(r=>!['port','reef','sky'].includes(r.id)).map(r=>[r.lon,r.lat,r.id==='future'?13:journey&&r.id==='kingdom'?17:11]).concat(journey?corridor():[]),story:journey,retireFerryLoops:hideTwoLegacyBoats});
+ const b=base(ground,{reservations:REGIONS.filter(r=>!['port','reef','sky'].includes(r.id)).map(r=>[r.lon,r.lat,r.id==='future'?13:journey&&(r.id==='kingdom'||r.id==='east')?17:11]).concat(journey?corridor():[]),story:journey,retireFerryLoops:hideTwoLegacyBoats});
  const fishCount=journey||scenario==='sea'||(scenario==='mixed'&&load>1)?(load===1?28:28*load):0;
  const discardSource=mode!=='merged';
  const reef=fishCount?createReef(ground,{count:fishCount,restoreSource:!discardSource}):null;
@@ -30,13 +30,15 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const seaStops=[{id:'water-a',lon:0,lat:3},{id:'water-b',lon:44,lat:-35.2}];
  const graphLinks=LINKS.filter(link=>['rail','air','boat'].includes(link.mode));
  if(!hideTwoLegacyBoats)graphLinks.push({from:'water-a',to:'water-b',mode:'boat',waypoints:[[0,-18],[2,-38],[22,-43],[37,-43]]});
- const stations=journey?REGIONS.map(r=>r.id==='kingdom'?{...r,lon:-77.2,lat:34.4}:r):REGIONS;
+ const stations=journey?REGIONS.map(r=>r.id==='kingdom'?{...r,lon:-77.2,lat:34.4}:r.id==='east'?{...r,lon:91.4,lat:36.8}:r):REGIONS;
  const traffic=createTraffic(details,[...stations,...seaStops],graphLinks,b,load,scenario!=='static');
  const ferry=hideTwoLegacyBoats?createJourneyFerry(T,details,b,{load}):null;
  const visibility=createVisibility();
  const bounds=l.pieces.map(x=>{
   x.root.updateWorldMatrix(true,true);
-  const bounds=new T.Box3().setFromObject(x.root).getBoundingSphere(new T.Sphere());
+  // The canal boat turns within the basin; its entire swept volume lies inside
+  // the stationary banks. A radial bound is tighter than the box diagonal.
+  const bounds=journey&&x.id==='east'?new T.Sphere(x.center,x.boundRadius):new T.Box3().setFromObject(x.root).getBoundingSphere(new T.Sphere());
   const r=bounds.center.length(),dir=bounds.center.clone().normalize();
   return {...x,dir,bounds,maxR:r+bounds.radius,cap:Math.asin(Math.min(1,bounds.radius/Math.max(1e-6,r))),visibleLOD:true};
  });
@@ -46,7 +48,7 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const optional=(x,on)=>Array.isArray(x)?x.forEach(v=>v.visible=on):x&&(x.visible=on);
  const state={active:0,activeZones:0,detailRegions:0,dynamic:0,totalDynamic:legacyCount+animCity+(ferry?1:0)+traffic.total+flyers+fishCount,routeCount:traffic.routes.length+(ferry?1:0),mode,load,scenario,map,tileDegrees,inside:false};
  return {
-  radius:b.radius, maxRadius:Math.max(14.2,journey?14.4:0,...bounds.map(v=>v.id==='kingdom'&&journey?v.maxRadius:v.maxR)),
+  radius:b.radius, maxRadius:Math.max(14.2,journey?14.4:0,...bounds.map(v=>(v.id==='kingdom'||v.id==='east')&&journey?v.maxRadius:v.maxR)),
   sampleRadius:b.sampleRadius, data:()=>({...state}),
   update(dt,t,camera,height=600,transit){
    const smart=mode==='zoned', inside=!!transit?.inside;
@@ -67,7 +69,9 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
    }
    for(const v of bounds){
     v.root.visible=!smart||(!visibility.beyond(v.dir,v.cap,v.maxR)&&visibility.intersects(v.bounds));
-    const size=visibility.diameterPixels(v.bounds);
+    // Reserve the waterfront's window lattices, stalls and railings for
+    // views that can resolve them. The skyline and river never swap out.
+    const size=visibility.diameterPixels(v.bounds)*(journey&&v.id==='east'?camera.zoom*.46:1);
     if(!smart)v.visibleLOD=true;
     else if(v.visibleLOD&&size<112)v.visibleLOD=false;
     else if(!v.visibleLOD&&size>145)v.visibleLOD=true;

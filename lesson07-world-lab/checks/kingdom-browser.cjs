@@ -36,6 +36,7 @@ const server=!target||target==='fixture'?http.createServer((req,res)=>{
   const castle=await stats();console.log(tag,castle);
   await p.locator('#home').click();
   await p.waitForTimeout(1250);
+  await p.locator('[data-stop="0"]').click();
   await action();
   await wait(()=>__tinyPlanetBench.journey().roadProgress>.54);
   await shot('road');

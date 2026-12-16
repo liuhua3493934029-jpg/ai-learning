@@ -1,3 +1,4 @@
+import {buildCanal} from './canal.js';
 import {buildKingdom} from './story-kingdom.js';
 import {buildFutureCity,buildLanding} from './future-city.js';
 // Tiny Planet II — original architectural silhouettes, 1 unit ≈ 5.7° on the surface.
@@ -43,7 +44,7 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=fal
       for(let i=0;i<A.position.count;i++){
         p.fromBufferAttribute(A.position,i).applyMatrix4(m);
         n.fromBufferAttribute(A.normal,i).applyNormalMatrix(nm);
-        const k=(1-.16*Math.max(0,.5-A.position.getY(i)))*(id.startsWith('future')?1.38:1);
+        const k=(1-.16*Math.max(0,.5-A.position.getY(i)))*(id.startsWith('future')?1.38:id==='east'&&story?1.19:1);
         a.position.push(p.x,p.y,p.z);a.normal.push(n.x,n.y,n.z);a.color.push(C.r*k,C.g*k,C.b*k);
       }
       if(g.index){const I=g.index.array;for(let i=0;i<I.length;i++)a.index.push(base+I[i])}
@@ -110,7 +111,7 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=fal
         box(beige,0,y+.135*scale,0,w*1.22,.287*scale,w*1.22);
         for(const j of [-1,1])for(const k of [-1,1])box(red,w*j*.592,y+.135*scale,w*k*.592,.056,.29*scale,.056);
         box(red,0,y+.253*scale,0,w*1.60,.066*scale,w*1.60);
-        drum(0x174f58,0,y+.333*scale,0,w*1.42,.194*scale,.43,4,π/4);
+        drum(story?0x34787a:0x174f58,0,y+.333*scale,0,w*1.42,.194*scale,.43,4,π/4);
         detail(()=>{
           for(const j of [-1,1]){
             box(ink,w*j*.245,y+.129*scale,0,w*.24,.165*scale,w*1.238);
@@ -151,6 +152,8 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=fal
       });
       mill(-1.032,.338);mill(1.146,-.342);
       for(let i=0;i<6;i++){at(.047*sin(i),.623+i*.163);box(0xd4ba88,0,.026,0,.289,.047,.18)}
+    } else if(id==='east'&&story){
+      buildCanal({root,box,at,drum,peb,footprint,beam,detail,rotor,pick,rnd,pagoda,draw,shape});
     } else if(id==='east'){
       at(-.212,-.39,.16);footprint(0x769e72,1.34,1.27);pagoda(4,.48,1.01);
       at(.877,-.197,-.32);footprint(0x769e72,.873,.845);pagoda(2,.302,.88);
@@ -226,7 +229,7 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=fal
     }
     // Spiral growth preserves every lower-tier plot when stress loads rise.
     const offset={kingdom:.482,east:.58,polar:.485,future:.601,volcano:.822,desert:.551}[id];
-    for(let j=0;!id.startsWith('future')&&!(id==='kingdom'&&story)&&j<density;j++){
+    for(let j=0;!id.startsWith('future')&&!(story&&(id==='kingdom'||id==='east'))&&j<density;j++){
       const count=[12,18,24][j],r=[1.402,1.741,2.012][j];
       for(let i=0;i<count;i++){
         const t=(i+offset)*τ/count+j*.096, x=r*sin(t),z=r*cos(t);

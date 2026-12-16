@@ -1,3 +1,4 @@
+import {canalLens} from './canal.js';
 import * as T from './phase1/vendor/three.module.js';
 import {createJourney,STOPS} from './journey.js';
 const $=id=>document.getElementById(id);
@@ -84,7 +85,7 @@ function setup(){
  const rim=new T.DirectionalLight(0x9dd8ee,0.48);rim.position.set(7,1,-11);scene.add(rim);
  const group=new T.Group();scene.add(group);
  world=createWorld(group,opts);
- input=createControls(camera,renderer.domElement,{radius:world.radius,maxRadius:world.maxRadius});
+ input=createControls(camera,renderer.domElement,{radius:world.radius,maxRadius:world.maxRadius,lens:opts.journey?canalLens:null});
  resize();new ResizeObserver(resize).observe(host);
  $('out').onclick=()=>input.zoomBy(1/1.28);
  $('in').onclick=()=>input.zoomBy(1.28);
@@ -101,7 +102,7 @@ function setup(){
  const note=$('fieldnote'), list=$('district-list');
  document.body.dataset.bench=String(params.has('fixed'));
  const route=$('route-next'),routeText=$('route-status'),buttons=[...$('route-steps').children];
- const statusUI=({selected,reached,diving,inside,returning,sky,flying,skyReturning,road,roadReverse})=>{
+ const statusUI=({selected,reached,diving,inside,returning,sky,flying,skyReturning,canal,road,roadReverse})=>{
   document.body.dataset.submerged=String(inside);
   for(let i=0;i<buttons.length;i++)buttons[i].setAttribute('aria-current',String(selected===i));
   $('dive-label').hidden=!diving;
@@ -112,10 +113,12 @@ function setup(){
   } else if(diving){
    route.textContent=returning?'正在浮回海面…':'返回海面';
    routeText.textContent=inside?'拖动环看旧邮局，缩小就能原路浮回去。':'正在穿过水线。可以继续放大，也可以拉回。';
+  } else if(canal){
+   route.textContent='回到古镇全景';routeText.textContent='沿河往北，拖动可随时停下。';
   } else if(road){
    route.textContent=roadReverse?'直接到红桥':'直接到王国';routeText.textContent='沿山路飞行中，拖动画面可接手镜头。';
   } else if(selected<0){
-   route.textContent='沿山路去王国';routeText.textContent='从红桥出发，越过山谷，去找风车。';
+   route.textContent='沿水巷看古镇';routeText.textContent='沿着石桥，看看两岸的早市。';
   } else {
    route.textContent=STOPS[selected].action;routeText.textContent=reached?STOPS[selected].caption:'镜头正在转向'+STOPS[selected].name+'…';
   }
@@ -123,7 +126,7 @@ function setup(){
  if(opts.journey)journey=createJourney({camera,canvas:renderer.domElement,input,renderer,scene,onStatus:statusUI,onFocus:()=>{note.hidden=true;}});
  else document.body.dataset.bench='true';
  $('dive-depth').oninput=e=>journey?.setDepth(+e.currentTarget.value/1000);
- route.onclick=()=>journey?.next();buttons.forEach((b,i)=>b.onclick=()=>journey?.goTo(i));
+ route.onclick=()=>journey?.data().selected===-1?journey.cruise():journey?.next();buttons.forEach((b,i)=>b.onclick=()=>journey?.goTo(i));
  $('out').onclick=()=>journey?journey.zoom(-.29):input.zoomBy(1/1.28);
  $('in').onclick=()=>journey?journey.zoom(.29):input.zoomBy(1.28);
  for(const [i,r] of regions.entries()){

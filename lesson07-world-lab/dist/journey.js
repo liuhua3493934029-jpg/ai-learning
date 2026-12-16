@@ -1,3 +1,4 @@
+import {canalLook} from './canal.js';
 import {approach} from './post-road.js';
 import * as T from './phase1/vendor/three.module.js';
 import {basis} from './vertical/model.js';
@@ -10,7 +11,8 @@ export const STOPS = Object.freeze([
  {id:'future',name:'未来城',lon:73,lat:-30,zoom:4.20,action:'转向礁湾',caption:'沿高架环线转一圈，看看临海的站台和街道。'},
  {id:'reef',name:'浅礁湾',lon:2,lat:-38,zoom:2.95,action:'继续下潜',caption:'张开双指或向上滚轮，潜到旧邮局。'},
  {id:'sky',name:'风帆天空港',lon:101,lat:-9,zoom:1.95,action:'升到天空港',caption:'飞过云层，近看悬岛上的风帆码头。'},
- {id:'kingdom',name:'风铃王国',lon:-69,lat:26.54,zoom:4.20,action:'沿山路回红桥',caption:'沿石阶看向钟楼，磨坊的风帆还在转。'}
+ {id:'kingdom',name:'风铃王国',lon:-69,lat:26.54,zoom:4.20,action:'沿山路回红桥',caption:'沿石阶看向钟楼，磨坊的风帆还在转。'},
+ {id:'east',name:'青瓦水巷',lon:72,lat:37,zoom:3.96,action:'沿水巷看古镇',caption:'石桥下，乌篷船穿过两岸的早市。'}
 ]);
 const REEF_RADIUS=9.96;
 const frame=basis([2,-38,REEF_RADIUS]),inverse=frame.clone().invert();
@@ -38,9 +40,9 @@ export function isReefInterior(p){return p.length()<9.855;}
 export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{},onFocus=()=>{}}){
  const flight=createSkyCamera(camera);
  let skyRequested=false,afterFlight=null;
- let road=null;
- const glide=new T.Vector3();
- const outside=()=>({road:!!road,roadProgress:road?.progress??0,roadReverse:!!road?.reverse,sky:flight.active,flying:flight.entered,skyReturning:flight.returning,skyProgress:flight.progress});
+ let road=null,canal=null;
+ const glide=new T.Vector3(),canalAxis=sphereNormal(STOPS[5].lon,STOPS[5].lat);
+ const outside=()=>({canal:!!canal,canalProgress:canal?.progress??0,road:!!road,roadProgress:road?.progress??0,roadReverse:!!road?.reverse,sky:flight.active,flying:flight.entered,skyReturning:flight.returning,skyProgress:flight.progress});
  const pointers=new Map(),entry=new T.Vector3(),entryQ=new T.Quaternion();
  const background=new T.Color(0x1c728c);
  const fog=new T.FogExp2(0x167897,0);scene.fog=fog;
@@ -54,9 +56,9 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
  const viewNormal=(which)=>sphereNormal(which.lon,which.lat);
  const emit=()=>onStatus({selected,reached,inside,diving,depth,returning,...outside()});
  function interruptCourse(){
-   if(!road&&(selected<0||reached||diving||flight.active))return;
+   if(!canal&&!road&&(selected<0||reached||diving||flight.active))return;
    // Cancel both the current camera target and any queued auto-entry.
-   road=null;requested=false;skyRequested=false;
+   road=canal=null;requested=false;skyRequested=false;
    input.focus(input.normal,input.zoom);input.zoomBy(1);selected=-1;reached=false;emit();
  }
  function followRoad(reverse){
@@ -65,14 +67,20 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
    goTo(reverse?4:0);
    road={reverse,progress:0,running:false};emit();
  }
+ function cruise(){
+   if(diving||flight.active)return;
+   goTo(5);
+   if(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+   canal={progress:0,running:false};emit();
+ }
  function goTo(n){
-  road=null;
+  road=canal=null;
   skyRequested=false;
   if(flight.active){exitSky(()=>goTo(n));return;}
   const i=clamp(n,0,STOPS.length-1),stop=STOPS[i];
   if(diving){leave(()=>goTo(i));return;}
   selected=i;reached=false;settle=0;requested=false;
-  input.focus(viewNormal(stop),stop.zoom,i===4||i===0);
+  input.focus(viewNormal(stop),stop.zoom,i===4||i===0||i===5);
   onFocus(stop);emit();
  }
  function enterSky(){
@@ -87,7 +95,7 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
   clearFlightPointers();flight.leave();afterFlight=callback??null;emit();
  }
  function focus(normal,zoom){
-  road=null;
+  road=canal=null;
   const go=()=>{selected=-1;reached=false;requested=false;skyRequested=false;input.focus(normal,zoom);emit();};
   if(flight.active)exitSky(go);else if(diving)leave(go);else go();
  }
@@ -178,6 +186,18 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
    return null;
   }
   if(!diving){
+   if(canal?.running){
+    canal.progress=Math.min(1,canal.progress+dt/10);
+    const progress=canal.progress;
+    const u=s(progress,.02,.22)*(1-s(progress,.77,1));
+    const along=s(progress,.198,.79);
+    const z=lerp(STOPS[5].zoom,input.maxZoom,u);
+    const target=canalLook(along,glide);
+    target.lerp(canalAxis,1-s(progress,0,.19)+s(progress,.78,1)).normalize();
+    input.focus(target,z,true);input.update(dt);
+    if(progress>=1)goTo(5);
+    return null;
+   }
    if(road?.running) {
     road.progress=Math.min(1,road.progress+dt/7.2);
     const p=s(road.progress,0,1),u=road.reverse?1-p:p;
@@ -193,6 +213,7 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
    if(directed){
     const s1=STOPS[selected];
     if(input.normal.dot(viewNormal(s1))>.994&&Math.abs(input.zoom-Math.min(s1.zoom,input.maxZoom))<.14&&settle > (road ? .77 : .27)){
+     if(canal){canal.running=true;emit();return null;}
      if(road){
       road.running=true;
       selected=road.reverse?0:4;
@@ -229,10 +250,10 @@ export function createJourney({camera,canvas,input,renderer,scene,onStatus=()=>{
   }
   return {dive:localDepth,inside,sub,progress:depth};
  }
- return {step,goTo,enter,leave,focus,
+ return {step,cruise,goTo,enter,leave,focus,
    toggle(){if(diving)leave();else enter();},
-   next(){if(road){goTo(road.reverse?0:4);return;}if(flight.active){exitSky();return;}if(diving){leave();return;}if(selected===2)enter(.96);else if(selected===3)enterSky();else if(selected===1)goTo(2);else followRoad(selected===4);},
-   home(){road=null;const reset=()=>{selected=-1;reached=false;requested=false;skyRequested=false;input.home();emit();};if(flight.active)exitSky(reset);else leave(reset);},
+   next(){if(canal){goTo(5);return;}if(selected===5){cruise();return;}if(road){goTo(road.reverse?0:4);return;}if(flight.active){exitSky();return;}if(diving){leave();return;}if(selected===2)enter(.96);else if(selected===3)enterSky();else if(selected===1)goTo(2);else followRoad(selected===4);},
+   home(){road=canal=null;const reset=()=>{selected=-1;reached=false;requested=false;skyRequested=false;input.home();emit();};if(flight.active)exitSky(reset);else leave(reset);},
    zoom(change){scrollZoom(change);},
    setDepth(d){if(!diving)enter();if(diving&&!returning){goal=clamp(d,0,1);if(goal<.035)leave();}},
    viewport(fov){if(diving)orbitFov=fov;},
