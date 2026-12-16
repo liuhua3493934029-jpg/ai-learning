@@ -2,9 +2,9 @@ import * as T from './phase1/vendor/three.module.js';
 import {wayfinder} from './wayfinder.js';
 import {boarding} from './boarding.js';
 import {createFleet} from './ride-fleet.js';
-import {cabin} from './ride-window.js';
+import {cabin,railCabin} from './ride-window.js';
 import {createInteractions} from './interactions.js';
-const {sin,cos,PI,exp,min,max}=Math,{lerp,clamp,smoothstep:s}=T.MathUtils;
+const {sin,cos,atan,PI,exp,min,max}=Math,{lerp,clamp,smoothstep:s}=T.MathUtils;
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4;
 const el=id=>document.getElementById(id);
 const seats={rail:['追车','车头','车窗'],boat:['船尾','船首','舷窗'],air:['随行','俯瞰','吊舱']};
@@ -13,7 +13,7 @@ function apply(c,d){c.position.copy(d.p);c.quaternion.copy(d.q);c.zoom=d.zoom;c.
 export function createDirector({scene,world,camera,canvas,input,journey,resume}){
  const fleet=createFleet(scene,world),fx=createInteractions({THREE:T,scene,world,camera,canvas});
  const f=new V(),z=new V(),n=new V(),a=new V(),d=new V(),m=new M();
- const desired=new T.PerspectiveCamera(),lookAt=new V(),edge=new V(),source=new V(),lean=new V();
+ const desired=new T.PerspectiveCamera(),lookAt=new V(),edge=new V(),source=new V();
  const entry=new Q(),unit=new Q(),point=new V(),q=new Q(),delta=new Q(),base=new Q(),euler=new T.Euler();
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const buttons=[...document.querySelectorAll('[data-seat]')],sheet=el('ride'),veil=el('seat-cut'),exit=el('ride-exit');
@@ -51,8 +51,11 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume})
  function look(dx,dy){
    if(!fleet.current)return;
    const railWindow=view===2&&fleet.current.mode==='rail';
-   const limit=railWindow?.67:view===2?min(.49,camera.aspect*.404):view===1?1.38:1.22;
-   wantYaw=clamp(wantYaw-dx*.005,-limit,limit);
+   const limit=view===2?min(.49,camera.aspect*.404):view===1?1.38:1.22;
+   const nextYaw=wantYaw-dx*.005;
+   // Only the rail-window yaw is unbounded. Interpolate the accumulated
+   // angle, not a wrapped +π/-π target, so turns carry through the seam.
+   wantYaw=railWindow?nextYaw:clamp(nextYaw,-limit,limit);
    // Screen Y increases downwards; lifting the finger raises the view.
    wantPitch=clamp(wantPitch-dy*.0045,railWindow?-.46:view===2?-.25:-.41,railWindow?.46:view===2?.24:.51);
  }
@@ -60,38 +63,37 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume})
  const finder=wayfinder({fleet,journey,input,picker,resume});
  buttons.forEach((b,i)=>b.onclick=()=>change(i));exit.onclick=leave;
  function windowPose(line,aspect){
-   const id=line.mode+'-'+aspect;
-   if(!cab||id!==cabKey){disposeCab();cab=cabin(line.mode,aspect);scene.add(cab);cabKey=id;}
+   const rail=line.mode==='rail',id=rail?'rail':line.mode+'-'+aspect;
+   if(!cab||id!==cabKey){disposeCab();cab=rail?railCabin():cabin(line.mode,aspect);scene.add(cab);cabKey=id;}
    cab.visible=true;
-   const rail=line.mode==='rail';
-   if(rail){
-     // Keep the same physical seat even when the driver changes ends.
-     base.copy(line.cars[1].quaternion);
-     f.set(1,0,0).applyQuaternion(base);z.set(0,0,1).applyQuaternion(base);
-     desired.position.copy(line.p).addScaledVector(n,.163).addScaledVector(z,side*.006);
-   }else if(line.mode==='boat') desired.position.copy(line.p).addScaledVector(n,.104).addScaledVector(z,side*.097);
-   else desired.position.copy(line.p).addScaledVector(n,-.216).addScaledVector(z,side*.138);
-   d.copy(z).multiplyScalar(side).addScaledVector(n,line.mode==='air'?-.93:line.mode==='boat'?-.23:-.17).addScaledVector(f,.24).normalize();
-   cab.position.copy(desired.position);
-   cab.quaternion.setFromRotationMatrix(m.lookAt(desired.position,a.copy(desired.position).add(d),n));
-   const cabinScale=.064;
-   cab.scale.setScalar(cabinScale);desired.quaternion.copy(cab.quaternion);
+   cab.scale.setScalar(.064);
    desired.fov=67;
    if(rail){
-     // Lean gradually towards the aperture as the passenger looks around.
-     // Move only the eye: the seat, sill and wall stay bolted to the vehicle.
-     const reach=s(Math.hypot(yaw,pitch),.025,.52);
-     lean.set(sin(yaw)*.16,-sin(pitch)*.14,-reach*.70).multiplyScalar(cabinScale).applyQuaternion(cab.quaternion);
-     desired.position.add(lean);
-     desired.near=.008;
+     // The visible cabin and fixed eye both ride on the physical middle
+     // coach, not on the look quaternion or the driver's reversing frame.
+     const car=line.cars[1];
+     base.copy(car.quaternion);
+     n.set(0,1,0).applyQuaternion(base);z.set(0,0,1).applyQuaternion(base);
+     cab.position.copy(car.position).addScaledVector(n,.163);
+     cab.quaternion.copy(base);
+     desired.position.copy(cab.position).addScaledVector(z,side*.024);
+     const across=side>0?PI+atan(.24):-atan(.24);
+     desired.quaternion.copy(base).multiply(q.setFromEuler(euler.set(pitch-atan(.17),across+yaw,0,'YXZ')));
+     return;
    }
+   if(line.mode==='boat') desired.position.copy(line.p).addScaledVector(n,.104).addScaledVector(z,side*.097);
+   else desired.position.copy(line.p).addScaledVector(n,-.216).addScaledVector(z,side*.138);
+   d.copy(z).multiplyScalar(side).addScaledVector(n,line.mode==='air'?-.93:-.23).addScaledVector(f,.24).normalize();
+   cab.position.copy(desired.position);
+   cab.quaternion.setFromRotationMatrix(m.lookAt(desired.position,a.copy(desired.position).add(d),n));
+   desired.quaternion.copy(cab.quaternion);
  }
  function pose(line,aspect,t){
    const rail=line.mode==='rail',air=line.mode==='air';
    f.set(1,0,0).applyQuaternion(line.q);z.set(0,0,1).applyQuaternion(line.q);n.set(0,1,0).applyQuaternion(line.q);
    if(cab)cab.visible=false;
    desired.aspect=aspect;desired.near=.018;desired.zoom=1;
-   if(view===2){windowPose(line,aspect);}
+   if(view===2){windowPose(line,aspect);if(rail)return;}
    else{
      const eye=desired.position;
      if(!view){
@@ -160,6 +162,10 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume})
    if(!line){finder.step(dt);return journey.step(dt);}
    elapsed+=dt;
    const speed=1-exp(-14*dt);yaw=lerp(yaw,wantYaw,speed);pitch=lerp(pitch,wantPitch,speed);
+   if(Math.abs(yaw)>4*PI){
+     const turns=Math.trunc(yaw/(2*PI))*2*PI;
+     yaw-=turns;wantYaw-=turns;
+   }
    if(phase==='switching'){
     const k=reduced?1:min(elapsed/.33,1);
     veil.style.opacity=String(.96*sin(PI*k)**3);
@@ -167,7 +173,7 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume})
      if(dest===view&&view===2)side*=-1;
      view=dest;dest=-1;yaw=pitch=wantYaw=wantPitch=0;
      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===view)));
-     el('seat-hint').textContent=view===2?'拖动环看 · 再点一次换边':'拖动环看';
+     el('seat-hint').textContent=view===2?(line.mode==='rail'?'360° 环看 · 再点一次换边':'拖动环看 · 再点一次换边'):'拖动环看';
     }
     if(k>=1)phase='seated';
    }
@@ -196,7 +202,7 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume})
   },
   viewport(fov){if(orbit)orbit.fov=fov;},
   data:(check=false)=>({id:fleet.current?.id??null,mode:fleet.current?.mode??null,view,phase,side,yaw,pitch,active:fx.active(),
-    subjects:picker.collect(check),camera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray()}}),
+    subjects:picker.collect(check),camera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),fov:camera.fov}}),
   dispose(){finder.dispose();picker.dispose();disposeCab();fx.dispose();fleet.dispose();},
  };
 }

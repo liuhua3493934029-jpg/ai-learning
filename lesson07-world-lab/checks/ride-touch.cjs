@@ -73,12 +73,54 @@ const args=['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftsha
      labels.push({w,h,id,up:up[1],down:down[1]});console.log(w,id,'up/down',up[1].toFixed(3),down[1].toFixed(3));
      if(mode==='rail'&&s===2){
       await swipe(0,-36);await pitch(0);await shot('rail-cabin-center');
-      await swipe(150,-115);await pitch(.46);await yaw(-.67);
-      const right=await axes(base,(await state()).camera.quaternion);assert(right[0]>.51&&right[1]>.41);
-      await shot('rail-cabin-upper-right');
-      await swipe(-280,230);await pitch(-.46);await yaw(.67);
-      const left=await axes(base,(await state()).camera.quaternion);assert(left[0]<-.51&&left[1]<-.41);
-      await shot('rail-cabin-lower-left');labels.push({w,h,id:'window-corners',upperRight:right,lowerLeft:left});
+      const fixed=(await state()).camera;
+      const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
+      const close=(a,b)=>a.every((x,i)=>Math.abs(x-b[i])<1e-8);
+      const move=async(dx)=>{
+       const before=(await state()).yaw,expected=before-dx*.005;
+       await swipe(dx,0);
+       await p.waitForFunction(v=>{const d=__tinyPlanetBench.ride().yaw-v;
+        return Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))<.022;
+       },expected);
+       return (await state());
+      };
+      await p.evaluate(()=>{
+       window.rideFrames=[];
+       const step=()=>{
+        if(!window.rideFrames)return;
+        // Sample after the browser renderer's frame, including across ±π.
+        window.rideFrames.push(__tinyPlanetBench.ride().camera);
+        requestAnimationFrame(step);
+       };requestAnimationFrame(step);
+      });
+      const dx=w===390?190:230;
+      let horizontal=0,snaps=[];
+      for(let i=0;i<(w===390?15:7);i++){
+       const before=(await state()).yaw,d=await move(dx);
+       assert(close(d.camera.position,fixed.position),'eye must stay fixed at the seat');
+       assert.equal(d.camera.fov,fixed.fov,'turn must not zoom');
+       const delta=wrap(d.yaw-before);
+       assert(delta<-.84&&delta>-(dx*.005+.04),'advance every swipe across the angular seam');
+       horizontal+=delta;
+       if(i===1||i===2||i===5){
+        const snap='rail-360-step'+(i+1);
+        await shot(snap);snaps.push(snap);
+       }
+      }
+      assert(horizontal<(w===390?-4:-2)*Math.PI,'uninterrupted full turns');
+      for(let i=0;i<6;i++){
+       const before=(await state()).yaw,d=await move(-dx);
+       assert(close(d.camera.position,fixed.position),'reverse turn must not orbit');
+       assert(wrap(d.yaw-before)>.84,'reverse turns keep turning');
+      }
+      const frames=await p.evaluate(()=>{const f=window.rideFrames;window.rideFrames=null;return f;});
+      assert(frames.length>20,'sample camera continuity during horizontal input');
+      assert(frames.every(f=>close(f.position,fixed.position)&&f.fov===fixed.fov),'no shift or zoom during interpolation');
+      const steps=frames.slice(1).map((f,i)=>2*Math.acos(Math.min(1,Math.abs(f.quaternion.reduce((sum,v,k)=>sum+v*frames[i].quaternion[k],0)))));
+      assert(Math.max(...steps)<.62,'no discontinuity at ±π / yaw rebase');
+      await swipe(0,-36);await pitch(.162);await swipe(0,72);await pitch(-.162);
+      labels.push({w,h,id:'window-360',horizontal,steps:steps.length,peakRadians:Math.max(...steps),distance:0,fov:fixed.fov,snaps});
+      console.log(w,'window radians',horizontal.toFixed(2),'max step',Math.max(...steps).toFixed(3),'FOV',fixed.fov);
       await tap('[data-seat="2"]');await drive(2);await pitch(0);await yaw(0);assert.equal((await state()).side,-1);
       await shot('rail-cabin-other-side');
      }
