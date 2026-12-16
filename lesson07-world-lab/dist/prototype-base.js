@@ -164,7 +164,12 @@ export function createWorld(group, {reservations=[],retireFerryLoops=false,story
     }
   };
   street(-180,180,ring,.43,true);street(-65,71,uptown,.31,false);street(88,234,back,.31,false);
-  if(story)buildRoad({place,ribbon,box,drum,peb});
+  if(story){
+    buildRoad({place,ribbon,box,drum,peb});
+    // The ridge leaves its local placement active. Bridge segments below
+    // already use world-space endpoints; never transform them a second time.
+    frame.identity();
+  }
   // Two ochre-red suspension towers, cables and hangers follow deck camber.
   const bp=(l,side,h)=>{const a=route(l);return origin(a.n,a.r+h).addScaledVector(a.side,side*.268)};
   const drop=l=>abs(l)<10?.26+1.07*(l/10)**2:1.33-.119*(abs(l)-10);
