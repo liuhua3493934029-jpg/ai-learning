@@ -10,13 +10,14 @@ import {createSky} from './vertical/model.js';
 import {createSkyHarbor,SKY_HARBOR} from './sky-harbor.js';
 import {createReef} from './vertical/reef.js';
 import {createJourneyFerry} from './journey-ferry.js';
+import {createLife} from './life/index.js';
 import {createHarborLife} from './harbor-life.js';
 import {createHarborDetail} from './harbor-detail.js';
 const skyDir=sphereNormal(101,-9),reefDir=sphereNormal(2,-38);
 export {REGIONS};
 const localBound=id=>id==='east'||id==='polar'||id==='volcano'||id==='desert';
 
-export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='double',tileDegrees=60,journey=true,interactive=false,harborUpgrade=false}={}){
+export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='double',tileDegrees=60,journey=true,interactive=false,harborUpgrade=false,lifeUpgrade=false}={}){
  const ground=new T.Group(),zoned=new T.Group(),details=new T.Group();
  group.add(ground,zoned,details);
  const hideTwoLegacyBoats=journey&&scenario!=='static';
@@ -51,6 +52,8 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const showHarbor=harborUpgrade&&interactive&&journey;
  const harborDetail=showHarbor?createHarborDetail(details):null;
  const harborLife=showHarbor&&scenario!=='static'?createHarborLife(details,b):null;
+ const life=lifeUpgrade&&interactive&&journey&&scenario!=='static'
+   ?createLife(details,b,{rails:railLines,ferry,sky}):null;
  const visibility=createVisibility();
  const bounds=l.pieces.map(x=>{
   x.root.updateWorldMatrix(true,true);
@@ -68,12 +71,14 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  return {
   radius:b.radius, maxRadius:Math.max(14.2,journey?14.4:0,...bounds.map(v=>(v.id==='kingdom'||localBound(v.id))&&journey?v.maxRadius:v.maxR)),
   traffic,ferry,sky,bounds,sampleRadius:b.sampleRadius, data:()=>({...state}),
+  life:()=>life?.data()??null,
   harbor:()=>showHarbor?{detail:harborDetail?.data(),life:harborLife?.data()}:null,
   update(dt,t,camera,height=600,transit){
    const smart=mode==='zoned', inside=!!transit?.inside;
    if(state.inside!==inside){
     for(const [node,visible] of legacyDraws)node.visible=inside?false:visible;
     details.visible=zoned.visible=!inside;
+    if(inside)life?.sleep();
    }
    state.inside=inside;
    if(inside&&reef){
@@ -121,8 +126,9 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
    ferry?.update(t,camera,{inside});
    harborDetail?.update(t,camera,height);
    harborLife?.update(t,camera,height,visibility);
+   life?.update(t,camera,height,visibility);
    state.active=mode==='merged'?2:active;state.activeZones=mode==='merged'?2:zoneList.length;state.detailRegions=detailCount;state.dynamic=legacyCount+animVisible+(ferry?1:0)+traffic.submitted+(sky.root.visible?flyers:0)+(fishVisible?fishCount:0)+(reef?.extraVisible??0);
   },
-  dispose(){harborLife?.dispose();harborDetail?.dispose();traffic.dispose();sky.dispose();reef?.dispose();ferry?.dispose();l.dispose();dispose();b.dispose();group.remove(ground,zoned,details);}
+  dispose(){life?.dispose();harborLife?.dispose();harborDetail?.dispose();traffic.dispose();sky.dispose();reef?.dispose();ferry?.dispose();l.dispose();dispose();b.dispose();group.remove(ground,zoned,details);}
  };
 }
