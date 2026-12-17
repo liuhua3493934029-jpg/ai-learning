@@ -33,3 +33,8 @@
 - Node 真 Rapier 0.19.3 和 mock 输入共 8 项测试通过。实际角色碰撞通过：跳起再落地、身体不穿墙，坠落自动回检查点，真实球形扫掠遇墙快速收近/离墙缓出；同一种走路输入在断桥时落下，恢复后实际走过去。中途冻结和同时按键验证通过，移动石块会避让玩家身体及脚下的支撑。
 - 在 `lesson08-lab` 下准备上面所述 `preflight/package/rapier.mjs`，运行 `node --test checks/*.test.mjs`。留意初始游戏要等 Rapier 首步后才允许控制；测试的物理碰撞胶囊不是画面中的角色。
 - 待做：浏览器场景与实测触摸、真实人形及骨骼动画、雨幕广场美术/音频/性能。当前检查点仍不是可交付的原型，不能声称手机测试。渲染输入应缓存一次性跳跃直到物理步，页面隐藏时清输入及时间积压；相机用角色姿态插值，并在检查点跳变时 snap。
+
+### 第三个检查点：浏览器真输入链路
+- `db8e777196a91e3c7dccf24c535c7389982b92d5`：`lesson08-lab/integration.html?qa=1` 仅供内部联调；依赖仍本地放 `preflight/package/`。启动 `python -m http.server 8765` 后运行 `python checks/integration.py`（需要 Playwright 和 Chromium；通过 `CHROMIUM` 覆盖路径）。
+- Chromium 131 SwiftShader、桌面 1100×680：真实键盘走到桥口、按住 R 倒流、松开、再用键盘在实体桥面上走到 x=6.41，地面状态正常、没有重生或脚本传送。390×844、DPR 1 移动模拟通过三指同时摇杆/转相机/恢复时间，再取消触点，能力停止，角色减速至停；控制台无未捕获异常。模拟竖屏图已检查。不是 Android 实机或性能预算数据；按钮位置与两拇指实际手感未得到验证。
+- 工程场景和模型刻意低保真，**不对用户发布**。下一步先替换人形及动作、建立主游玩广场、视线层次和钟塔，再测触屏跳跃与手机通关。角色候选：[Quaternius RPG Character Pack](https://quaternius.com/packs/rpgcharacters.html) 官方页确认 CC0、骨骼及 glTF，尚未验证实际动画；另一个比例更自然的候选是 [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) + [Fantasy Outfits](https://quaternius.com/packs/modularcharacteroutfitsfantasy.html) + [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html)，需验证合法免费包、重定向及网格尺寸。优先拿角色在同一测试机位比较，后续重做实际石板广场、哥特建筑、喷泉及雨声。
