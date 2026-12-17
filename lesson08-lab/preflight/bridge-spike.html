@@ -1,0 +1,27 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><style>body{margin:0;background:#111427}canvas{display:block}output{position:absolute;color:white;padding:1em;font:16px sans-serif}</style><output>Booting</output>
+<script type="module">
+import R from './package/rapier.mjs';
+import * as T from './package/build/three.module.js';
+try {
+await R.init();
+const world=new R.World({x:0,y:-9.81,z:0}); const scene=new T.Scene();scene.background=new T.Color('#16203a');
+const camera=new T.PerspectiveCamera(52,innerWidth/innerHeight,.1,150);camera.position.set(-8,8,14);camera.lookAt(1,0,0);
+const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);document.body.append(renderer.domElement);
+scene.add(new T.AmbientLight(0xffffff,1.55));const l=new T.DirectionalLight(0xffdfac,2);l.position.set(-4,8,4);scene.add(l);
+function slab(x,y,z,hx,hy,hz, color){const mesh=new T.Mesh(new T.BoxGeometry(2*hx,2*hy,2*hz),new T.MeshStandardMaterial({color}));mesh.position.set(x,y,z);scene.add(mesh);const collider=world.createCollider(R.ColliderDesc.cuboid(hx,hy,hz).setTranslation(x,y,z));return {mesh,collider};}
+slab(-5,-.5,0,5,.5,3,0x4f5971);slab(9,-.5,0,5,.5,3,0x4f5971);
+const fragments=Array.from({length:4},(_,i)=>slab(i+.5,0,0,.50,.23,1.2,0xa08f7f));
+const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(-3,.91,0)); const collider=world.createCollider(R.ColliderDesc.capsule(.55,.35),body);
+const controller=world.createCharacterController(.01);controller.enableSnapToGround(.17);
+const actor=new T.Mesh(new T.CapsuleGeometry(.35,1.1,6,12),new T.MeshStandardMaterial({color:0xe9b96a}));scene.add(actor);
+let phase=1;function clock(t){phase=Math.min(1,Math.max(0,t));fragments.forEach(({mesh,collider},i)=>{const x=i+.5,z=phase*(i%2?-1:1)*(1.7+i*.16),y=-.23-phase*(2.7+i*.31); mesh.position.set(x,y,z);collider.setTranslation({x,y,z});});world.step();}
+function reset(x=-3){body.setTranslation({x,y:.91,z:0},true);world.step();}
+function step(dx,dy=-.17){controller.computeColliderMovement(collider,{x:dx,y:dy,z:0});const p=body.translation(),m=controller.computedMovement();body.setNextKinematicTranslation({x:p.x+m.x,y:p.y+m.y,z:p.z+m.z});world.step();actor.position.copy(body.translation());}
+function cross(){reset();let low=Infinity;for(let i=0;i<104;i++){step(.095);low=Math.min(low,body.translation().y);}return {x:body.translation().x,lowest:low};}
+clock(1);const before=cross();reset();clock(.55);const freezeY=fragments[0].mesh.position.y;for(let i=0;i<30;i++)step(0);const frozen=freezeY===fragments[0].mesh.position.y;clock(.7);const forward=fragments[0].mesh.position.y<freezeY;for(let i=70;i>=0;i--)clock(i/100);const after=cross();
+const modelMatches=fragments.every(({mesh,collider})=>mesh.position.distanceTo(collider.translation())<0.0001);
+renderer.render(scene,camera);
+window.result={before,after,frozen,forward,modelMatches,draws:renderer.info.render.calls,tris:renderer.info.render.triangles,pass:before.lowest<0&&after.x>4&&after.lowest>.87&&frozen&&forward&&modelMatches};
+document.querySelector('output').textContent=JSON.stringify(window.result);
+} catch(e){window.result={error:String(e),stack:e.stack};document.querySelector('output').textContent=String(e);}
+</script>
