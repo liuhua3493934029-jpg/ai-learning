@@ -123,3 +123,18 @@ dialog.l7-postcard--unfold{
 }
 .l7-postcard--unfold .l7-postcard__actions{margin-top:clamp(6px,4vh,26px)}
 @media(prefers-reduced-motion:reduce){.l7-postcard--unfold::backdrop{animation:none}}
+.l7-postcard--returning{pointer-events:none}
+.l7-postcard--returning::backdrop{animation:l7-undim .69s both linear}
+@keyframes l7-undim{from{background:#17252e96}to{background:transparent}}
+.l7-postcard--returning .l7-postcard__paper::after{
+ content:"07  /  MCP";
+ display:grid;place-items:center;position:absolute;inset:0;
+ background:radial-gradient(ellipse at top left,#fff9e8,#f5dfba 90%);
+ border:5px double #af6949;color:#933d32;
+ font:700 clamp(25px,8vw,44px) Georgia,serif;letter-spacing:.08em;
+ animation:l7-fold-cover .69s both;
+}
+@keyframes l7-fold-cover{0%,26%{opacity:0}74%,100%{opacity:1}}
+.l7-postcard--returning.l7-postcard--cover-art .l7-postcard__paper::after{
+ content:"";border:0;background:#f5e0bd var(--l7-pocket-art) center/100% 100% no-repeat;
+}

@@ -25,7 +25,7 @@ let director, ambient, lights, renderer, scene, camera, input, world, journey, c
 let w=0,h=0, dpr=1, quality=0, slow=0, stable=0;
 let live=true, raf=0, previous=0,start=0, t=0, paused=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let tick=0, frames=[], sample=null, lost=false, firstFrame=null;
-let courseReader,onward,readerActive=false,travelActive=false;
+let courseReader,onward,travelCurtain,readerActive=false,travelActive=false;
 const onwardHost=$('course-onward');
 function reconcileOverlay(){
  const blocked=readerActive||travelActive;
@@ -33,43 +33,49 @@ function reconcileOverlay(){
  if(blocked)suspend();else begin();
 }
 async function startOnward(from){
- if(travelActive||!live)return;
+ if(travelActive||!live||!director)return;
  travelActive=true;
- courseReader?.close();
- reconcileOverlay();
+ courseReader?.close();reconcileOverlay();
  onwardHost.hidden=false;document.body.dataset.onward='';
  $('atlas').inert=true;
  const exit=()=>{
   if(!travelActive)return;
   onward?.dispose?.();onward=null;travelActive=false;
+  travelCurtain?.dispose();travelCurtain=null;
   onwardHost.replaceChildren();onwardHost.hidden=true;delete document.body.dataset.onward;$('atlas').inert=false;
   reconcileOverlay();
   const prev=from instanceof HTMLElement&&from.isConnected&&!from.closest('dialog:not([open])')?from:renderer.domElement;
   prev.focus({preventScroll:true});
  };
  try{
-  const {playOnward}=await import('./onward/transition.js');
+  // The reader has put the original sheet back; show that real seat first.
+  if(!lost&&!document.hidden)renderer.render(scene,camera);
+  const [{playOnward},{createCoachCurtain}]=await Promise.all([import('./onward/transition.js'),import('./onward/curtain.js')]);
   if(!travelActive||!live)return;
+  if(!director.requestOnward()){exit();return;}
   const tripCamera=camera.clone();
-  const render=(p)=>{
-   if(lost||document.hidden)return;
-   const a=(-22+p*42)*Math.PI/180;
-   const n=new T.Vector3(Math.sin(a)*.995,-.10,Math.cos(a)*.995).normalize();
-   const toward=new T.Vector3(Math.sin(a-.075)*.94,.24,Math.cos(a-.075)*.94).normalize();
-   tripCamera.aspect=camera.aspect;tripCamera.fov=camera.aspect<.8?65:48;tripCamera.zoom=1;
-   tripCamera.position.copy(n).multiplyScalar(12.1);tripCamera.up.copy(n);
-   tripCamera.lookAt(toward.multiplyScalar(10.62));tripCamera.updateProjectionMatrix();
-   tripCamera.updateMatrixWorld();
-   world.update(0,t,tripCamera,h,null);renderer.render(scene,tripCamera);
+  const render=(turn,amount,ms)=>{
+   if(lost||document.hidden)return false;
+   const dt=ms/1000,where=journey.data();
+   if(!document.body.dataset.riding&&!where.diving&&!where.sky)director.requestOnward();
+   if(!paused)t+=dt;
+   const passage=director.step(t,dt);
+   const cab=director.coachWindow(tripCamera,turn,amount);
+   if(cab&&!travelCurtain)travelCurtain=createCoachCurtain(cab);
+   if(cab)travelCurtain.set(amount);
+   const view=cab?tripCamera:camera;
+   world.update(dt,t,view,h,passage);director.after(t,dt,passage);
+   lights?.update(t,view,h,passage);renderer.render(scene,view);
+   return !!cab;
   };
-  const controller=playOnward({host:onwardHost,onBack:exit,render,onHandoff:(payload)=>{
-   // A future scene may accept by canceling this same-document event.
-   // No destination is loaded or implied when no receiver accepts it.
-   return !window.dispatchEvent(new CustomEvent('nine-horizons:onward',{cancelable:true,detail:{slot:'07',host:onwardHost,payload}}));
+  const controller=playOnward({host:onwardHost,onBack:exit,render,onHandoff:(payload,host)=>{
+   // The eighth lesson can accept while the curtains are completely shut.
+   // Inject into this dedicated layer; no new destination is built here.
+   return !window.dispatchEvent(new CustomEvent('nine-horizons:onward',{cancelable:true,detail:{slot:'07',host,payload}}));
   }});
   if(travelActive&&live)onward=controller;else controller?.dispose?.();
  }catch(error){
-  console.error('Unable to stage onward preview',error);exit();
+  console.error('Unable to stage coach curtain',error);exit();
  }
 }
 const caps=[1.48,1.25,1,.85];
@@ -165,7 +171,7 @@ function setup(){
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;suspend();status.hidden=false;status.textContent='图形已暂停，正在等待恢复…';});
  renderer.domElement.addEventListener('webglcontextrestored',()=>{lost=false;status.hidden=true;begin();});
  document.addEventListener('visibilitychange',()=>document.hidden?suspend():begin());
- addEventListener('pagehide',event=>{suspend();if(!event.persisted){live=false;onward?.dispose?.();courseReader?.dispose();director?.dispose();journey?.dispose();input.dispose();world.dispose();lights?.dispose();renderer.dispose();ambient?.dispose();}});
+ addEventListener('pagehide',event=>{suspend();if(!event.persisted){live=false;onward?.dispose?.();travelCurtain?.dispose();courseReader?.dispose();director?.dispose();journey?.dispose();input.dispose();world.dispose();lights?.dispose();renderer.dispose();ambient?.dispose();}});
  addEventListener('pageshow',()=>begin());
  window.tidalPlanet=Object.freeze({sample:()=>sample?{...sample}:null,mode:'standalone',home:()=>journey?journey.home():input.home()});
  const normal=(lon,lat)=>{const a=lon*Math.PI/180,b=lat*Math.PI/180;return [Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];};

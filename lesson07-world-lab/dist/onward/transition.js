@@ -1,37 +1,52 @@
-// Reuses the world's already-allocated renderer; the layer supplies the cabin
-// and near pillar. A receiver can accept precisely while the pillar hides the view.
+// The handoff runs at the fully closed curtain, not during the approach.
+// Without a registered next lesson, reopen on the current live coach view.
+const smooth=(x)=>{const u=Math.min(1,Math.max(0,x));return u*u*(3-2*u);};
 export function playOnward({host,render,onHandoff,onBack}){
  const root=document.createElement('section');
- root.className='onward-cabin';root.setAttribute('aria-label','红桥车窗转场');
- root.innerHTML='<div class="onward-pillar" aria-hidden="true"></div><div class="onward-window" aria-hidden="true"></div><button type="button" class="onward-back">返回九境</button><button type="button" class="onward-skip">跳过</button><div class="onward-end" hidden><p>九境旅途 · 红桥</p><h2>窗外的下一站</h2><p>下一站场景尚未接入。</p><button type="button">返回九境</button></div>';
+ root.className='onward-cabin';root.setAttribute('aria-label','邮车窗帘转场');
+ root.innerHTML='<div class="onward-destination" hidden></div><div class="onward-match" hidden aria-hidden="true"><i></i><i></i></div><button type="button" class="onward-back">返回九境</button><button type="button" class="onward-skip">跳过</button><div class="onward-end" hidden><p>九境旅途 · 终点</p><h2>下一站见</h2><p>第八课场景尚未接入。</p><button type="button">返回九境</button></div>';
  host.append(root);
- const pillar=root.querySelector('.onward-pillar'),back=root.querySelector('.onward-back'),skipButton=root.querySelector('.onward-skip'),end=root.querySelector('.onward-end'),returnButton=end.querySelector('button');
- const controller=new AbortController(), {signal}=controller;
- const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- let raf=0,start,phase='moving',closed=false;
- function exit(){if(closed)return;dispose();onBack();}
- function dispose(){if(closed)return;closed=true;controller.abort();cancelAnimationFrame(raf);root.remove();}
+ const destination=root.querySelector('.onward-destination'),match=root.querySelector('.onward-match'),panels=match.children;
+ const back=root.querySelector('.onward-back'),skipButton=root.querySelector('.onward-skip'),end=root.querySelector('.onward-end'),returnButton=end.querySelector('button');
+ const controller=new AbortController(),{signal}=controller,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let raf=0,elapsed=0,last=0,phase='approach',disposed=false,accepted=false,handed=false,fast=false;
+ function state(name){phase=name;root.dataset.phase=name;}
+ function dispose(){if(disposed)return;disposed=true;controller.abort();cancelAnimationFrame(raf);root.remove();}
+ function exit(){if(disposed)return;dispose();onBack();}
  function handoff(reason){
-  if(closed||phase!=='moving')return;phase='handoff';cancelAnimationFrame(raf);
-  pillar.style.transform='translateX(0)';skipButton.hidden=true;
-  let taken=false;
-  try{taken=onHandoff?.({fromLesson:7,transition:'red-bridge-window',reducedMotion:reduced,reason,signal})===true;}catch(error){console.error(error);}
-  if(!taken){phase='unbound';root.classList.add('onward-arrived');end.hidden=false;back.hidden=true;returnButton.focus({preventScroll:true});}
-  else {root.remove();phase='accepted';}
+  if(handed)return;handed=true;state('closed');
+  try{accepted=onHandoff?.({fromLesson:7,transition:'mail-window-curtain',reducedMotion:reduced,reason,signal,returnToJourney:exit},destination)===true;}catch(error){console.error(error);}
+  if(accepted){destination.hidden=false;match.hidden=false;}
+ }
+ function finish(){
+  state(accepted?'accepted':'arrived');skipButton.hidden=true;match.hidden=true;
+  if(!accepted){end.hidden=false;back.hidden=true;returnButton.focus({preventScroll:true});}
  }
  function step(now){
-  if(closed||phase!=='moving')return;
-  start??=now;
-  const elapsed=now-start,p=Math.min(1,elapsed/3550);
-  render?.(p);
-  const slide=Math.min(1,Math.max(0,(elapsed-2200)/1350));
-  pillar.style.transform='translateX('+((1-slide)*125)+'%)';
-  if(p>=1)handoff('pillar');else raf=requestAnimationFrame(step);
+  if(disposed)return;
+  const dt=last?Math.min(45,now-last):16;last=now;
+  // If opened from the atlas fallback, let the existing boarding sequence
+  // finish before starting the curtain clock.
+  const advance=(turn,amount)=>render?.(turn,amount,dt)===true;
+  if(!advance(smooth(elapsed/780),elapsed<825?0:elapsed<1600?smooth((elapsed-825)/710):1-smooth((elapsed-1780)/740))){
+    raf=requestAnimationFrame(step);return;
+  }
+  if(reduced||fast){
+    advance(1,1);handoff(reduced?'reduced-motion':'skip');advance(1,0);finish();return;
+  }
+  elapsed+=dt;
+  if(elapsed>=1550&&!handed){advance(1,1);handoff('curtain-closed');}
+  if(elapsed>=1780){
+   state('opening');
+   const k=smooth((elapsed-1780)/740);
+   if(accepted){panels[0].style.transform='translateX('+(-101*k)+'%)';panels[1].style.transform='translateX('+(101*k)+'%)';}
+  }else if(!handed&&elapsed>=825)state('closing');
+  if(elapsed>=2535){advance(1,0);finish();return;}
+  raf=requestAnimationFrame(step);
  }
- function skip(){handoff(reduced?'reduced-motion':'skip');}
  back.addEventListener('click',exit,{signal});returnButton.addEventListener('click',exit,{signal});
- skipButton.addEventListener('click',skip,{signal});
+ skipButton.addEventListener('click',()=>{fast=true;},{signal});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();exit();}},{signal});
- if(reduced)queueMicrotask(skip);else {render?.(0);back.focus({preventScroll:true});raf=requestAnimationFrame(step);}
- return {dispose,skip,state:()=>phase};
+ state('approach');back.focus({preventScroll:true});raf=requestAnimationFrame(step);
+ return {dispose,state:()=>phase};
 }

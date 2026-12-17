@@ -44,7 +44,9 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,o
  }
  function readPocket(){
    const face=pocketMesh();if(!face)return false;
-   const from=pocketRect(face);return from?openCourse?.(canvas,{from,showSource:(show)=>{face.visible=show;}})!==false:false;
+   const from=pocketRect(face);return from?openCourse?.(canvas,{from,returnTo:()=>pocketRect(face),returnArt:()=>{
+     face.userData.paperArt??=face.material.map.image.toDataURL();return face.userData.paperArt;
+   },showSource:(show)=>{face.visible=show;}})!==false:false;
  }
  let firstPose=true,queued=-1,yaw=0,pitch=0,wantYaw=0,wantPitch=0,cab=null,cabKey='';
  function disposeCab(){if(cab){cab.removeFromParent();cab.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();});cab=null;}}
@@ -271,7 +273,30 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,o
    }else apply(camera,snapshot(desired));
    return null;
  }
+ const travelPose=new V(),travelMount=new Q(),travelTilt=new Q();
  return {step,cancel:picker.cancel,
+  requestOnward(){
+   if(fleet.current)return fleet.current.course;
+   const loc=journey.data();
+   if(loc.diving||loc.sky){journey.home();return true;}
+   board('course-mail');return !!fleet.current;
+  },
+  coachWindow(trip,amount,curtains){
+   if(!fleet.current?.course||phase!=='seated'||view!==2||!cab?.visible)return null;
+   trip.copy(camera);
+   // Settle at the actual centre pane; the curtain only blankets the view
+   // after the eye turns to that window. The saved passenger look stays put.
+   const close=s(curtains,.23,.96);
+   // Keep the sill and landscape in frame when the cloth isn't hiding
+   // the shot; get close only as the two folds meet.
+   cab.localToWorld(travelPose.set(0,lerp(.24,.141,close),lerp(-.251,-.883,close)));
+   travelMount.copy(cab.quaternion).multiply(travelTilt.setFromAxisAngle(X,-.222));
+   trip.position.lerp(travelPose,amount);
+   trip.quaternion.slerp(travelMount,amount);
+   trip.fov=lerp(camera.fov,lerp(73,49,close),amount);trip.near=lerp(camera.near,.009,amount);
+   trip.zoom=1;trip.updateProjectionMatrix();trip.updateMatrixWorld();
+   return cab;
+  },
   after(t,dt,passage){
    const inside=!!passage?.inside;fleet.root.visible=!inside;
    fleet.lod(camera,fleet.current?.id,phase==='leaving'?0:view);

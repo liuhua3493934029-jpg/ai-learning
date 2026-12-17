@@ -46,7 +46,7 @@ export function createLesson07Reader({
  ensureStyle();
  document.body.append(dialog);
 
- let opened=false,disposed=false,origin=null,backdropPointer=false,showSource=null,unfold=null;
+ let opened=false,disposed=false,origin=null,backdropPointer=false,showSource=null,unfold=null,returnAnimation=null,pocketOrigin=null,pocketArtwork=null,isReturning=false;
  function unfoldFrom(from){
   if(matchMedia('(prefers-reduced-motion:reduce)').matches||typeof dialog.animate!=='function')return;
   const d=dialog.getBoundingClientRect(),sx=Math.min(1,from.width/d.width),sy=Math.min(1,from.height/d.height);
@@ -64,6 +64,8 @@ export function createLesson07Reader({
   const source=origin;
   opened=false;origin=null;backdropPointer=false;
   unfold?.cancel();unfold=null;
+  isReturning=false;pocketOrigin=null;pocketArtwork=null;returnAnimation?.cancel();returnAnimation=null;
+  dialog.classList.remove('l7-postcard--returning','l7-postcard--cover-art');dialog.style.removeProperty('--l7-pocket-art');
   showSource?.(true);showSource=null;
   onModalChange(false);
   if(restore&&!dialog.open)restoreFocus(source);
@@ -86,19 +88,39 @@ export function createLesson07Reader({
   backdropPointer=false;
   if(outside)dismiss(true);
  });
- onward.addEventListener('click',()=>{
-  if(!dialog.open)return;
+ onward.addEventListener('click',async()=>{
+  if(!dialog.open||isReturning)return;
+  const from=typeof pocketOrigin==='function'?(pocketOrigin()||null):pocketOrigin;
+  if(from&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&typeof dialog.animate==='function'){
+   isReturning=true;
+   unfold?.cancel();unfold=null;
+   const d=dialog.getBoundingClientRect(),sx=Math.min(1,from.width/d.width),sy=Math.min(1,from.height/d.height);
+   const x=from.left+from.width/2-d.left-d.width/2,y=from.top+from.height/2-d.top-d.height/2;
+   const cover=pocketArtwork?.();
+   if(cover){
+    dialog.style.setProperty('--l7-pocket-art',`url("${cover}")`);
+    dialog.classList.add('l7-postcard--cover-art');
+   }
+   dialog.classList.add('l7-postcard--returning');
+   returnAnimation=dialog.animate([
+    {transform:'translate(0,0) scale(1,1) rotate(0deg)',offset:0},
+    {transform:`translate(${x*.45}px,${y*.42-27}px) scale(${Math.max(.38,sx)},${Math.max(.32,sy)}) rotate(-5deg)`,offset:.55},
+    {transform:`translate(${x}px,${y}px) scale(${sx},${sy}) rotate(0deg)`,offset:1}
+   ],{duration:690,fill:'forwards',easing:'cubic-bezier(.32,.02,.18,1)'});
+   try{await returnAnimation.finished;}catch{return;}
+   if(!dialog.open||!isReturning)return;
+  }
   const source=dismiss(false);
   onContinue(source);
  });
  return {
-  open(trigger,{from=null,showSource:toggle=null}={}){
+  open(trigger,{from=null,returnTo=null,returnArt=null,showSource:toggle=null}={}){
    if(disposed||dialog.open||!canOpen(trigger))return false;
    origin=trigger?.focus&&trigger.isConnected?trigger:document.activeElement;
    dialog.classList.toggle('l7-postcard--unfold',!!from);
    dialog.showModal();
    opened=true;
-   showSource=toggle;showSource?.(false);
+   pocketOrigin=returnTo||from;pocketArtwork=returnArt;showSource=toggle;showSource?.(false);
    onModalChange(true,!!from);
    if(from)unfoldFrom(from);
    return true;
