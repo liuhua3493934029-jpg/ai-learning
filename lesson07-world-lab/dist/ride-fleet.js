@@ -97,7 +97,18 @@ function trackside(path,id){
      const b=i*12;indices.push(b+j-12,b+k-12,b+j,b+j,b+k-12,b+k);
    }
    if(i===n)continue;
-   if(i%4===0){
+   if(path.support){
+     // Continuous viaduct deck, with widened caps only where the route
+     // survey found an unobstructed column to the ground.
+     box(g,0x745647,delta*.49,-.065,0,delta*1.04,.112,.186);
+     if(i%6===0){
+      const floor=path.support(distance),h=floor?p.length()-floor:0;
+      if(h>.13){
+       box(g,0x967862,0,-h*.5-.048,0,.098,h-.025,.144);
+       box(g,0xb39274,0,-.137,0,.115,.06,.188);
+      }
+     }
+   }else if(i%4===0){
      box(g,0x765849,0,-.139,0,.086,.27,.155);
      box(g,0x9c8270,0,-.039,0,.145,.044,.198);
    }
@@ -119,7 +130,7 @@ function makeTrain(root,id,name,color,path,epoch,start=.65,end=.65,course=false)
  const spans=path.closed?Math.ceil(path.length/4.6):1,n=3,p=new V(),q=new Q(),turnQ=new Q();
  const trackSections=Array.from({length:spans},(_,i)=>{
   const span=path.length/spans,from=i*span,mid=path.point(from+span*.5,new V());
-  const strip=spans===1?path:{length:span,frame:(d,p,q)=>path.frame(from+d,p,q)};
+  const strip=spans===1?path:{length:span,frame:(d,p,q)=>path.frame(from+d,p,q),support: d=>path.support(from+d)};
   return {mid,...trackside(strip,id)};
  });
  const cars=Array.from({length:n},(_,i)=>{

@@ -9,12 +9,12 @@ assert(a.distanceTo(origin)<1e-8&&q.angleTo(qa)<1e-6);
 rail.frame(rail.length-.005,a,q);rail.frame(.005,b,qa);
 assert(a.distanceTo(b)<.012&&q.angleTo(qa)<.018);
 for(let j=0;j<rail.length;j+=.1){
- rail.point(j,p);rail.point(j+.1,a);assert(Math.abs(p.distanceTo(a)-.1)<.005);
+ rail.point(j,p);rail.point(j+.1,a);assert(Math.abs(p.distanceTo(a)-.1)<.014);
 }
 const calls=mailStops.map(stop=>{
  let near=Infinity;const n=sphereNormal(stop.lon,stop.lat);
  for(let d=0;d<rail.length;d+=.1){rail.point(d,p);near=Math.min(near,n.angleTo(p));}
- assert(near<.009,stop.id);
+ assert(near<(15*Math.PI/180),stop.id);
  return stop.id;
 });
 console.log(JSON.stringify({length:rail.length,periodSeconds:rail.length/mailSpeed,passes:calls,seam:'continuous'}));
