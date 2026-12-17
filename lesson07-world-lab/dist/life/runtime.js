@@ -78,7 +78,78 @@ function makeRig(cell,palette){
      for(let j=-1;j<=1;j+=2)box(ink,2*dx+.061,dy+.079,j*.028,.01,.014,.013);
    }
  }
- return {frame:setFrame,box,wedge,person};
+ // Actors face +X; right is +Z. A size-1 adult stands .316 high, shoulders
+ // at (.0,.177,±.068). y is always floor height below the pelvis, even seated.
+ // Explicit hands are local [x,y,z] centres; keep within .13 of the shoulder.
+ // Returned coordinates live until the next call. Leave the actor's frame set
+ // for r.box props such as cups, satchels and gifts. 4 / ≤12 / ≤24 boxes.
+ const hands={left:[0,0,0],right:[0,0,0]};
+ function limb(color,w,x,y,z,X,Y,Z){
+   const a=X-x,b=Y-y,c=Z-z,bc=Math.sqrt(b*b+c*c);
+   box(color,(x+X)/2,(y+Y)/2,(z+Z)/2,w,Math.sqrt(a*a+bc*bc)+.008,w,
+     Math.atan2(c,b),0,-Math.atan2(a,bc));
+ }
+ function socialPerson(x,y,z,yaw,coat,hat,{
+   size=1,walk=0,sit=0,seat=.066,lean=0,wave=0,reach=0,drink=0,
+   turn=0,left,right,hair=0x553839,pack=null,scarf=cream,skinTone=skin,pants=ink
+ }={}){
+   setFrame(x,y,z,yaw,0,0,size);
+   const lod=cell.lod,stride=walk*(1-sit),tilt=.50*lean;
+   const hips=.098+sit*(seat+.019-.098)+.009*stride*stride;
+   const u=sin(tilt),v=cos(tilt),sx=.079*u,sy=hips+.079*v;
+   const hx=.143*u,hy=hips+.143*v,cap=hat??hair;
+   if(!lod){
+     box(pants,.056*sit,hips/2,0,.083,hips,.089);
+     box(coat,.05*u,hips+.05*v,0,.115,.125,.135,0,0,-tilt);
+     box(skinTone,hx,hy,0,.110,.096,.111,0,turn);
+     box(cap,hx,hy+.051,0,.139,.048,.136,0,turn);
+   }else{
+     box(coat,.048*u,hips+.048*v,0,.103,.119,.108,0,0,-tilt);
+     if(pack!=null)box(pack,.045*u-.064*v,hips+.045*v+.064*u,0,.046,.092,.092,0,0,-tilt);
+     if(lod===2){
+       box(scarf,.091*u,hips+.091*v,0,.121,.02,.117,0,0,-tilt);
+       box(hair,hx-.044*cos(turn),hy+.006,.044*sin(turn),.032,.097,.115,0,turn);
+       for(let j=-1;j<=1;j+=2)
+         box(ink,hx+.054*cos(turn)+j*.025*sin(turn),hy+.002,j*.025*cos(turn)-.054*sin(turn),.011,.015,.012,0,turn);
+       if(hat!=null)box(hat,hx+.028*cos(turn),hy+.036,-.028*sin(turn),.119,.012,.139,0,turn);
+     }
+     box(skinTone,hx,hy,0,.106,.098,.11,0,turn);
+     box(cap,hx,hy+.051,0,.128,.048,.133,0,turn);
+   }
+   for(let j=-1;j<=1;j+=2){
+     const side=.068*j,step=j*stride;
+     if(lod){
+       const leg=j*.028,foot=.074*sit+.044*step,lift=.015+.014*Math.max(0,step)*(1-Math.abs(step));
+       if(lod===2||sit>0){
+         const knee=.057*sit+.026*step+.008*Math.abs(step),ky=.056+sit*(seat+.019-.056);
+         limb(pants,.039,.001,hips,leg,knee,ky,leg);limb(pants,.039,knee,ky,leg,foot,lift,leg);
+       }else limb(pants,.039,0,hips,leg,foot,lift,leg);
+       if(lod===2)box(pants,foot+.011,lift,leg,.055,.027,.039);
+     }
+     const target=j>0?right:left,hand=j>0?hands.right:hands.left;
+     if(target){
+       hand[0]=target[0];hand[1]=target[1];hand[2]=target[2];
+     }else{
+       const hello=j>0?wave:0,sip=j>0?drink:0;
+       const swing=1.47*reach+2.45*hello-.46*step+.66*sit;
+       hand[0]=sx+.116*sin(swing)*(1-sip)+.076*sip;
+       hand[1]=sy-.116*cos(swing)*(1-sip)+.043*sip;
+       hand[2]=side+.038*hello-.038*sip;
+     }
+     if(!lod)continue;
+     const a=hand[0]-sx,b=hand[1]-sy,c=hand[2]-side;
+     if(lod===2){
+       // Bend the sleeve down and slightly outward under a lifted hand.
+       const bend=Math.sqrt(Math.max(0,.0039-(a*a+b*b+c*c)*.25));
+       const ex=sx+.5*a-.38*bend,ey=sy+.5*b-.77*bend,ez=side+.5*c+j*.5*bend;
+       limb(coat,.038,sx,sy,side,ex,ey,ez);
+       limb(coat,.033,ex,ey,ez,hand[0],hand[1],hand[2]);
+       box(skinTone,hand[0],hand[1],hand[2],.033,.035,.033);
+     }else limb(coat,.039,sx,sy,side,hand[0],hand[1],hand[2]);
+   }
+   return hands;
+ }
+ return {frame:setFrame,box,wedge,person,socialPerson};
 }
 
 function createCell(scene,options,palette){
