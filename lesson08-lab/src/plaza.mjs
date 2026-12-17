@@ -11,6 +11,42 @@ export function buildPlaza(scene,R,world){
   luminous:new T.MeshBasicMaterial({vertexColors:true}),
   beacon:new T.MeshBasicMaterial({vertexColors:true,fog:false}),
  };
+ // Bake the shared, periodic puddle/grain field once. On screen it's one fetch.
+ const wetSize=128,wetPixels=new Uint8Array(wetSize*wetSize*4);
+ const fract=v=>v-Math.floor(v);
+ const hash=(x,z)=>fract(Math.sin(x*127.1+z*311.7)*43758.5453);
+ function noise(x,z,period){
+  const i=Math.floor(x),j=Math.floor(z),u=fract(x),v=fract(z);
+  const t=u*u*(3-2*u), f=v*v*(3-2*v);
+  const x0=i%period,z0=j%period,x1=(i+1)%period,z1=(j+1)%period;
+  return (hash(x0,z0)*(1-t)+hash(x1,z0)*t)*(1-f)+(hash(x0,z1)*(1-t)+hash(x1,z1)*t)*f;
+ }
+ for(let z=0;z<wetSize;z++)for(let x=0;x<wetSize;x++){
+  const i=4*(z*wetSize+x);
+  wetPixels[i]=255*noise(8*x/wetSize,8*z/wetSize,8);
+  wetPixels[i+1]=255*noise(44*x/wetSize,44*z/wetSize,44);wetPixels[i+3]=255;
+ }
+ const wetField=new T.DataTexture(wetPixels,wetSize,wetSize);
+ wetField.wrapS=wetField.wrapT=T.RepeatWrapping;wetField.magFilter=T.LinearFilter;
+ wetField.minFilter=T.LinearMipmapLinearFilter;wetField.generateMipmaps=true;wetField.needsUpdate=true;
+ palette.wet.addEventListener('dispose',()=>wetField.dispose());
+ palette.wet.onBeforeCompile=shader=>{
+  shader.uniforms.wetField={value:wetField};
+  shader.vertexShader=shader.vertexShader
+   .replace('#include <common>','#include <common>\nvarying vec3 vStreet;')
+   .replace('#include <begin_vertex>','#include <begin_vertex>\nvStreet=position;');
+  shader.fragmentShader=shader.fragmentShader
+   .replace('#include <common>','#include <common>\nvarying vec3 vStreet;\nuniform sampler2D wetField;')
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    vec2 wetSample=texture2D(wetField,vStreet.xz*vec2(.221,.325)).rg;
+    float streetTop=step(-.022,vStreet.y);
+    float wetPatch=smoothstep(.46,.64,wetSample.r);
+    roughnessFactor=mix(roughnessFactor,.26,wetPatch*streetTop*.76);
+    diffuseColor.rgb*=1.+streetTop*((wetSample.g-.5)*.10-wetPatch*.23);
+    diffuseColor.rgb+=vec3(.028,.037,.073)*streetTop*wetPatch;
+   `);
+ };
+ palette.wet.customProgramCacheKey=()=>'wet-street-baked-v7';
  const lanterns=[[-10.8,-2.9],[-8.1,3.8],[-4.7,-3.2],[-1.35,2.72],[-.75,-2.75],[6.55,2.35],[6.55,-2.35],[12.05,3.4]];
  const copper=new T.Color(0xcf804e), wash=new T.Color(0x665a9c);
  const parts=new Map(Object.keys(palette).map(k=>[k,[]]));
@@ -141,6 +177,30 @@ export function buildPlaza(scene,R,world){
   }
  }
  for(const [x,z] of lanterns)post(x,z);
+ // One shallow stair and arcade form a real playable side alcove.
+ for(const [x,y,z,w,h,d] of [[-6.45,.072,-4.1,2.01,.144,.62],[-6.45,.146,-4.59,2.01,.292,.52]]){
+  box('stone',0x626677,x,y,z,w,h,d);
+  box('wet',0x55596e,x,y+h*.5,z,w+.04,.029,d+.04);
+  collision(x,y,z,w,h,d);
+ }
+ for(const off of [-.83,.83]){
+  pillar('stone',0x686678,-6.45+off,1.37,-4.71,.116,2.16);
+  box('bronze',0x5a4855,-6.45+off,2.48,-4.71,.27,.16,.25);
+  box('stone',0x847d84,-6.45+off,.355,-4.71,.28,.13,.30);
+ }
+ let trim= new T.Shape();
+ trim.moveTo(-1.04,0);trim.lineTo(-.85,0);trim.quadraticCurveTo(-.781,.46,0,.82);
+ trim.quadraticCurveTo(.781,.46,.85,0);trim.lineTo(1.04,0);
+ trim.quadraticCurveTo(.93,.60,0,1.045);trim.quadraticCurveTo(-.93,.60,-1.04,0);
+ const arcade=new T.ExtrudeGeometry(trim,{depth:.19,steps:1,bevelEnabled:false,curveSegments:9});
+ add(arcade,'stone',0x9b8a83,[-6.45,2.53,-4.79]);arcade.dispose();
+ for(let k=0;k<6;k++){
+  const x=-6.45+(k-2.5)*.195,y=2.58+.41*Math.sin((k+1)*Math.PI/7);
+  box('bronze',0x5b4b54,x,y,-4.60,.046,1.29,.048);
+ }
+ const smallDial=new T.CircleGeometry(.235,24);
+ add(smallDial,'luminous',0xd7a56a,[-6.45,2.01,-4.535]);smallDial.dispose();
+ for(const l of [[-.042,.13,.018,.22],[.037,.032,.112,.022]])box('bronze',0x4e3d45,-6.45+l[0],2.01+l[1],-4.523,l[2],l[3],.015);
  // Cut masonry and bolted channels frame the actual opening. Nothing extends across it.
  for(const [x,dir] of [[-.085,-1],[6.085,1]]){
   for(const side of [-1,1]){
