@@ -1,0 +1,490 @@
+[
+ {
+  "stop": 0,
+  "worldTime": 3.566519999999999,
+  "output": [
+   {
+    "cell": "harbor-angler",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 70,
+    "underUI": 0,
+    "bounds": [
+     7,
+     561,
+     19,
+     567
+    ]
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 29,
+    "underUI": 0,
+    "bounds": [
+     215,
+     281,
+     219,
+     289
+    ]
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 46,
+    "underUI": 0,
+    "bounds": [
+     164,
+     279,
+     168,
+     289
+    ]
+   },
+   {
+    "cell": "canal-salute",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 0,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "parcel-future-dispatch",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-garden",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 0,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 3,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 4,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 5,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-delivery",
+    "order": 0,
+    "kind": "courier",
+    "lod": null,
+    "pixels": 65,
+    "underUI": 0,
+    "bounds": [
+     59,
+     460,
+     68,
+     467
+    ]
+   }
+  ]
+ },
+ {
+  "stop": 0,
+  "worldTime": 8.199720000000008,
+  "output": [
+   {
+    "cell": "harbor-angler",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 70,
+    "underUI": 0,
+    "bounds": [
+     7,
+     561,
+     19,
+     567
+    ]
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 30,
+    "underUI": 0,
+    "bounds": [
+     215,
+     281,
+     219,
+     289
+    ]
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 45,
+    "underUI": 0,
+    "bounds": [
+     164,
+     279,
+     168,
+     289
+    ]
+   },
+   {
+    "cell": "canal-salute",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 0,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "parcel-future-dispatch",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-garden",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 0,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 3,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 4,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 5,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-delivery",
+    "order": 0,
+    "kind": "courier",
+    "lod": null,
+    "pixels": 65,
+    "underUI": 0,
+    "bounds": [
+     59,
+     460,
+     68,
+     467
+    ]
+   }
+  ]
+ },
+ {
+  "stop": 4,
+  "worldTime": 13.982819999999982,
+  "output": [
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 2,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "kingdom-pasture",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 163,
+    "underUI": 0,
+    "bounds": [
+     246,
+     591,
+     260,
+     609
+    ]
+   }
+  ]
+ },
+ {
+  "stop": 4,
+  "worldTime": 17.68261999999998,
+  "output": [
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 2,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "kingdom-pasture",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 161,
+    "underUI": 0,
+    "bounds": [
+     209,
+     591,
+     223,
+     608
+    ]
+   }
+  ]
+ }
+]

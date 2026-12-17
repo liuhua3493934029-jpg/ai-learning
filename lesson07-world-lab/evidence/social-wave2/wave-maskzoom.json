@@ -1,0 +1,754 @@
+[
+ {
+  "stop": 0,
+  "worldTime": 7.233120000000004,
+  "output": [
+   {
+    "cell": "harbor-angler",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 46,
+    "underUI": 0,
+    "bounds": [
+     222,
+     307,
+     227,
+     317
+    ]
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 80,
+    "underUI": 0,
+    "bounds": [
+     154,
+     305,
+     162,
+     318
+    ]
+   },
+   {
+    "cell": "canal-salute",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 3,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 4,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 5,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-delivery",
+    "order": 0,
+    "kind": "courier",
+    "lod": null,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   }
+  ]
+ },
+ {
+  "stop": 0,
+  "worldTime": 11.799619999999997,
+  "output": [
+   {
+    "cell": "harbor-angler",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 46,
+    "underUI": 0,
+    "bounds": [
+     222,
+     307,
+     227,
+     317
+    ]
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 82,
+    "underUI": 0,
+    "bounds": [
+     154,
+     305,
+     162,
+     318
+    ]
+   },
+   {
+    "cell": "canal-salute",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 3,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 4,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 5,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-delivery",
+    "order": 0,
+    "kind": "courier",
+    "lod": null,
+    "pixels": 87,
+    "underUI": 0,
+    "bounds": [
+     0,
+     457,
+     5,
+     476
+    ]
+   }
+  ]
+ },
+ {
+  "stop": 0,
+  "worldTime": 16.149419999999992,
+  "output": [
+   {
+    "cell": "harbor-angler",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 48,
+    "underUI": 0,
+    "bounds": [
+     222,
+     307,
+     227,
+     317
+    ]
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 82,
+    "underUI": 0,
+    "bounds": [
+     154,
+     305,
+     162,
+     318
+    ]
+   },
+   {
+    "cell": "canal-salute",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 3,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 4,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 5,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-delivery",
+    "order": 0,
+    "kind": "courier",
+    "lod": null,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-delivery",
+    "order": 1,
+    "kind": "receiver",
+    "lod": null,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   }
+  ]
+ },
+ {
+  "stop": 4,
+  "worldTime": 25.765719999999956,
+  "output": [
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 2,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "kingdom-pasture",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 252,
+    "underUI": 0,
+    "bounds": [
+     232,
+     616,
+     248,
+     636
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 166,
+    "underUI": 0,
+    "bounds": [
+     279,
+     586,
+     296,
+     600
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 195,
+    "underUI": 0,
+    "bounds": [
+     318,
+     599,
+     335,
+     615
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 193,
+    "underUI": 0,
+    "bounds": [
+     269,
+     621,
+     285,
+     639
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 130,
+    "underUI": 0,
+    "bounds": [
+     196,
+     690,
+     208,
+     704
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 138,
+    "underUI": 0,
+    "bounds": [
+     256,
+     716,
+     267,
+     731
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 222,
+    "underUI": 0,
+    "bounds": [
+     203,
+     726,
+     220,
+     746
+    ]
+   }
+  ]
+ },
+ {
+  "stop": 4,
+  "worldTime": 29.632219999999943,
+  "output": [
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 2,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "kingdom-pasture",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 231,
+    "underUI": 0,
+    "bounds": [
+     255,
+     612,
+     274,
+     633
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 166,
+    "underUI": 0,
+    "bounds": [
+     279,
+     586,
+     296,
+     600
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 219,
+    "underUI": 0,
+    "bounds": [
+     317,
+     599,
+     334,
+     618
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 176,
+    "underUI": 0,
+    "bounds": [
+     269,
+     621,
+     285,
+     639
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 130,
+    "underUI": 0,
+    "bounds": [
+     196,
+     690,
+     208,
+     704
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 124,
+    "underUI": 0,
+    "bounds": [
+     261,
+     696,
+     272,
+     710
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 219,
+    "underUI": 0,
+    "bounds": [
+     204,
+     727,
+     220,
+     746
+    ]
+   }
+  ]
+ },
+ {
+  "stop": 4,
+  "worldTime": 34.132019999999955,
+  "output": [
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 2,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "kingdom-pasture",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 221,
+    "underUI": 0,
+    "bounds": [
+     257,
+     612,
+     274,
+     633
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 166,
+    "underUI": 0,
+    "bounds": [
+     279,
+     586,
+     296,
+     600
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 219,
+    "underUI": 0,
+    "bounds": [
+     317,
+     599,
+     334,
+     618
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 176,
+    "underUI": 0,
+    "bounds": [
+     269,
+     621,
+     285,
+     639
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 141,
+    "underUI": 0,
+    "bounds": [
+     198,
+     711,
+     210,
+     726
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 126,
+    "underUI": 0,
+    "bounds": [
+     261,
+     696,
+     272,
+     710
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 217,
+    "underUI": 0,
+    "bounds": [
+     205,
+     728,
+     220,
+     744
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,274 @@
+{
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "environment": "Android touch and user-agent emulation / Chromium SwiftShader, not phone hardware",
+  "targets": [
+    {
+      "id": "port",
+      "guide": 0,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "port",
+            "mode": "local",
+            "x": 122.89882248284407,
+            "y": 384.4492393767374,
+            "visible": true,
+            "r": 25.266643132168443,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 123,
+              "y": 384,
+              "active": "port",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "port-east",
+      "guide": 0,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "port-east",
+            "mode": "local",
+            "x": 287.0569543646881,
+            "y": 368.69103726223136,
+            "visible": true,
+            "r": 24.521638673505155,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 287,
+              "y": 369,
+              "active": "port-east",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "port-span",
+      "guide": 0,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "port-span",
+            "mode": "local",
+            "x": 205.2192331550594,
+            "y": 389.1935813065175,
+            "visible": true,
+            "r": 16.62744805613029,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 205,
+              "y": 389,
+              "active": "port-span",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "future",
+      "guide": 1,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "future",
+            "mode": "local",
+            "x": 289.39506001975764,
+            "y": 374.249476231719,
+            "visible": true,
+            "r": 32.432979210013826,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 289,
+              "y": 374,
+              "active": "future",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reef",
+      "guide": 2,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "reef",
+            "mode": "local",
+            "x": 221.1376516483143,
+            "y": 423.79335463266517,
+            "visible": true,
+            "r": 9.298889831822011,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 221,
+              "y": 424,
+              "active": "reef",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kingdom",
+      "guide": 4,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "kingdom",
+            "mode": "local",
+            "x": 51.00622562818039,
+            "y": 437.2188972296172,
+            "visible": true,
+            "r": 49.99990523866116,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 51,
+              "y": 437,
+              "active": "kingdom",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "east",
+      "guide": 5,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "east",
+            "mode": "local",
+            "x": 254.78071575361204,
+            "y": 446.42710272211787,
+            "visible": true,
+            "r": 61.55022933241941,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 255,
+              "y": 446,
+              "active": "east",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "east-north",
+      "guide": 5,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "east-north",
+            "mode": "local",
+            "x": 179.11675294004553,
+            "y": 328.7048291461606,
+            "visible": true,
+            "r": 51.60996932214584,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 179,
+              "y": 329,
+              "active": "east-north",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "polar",
+      "guide": 6,
+      "result": "touched-verified",
+      "attempts": [
+        {
+          "kind": "normal-route",
+          "ok": true,
+          "point": {
+            "id": "polar",
+            "mode": "local",
+            "x": 240.49818866089208,
+            "y": 318.24316689663533,
+            "visible": true,
+            "r": 32.16187111509992,
+            "element": "CANVAS"
+          },
+          "tried": [
+            {
+              "x": 240,
+              "y": 318,
+              "active": "polar",
+              "modal": null,
+              "ride": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "crossings": [],
+  "errors": [],
+  "backend": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "elapsedMs": 18778
+}

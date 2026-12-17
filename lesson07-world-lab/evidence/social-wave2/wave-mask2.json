@@ -1,0 +1,1238 @@
+[
+ {
+  "stop": 0,
+  "worldTime": 2.800043999999998,
+  "output": [
+   {
+    "cell": "harbor-angler",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 70,
+    "underUI": 0,
+    "bounds": [
+     7,
+     561,
+     19,
+     567
+    ]
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 33,
+    "underUI": 0,
+    "bounds": [
+     215,
+     281,
+     219,
+     289
+    ]
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 46,
+    "underUI": 0,
+    "bounds": [
+     164,
+     279,
+     168,
+     289
+    ]
+   },
+   {
+    "cell": "canal-salute",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 0,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "parcel-future-dispatch",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-garden",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 0,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 3,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 4,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 5,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 54,
+    "underUI": 0,
+    "bounds": [
+     311,
+     442,
+     320,
+     449
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 48,
+    "underUI": 0,
+    "bounds": [
+     316,
+     435,
+     324,
+     442
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 62,
+    "underUI": 0,
+    "bounds": [
+     353,
+     448,
+     364,
+     454
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 3,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 34,
+    "underUI": 0,
+    "bounds": [
+     350,
+     441,
+     356,
+     447
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 4,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 41,
+    "underUI": 0,
+    "bounds": [
+     338,
+     414,
+     347,
+     420
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 5,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 60,
+    "underUI": 0,
+    "bounds": [
+     338,
+     422,
+     348,
+     429
+    ]
+   },
+   {
+    "cell": "harbor-delivery",
+    "order": 0,
+    "kind": "courier",
+    "lod": null,
+    "pixels": 65,
+    "underUI": 0,
+    "bounds": [
+     59,
+     460,
+     68,
+     467
+    ]
+   }
+  ]
+ },
+ {
+  "stop": 0,
+  "worldTime": 6.883244000000011,
+  "output": [
+   {
+    "cell": "harbor-angler",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 70,
+    "underUI": 0,
+    "bounds": [
+     7,
+     561,
+     19,
+     567
+    ]
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 29,
+    "underUI": 0,
+    "bounds": [
+     215,
+     281,
+     219,
+     289
+    ]
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 45,
+    "underUI": 0,
+    "bounds": [
+     164,
+     279,
+     168,
+     289
+    ]
+   },
+   {
+    "cell": "canal-salute",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 0,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "parcel-future-dispatch",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-garden",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 0,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 3,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 4,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 5,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 58,
+    "underUI": 0,
+    "bounds": [
+     311,
+     442,
+     319,
+     449
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 51,
+    "underUI": 0,
+    "bounds": [
+     316,
+     435,
+     324,
+     442
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 62,
+    "underUI": 0,
+    "bounds": [
+     353,
+     448,
+     364,
+     454
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 3,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 34,
+    "underUI": 0,
+    "bounds": [
+     350,
+     441,
+     356,
+     447
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 4,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 44,
+    "underUI": 0,
+    "bounds": [
+     338,
+     414,
+     347,
+     420
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 5,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 60,
+    "underUI": 0,
+    "bounds": [
+     338,
+     422,
+     348,
+     429
+    ]
+   },
+   {
+    "cell": "harbor-delivery",
+    "order": 0,
+    "kind": "courier",
+    "lod": null,
+    "pixels": 65,
+    "underUI": 0,
+    "bounds": [
+     59,
+     460,
+     68,
+     467
+    ]
+   }
+  ]
+ },
+ {
+  "stop": 0,
+  "worldTime": 11.183043999999999,
+  "output": [
+   {
+    "cell": "harbor-angler",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 71,
+    "underUI": 0,
+    "bounds": [
+     7,
+     561,
+     19,
+     568
+    ]
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 30,
+    "underUI": 0,
+    "bounds": [
+     215,
+     281,
+     219,
+     289
+    ]
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 46,
+    "underUI": 0,
+    "bounds": [
+     164,
+     279,
+     168,
+     289
+    ]
+   },
+   {
+    "cell": "canal-salute",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 0,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "parcel-future-dispatch",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-teahouse",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-garden",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 0,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 3,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 4,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "future-plaza",
+    "order": 5,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 57,
+    "underUI": 0,
+    "bounds": [
+     312,
+     442,
+     320,
+     450
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 47,
+    "underUI": 0,
+    "bounds": [
+     316,
+     435,
+     324,
+     441
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 62,
+    "underUI": 0,
+    "bounds": [
+     353,
+     448,
+     364,
+     454
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 3,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 31,
+    "underUI": 0,
+    "bounds": [
+     349,
+     441,
+     356,
+     446
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 4,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 44,
+    "underUI": 0,
+    "bounds": [
+     338,
+     414,
+     347,
+     420
+    ]
+   },
+   {
+    "cell": "harbor-lookout",
+    "order": 5,
+    "kind": "socialPerson",
+    "lod": 1,
+    "pixels": 50,
+    "underUI": 0,
+    "bounds": [
+     346,
+     430,
+     356,
+     437
+    ]
+   },
+   {
+    "cell": "harbor-delivery",
+    "order": 0,
+    "kind": "courier",
+    "lod": null,
+    "pixels": 53,
+    "underUI": 0,
+    "bounds": [
+     80,
+     453,
+     89,
+     460
+    ]
+   }
+  ]
+ },
+ {
+  "stop": 4,
+  "worldTime": 16.41614399999998,
+  "output": [
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 2,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "kingdom-pasture",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 167,
+    "underUI": 0,
+    "bounds": [
+     222,
+     593,
+     235,
+     611
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 127,
+    "underUI": 0,
+    "bounds": [
+     268,
+     567,
+     282,
+     580
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 155,
+    "underUI": 0,
+    "bounds": [
+     275,
+     587,
+     290,
+     600
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 91,
+    "underUI": 0,
+    "bounds": [
+     262,
+     600,
+     275,
+     612
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 92,
+    "underUI": 0,
+    "bounds": [
+     196,
+     656,
+     206,
+     668
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 89,
+    "underUI": 0,
+    "bounds": [
+     251,
+     661,
+     261,
+     673
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 145,
+    "underUI": 0,
+    "bounds": [
+     204,
+     688,
+     216,
+     701
+    ]
+   }
+  ]
+ },
+ {
+  "stop": 4,
+  "worldTime": 19.999343999999983,
+  "output": [
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 2,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "kingdom-pasture",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 171,
+    "underUI": 0,
+    "bounds": [
+     206,
+     590,
+     220,
+     608
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 126,
+    "underUI": 0,
+    "bounds": [
+     268,
+     568,
+     281,
+     580
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 153,
+    "underUI": 0,
+    "bounds": [
+     275,
+     586,
+     291,
+     600
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 106,
+    "underUI": 0,
+    "bounds": [
+     261,
+     599,
+     275,
+     615
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 112,
+    "underUI": 0,
+    "bounds": [
+     197,
+     656,
+     209,
+     668
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 88,
+    "underUI": 0,
+    "bounds": [
+     251,
+     664,
+     261,
+     675
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 145,
+    "underUI": 0,
+    "bounds": [
+     204,
+     688,
+     216,
+     701
+    ]
+   }
+  ]
+ },
+ {
+  "stop": 4,
+  "worldTime": 24.06584399999997,
+  "output": [
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 2,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "kingdom-pasture",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 191,
+    "underUI": 0,
+    "bounds": [
+     209,
+     590,
+     223,
+     608
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 122,
+    "underUI": 0,
+    "bounds": [
+     268,
+     568,
+     282,
+     580
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 147,
+    "underUI": 0,
+    "bounds": [
+     298,
+     583,
+     312,
+     596
+    ]
+   },
+   {
+    "cell": "kingdom-bakery-square",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 137,
+    "underUI": 0,
+    "bounds": [
+     259,
+     598,
+     272,
+     613
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 0,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 92,
+    "underUI": 0,
+    "bounds": [
+     196,
+     656,
+     206,
+     668
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 1,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 89,
+    "underUI": 0,
+    "bounds": [
+     248,
+     679,
+     258,
+     690
+    ]
+   },
+   {
+    "cell": "kingdom-picnic-lawn",
+    "order": 2,
+    "kind": "socialPerson",
+    "lod": 2,
+    "pixels": 157,
+    "underUI": 0,
+    "bounds": [
+     202,
+     685,
+     216,
+     701
+    ]
+   }
+  ]
+ }
+]
