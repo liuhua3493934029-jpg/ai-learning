@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import R from '../preflight/package/rapier.mjs';
+import {makeWalker,FIXED_DT} from '../src/walker.mjs';
+import {makeOrbit} from '../src/orbit.mjs';
+await R.init();
+const create=(withWall=true)=>{
+ const world=new R.World({x:0,y:-17.5,z:0});
+ world.timestep=FIXED_DT;
+ const add=(x,y,z,hx,hy,hz)=>world.createCollider(R.ColliderDesc.cuboid(hx,hy,hz).setTranslation(x,y,z));
+ add(0,-.4,0,5,.4,4);
+ if(withWall) add(0,1.5,2,4,1.5,.10);
+ add(3,.09,-2,.7,.09,.7);
+ const walker=makeWalker(R,world);
+ const tick=(input={},yaw=0)=>{walker.move(input,yaw);world.step();walker.finish();return walker.pose();};
+ return {world,walker,tick};
+};
+test('real contact: snapped feet, jog and jump, then stop on wall',()=>{
+ const {world,walker,tick}=create();
+ for(let n=0;n<18;n++)tick();
+ assert.ok(walker.pose().grounded);
+ const start=walker.pose();
+ let peak=start.y;
+ for(let n=0;n<52;n++)peak=Math.max(peak,tick({z:-1,run:true,jump:n===0}).y);
+ assert.ok(peak>start.y+.58);
+ assert.ok(walker.pose().grounded);
+ assert.ok(walker.pose().z>1.42&&walker.pose().z<1.61,JSON.stringify(walker.pose()));
+ walker.dispose();world.free();
+});
+test('real contact: ground leaves edge and respawns at chosen checkpoint',()=>{
+ const {world,walker,tick}=create(false);
+ walker.checkpoint({x:1,y:.94,z:0});
+ for(let i=0;i<420&&walker.pose().resets===0;i++)tick({z:1,run:true});
+ const pose=walker.pose();
+ assert.equal(pose.resets,1);
+ assert.ok(Math.abs(pose.x-1)<1e-5&&Math.abs(pose.z)<1e-5);
+ walker.dispose();world.free();
+});
+test('real sphere cast excludes hero; wall shortens instantly and recovers smoothly',()=>{
+ const {world,walker,tick}=create();for(let i=0;i<3;i++)tick();
+ const orbit=makeOrbit({pitch:0});
+ const base={x:0,y:1.68,z:0};
+ const behind=orbit.frame(base,1/60,walker.sweep);
+ assert.ok(behind.distance>1.4&&behind.distance<1.64,JSON.stringify(behind));
+ orbit.aim({lookX:Math.PI/.006});
+ for(let i=0;i<60;i++)orbit.frame(base,1/60,walker.sweep);
+ const clear=orbit.frame(base,1/60,walker.sweep);
+ assert.ok(clear.distance>4.15&&clear.position.z<-4);
+ orbit.aim({lookY:-45});
+ for(let i=0;i<25;i++)orbit.frame(base,1/60,walker.sweep);
+ assert.ok(orbit.frame(base,1/60,walker.sweep).pitch<-.18);
+ walker.dispose();world.free();
+});
