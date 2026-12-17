@@ -1,0 +1,29 @@
+# 第十三声钟响 · 第一阶段开工回执和恢复点
+
+## 要做什么
+玩家亲自走进一座午夜前一秒的古城。第一个可玩的片段是雨幕广场到断桥：松开能力后世界停在新位置，角色仍能移动，倒流复桥后必须手动走过去。首要风险是移动、镜头、触控和实体碰撞能否在手机上同时成立，其次才是扩展城市。
+
+## 仓库与依赖边界
+- 原文：docs/lesson08-spec.md，提交 20d707ef9735b44b2e680a19fcb53686fff5b3cd（21 节逐字比对）。
+- main 核查到 bf3006892000b20c4c7614116675f585c420ac1c；本实验分支基于第六至七课衔接历史点 19cd622，不把它误当最新七课。第七课车窗精确参考 experiment/nine-horizons-course-journey @ 3dc270e2965128b9cdca008ac3a8b9a0abdcd492。其 lesson07-world-lab/dist/atlas.js:53–75 在归还讲义后加载真正挂在车体上的褶皱帘，并在闭合时发送可取消的 nine-horizons:onward，带宿主层与状态；第一阶段不挂接。后续正式联调用最新七课版本，不替换其既有内容。
+- docs/course-pack-architecture.md 的合同按槽位、独立课程包和通用阅读进度分离；现在不做第八课讲义。可继承的是静态独立入口、旧课生命周期和性能方法，不照搬球面轨道或轨道相机。
+- .agents/skills 现有 frontend-design、galgame-continuity；后一项适合后期镜头交接，不承担游戏控制。
+- 全部游戏文件新增放 lesson08-lab/；独立私人预览，未验收不合并、不改前七课、不替换正式站。
+
+## 方案、替代与验证
+- 首选 Three.js r180 + Rapier 0.19.3 的运动学胶囊 **碰撞体**（非角色画面）。固定物理时间步；环境分区局部时间与对象独立有符号时间轴；渲染和碰撞同一采样位置；玩家、控制和检查点永远不冻结。移动平台位移补偿与重叠处理尚未验证。
+- Three.js [Animation System](https://threejs.org/manual/pages/animation-system.html)，Rapier [Character Controller](https://rapier.rs/docs/user_guides/javascript/character_controller/) 支持地面吸附、坡度与台阶。实际 compat 模块下载后验证 Apache-2.0；单文件 2,238,719 字节，gzip 约 836 kB，整站体积未知。备选 [Babylon.js](https://doc.babylonjs.com/)（若现路线的控制/工具成本不合适），[Godot Web](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html) 暂不首选（独立运行时和站点嵌入都需要另测），未声称跑过对照。
+- 骨骼候选 [KayKit Adventurers](https://kaylousberg.itch.io/kaykit-adventurers)，作者页面标 CC0、有 glTF；未采用作最终角色，其比例也过于玩具化。正式样板优先测试人形比例合适的已授权骨骼加临时旅行装，关卡与 rig 解耦。资产上线前实查每个文件的许可、包大小、动作、步幅与过渡。
+- 美术落地：深蓝夜色、接近角色高度的暖金灯火；以湿石板、石拱门、低位凝结雨和远方亮钟盘组织视线；结合模块化建筑、烘焙光照与局部水面。不要满屏 Bloom、依赖方块城或把暂用骨骼模型当最终设计。
+- 最小实验见 lesson08-lab/preflight/bridge-spike.html @ 1abf665。复跑：在它同目录创建 package/，从 npm 的 three 0.180.0 取 package/build/{three.module.js,three.core.js}，从 @dimforge/rapier3d-compat 0.19.3 取 package/rapier.mjs；用静态 HTTP 服务器打开，不发公共站。Chromium 131 + SwiftShader（390×844、1440×900）和 Node 通过：断桥脚下坠落；倒流后运动学角色沿相同输入行走到另一边，最低中心高度 0.9096；中途冻结保持、转正连续、碎块碰撞体与模型坐标一致。测试占位体非样板角色；没有完成触屏、艺术、手机帧率或平台带人验证。
+- 手机预算是暂定调查线，不是成绩：首屏冷传输先按 ≤8 MiB 设计；正常实际场景先以 ≤100 calls / ≤180k tris 作为排查线；目标真机 P95 ≤22 ms、P99 ≤34 ms，16.7 ms 为可持续目标；最终根据相同固定路径的真实对照校准，不以关掉雨或其他核心效果美化成绩。
+
+## 实施与验收
+1. 先做输入、相机和角色碰撞：键鼠与多指同时走/转/跳/按住能力、捕获取消/失焦，墙面球形扫掠、独立返回检查点；再引入正常人形骨骼和速度混合。
+2. 接入局部雨和喷泉、独立断桥时间轴，实测撤回、重叠保护、坠落恢复和实体过桥。
+3. 整体制作雨幕广场、石拱与天际钟塔；加空间音响；连续游戏画面审查，多角度循环观察后再完善。产出独立私有预览、实拍截图、许可证与性能表；软件转移动模拟和 Android 真机分别记录。
+4. 子代理明确请求 GPT-6.3 Astra / High，被当前 Codex 环境拒绝，不能声称使用成功；当前主工作由我推进，主模型无法在本轮自证。没有需要用户现在决定的事项；本轮不定正式主角或未来重力玩法。
+5. 整体止步第一阶段等待用户实机验收，不建设第二阶段正式城市。
+
+## 接续
+文档和实验已保存。下一刀应从 lesson08-lab/ 的独立场景入口起步，不更改 preflight 证据。优先实测固定步长移动、真实碰撞与双指独立控制，再扩充环境与人物资产；每个可回退结果单独提交。若浏览器执行机没有系统 Chrome，可以在 /tmp 为本地 QA 装 @sparticuz/chromium@131.0.1；本轮 Playwright 默认下载失败后已用该方案完成实验。不要将这份内部实验直接交付为可玩游戏。
