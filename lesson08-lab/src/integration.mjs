@@ -114,6 +114,11 @@ async function start(){
   shadow.rotation.x=-Math.PI/2;scene.add(shadow);
  }
  const audio=worldAudio();
+ const sound=by('sound');let muted=false;
+ sound.hidden=!plaza;
+ const changeSound=()=>{muted=!muted;audio.setMuted(muted);sound.textContent=muted?'静音':'声音';
+  sound.setAttribute('aria-pressed',String(muted));sound.setAttribute('aria-label',muted?'恢复声音':'静音');};
+ sound.addEventListener('click',changeSound);
  const unlock=()=>audio.unlock();
  document.addEventListener('pointerdown',unlock,{capture:true});
  document.addEventListener('keydown',unlock,{capture:true});
@@ -122,14 +127,14 @@ async function start(){
  const input=makeInput({viewport,stick:by('stick'),jump:by('jump'),flow:by('flow'),rewind:by('reverse')},{
   stick(x,y){by('nub').style.transform='translate('+38*x+'px,'+38*y+'px)';}
  });
- let prev=0,acc=0,queuedJump=false,selected=null,nextHint=0,raf=0,power={flowing:0,rewinding:false},reset=false;
+ let prev=0,acc=0,queuedJump=false,selected=null,nextHint=0,raf=0,power={flowing:0,rewinding:false},reset=false,hasUsedFlow=false,lastHint='';
  const clear=()=>{prev=0;acc=0;queuedJump=false;lastFrame=0;};window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);
  const anchor=f=>({x:f.x,y:f.y+(plaza?.67:.56),z:f.z});
  const debug=params.has('qa');
  const perf=params.has('perf'), perfNode=by('perf');
  const timings=[];let firstFrame=0,lastFrame=0,perfAt=0,frameSnapshot=null,cameraDistance=0;
  if(perf)perfNode.hidden=false;
- if(debug)window.chimeQA={read:()=>({perf:frameSnapshot,cameraDistance,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
+ if(debug)window.chimeQA={read:()=>({perf:frameSnapshot,cameraDistance,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
  function frame(ms){
   raf=requestAnimationFrame(frame);
   const delta=prev?Math.min(.083,(ms-prev)/1000):0;prev=ms;acc+=delta;
@@ -139,7 +144,7 @@ async function start(){
    p=walker.pose();
    const near=p.x>-2.55&&p.x<8.55&&Math.abs(p.z)<3.35;
    if(near!==selected){selected=near;field.select(near?'bridge':null);by('reverse').setAttribute('aria-disabled',String(!near));nextHint=0;}
-   power=field.step(FIXED_DT,p,keys);
+   power=field.step(FIXED_DT,p,keys);if(power.flowing>0)hasUsedFlow=true;
    walker.move({...keys,jump:queuedJump},orbit.yaw);queuedJump=false;
    world.step();if(walker.finish())reset=true;
    acc-=FIXED_DT;
@@ -164,10 +169,11 @@ async function start(){
    const mended=field.get('bridge').time<.01;
    const hint=minimal
     ? selected&&!mended?(coarse?'按住倒流，让桥回到坠落之前':'按住 R，让桥回到坠落之前')
-      :p.x>6.2?'钟楼在雾的另一边':ms-firstFrame<7000
+      :p.x>6.2?'钟楼在雾的另一边':!hasUsedFlow&&nearFountain?.near&&ms-firstFrame>2200
+         ?(coarse?'按住「流动」，让眼前的雨落下':'按住 E，让眼前的雨落下'):ms-firstFrame<7000
         ?(coarse?'左手移动 · 右手看四周':'WASD 移动 · 拖动视角 · 空格跳跃 · E 恢复时间'):''
     : selected?'按住 R 或「倒流」复原石桥':'WASD / 摇杆 · 拖动转镜头 · 空格跳 · E 流动';
-   status.textContent=hint; document.body.classList.toggle('has-hint',hint.length>0);nextHint=ms+250;
+   if(hint!==lastHint){status.textContent=hint;document.body.classList.toggle('has-hint',hint.length>0);lastHint=hint;}nextHint=ms+250;
   }
   renderer.render(scene,camera);
   if(!firstFrame){firstFrame=ms;document.body.classList.add('ready');}
@@ -185,7 +191,7 @@ async function start(){
  raf=requestAnimationFrame(frame);
  window.addEventListener('pagehide',event=>{
   if(event.persisted)return;
-  cancelAnimationFrame(raf);ob.disconnect();input.dispose();audio.dispose();document.removeEventListener('pointerdown',unlock,true);document.removeEventListener('keydown',unlock,true);document.removeEventListener('visibilitychange',visibility);bridge.dispose();walker.dispose();world.free();
+  cancelAnimationFrame(raf);ob.disconnect();input.dispose();audio.dispose();sound.removeEventListener('click',changeSound);document.removeEventListener('pointerdown',unlock,true);document.removeEventListener('keydown',unlock,true);document.removeEventListener('visibilitychange',visibility);bridge.dispose();walker.dispose();world.free();
   scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});renderer.dispose();
  },{once:true});
 }
