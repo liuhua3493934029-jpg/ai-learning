@@ -9,7 +9,7 @@
  <button data-locate="air" title="定位飞艇 · 再点换线" aria-label="找飞艇，再点换线"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13 2 15l1-5-1-5 3 2c6-6 17-2 17 3S11 19 5 13ZM9 16l1 4h5l1-4M3 10h19M14 5q3 5 0 10"/></svg>飞艇</button>
 </nav>
 <div id="find-pin" hidden aria-hidden="true"></div>
-<details id="districts" class="districts"><summary>世界图鉴 <span>09</span></summary><div id="district-list"></div></details>
+<details id="districts" class="districts"><summary>世界图鉴 <span>09</span></summary><div id="district-list"></div><div id="district-course" hidden><button type="button" id="district-course-open"></button></div></details>
 <div id="fieldnote" hidden><strong></strong><p></p><a hidden></a></div>
 <section class="route" aria-label="微缩星球巡游">
  <button type="button" id="route-toggle" class="route-tag" aria-controls="route-steps route-next route-status dive-label" aria-expanded="true"><span>九境环游 · 自由探索</span><i aria-hidden="true"></i></button>
@@ -30,6 +30,7 @@
 </section><button type="button" id="ambient-sound" aria-pressed="false" aria-label="环境声音" title="开启环境声音"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h4l5-4v12l-5-4H4z"/><path class="sound-wave" d="M16 9a4 4 0 0 1 0 6m2-8a7.5 7.5 0 0 1 0 10"/><path class="sound-mute" d="m16 10 4 4m0-4-4 4"/></svg></button><output id="perf" hidden aria-label="性能数据"></output>
 <noscript>这个三维原型需要 JavaScript 才能运行。</noscript>
 </main>
+<div id="course-onward" hidden></div>
 <dialog id="sky-letter" aria-label="远方来信" data-phase="flying">
  <button id="letter-skip" type="button" autofocus>收起飞信</button>
  <article aria-label="一封来自潮汐邮港的信">

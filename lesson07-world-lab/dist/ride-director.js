@@ -10,7 +10,7 @@ const el=id=>document.getElementById(id);
 const seats={rail:['追车','车头','车窗'],boat:['船尾','船首','舷窗'],air:['随行','俯瞰','吊舱']};
 const snapshot=c=>({p:c.position.clone(),q:c.quaternion.clone(),fov:c.fov,near:c.near,zoom:c.zoom});
 function apply(c,d){c.position.copy(d.p);c.quaternion.copy(d.q);c.zoom=d.zoom;c.near=d.near;c.fov=d.fov;c.updateProjectionMatrix();c.updateMatrixWorld();}
-export function createDirector({scene,world,camera,canvas,input,journey,resume}){
+export function createDirector({scene,world,camera,canvas,input,journey,resume,courseTargets}){
  const fleet=createFleet(scene,world),fx=createInteractions({THREE:T,scene,world,camera,canvas});
  const f=new V(),z=new V(),n=new V(),a=new V(),d=new V(),m=new M();
  const desired=new T.PerspectiveCamera(),lookAt=new V(),edge=new V(),source=new V();
@@ -58,7 +58,7 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume})
    // Screen Y increases downwards; lifting the finger raises the view.
    wantPitch=clamp(wantPitch-dy*.0045,railWindow?-.46:view===2?-.25:-.41,railWindow?.46:view===2?.24:.51);
  }
- const picker=boarding({camera,scene,canvas,rides:fleet,journey,interactions:fx,board,look,change,leave,resume});
+ const picker=boarding({camera,scene,canvas,rides:fleet,journey,interactions:fx,board,look,change,leave,resume,courseTargets});
  const finder=wayfinder({fleet,journey,input,picker,resume});
  buttons.forEach((b,i)=>b.onclick=()=>change(i));exit.onclick=leave;
  function windowPose(line){

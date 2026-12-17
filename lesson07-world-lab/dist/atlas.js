@@ -8,6 +8,9 @@ import {polarLens} from './polar.js';
 import {canalLens} from './canal.js';
 import * as T from './phase1/vendor/three.module.js';
 import {createJourney,STOPS} from './journey.js';
+import {lesson07Course} from './lesson07-course.js';
+import {createLesson07Reader} from './lesson07-reader.js';
+import {createCoursePost} from './course-post.js';
 const $=id=>document.getElementById(id);
 const host=$('view'), status=$('status'), perf=$('perf');
 const params=new URLSearchParams(location.search);
@@ -23,6 +26,53 @@ let director, ambient, lights, renderer, scene, camera, input, world, journey, c
 let w=0,h=0, dpr=1, quality=0, slow=0, stable=0;
 let live=true, raf=0, previous=0,start=0, t=0, paused=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let tick=0, frames=[], sample=null, lost=false, firstFrame=null;
+let coursePost,courseReader,onward,readerActive=false,travelActive=false;
+const onwardHost=$('course-onward');
+function reconcileOverlay(){
+ const blocked=readerActive||travelActive;
+ ambient?.setModal?.(blocked);
+ if(blocked)suspend();else begin();
+}
+async function startOnward(from){
+ if(travelActive||!live)return;
+ travelActive=true;
+ courseReader?.close();
+ reconcileOverlay();
+ onwardHost.hidden=false;document.body.dataset.onward='';
+ $('atlas').inert=true;
+ const exit=()=>{
+  if(!travelActive)return;
+  onward?.dispose?.();onward=null;travelActive=false;
+  onwardHost.replaceChildren();onwardHost.hidden=true;delete document.body.dataset.onward;$('atlas').inert=false;
+  reconcileOverlay();
+  const prev=from instanceof HTMLElement&&from.isConnected&&!from.closest('dialog:not([open])')?from:renderer.domElement;
+  prev.focus({preventScroll:true});
+ };
+ try{
+  const {playOnward}=await import('./onward/transition.js');
+  if(!travelActive||!live)return;
+  const tripCamera=camera.clone();
+  const render=(p)=>{
+   if(lost||document.hidden)return;
+   const a=(-22+p*42)*Math.PI/180;
+   const n=new T.Vector3(Math.sin(a)*.995,-.10,Math.cos(a)*.995).normalize();
+   const toward=new T.Vector3(Math.sin(a-.075)*.94,.24,Math.cos(a-.075)*.94).normalize();
+   tripCamera.aspect=camera.aspect;tripCamera.fov=camera.aspect<.8?65:48;tripCamera.zoom=1;
+   tripCamera.position.copy(n).multiplyScalar(12.1);tripCamera.up.copy(n);
+   tripCamera.lookAt(toward.multiplyScalar(10.62));tripCamera.updateProjectionMatrix();
+   tripCamera.updateMatrixWorld();
+   world.update(0,t,tripCamera,h,null);renderer.render(scene,tripCamera);
+  };
+  const controller=playOnward({host:onwardHost,onBack:exit,render,onHandoff:(payload)=>{
+   // A future scene may accept by canceling this same-document event.
+   // No destination is loaded or implied when no receiver accepts it.
+   return !window.dispatchEvent(new CustomEvent('nine-horizons:onward',{cancelable:true,detail:{slot:'07',host:onwardHost,payload}}));
+  }});
+  if(travelActive&&live)onward=controller;else controller?.dispose?.();
+ }catch(error){
+  console.error('Unable to stage onward preview',error);exit();
+ }
+}
 const caps=[1.48,1.25,1,.85];
 const chooseDpr=()=>Math.min(devicePixelRatio||1,caps[quality],Math.sqrt(1_200_000/(w*h)));
 function resize(){
@@ -65,7 +115,7 @@ function diagnostics(now,ms){
  tick=now;frames=[];
 }
 function frame(now){
- if(!live||lost||document.hidden){raf=0;return}
+ if(!live||lost||document.hidden||readerActive||travelActive){raf=0;return}
  const ms=previous?now-previous:16.7; previous=now;
  const dt=Math.min(.05,ms/1000);
 
@@ -73,6 +123,7 @@ function frame(now){
  const passage=director?director.step(t,dt):journey?journey.step(dt):(input.update(dt),null);
  world.update(paused?0:dt,t,camera,h,passage);director?.after(t,dt,passage);
  lights?.update(t,camera,h,passage);
+ coursePost?.update({available:!passage?.inside&&!passage?.sky&&!document.body.dataset.riding});
  renderer.render(scene,camera);
  ambient?.update(camera,{sky:!!passage?.sky,inside:!!passage?.inside,ride:document.body.dataset.riding||null});
  if(firstFrame===null){firstFrame=performance.now();status.hidden=true;document.body.dataset.ready='true';}
@@ -83,7 +134,7 @@ function frame(now){
  }
  diagnostics(now,ms);raf=requestAnimationFrame(frame);
 }
-function begin(){if(!raf&&!document.hidden&&live&&!lost){previous=0;frames=[];tick=performance.now();raf=requestAnimationFrame(frame)}}
+function begin(){if(!raf&&!document.hidden&&live&&!lost&&!readerActive&&!travelActive){previous=0;frames=[];tick=performance.now();raf=requestAnimationFrame(frame)}}
 function suspend(){director?.cancel();journey?journey.cancel():input?.cancel?.();cancelAnimationFrame(raf);raf=0;previous=0;frames=[];}
 function unavailable(){
  status.hidden=false;status.textContent='当前浏览器无法启动 3D，请使用支持 WebGL 2 的设备打开。';
@@ -116,7 +167,7 @@ function setup(){
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;suspend();status.hidden=false;status.textContent='图形已暂停，正在等待恢复…';});
  renderer.domElement.addEventListener('webglcontextrestored',()=>{lost=false;status.hidden=true;begin();});
  document.addEventListener('visibilitychange',()=>document.hidden?suspend():begin());
- addEventListener('pagehide',event=>{suspend();if(!event.persisted){live=false;director?.dispose();journey?.dispose();input.dispose();world.dispose();lights?.dispose();renderer.dispose();ambient?.dispose();}});
+ addEventListener('pagehide',event=>{suspend();if(!event.persisted){live=false;onward?.dispose?.();courseReader?.dispose();coursePost?.dispose();director?.dispose();journey?.dispose();input.dispose();world.dispose();lights?.dispose();renderer.dispose();ambient?.dispose();}});
  addEventListener('pageshow',()=>begin());
  window.tidalPlanet=Object.freeze({sample:()=>sample?{...sample}:null,mode:'standalone',home:()=>journey?journey.home():input.home()});
  const normal=(lon,lat)=>{const a=lon*Math.PI/180,b=lat*Math.PI/180;return [Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];};
@@ -183,10 +234,23 @@ function setup(){
  }
  $('home').onclick=()=>{if(journey)journey.home();else input.home();note.hidden=true;currentRegion=null;};
  if(['sky','sea','close'].includes(opts.scenario)){const r=regions.find(r=>r.id===({sky:'sky',sea:'reef',close:'future'})[opts.scenario]);if(r)input.focus(normal(r.lon,r.lat),2);}
- // Optional matched entry for A/B review. The main URL still opens free orbit.
- if(journey&&params.get('view')==='port')journey.goTo(0);
+ // Normal entry shows the post office without locking the camera; query-based benchmark views are unchanged.
+ if(journey&&(params.get('view')==='port'||!location.search))journey.goTo(0);
  else if(journey&&params.get('view')==='quay')journey.focus(normal(-15,-.5),4.2);
- if(journey)director=createDirector({scene,world,camera,canvas:renderer.domElement,input,journey,resume:()=>{paused=false;updatePause();}});
+ if(journey){
+  const canOpen=()=>!travelActive&&!document.body.dataset.riding&&!$('sky-letter').open;
+  if(!params.has('fixed')&&opts.scenario!=='static'){
+   courseReader=createLesson07Reader({course:lesson07Course,onContinue:startOnward,canOpen,
+    onModalChange:(open)=>{readerActive=open;reconcileOverlay();}});
+   const openCourse=(from)=>canOpen()?courseReader.open(from instanceof HTMLElement?from:renderer.domElement):false;
+   coursePost=createCoursePost({scene:group,camera,canvas:renderer.domElement,meta:lesson07Course,openCourse});
+   const backup=$('district-course-open');
+   backup.textContent='第七课 · MCP';backup.onclick=()=>openCourse(backup);
+   $('district-course').hidden=false;
+  }
+  director=createDirector({scene,world,camera,canvas:renderer.domElement,input,journey,
+   resume:()=>{paused=false;updatePause();},courseTargets:()=>coursePost?.targets()??[]});
+ }
  let backend='WebGL 2';try{const gl=renderer.getContext(),ex=gl.getExtension('WEBGL_debug_renderer_info');backend=ex?gl.getParameter(ex.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);}catch{}
  window.__tinyPlanetBench=Object.freeze({life:()=>world.life(),ambient:()=>ambient?.stats(),light:()=>lights?.data(),harbor:()=>world.harbor(),ride:(check=false)=>director?.data(check),pose:(lon,lat,zoom)=>journey?journey.focus(normal(lon,lat),zoom):input.focus(normal(lon,lat),zoom),reset:()=>journey?journey.home():input.home(),journey:()=>journey?.data(),stats:()=>({...sample,...world.data(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,backingPixels:renderer.domElement.width*renderer.domElement.height,dpr,backend,firstFrame,region:currentRegion,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures})});
  start=performance.now();begin();

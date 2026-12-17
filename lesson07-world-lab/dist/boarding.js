@@ -3,7 +3,7 @@
 import * as T from './phase1/vendor/three.module.js';
 const V=T.Vector3,ray=new T.Raycaster(),dir=new V(),v=new V();
 const _point=new V(),normal=new V();
-export function boarding({camera,scene,canvas,rides,journey,interactions,board,look,change,leave,resume}){
+export function boarding({camera,scene,canvas,rides,journey,interactions,board,look,change,leave,resume,courseTargets=()=>[]}){
  let pin=null;
  const touches=new Map(),listeners=[],touch=matchMedia('(pointer:coarse)').matches;
  const on=(obj,k,fn)=>{obj.addEventListener(k,fn,{capture:true,passive:false});listeners.push(()=>obj.removeEventListener(k,fn,{capture:true}))};
@@ -56,6 +56,13 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
  }
  function pick(x,y){
    const rect=canvas.getBoundingClientRect(),near=[];
+   // Physical course card only. It owns a narrow projected hit area and
+   // real tap occlusion; it never changes the other 18 hit tolerances.
+   if(!journey.data().diving&&!journey.data().sky){
+     for(const card of courseTargets()){
+       if(card.hits(x,y,rect,{padding:touch?7:2})&&card.activate()!==false)return;
+     }
+   }
    for(const o of targets()){
      if(o.id==='reef'){
        if(o.shoal){

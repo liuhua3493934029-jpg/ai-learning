@@ -40,7 +40,7 @@ export function ambientMix(camera,{sky=false,inside=false,ride=null}={},keep=[])
 }
 
 export function createAmbient({button,doc=globalThis.document}={}){
- let ctx, master, on=false, connected=false, disposed=false, parked=false, pending=0, tickAt=-Infinity;
+ let ctx, master, on=false, connected=false, disposed=false, parked=false, modal=false, pending=0, tickAt=-Infinity;
  let latestCamera=null,latestOptions,ready=null, timer=null, voices=[];
  const cache=new Map();
  const W=doc?.defaultView??globalThis;
@@ -56,7 +56,7 @@ export function createAmbient({button,doc=globalThis.document}={}){
   if(button){button.disabled=true;button.title='此浏览器不支持后台生成环境声音';button.setAttribute('aria-pressed','false');}
   return {update(){},dispose(){},stats:()=>({supported,on:false,state:'idle',zones:[],buffers:0,connected:false})};
  }
- const asleep=()=>parked||doc.hidden;
+ const asleep=()=>parked||modal||doc.hidden;
  function drop(v){
   try{v.source.stop();}catch{}
   for(const n of [v.source,v.filter,v.gain,v.pan])n?.disconnect();
@@ -180,6 +180,7 @@ export function createAmbient({button,doc=globalThis.document}={}){
  W.addEventListener('pagehide',leaving);
  W.addEventListener('pageshow',returning);
  return {
+  setModal(value){if(modal!==value){modal=value;showing();}},
   update(camera,opts){latestCamera=camera;latestOptions=opts;plan(camera,opts);},
   stats:()=>({supported:true,on,state:ctx?.state??'idle',zones:voices.map(({id,level:gain})=>({id,gain})),buffers:cache.size,connected,worker:!!worker,pending:inflight}),
   dispose(){
