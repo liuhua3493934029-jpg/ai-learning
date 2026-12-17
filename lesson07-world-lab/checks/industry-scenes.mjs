@@ -7,7 +7,7 @@ import {createWorldLife} from '../dist/life/runtime.js';
 import {basis} from '../dist/vertical/model.js';
 
 const tests = [
-  [20, [.297, .13, .172], ['charge','outbound','deliver','return']],
+  [20, [.334, .068, .075], ['west-rest','glide-east','east-rest','glide-west']],
   [25, [.246, .067, .265], ['load','descend','tip','return','idle']]
 ];
 for (const [i, scene] of industryScenes.entries()) {
@@ -29,7 +29,7 @@ for (const [i, scene] of industryScenes.entries()) {
       actions.add(cell.action);
       peak = Math.max(peak, cell.boxes);
       const batch = group.children[0];
-      let vehicle;
+      let subject;
       for (let k=0; k<batch.count; k++) {
         batch.getMatrixAt(k,tmp);
         assert(tmp.elements.every(Number.isFinite));
@@ -37,18 +37,19 @@ for (const [i, scene] of industryScenes.entries()) {
         dims.setFromMatrixScale(tmp);
         for (const pt of corners) bound = Math.max(bound, pt.clone().applyMatrix4(tmp).distanceTo(center));
         if (dimensions.every((val,n)=>Math.abs(val-dims.getComponent(n)) < 1e-5))
-          vehicle = loc.clone();
+          subject = loc.clone();
       }
-      assert(vehicle, 'no vehicle silhouette');
-      start ??= vehicle;
-      maxTravel = Math.max(maxTravel,vehicle.distanceTo(start));
-      if (previous) jump = Math.max(jump,vehicle.distanceTo(previous));
-      previous = vehicle;
+      assert(subject, 'no subject silhouette');
+      start ??= subject;
+      maxTravel = Math.max(maxTravel,subject.distanceTo(start));
+      if (previous) jump = Math.max(jump,subject.distanceTo(previous));
+      previous = subject;
     }
     assert.deepEqual([...actions].sort(),sequence.slice().sort());
     assert(previous.distanceTo(start)<1e-5,'wrap discontinuity');
-    assert(maxTravel>2 && jump<.09,'vehicle static or teleported');
+    assert(maxTravel>2 && jump<.09,'subject static or teleported');
     assert(peak<=scene.capacity && bound<=scene.radius,'cell bounds or capacity too small');
+    if (!i) assert(peak <= [21,42,46][lod],'garden exceeds previous relay budget');
     console.log(scene.id,{lod,peak,jump,bound,maxTravel});
   }
   vis.beyond=()=>true;

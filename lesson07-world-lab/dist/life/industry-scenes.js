@@ -18,66 +18,66 @@ const rust = tint(0xa8613d, 2.45), rustLight = tint(0xc68653, 2.17);
 const forgeWood = tint(0x85634f, 1.88), sootyMetal = tint(0x4d6476, 2.33);
 const charcoal = tint(0x413954), copper = tint(0xfc9044), jade = tint(0x65cfc8);
 
-// Rooftop charging stations on the residential crescent, south of the eastbound
-// air lane. An upper express lane would cross the needle and obscure its pickup.
+// Kinetic rooftop garden. Both corollas unfold when the clockwork butterfly
+// approaches and close again after it departs. Keep the relay datums so the
+// artwork sits on the existing cantilever braces, clear of the orange spire.
 const W = [-1.128, .716, .136], E = [.766, .854, .752];
-function relay(rig, time, lod) {
-  const t = time % 20;
-  const go = ease(t, 3.35, 7.85), back = ease(t, 12.25, 17.68), p = go - back;
-  const lift = ease(t, 2.3, 4.18) - ease(t, 7.12, 8.68)
-    + ease(t, 10.95, 13.3) - ease(t, 16.86, 18.64);
-  const x = W[0] + p * (E[0] - W[0]);
-  const y = W[1] + p * (E[1] - W[1]) + lift * (.744 + .21 * sin(PI * p));
-  const z = W[2] + p * (E[2] - W[2]) + (t < 10 ? .818 : .58) * sin(PI * p);
-  const turn = ease(t, 9.6, 11.74) + ease(t, 18.65, 19.95);
-  const yaw = -.315 - PI * turn - (t < 10 ? .58 : .44) * cos(PI * p) * lift;
-  const charging = t > 18.66 || t < 2.22;
-  for (let i = 0; i < 2; i++) {
-    const [px, py, pz] = i ? E : W;
-    const sign = i ? 1 : -1;
-    rig.frame(px, py, pz);
-    rig.box(ink, 0, -.183, -.045, .15, .326, .164);
-    rig.box(ivory, 0, -.069, 0, .482, .068, .399);
-    rig.box(glass, 0, -.018, 0, .428, .035, .342);
-    if (lod) {
-      const lit = i ? t > 6 && t < 11 : charging;
-      for (const s of [-1, 1]) {
-        rig.box(lit ? brass : frost, 0, .004, s * .133, .346, .009, .029);
-        rig.box(ink, s * .17, -.018, 0, .031, .029, .17);
-      }
-      // Paired hydraulic doors slide apart before the parcel rises / lowers.
-      const open = i ? ease(t, 8.75, 9.21) - ease(t, 10.58, 11.03)
-                     : ease(t, .1, .56) - ease(t, 2.56, 3.1);
-      for (const s of [-1,1])
-        rig.box(ivory, s * (.053 + open * .093), .006, 0, .099, .012, .184);
-      rig.box(ink, sign * .208, .04, .16, .041, .143, .048);
-      rig.box(lit ? brass : glass, sign * .208, .126, .16, .054, .036, .061);
+const rose=tint(0xff4774,2.94),sun=tint(0xffad1a,3.46),tip=tint(0x602e56,2.66);
+function bloom(rig,pad,open,lod) {
+  rig.frame(...pad);
+  rig.box(ink, 0,-.183,-.045,.15,.326,.164);
+  rig.box(ivory,0,-.069,0,.482,.068,.399);
+  if(lod) rig.box(glass,0,-.018,0,.428,.035,.342);
+  rig.box(open>.55?sun:brass,0,.057,0,.137,.116,.137);
+  // Four telescoping petals extend from the segmented pistil. Small
+  // glass tips only need individual facets on the approach.
+  const r=.117+.064*open, width=.09+.13*open, height=.171-.12*open;
+  const y=.028+.5*height;
+  for(const sign of [-1,1]){
+    rig.box(frost,sign*r,y,0,width,height,.117);
+    rig.box(jade,0,y,sign*r,.117,height,width);
+    if(lod) {
+      rig.box(frost,sign*(r+width*.45),y+height*.47,0,.046,.037,.099);
+      rig.box(frost,0,y+height*.47,sign*(r+width*.45),.099,.037,.046);
     }
   }
-  const parcel = ease(t, .59, 1.86) - ease(t, 9.24, 10.55);
-  if (parcel > 0) {
-    rig.frame(x, y + .012 + .06 * parcel, z, -.315 * lift);
-    rig.box(flame, 0, 0, 0, .143, .12 * parcel, .122);
-    if (lod) rig.box(brass, 0, 0, 0, .034, .124 * parcel, .125);
+}
+function relay(rig,time,lod) {
+  const t=time%20;
+  const go=ease(t,3.35,7.85),back=ease(t,12.25,17.68),p=go-back;
+  const lift=ease(t,2.3,4.18)-ease(t,7.12,8.68)
+            +ease(t,10.95,13.3)-ease(t,16.86,18.64);
+  const arc=sin(PI*p),beat=sin(t*PI*3);
+  const x=W[0]+p*(E[0]-W[0]);
+  const y=W[1]+p*(E[1]-W[1])+.156+lift*(.705+.176*arc+.035*beat);
+  const z=W[2]+p*(E[2]-W[2])+(t<10?.716:.554)*arc;
+  const turn=ease(t,9.6,11.74)+ease(t,18.65,19.95);
+  const yaw=-.315-PI*turn-(t<10?.58:.44)*cos(PI*p)*lift;
+  bloom(rig,W,1-ease(t,3,4.58)+ease(t,16.41,17.92),lod);
+  bloom(rig,E,ease(t,6.43,7.95)-ease(t,11.63,13.36),lod);
+  // A long brass spine, hinged silk panels and enamel wingtips. Fold while
+  // resting; deeper, faster strokes in flight, not a spinning propeller.
+  const fold=(1-lift)*(.96+.19*cos(t*PI*.9))+lift*(.455+.57*beat);
+  rig.frame(x,y,z,yaw);
+  rig.box(ink,0,0,0,.334,.068,.075);
+  rig.box(brass,.152,.005,0,.096,.093,.094);
+  if(lod) rig.box(sun,-.047,.019,0,.199,.045,.086);
+  if(lod===2)for(const s of [-1,1]){
+    rig.box(ink,.218,.048,s*.047,.144,.013,.016,0,-s*.517,.405);
+    rig.box(brass,.275,.075,s*.081,.03,.03,.03);
   }
-  rig.frame(x, y + .199, z, yaw);
-  rig.box(ivory, 0, 0, 0, .297, .13, .172);
-  rig.box(ink, .112, .025, 0, .122, .079, .145);
-  rig.box(flame, -.114, .053, 0, .083, .046, .171);
-  rig.box(lift ? frost : brass, .169, -.019, 0, .026, .027, .102);
-  for (const s of [-1, 1]) {
-    rig.box(steel, 0, .018, 0, .491, .037, .047, 0, s * .772);
-    if (lod) {
-      rig.box(ink, 0, -.12, .1*s, .036, .148, .018, .1*s);
-      rig.box(ivory, 0, -.182, .107*s, .157, .026, .036);
+  for(const s of [-1,1]){
+    rig.frame(x,y,z,yaw,-s*fold);
+    rig.box(rose,.078,0,s*.168,.183,.039,.307,0,lod?s*.274:0);
+    rig.box(sun,-.097,0,s*.137,.142,.035,.235,0,lod?-s*.419:0);
+    if(lod) {
+      rig.box(tip,.118,0,s*.311,.145,.041,.048);
+      rig.box(ivory,.114,.002,s*.25,.056,.043,.059);
+      rig.box(flame,-.144,0,s*.214,.084,.037,.068);
     }
-    for (const h of [-1, 1]) {
-      rig.box(s === 1 ? glass : flame, s*.174, .04, h*.17, .085, .06, .085);
-      rig.box(ink, s*.174, .085, h*.17, .219, .014, .039, 0, time * 9 * s * h);
-      if (lod === 2) rig.box(frost, s*.174, .084, h*.17, .034, .012, .205, 0, time * 9 * s * h);
-    }
+    if(lod===2)rig.box(brass,.033,.002,s*.12,.032,.043,.177);
   }
-  return charging ? 'charge' : t < 8.68 ? 'outbound' : t < 11 ? 'deliver' : 'return';
+  return t<2.3||t>=18.64?'west-rest':t<8.68?'glide-east':t<10.95?'east-rest':'glide-west';
 }
 
 // Ore travels downslope along the eastern buttress, clear of the central
