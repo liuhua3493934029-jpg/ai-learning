@@ -30,7 +30,7 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,o
    document.body.dataset.riding=line.mode;el('districts').open=false;sheet.hidden=false;
    el('service-name').textContent=line.name;
    el('seat-hint').textContent='拖动 360° 环看';
-   buttons.forEach((b,i)=>{b.textContent=seats[line.mode][i];b.setAttribute('aria-pressed',String(i===view))});
+   buttons.forEach((b,i)=>{b.hidden=!!line.course&&i===1;b.textContent=seats[line.mode][i];b.setAttribute('aria-pressed',String(i===view))});
    exit.querySelector('span').textContent=({rail:'下车',boat:'下船',air:'离艇'})[line.mode];
    resume('board');canvas.focus({preventScroll:true});
  }
@@ -47,7 +47,7 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,o
    courseButton.hidden=true;phase='leaving';elapsed=0;veil.classList.remove('postal-door');veil.style.opacity=0;
  }
  function change(i){
-   if(!fleet.current||phase==='leaving')return;
+   if(!fleet.current||phase==='leaving'||(fleet.current.course&&i===1))return;
    if(phase==='boarding'){if(!fleet.current.course)queued=i===view?-1:i;return;}
    if(i===(phase==='switching'&&dest!==-1?dest:view))return;
    dest=i;elapsed=0;phase='switching';
@@ -243,7 +243,7 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,o
    fx.update(t,dt,passage,!!fleet.current);finder.after(dt);
   },
   viewport(fov){if(orbit)orbit.fov=fov;return !!fleet.current;},
-  data:(check=false)=>({id:fleet.current?.id??null,mode:fleet.current?.mode??null,view,phase,yaw,pitch,active:fx.active(),cue:fx.cue(),
+  data:(check=false)=>({id:fleet.current?.id??null,mode:fleet.current?.mode??null,view,phase,yaw,pitch,mailDistance:fleet.lines.find(l=>l.course)?.distance,active:fx.active(),cue:fx.cue(),
     subjects:picker.collect(check),camera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),fov:camera.fov}}),
   dispose(){finder.dispose();picker.dispose();disposeCab();fx.dispose();fleet.dispose();},
  };

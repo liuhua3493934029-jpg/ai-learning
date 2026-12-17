@@ -1,6 +1,6 @@
 import * as T from './phase1/vendor/three.module.js';
 import {build,mesh,dispose} from './vertical/model.js';
-import {routeProfile} from './traffic.js';
+import {createMailOrbit,mailSpeed,mailEpoch,mod} from './mail-orbit.js';
 import {sphereNormal} from './zones.js';
 const {PI}=Math,{clamp,smoothstep:s}=T.MathUtils;
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4;
@@ -116,31 +116,44 @@ function trackside(path,id){
 }
 
 function makeTrain(root,id,name,color,path,epoch,start=.65,end=.65,course=false){
- const geometry=trackside(path,id),n=3,p=new V(),q=new Q(),turnQ=new Q();
+ const spans=path.closed?Math.ceil(path.length/4.6):1,n=3,p=new V(),q=new Q(),turnQ=new Q();
+ const trackSections=Array.from({length:spans},(_,i)=>{
+  const span=path.length/spans,from=i*span,mid=path.point(from+span*.5,new V());
+  const strip=spans===1?path:{length:span,frame:(d,p,q)=>path.frame(from+d,p,q)};
+  return {mid,...trackside(strip,id)};
+ });
  const cars=Array.from({length:n},(_,i)=>{
   const car=coach(color,i-1,false),trim=coach(color,i-1,true);
   car.add(trim);if(course){car.add(mailLivery(i));car.scale.set(1,1.22,1.13);}root.add(car);return car;
  });
- root.add(...Object.values(geometry));
+ for(const {track,sleepers,pillars} of trackSections)root.add(track,sleepers,pillars);
  const targets=cars.map((car,i)=>({id,mode:'rail',point:new V(),radius:.192,object:car}));
  return {
    id,name,mode:'rail',cars,targets,p,q,path,epoch,course,
    update(t,riding){
-    const a=timetable(t+epoch,path.length-start-end,course?.36:.73,course?2:4);
-    const d=a.distance+start;this.turn=a.turn;this.distance=d;this.waiting=a.waiting;
+    const a=path.closed?{distance:mod((t+epoch)*mailSpeed,path.length),turn:0,waiting:false}:timetable(t+epoch,path.length-start-end);
+    const d=a.distance+(path.closed?0:start);this.turn=a.turn;this.distance=d;this.waiting=a.waiting;
     path.frame(d,p,q,.24);q.multiply(turnQ.setFromAxisAngle(UP,a.turn));
     for(let i=0;i<n;i++){
      const o=cars[i];
      path.frame(d+(i-1)*.421,o.position,o.quaternion);
      targets[i].point.set(0,.127,0).applyQuaternion(o.quaternion).add(o.position);
     }
-    geometry.track.visible=geometry.pillars.visible=riding||course;geometry.sleepers.visible=riding;
+    if(!path.closed)for(const {track,pillars,sleepers} of trackSections)track.visible=pillars.visible=sleepers.visible=riding;
    },
    lod(camera,riding,view){
     const near=camera.position.distanceToSquared(p)<90;
-    if(!riding&&camera.position.length()<20){
-     geometry.track.visible=geometry.pillars.visible=true;
-     geometry.sleepers.visible=near;
+    for(const {mid,track,pillars,sleepers} of trackSections){
+     if(path.closed){
+      // Let the renderer's frustum reject off-screen chunks; reject chunks
+      // beyond the curvature before submitting either track or sleepers.
+      const front=mid.dot(camera.position)>Math.max(43,mid.length()*8.5-2.2*camera.position.length());
+      const range=mid.distanceToSquared(camera.position);
+      track.visible=front;pillars.visible=front&&range<405;
+      sleepers.visible=front&&range<(riding?72:100);
+     }else if(!riding&&camera.position.length()<20){
+      track.visible=pillars.visible=true;sleepers.visible=near;
+     }
     }
     for(const [i,o] of cars.entries()){
      o.visible=!riding||view!==2||i!==1;
@@ -168,11 +181,6 @@ function mailLivery(index){
  const badge=new T.Mesh(new T.PlaneGeometry(.244,.122),mat);badge.name='邮车 07';badge.position.y=.276;badge.rotation.x=-Math.PI/2;group.add(badge);
  return group;
 }
-function mailPath(){
- const nodes=new Map([['west',{lon:-28,lat:-14}],['east',{lon:27,lat:-12}]]);
- return railway([routeProfile({from:'west',to:'east',mode:'rail',waypoints:[[-15,-11],[0,-10],[14,-10]]},nodes,{sampleRadius:()=>10.12})]);
-}
-
 function makeBoat(ferry){
  const o=ferry.boat,p=o.position,q=o.quaternion;
  const target={id:'ferry',mode:'boat',point:new V(),radius:.25,object:o};
@@ -214,7 +222,7 @@ export function createFleet(scene,world,{course=false}={}){
  const [east,west,south]=world.traffic.routes.filter(r=>r.mode==='rail');
  const north=railway([east,west]),dunes=railway([south]);
  const lines=[makeTrain(root,'north','雪线特快',red,north,12.1),makeTrain(root,'south','星盘快车',turquoise,dunes,7.1,2.39,1.17)];
- if(course)lines.push(makeTrain(root,'course-mail','第七课 · 九境邮车',0xb5302f,mailPath(),11.7,.67,.67,true));
+ if(course)lines.push(makeTrain(root,'course-mail','第七课 · 九境邮车',0xb5302f,createMailOrbit(world.sampleRadius),mailEpoch,0,0,true));
  if(world.ferry?.ready)lines.push(makeBoat(world.ferry));
  if(world.sky?.airship)lines.push(makeAir(root,world.sky,false),makeAir(root,world.sky,true));
  return {lines,root,update(t,id){for(const l of lines)l.update(t,id===l.id);},
