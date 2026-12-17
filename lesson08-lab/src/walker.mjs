@@ -4,7 +4,7 @@ const toward=(a,b,d)=>a+clamp(b-a,-d,d);
 const identity={x:0,y:0,z:0,w:1}, origin={x:0,y:0,z:0};
 export const FIXED_DT=1/60;
 export const FEET_OFFSET=.88;
-export function makeWalker(R,world,{spawn={x:0,y:.93,z:0},failY=-12}={}) {
+export function makeWalker(R,world,{spawn={x:0,y:.93,z:0},failY=-12,spawnFacing=0}={}) {
  const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x,spawn.y,spawn.z));
  const collider=world.createCollider(R.ColliderDesc.capsule(.56,.32),body);
  const controller=world.createCharacterController(.025);
@@ -14,7 +14,7 @@ export function makeWalker(R,world,{spawn={x:0,y:.93,z:0},failY=-12}={}) {
  controller.setMinSlopeSlideAngle(Math.PI*.27);
  const sphere=new R.Ball(.24);
  const checkpoints={current:{...spawn}};
- let velX=0, velY=0, velZ=0, ground=false, grace=0, buffer=0, facing=0;
+ let velX=0, velY=0, velZ=0, ground=false, grace=0, buffer=0, facing=spawnFacing;
  let before={...spawn}, after={...spawn}, speed=0, resets=0, launched=false;
  const wanted={x:0,y:0,z:0};
  const excludeSensors=R.QueryFilterFlags.EXCLUDE_SENSORS;
@@ -72,3 +72,4 @@ export function makeWalker(R,world,{spawn={x:0,y:.93,z:0},failY=-12}={}) {
  return {body,collider,move,finish,pose,sweep,reset,checkpoint(v){checkpoints.current={...v};},
   dispose(){world.removeCharacterController(controller);world.removeRigidBody(body);}};
 }
+
