@@ -49,13 +49,14 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const traffic=createTraffic(details,[...stations,...seaStops],graphLinks,b,load,scenario!=='static',interactive);
  const railLines=traffic.routes.filter(r=>r.mode==='rail');
  if(interactive)railLines[2].clearBed=true;
- const l=buildLandmarks(T,details,REGIONS,{load:scenario==='traffic'?1:load,sampleRadius:b.sampleRadius,scenario,story:journey,railLines});
+ const living=lifeUpgrade&&interactive&&journey&&scenario!=='static';
+ const l=buildLandmarks(T,details,REGIONS,{load:scenario==='traffic'?1:load,sampleRadius:b.sampleRadius,scenario,story:journey,railLines,living});
  const ferry=hideTwoLegacyBoats?createJourneyFerry(T,details,b,{load,interactive}):null;
  // Experimental layer only: retain the same world, controls and navigation in A/B.
  const showHarbor=harborUpgrade&&interactive&&journey;
  const harborDetail=showHarbor?createHarborDetail(details):null;
  const harborLife=showHarbor&&scenario!=='static'?createHarborLife(details,b):null;
- const life=lifeUpgrade&&interactive&&journey&&scenario!=='static'
+ const life=living
    ?createLife(details,b,{rails:railLines,ferry,sky}):null;
  const kingdomDetail=life?createKingdomDetail(details,b):null;
  const quarterDetail=life?createQuarterDetail(details,b):null;

@@ -8,6 +8,34 @@ const R=10.18, cream=0xffebbb, red=0xec3d25, ink=0x30314d, teal=0x078989, amber=
 const gate=(x,a,b)=>{const u=Math.min(1,Math.max(0,(x-a)/(b-a)));return u*u*(3-2*u)};
 const basis=(x,z,h=0)=>(R+h)/sqrt(R*R+x*x+z*z);
 
+// A mother duck and two ducklings take the shallow inside of the bend.
+// A single clock and a mirrored lane keep the hull + oars clear, even
+// after time skips. Slow the long stretch and shorten the gap in a turn.
+export function duckPath(t,i){
+ const u=.144*t-.389*i,a=u+.30*sin(2*u)+.037*sin(4*u);
+ const z=.43-1.12*cos(a),x=.345*sin(1.47*z+.23)-.307*sin(a);
+ const dz=1.12*sin(a),dx=1.47*.345*cos(1.47*z+.23)*dz-.307*cos(a);
+ return {x,z,yaw:atan2(-dz,dx)};
+}
+function duckFamily(g,t,L){
+ for(let i=0;i<3;i++){
+  const {x,z,yaw}=duckPath(t,i),q=basis(x,z,.031);
+  const bob=sin(6*t+i),plume=i?0xffc31d:0xfff4d3;
+  const dip=gate(sin(.72*t-.58*i),.77,1);
+  g.frame(q*x,R*(q-1),q*z,yaw,atan2(x*sin(yaw)+z*cos(yaw),R),
+    -atan2(x*cos(yaw)-z*sin(yaw),R),i?.72:1);
+  g.box(plume,0,.029+.003*bob,0,.139,.071,.099,0,0,-.09*dip);
+  g.box(plume,.053+.019*dip,.088+.004*bob-.045*dip,0,.067,.069,.072,0,0,-.45*dip);
+  g.box(0xf06913,.097+.008*dip,.078+.004*bob-.066*dip,0,.041,.021,.046,0,0,-.53*dip);
+  if(L===2){
+    g.box(ink,.067+.021*dip,.099+.004*bob-.05*dip,0,.014,.014,.077);
+    g.box(i?0xff922b:0xffdf9e,-.018,.039,0,.096,.044,.113,0,0,-.18);
+    g.box(plume,-.066,.058,0,.044,.037,.061,0,0,-.52);
+    for(let s=-1;s<=1;s+=2)g.box(0xadf6d8,-.085,.002,s*.062,.082+.02*bob,.005,.011,0,s*.44);
+  }
+ }
+}
+
 // A pedestrian steps onto the south stone bridge, stops and tips a paper
 // parasol to greet the actual awning boat. The boat has two passes per orbit.
 function canal(g,t,L){
@@ -15,16 +43,18 @@ function canal(g,t,L){
  const over=1-gate(abs(p.z-.92),.18,.88);
  // Walk up one half of the arch, pause at the crest, then finish the
  // crossing. Reverse only on the bank, never in response to the passing boat.
- const pass=.5*(gate(u,.13,.75)+gate(u,1.12,1.91)-gate(u,4.08,5.15)-gate(u,5.55,6.09));
- const direction=gate(u,2.67,3.30)-gate(u,6.09,6.28);
+ const pass=.5*(gate(u,.13,.75)+gate(u,2.29,2.97)-gate(u,4.08,4.95)-gate(u,5.55,6.09));
+ const direction=gate(u,3.21,3.98)-gate(u,6.09,6.28);
+ // Turn towards the ducklings arriving after the boat.
+ const watch=gate(u,1.33,1.78)-gate(u,2.11,2.51);
  const d=-.602+pass*1.204;
  // The bridge is raised along local up at (.345,.92), not a level plank.
  const foot=.034+.448*1.12*sqrt(Math.max(0,1-(d/.674)**2))+.058;
  const f=basis(.345,.92,foot), X=.345*f+d,Y=R*(f-1)-.003*d,Z=.92*f+d*.004;
- const yaw=-direction*PI+over*((u<PI?-PI/2:-3*PI/2)+direction*PI);
+ const yaw=-direction*PI+over*(u<PI?-PI/2:PI/2)+watch*PI*.43;
  const gait=sin(8*t)*abs(sin(pass*2*PI));
- g.person(X,Y,Z,yaw,0x087e78,ink,{size:.83,walk:gait,wave:over*(.82+.18*sin(10*t))});
- const tilt=.085+.23*over;
+ g.person(X,Y,Z,yaw,0x087e78,ink,{size:.83,walk:gait,lean:watch*.62,wave:over*(.82+.18*sin(10*t))});
+ const tilt=.085+.23*over-.19*watch;
  g.frame(X,Y,Z,yaw,0,0,.87);
  g.box(0x743328,-.03,.241,-.06,.018,.28,.019,0,0,tilt);
  const tip=.87*(.03+.14*sin(tilt));
@@ -32,7 +62,8 @@ function canal(g,t,L){
  // Eight-sided lobes retain their vermilion silhouette at orbit scale.
  for(let i=0;i<4;i++)g.box(i%2?0xff7445:red,0,i*.001,0,.37,.036,.154,0,i*PI/4);
  g.box(0xffce5d,0,.031,0,.086,.041,.086);
- if(L===2)for(let i=0;i<8;i++)g.box(cream,0,.022,0,.34,.006,.007,0,i*PI/8);
+ if(L===2)for(let i=0;i<4;i++)g.box(cream,0,.022,0,.34,.006,.007,0,i*PI/4);
+ if(L)duckFamily(g,t,L);
  // Dyed silk dries at the open south bend, between path and pavilion.
  // South tree and the last two shop canopies remain clear of the line.
  const q=basis(-.072,2.396);g.frame(-.072*q,R*(q-1),2.396*q,0,.231,.007,.854);
@@ -44,6 +75,48 @@ function canal(g,t,L){
    if(L===2)g.box(cream,(i-1)*.172,.337-long*.81*cos(a),-long*.81*sin(a),.147,.021,.031,a);
  }
  return over>.6?'greeting':abs(d)<.60?'crossing':'bank';
+}
+
+// Only one brim: it blows off, lands by the existing footprints, follows
+// the child's actual hands and settles back onto the snowman's head.
+export function snowHatStory(t){
+ const w=t%19;
+ const go=gate(w,1.9,4.55),back=gate(w,11.76,15.8),step=go-back;
+ const bend=gate(w,4.28,5.15)-gate(w,5.62,6.24);
+ const lift=gate(w,5.60,6.38),release=gate(w,6.73,7.75);
+ const walk=sin(t*9)*4*step*(1-step);
+ const lean=1.4*bend,reach=.48*bend+1.68*(lift-release);
+ const yaw=PI+.21*(1-step)+PI*(gate(w,10.4,11.58)-gate(w,15.8,17.3));
+ const bx=.234,bz=.664,x=bx+.128*(1-step),z=bz+.118*(1-step);
+ const f=basis(x,z,.024),size=.82;
+ const child={x:x*f,y:R*(f-1),z:z*f,yaw,walk,lean,reach,size,
+   wave:(gate(w,7.96,8.42)-gate(w,9.76,10.22))*(.89+.11*sin(11*t))};
+ const k=basis(-.19,.846,.493),restX=-.19*k,restY=R*(k-1),restZ=.846*k;
+ const gust=gate(w,.87,2.51),wind=sin(gust*PI);
+ const pickup=gate(w,5.13,5.60);
+ const tilt=.46*(1.4+(lean-1.4)*pickup),arm=1.28*(.48+(.48*bend+1.68*lift-.48)*pickup);
+ const q=basis(bx,bz,.024);
+ const hx=bx*q-(.071*sin(tilt)+.107*sin(arm))*size-.068;
+ const hy=R*(q-1)+(.173-.071*(1-cos(tilt))-.107*cos(arm))*size-.008-.034*(1-pickup);
+ const flight=gate(w,6.38,7.46),soar=sin(PI*flight),land=gust-flight;
+ const wobble=.32*sin(PI*gate(w,.29,1))+.21*sin(PI*gate(w,7.46,7.89));
+ const hat={x:restX+(hx-restX)*land+.051*wind,
+   y:restY+(hy-restY)*land+.385*wind+.417*soar,
+   z:restZ+(bz*q-restZ)*land-.04*wind,
+   pitch:.083-.011*land,roll:.019+wobble+2*PI*(flight-gust)};
+ return {child,hat,phase:w<.87?'tilt':w<2.51?'gust':w<5.60?'find':w<6.38?'lift':w<7.46?'toss':'home'};
+}
+function winterVisit(g,t,L){
+ const {child:p,hat:h}=snowHatStory(t);
+ g.person(p.x,p.y,p.z,p.yaw,0xe14f32,0x084b66,p);
+ g.frame(h.x,h.y,h.z,.13,h.pitch,h.roll);
+ // Crossed planks approximate the original octagonal hat in the same batch.
+ for(let i=0;i<(L===2?4:2);i++){
+   const angle=i<2?i*PI/2:(i-2)*PI/2+PI/4;
+   g.box(0x24394a,0,0,0,.257,.024,.108,0,angle);
+   g.box(0x24394a,0,.055,0,.171,.106,.071,0,angle);
+   g.box(0xe33929,0,.030,0,.177,.032,.074,0,angle);
+ }
 }
 
 // Same physical ends and epoch as the bidirectional north mail express in
@@ -84,13 +157,7 @@ function polar(g,t,L,ctx){
     g.box(k%2?0xffd7b1:0xfff3d9,0,0,0,size*1.25,size*.85,size);
    }
  }
- // Follow the actual bootprints in the lee of the fence; turn to admire
- // the red scarf, then walk home. Snowman is part of the original mesh.
- if(L){
-  const phase=t%18, f=gate(phase,.8,6.9)-gate(phase,9,15);
-  const u=.548-.487*f,v=.88-.161*f,q=basis(u,v,.025);
-  g.person(u*q,R*(q-1),v*q,PI-.3+.51*f+PI*(gate(phase,7.3,8.9)-gate(phase,15,16.8)),0xe14f32,0x084b66,{size:.72,walk:sin(7*t)*4*f*(1-f),reach:gate(f,.93,1)});
- }
+ if(L)winterVisit(g,t,L);
  return near>.5?'salute':signal>.1?'flag':'station';
 }
 const lodges=[[-.953,1.448,.685,.416,.436,.387,.12],[.749,1.294,.733,.394,.426,-.471,.61]];
@@ -158,7 +225,7 @@ function desert(g,t,L){
 }
 const both=[-1,1],single=[1];
 export const landScenes=[
- {id:'canal-salute',anchor:[72,37,R],radius:2.76,capacity:54,step:canal},
+ {id:'canal-salute',anchor:[72,37,R],radius:2.76,capacity:60,step:canal},
  {id:'polar-platform',anchor:[169,68,R],radius:2.72,capacity:90,step:polar},
  {id:'desert-post',anchor:[128,-47,R],radius:2.99,capacity:95,step:desert}
 ];

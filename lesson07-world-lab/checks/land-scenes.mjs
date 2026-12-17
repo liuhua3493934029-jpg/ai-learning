@@ -4,7 +4,7 @@ import * as T from '../dist/phase1/vendor/three.module.js';
 import {createWorld} from '../dist/world-lab.js';
 import {timetable} from '../dist/ride-fleet.js';
 import {boatPath} from '../dist/canal.js';
-import {landScenes} from '../dist/life/land-scenes.js';
+import {duckPath,snowHatStory,landScenes} from '../dist/life/land-scenes.js';
 import {createWorldLife} from '../dist/life/runtime.js';
 import {basis} from '../dist/vertical/model.js';
 const root=new T.Group(), world=createWorld(root,{interactive:true,harborUpgrade:true});
@@ -63,4 +63,28 @@ for(const scene of landScenes) {
  u.dispose();assert.equal(group.children.length,0);
  console.log({id,maxBoxes,states:[...stateList],travel,stride,maxHeight});
 }
+// Complete loops, including the seam. Test the moving boat's oriented
+// 0.60 x 0.24 hull, not just centre distances.
+let gap=1,hull=1,maxJump=0,previous=snowHatStory(0).hat;
+const phases=new Set();
+for(let i=0;i<=60*90;i++){
+ const t=i/60,b=boatPath(t),u=Math.cos(b.angle),v=Math.sin(b.angle);
+ let last;
+ for(let j=0;j<3;j++){
+   const d=duckPath(t,j),x=d.x-b.x,z=d.z-b.z;
+   hull=Math.min(hull,Math.hypot(Math.max(0,Math.abs(x*v+z*u)-.30),Math.max(0,Math.abs(x*u-z*v)-.12)));
+   if(last)gap=Math.min(gap,Math.hypot(d.x-last.x,d.z-last.z));
+   assert.ok(Math.abs(d.x-.345*Math.sin(1.47*d.z+.23))<.32);
+   last=d;
+ }
+ const {hat,phase}=snowHatStory(t);
+ phases.add(phase);
+ maxJump=Math.max(maxJump,Math.hypot(previous.x-hat.x,previous.y-hat.y,previous.z-hat.z));
+ previous=hat;
+}
+assert.ok(gap>.178&&hull>.23,'duckling and boat clearance');
+assert.ok(phases.size===6&&maxJump<.049);
+assert.ok(snowHatStory(3.5).hat.y<.025&&snowHatStory(7).hat.y>.62);
+for(const key of Object.keys(snowHatStory(0).hat))assert.ok(Math.abs(snowHatStory(0).hat[key]-snowHatStory(8).hat[key])<1e-10);
+console.log({gap,hull,maxJump,phases:[...phases]});
 world.dispose();

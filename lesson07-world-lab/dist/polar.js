@@ -12,7 +12,7 @@ export function polarLens(n,p,a){
  const s=T.MathUtils.smoothstep;
  return 1+.998*(1-s(a,.92,1.42))*s(n.dot(axis),.755,.978)*s(p,.816,1);
 }
-export function buildPolar({at,draw,box,peb,drum,beam,detail,footprint,shape,pick,rnd,rails}){
+export function buildPolar({living=false,at,draw,box,peb,drum,beam,detail,footprint,shape,pick,rnd,rails}){
  const snow=0xf5fbff,powder=0xc7e5f4,shadow=0x80abc3,nut=0x863a24,
   red=0xe33929,ink=0x24394a,glass=0xffbf39,ivory=0xffefd0;
  // A tessellated snow apron hugs the sphere. Taper towards bare grass
@@ -199,7 +199,8 @@ export function buildPolar({at,draw,box,peb,drum,beam,detail,footprint,shape,pic
     beam(nut,[side*.094,.203,0],[side*.239,.283,.017],.017);
   }
   peb(0xff6214,0,.392,.124,.044,.047,.119);
-  drum(ink,0,.492,0,.141,.024);drum(ink,0,.547,0,.092,.106);drum(red,0,.522,0,.094,.032);
+  // In the living version winterVisit owns this very hat.
+  if(!living){drum(ink,0,.492,0,.141,.024);drum(ink,0,.547,0,.092,.106);drum(red,0,.522,0,.094,.032);}
   for(let i=0;i<7;i++){
    at(.048+i*.073,.703+.037*(i%2)+.222*sin(.19*i),-.38);
    footprint(0x78a0bb,.051,.085,.029);

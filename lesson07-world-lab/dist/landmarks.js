@@ -7,7 +7,7 @@ import {buildFutureCity,buildLanding} from './future-city.js';
 // Tiny Planet II — original architectural silhouettes, 1 unit ≈ 5.7° on the surface.
 // Same radial frame as Tidepost. Nothing creates a render loop, global cache or light.
 // Each district owns two baked vertex-colour meshes: outline and removable ornament.
-export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=false,railLines}={}) {
+export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=false,railLines,living=false}={}) {
   const pieces=[], π=Math.PI,τ=2*π, rad=π/180, {sin,cos,abs}=Math;
   const density=Math.max(1,Math.min(3,Math.round(+load)||1));
   const S=new T.MeshLambertMaterial({vertexColors:true}), V=T.Vector3;
@@ -190,7 +190,7 @@ export function buildLandmarks(T, group, regions, {load=1,sampleRadius,story=fal
       const fn=id==='future'?buildFutureCity:buildLanding;
       fn({T,root,density,at,draw,box,peb,drum,beam,detail,footprint,patch,shape,carriage,axis:U,material:S});
     } else if(id==='polar'&&story&&railLines){
-      buildPolar({at,draw,box,peb,drum,beam,detail,footprint,shape,pick,rnd,rails:railLines});
+      buildPolar({living,at,draw,box,peb,drum,beam,detail,footprint,shape,pick,rnd,rails:railLines});
     } else if(id==='polar'){
       patch(0xc1e5ed,2.027,.022,.096);
       for(const [x,z,H,W] of [[0,-.37,1.675,.654],[-.837,-.552,1.34,.52],[.797,-.244,1.187,.575],[-.57,.103,.937,.361]]){

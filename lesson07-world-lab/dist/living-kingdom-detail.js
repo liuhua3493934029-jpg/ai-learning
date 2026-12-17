@@ -166,45 +166,79 @@ export function createKingdomDetail(group,world) {
     dispose(){dead=true;root.visible=false;root.removeFromParent();mid.geometry.dispose();near.geometry.dispose();material.dispose();}};
 }
 
-// The two attendants share the world scheduler. Their flour parcel follows one
-// deterministic route from the counter to the cart and onto the path out.
-const unit=x=>Math.min(1,Math.max(0,x));
-const smooth=x=>{x=unit(x);return x*x*(3-2*x)};
-const blend=(a,b,x)=>a+(b-a)*x;
-export function kingdomYardStory(time) {
-  const t=((time+3)%25+25)%25;
-  const arrive=smooth((t-1.5)/2.7),carry=smooth((t-6.2)/3.25),back=smooth((t-11.6)/2.9);
-  const buyer=smooth((t-13.4)/2.4),exit=smooth((t-19)/3.4);
-  const fore=[blend(blend(-.196,-.075,arrive),.115,carry)-.27*back,.035,blend(.397,.246,arrive)+.047*carry+.083*back];
-  const guest=[blend(.331,.183,buyer)-.50*exit,.035*(1-exit),.399+exit*.189];
-  let sack;
-  const reach=smooth((t-4.15)/1.6), tuck=smooth((t-9.38)/1.48), lift=smooth((t-16.8)/1.5);
-  if(t<6.2)sack=[blend(-.017,fore[0]+.048,reach),blend(.146,.124,reach),blend(.099,fore[2]-.058,reach)];
-  else if(t<11.1)sack=[blend(fore[0]+.045,.235,tuck),blend(.124,.182,tuck),blend(fore[2]-.056,.277,tuck)];
-  else if(t<19)sack=[blend(.235,guest[0]-.028,lift),blend(.182,.120,lift),blend(.277,guest[2]-.045,lift)];
-  else sack=[guest[0]-.028,guest[1]+.087,guest[2]-.045];
-  const label=t<4.15?'进铺称面粉':t<9.38?'面粉离开柜台':t<16.8?'面粉已装车':t<22.5?'领走面粉':'粉铺歇手';
-  return {t,parcel:sack,fore,guest,label,reach,tuck,lift,arrive,carry,back,buyer,exit};
+// A strip of pasture between the flour shop and the lower orchard. Its own
+// tangent keeps the sleeping bound tight and the feet on the actual grass.
+const {PI,sin,cos,atan2,hypot,abs}=Math,R=10.18;
+const meadow=[KINGDOM_YARD.lon,KINGDOM_YARD.lat-atan2(3.014,R)/RAD,R];
+function ease(x,a,b){const p=Math.min(1,Math.max(0,(x-a)/(b-a)));return p*p*(3-2*p)}
+function stride(p){return 4*p*(1-p)}
+export function kingdomYardStory(time){
+  const t=(time+2)%26;
+  // By the time the shepherd looks back the lamb is still grazing at the
+  // mill. It catches the others in two bounds, then leads the way home.
+  const call=ease(t,4.5,5.1)-ease(t,7.1,7.9);
+  const out=ease(t,.1,3.9),back=ease(t,15.2,20.6),step=out-back;
+  const shepherd={
+    x:.235+.509*step,z:.012+.041*sin(step*PI),
+    yaw:PI*(ease(t,3.9,4.6)-ease(t,22.8,24.2)),
+    walk:stride(step)*sin(10*t),call
+  };
+  const flock=[];
+  for(let i=0;i<3;i++){
+    const small=i===2;
+    const go=small?ease(t,5.67,8.2):ease(t,.52+i*.55,4.66+i*.46);
+    const home=ease(t,14.73-i*.49,20.21-i*.51);
+    const f=go-home,velocity=stride(f);
+    const turn=ease(t,12.65-.54*i,13.95-.54*i)-ease(t,22.4+.35*i,23.55+.35*i);
+    const hop=small?.103*Math.pow(sin(2*PI*go),2):0;
+    const graze=small?1-ease(t,4.93,5.72)+ease(t,20.36,22):
+      ease(t,6.35+i,7.42+i)-ease(t,11.4-i*.69,12.42-i*.55);
+    flock.push({x:-.109-.342*i+.509*f,z:(i===1?.081:small?.017:-.029)+.015*sin(f*PI+i),
+      hop,graze:graze*(.92+.08*cos(4*t+i)),yaw:turn*PI-.24*cos(turn*PI)+.11*sin(PI*f+i),
+      kick:velocity*sin(t*(small?15:11)+i*2),size:small?.77:1});
+  }
+  const label=flock[2].hop>.005?'小羊追上':call>.1?'呼唤小羊':t>13&&t<21?'沿果园回家':step>.98?'低头吃草':'穿过磨坊草径';
+  return {t,shepherd,flock,label};
 }
-export function makeKingdomScenes(world) {
-  return [{id:'kingdom-flour-exchange',anchor:kingdomYardFrame(world),radius:.80,capacity:47,step(rig,clock,lod,ctx){
-    const s=kingdomYardStory(clock),{t,fore,guest}=s;
-    if(lod===0 && ctx.pixel<12)return s.label;
-    function walk(a,b){return t>a&&t<b?Math.sin((t-a)*15)*Math.sin(Math.PI*(t-a)/(b-a)):0}
-    if(t<14.5){
-      rig.person(...fore,t<6.2?-1.37:t<11.6?-.12:2.86,0xce743a,0x9a5430,
-        {size:.57,walk:walk(1.5,4.2)+walk(6.2,9.45)+walk(11.6,14.5),reach:t>4.15&&t<11?s.reach*(1-s.tuck):0});
+function sheep(g,p,L){
+  const {x,z,yaw,kick,hop,graze,size}=p,k=(R+.003+hop)/hypot(x,R,z);
+  const h=.131+.012*abs(kick),dark=0x453344,wool=0xfff6db;
+  g.frame(k*x,R*(k-1),k*z,yaw,atan2(x*sin(yaw)+z*cos(yaw),R),
+    -atan2(x*cos(yaw)-z*sin(yaw),R),size);
+  // The dark face projects clear of the wool even in the high atlas view.
+  const hx=.144+.004*graze,hy=h+.073-.141*graze;
+  g.box(wool,-.009,h,0,.193,.138,.163,0,0,-.07*graze);
+  g.box(dark,hx,hy,0,.095,.103,.106,0,0,-.27-.27*graze);
+  if(!L)return;
+  g.box(0xfffef6,-.029,h+.032,0,.153,.119,.145,0,.62);
+  g.box(0xeac899,-.117,h+.022,0,.058,.057,.046,0,0,.42);
+  g.box(dark,hx-.021,hy+.028,0,.047,.032,.191);
+  for(let j=-1;j<=1;j+=2){
+    const swing=.43*j*kick;
+    g.box(dark,.068*j+.039*sin(swing),.044,-.047,.029,.089,.027,0,0,swing);
+    g.box(dark,.068*j-.039*sin(swing),.044,.047,.029,.089,.027,0,0,-swing);
+    if(L===2)g.box(0xfff7e8,hx+.022,hy+.009,j*.054,.016,.015,.009);
+  }
+  if(L===2){
+    g.box(0xfffef6,hx-.019,hy+.049,0,.075,.026,.086,0,0,-.35*graze);
+    g.box(0xd74328,.095,h+.023-.062*graze,0,.05,.087,.122,0,0,-.49*graze);
+  }
+}
+export function makeKingdomScenes(){
+  return [{id:'kingdom-pasture',anchor:meadow,radius:1.21,capacity:60,step(g,t,L){
+    const {shepherd:s,flock,label}=kingdomYardStory(t),k=(R+.004)/hypot(s.x,R,s.z);
+    const X=s.x*k,Y=R*(k-1),Z=s.z*k;
+    g.person(X,Y,Z,s.yaw,0xd82e25,0xffc446,{walk:s.walk,wave:s.call*(.88+.10*sin(9*t)),size:1.04});
+    if(L){
+      // Crook in the lowered hand, free arm signals the missing lamb.
+      g.frame(X,Y,Z,s.yaw);
+      const u=.107*sin(.42*.74*s.walk)*1.04;
+      g.box(0x633529,u,.20,-.073,.021,.401,.021);
+      g.box(0x633529,u+.027,.40,-.073,.075,.022,.021);
+      g.box(0x633529,u+.057,.375,-.073,.02,.051,.021);
+      g.box(0xea9a36,.008,.284+.012*abs(s.walk),0,.182,.014,.142,0,.23);
     }
-    if(t>13.4&&t<22.4){
-      rig.person(...guest,t<19?1.86:-2.53,0x315f76,0xc5a868,
-        {size:.59,walk:walk(13.4,15.8)+walk(19,22.4),reach:t>16.8?Math.max(.35,s.lift):0});
-    }
-    if(t<22.4){
-      rig.frame(...s.parcel,.21,0,t>=6.2&&t<10?Math.sin(t*8)*.05:0);
-      rig.box(0xfce3a3,0,0,0,.088,.067,.070);
-      rig.box(0xab673c,0,.005,.036,.027,.031,.005);
-      if(lod===2)rig.box(0xc7ac72,0,.035,0,.031,.022,.032);
-    }
-    return s.label;
+    for(const a of flock)sheep(g,a,L);
+    return label;
   }}];
 }
