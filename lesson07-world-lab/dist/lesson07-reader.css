@@ -105,3 +105,21 @@ dialog.l7-postcard::backdrop{background:#17252e96}
 .l7-postcard__onward{color:var(--l7-text);background:transparent;border:1px solid #9d715c}
 .l7-postcard__close:hover,.l7-postcard__onward:hover{background:#87503515}
 .l7-postcard :is(button,a):focus-visible{outline:2px solid #3b6958;outline-offset:3px}
+
+/* The caught pocket sheet lays flat like an unfolded itinerary. */
+dialog.l7-postcard--unfold{
+ width:min(38rem,calc(100% - 26px));
+ border-radius:4px;
+}
+.l7-postcard--unfold::backdrop{animation:l7-dim .54s both ease-out}
+@keyframes l7-dim{from{background:#17252e00}to{background:#17252e96}}
+.l7-postcard--unfold .l7-postcard__paper{
+ display:flex;flex-direction:column;justify-content:center;
+ min-height:min(23rem,70dvh);
+ padding:clamp(25px,7vw,50px);
+ background:
+  linear-gradient(180deg,transparent 48.9%,#a37d5b21 49.9%,#fff8e971 50.25%,transparent 51.1%),
+  radial-gradient(ellipse at top left,#fff9e8,#f5dfba 90%);
+}
+.l7-postcard--unfold .l7-postcard__actions{margin-top:clamp(6px,4vh,26px)}
+@media(prefers-reduced-motion:reduce){.l7-postcard--unfold::backdrop{animation:none}}

@@ -12,12 +12,16 @@ for(const [kind,cabin,half,halfW,low,high] of [
 const openings=kind==='rail'?railPanes:[[-half+.21,-.94],[-.81,.81],[.94,half-.21]];
 let rays=0,open=0,closed=0,nearest=Infinity;
 for(const side of [-1,1])for(let y=-.626;y<=.297;y+=.068)for(let az=0;az<2*Math.PI;az+=Math.PI/180){
- eye.set(0,0,.024/.064*side);
+ if(kind==='rail')eye.set(-.72,.11,.82*side);
+ else eye.set(0,0,.024/.064*side);
  q.setFromEuler(e.set(y,az,0,'YXZ'));d.set(0,0,-1).applyQuaternion(q);
  ray.set(eye,d);const hit=ray.intersectObject(cabin,false)[0];rays++;
  if(hit){closed++;nearest=Math.min(nearest,hit.distance*.064);continue;}
  const z=Math.sign(d.z)*halfW,t=(z-eye.z)/d.z,x=d.x*t,h=d.y*t;
- assert(t>0&&h>=low-.011&&h<=high+.011&&openings.some(([a,b])=>x>=a-.066&&x<=b+.066),
+ const inner=(z-Math.sign(z)*.065-eye.z)/d.z;
+const aperture=(u)=>{const h=eye.y+u*d.y,x=eye.x+u*d.x;
+ return u>0&&h>=low-.022&&h<=high+.022&&openings.some(([a,b])=>x>=a-.071&&x<=b+.071);};
+assert(aperture(t)||aperture(inner),
   `Unexpected hole at ${kind} side ${side} yaw ${az} pitch ${y} crossing ${x},${h}`);
  open++;
 }

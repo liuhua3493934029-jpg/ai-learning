@@ -1,8 +1,10 @@
 // Each cabin is a single opaque mesh with true window openings.
+import * as T from './phase1/vendor/three.module.js';
 import {build,mesh} from './vertical/model.js';
+import {lesson07Course} from './lesson07-course.js';
 // A complete coach, with the eye between the walls and no geometry bound
 // to head rotation. Local X is the carriage length, Y up, Z across it.
-export function railCabin(){
+export function railCabin(mail=false){
  const g=build(),{box,drum,line,rock}=g;
  const ink=0x1c303b,wall=0x42615b,floor=0x73513e,teal=0x236c67;
  const wood=0x8d523b,trim=0xb67f4a,brass=0xe3ae62,cream=0xffe3a9,mat=0x875144;
@@ -36,7 +38,7 @@ export function railCabin(){
    box(wood,0,lo+.15,inside,half*2,.113,.106);
    box(ink,0,hi-.18,inside,half*2,.042,.072);
    // Seat clusters flank the aisle, clear of the fixed eye at x=0.
-   for(const [x,dir] of [[-.92,1],[.94,-1],[-2.24,1],[2.24,-1]]){
+   for(const [x,dir] of [[-.92,1],[.94,1],[-2.24,1],[2.24,-1]]){
      const c=side*.98,seatY=-.73;
      box(wood,x,lo+.225,c,.58,.40,.72);
      box(ink,x,seatY,c,.67,.145,.81);
@@ -76,9 +78,43 @@ export function railCabin(){
    box(brass,x,hi-.115,0,.53,.057,.28);
    box(cream,x,hi-.146,0,.43,.027,.208);
  }
+ // The mail coach has a real seat-back pocket on the forward-facing pair.
+ if(mail){
+   for(const side of [-1,1]){
+    const c=side*.98;
+    box(ink,.518,-.228,c,.062,.314,.62);
+    box(0x78503f,.478,-.222,c,.022,.273,.557);
+    box(wood,.473,-.081,c,.038,.036,.599);
+    for(const edge of [-1,1]){
+     box(trim,.464,-.22,c+edge*.268,.014,.247,.015);
+     for(let i=0;i<6;i++)box(cream,.454,-.127-i*.035,c+edge*.267,.006,.011,.007);
+    }
+    box(0xab8058,.463,-.316,c,.013,.016,.13);
+   }
+ }
  const m=mesh(g.flush());m.name='铁路中间车厢 · 双侧车窗、座椅与车门';
  m.material.emissive.setRGB(.016,.020,.022);
+ if(mail)m.add(seatPocketPaper());
  return m;
+}
+
+// Visible exposed part of the folded sheet; the bottom tucks behind the welt.
+function seatPocketPaper(){
+ const plate=document.createElement('canvas');plate.width=480;plate.height=256;
+ const c=plate.getContext('2d');
+ c.fillStyle='#e3b783';c.fillRect(0,0,480,256);
+ c.fillStyle='#fff0cc';c.fillRect(7,6,466,246);
+ c.strokeStyle='#af6949';c.lineWidth=3;c.strokeRect(21,19,438,219);
+ c.fillStyle='#933d32';c.fillRect(37,40,109,103);
+ c.textAlign='center';c.fillStyle='#fff8df';c.font='bold 60px Georgia';c.fillText(lesson07Course.slot,91,114);
+ c.textAlign='left';c.fillStyle='#5c3d32';c.font='bold 44px serif';c.fillText('课程讲义',175,79,237);
+ c.fillStyle='#933d32';c.font='bold 46px Georgia';c.fillText(lesson07Course.title.split(':')[0],175,140,231);
+ c.strokeStyle='#bf9873';c.lineWidth=2;
+ for(const h of [178,193,208,222]){c.beginPath();c.moveTo(37,h);c.lineTo(h%3?404:355,h);c.stroke();}
+ c.fillStyle='#f2d5a4';c.beginPath();c.moveTo(426,7);c.lineTo(472,7);c.lineTo(472,47);c.closePath();c.fill();
+ const map=new T.CanvasTexture(plate);map.colorSpace=T.SRGBColorSpace;
+ const p=new T.Mesh(new T.PlaneGeometry(.393,.209),new T.MeshBasicMaterial({map,toneMapped:false}));
+ p.name='前座后袋 · 第七课讲义';p.position.set(.492,.040,-1.019);p.rotation.y=-Math.PI/2;return p;
 }
 
 export function vesselCabin(kind){

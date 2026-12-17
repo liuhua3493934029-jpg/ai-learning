@@ -19,19 +19,45 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,o
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const buttons=[...document.querySelectorAll('[data-seat]')],sheet=el('ride'),veil=el('seat-cut'),exit=el('ride-exit');
  let orbit=null,origin=null,departure=null,view=0,dest=0,phase='free',elapsed=0;
- const courseButton=el('ride-course');
- courseButton.onclick=()=>{if(fleet.current?.course&&phase==='seated')openCourse?.(courseButton);};
+ const pocketRay=new T.Raycaster(),pocketNDC=new T.Vector2(),pocketPoint=new V();
+ function pocketMesh(){
+   return fleet.current?.course&&view===2&&phase==='seated'&&cab?.visible?cab.children[0]:null;
+ }
+ function pocketRect(face,rect=canvas.getBoundingClientRect()){
+   const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>{
+    const {width,height}=face.geometry.parameters;
+    face.localToWorld(pocketPoint.set(x*width*.5,y*height*.5,0));pocketPoint.project(camera);
+    return {x:rect.left+(pocketPoint.x+1)*rect.width*.5,y:rect.top+(1-pocketPoint.y)*rect.height*.5,z:pocketPoint.z};
+   });
+   if(corners.some(p=>p.z< -1||p.z>1))return null;
+   const left=Math.max(rect.left,Math.min(...corners.map(p=>p.x))),right=Math.min(rect.right,Math.max(...corners.map(p=>p.x)));
+   const top=Math.max(rect.top,Math.min(...corners.map(p=>p.y))),bottom=Math.min(rect.bottom,Math.max(...corners.map(p=>p.y)));
+   return right-left>8&&bottom-top>8?{left,top,width:right-left,height:bottom-top}:null;
+ }
+ function pocketHit(x,y){
+   const face=pocketMesh();if(!face)return false;
+   const rect=canvas.getBoundingClientRect();
+   pocketNDC.set(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height);
+   pocketRay.setFromCamera(pocketNDC,camera);pocketRay.near=camera.near;pocketRay.far=camera.far;
+   // Real seat and paper depth, not a permanent UI button or a large radius.
+   return pocketRay.intersectObject(cab,true)[0]?.object===face;
+ }
+ function readPocket(){
+   const face=pocketMesh();if(!face)return false;
+   const from=pocketRect(face);return from?openCourse?.(canvas,{from,showSource:(show)=>{face.visible=show;}})!==false:false;
+ }
  let firstPose=true,queued=-1,yaw=0,pitch=0,wantYaw=0,wantPitch=0,cab=null,cabKey='';
- function disposeCab(){if(cab){cab.removeFromParent();cab.geometry.dispose();cab.material.dispose();cab=null;}}
+ function disposeCab(){if(cab){cab.removeFromParent();cab.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();});cab=null;}}
  function board(id){
    const line=fleet.lines.find(l=>l.id===id);if(!line||fleet.current||journey.data().diving)return;
    finder.clear();journey.cancel();orbit=origin=snapshot(camera);fx.clear();fleet.current=line;
-   courseButton.hidden=true;phase='boarding';firstPose=true;queued=-1;elapsed=0;dest=view=yaw=pitch=wantYaw=wantPitch=0;
+   phase='boarding';firstPose=true;queued=-1;elapsed=0;dest=view=yaw=pitch=wantYaw=wantPitch=0;
    document.body.dataset.riding=line.mode;el('districts').open=false;sheet.hidden=false;
    el('service-name').textContent=line.name;
    el('seat-hint').textContent='拖动 360° 环看';
-   buttons.forEach((b,i)=>{b.hidden=!!line.course&&i===1;b.textContent=seats[line.mode][i];b.setAttribute('aria-pressed',String(i===view))});
+   buttons.forEach((b,i)=>{b.hidden=!!line.course&&i===1;b.textContent=line.mode==='rail'&&i===2?'乘客席':seats[line.mode][i];b.setAttribute('aria-pressed',String(i===view))});
    exit.querySelector('span').textContent=({rail:'下车',boat:'下船',air:'离艇'})[line.mode];
+   if(line.course)canvas.setAttribute('aria-keyshortcuts','Enter');
    resume('board');canvas.focus({preventScroll:true});
  }
  function leave(){
@@ -44,7 +70,7 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,o
      for(let i=0;i<28;i++)input.update(.08);
      orbit=snapshot(camera);apply(camera,departure);
    }
-   courseButton.hidden=true;phase='leaving';elapsed=0;veil.classList.remove('postal-door');veil.style.opacity=0;
+   phase='leaving';elapsed=0;veil.classList.remove('postal-door');veil.style.opacity=0;
  }
  function change(i){
    if(!fleet.current||phase==='leaving'||(fleet.current.course&&i===1))return;
@@ -61,12 +87,12 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,o
    // Screen Y increases downwards; lifting the finger raises the view.
    wantPitch=clamp(wantPitch-dy*.0045,railWindow?-.46:view===2?-.25:-.41,railWindow?.46:view===2?.24:.51);
  }
- const picker=boarding({camera,scene,canvas,rides:fleet,journey,interactions:fx,board,look,change,leave,resume});
+ const picker=boarding({camera,scene,canvas,rides:fleet,journey,interactions:fx,board,look,change,leave,resume,pocketHit,readPocket});
  const finder=wayfinder({fleet,journey,input,picker,resume});
  buttons.forEach((b,i)=>b.onclick=()=>change(i));exit.onclick=leave;
  function windowPose(line){
-   const rail=line.mode==='rail',air=line.mode==='air',id=line.mode;
-   if(!cab||id!==cabKey){disposeCab();cab=rail?railCabin():vesselCabin(id);scene.add(cab);cabKey=id;}
+   const rail=line.mode==='rail',air=line.mode==='air',id=line.mode,key=line.course?'mail-passenger':id;
+   if(!cab||key!==cabKey){disposeCab();cab=rail?railCabin(!!line.course):vesselCabin(id);scene.add(cab);cabKey=key;}
    cab.visible=true;
    cab.scale.setScalar(.064);
    desired.fov=67;
@@ -75,9 +101,18 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,o
      const car=line.cars[1],base=car.quaternion;
      n.set(0,1,0).applyQuaternion(base);z.set(0,0,1).applyQuaternion(base);
      cab.position.copy(car.position).addScaledVector(n,.163);
-     desired.position.copy(cab.position).addScaledVector(z,line.course?-.024:.024);
      cab.quaternion.copy(base);
-     desired.quaternion.copy(base).multiply(q.setFromEuler(euler.set(pitch-atan(.17),(line.course?0:PI)+atan(.24)+yaw,0,'YXZ')));
+     if(line.course){
+       desired.fov=72;
+       desired.position.set(-.72,.11,-.82).multiplyScalar(.064).applyQuaternion(base).add(cab.position);
+       // Seated eye, turned partly to the adjoining window. Same fixed
+       // location through a full swivel; the seat and pocket never follow it.
+       desired.quaternion.copy(base).multiply(q.setFromEuler(euler.set(pitch-.12,yaw-1.35,0,'YXZ')));
+     }else{
+       desired.fov=70;
+       desired.position.set(-.72,.11,.82).multiplyScalar(.064).applyQuaternion(base).add(cab.position);
+       desired.quaternion.copy(base).multiply(q.setFromEuler(euler.set(pitch-.115,PI+.18+yaw,0,'YXZ')));
+     }
    }else{
      // Preserve the accepted porthole/gondola eye and angle. The complete
      // interior is mounted on the craft, never on the look quaternion.
@@ -215,7 +250,7 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,o
     if(k>=1){
      veil.style.opacity=0;veil.classList.remove('postal-door');phase='seated';
      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===2)));
-     courseButton.hidden=false;
+
     }
     return null;
    }
@@ -229,7 +264,7 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,o
     if(cab)cab.visible=false;
     if(k===1){
      apply(camera,orbit);fleet.current=null;phase='free';
-     delete document.body.dataset.riding;sheet.hidden=true;
+     delete document.body.dataset.riding;sheet.hidden=true;canvas.removeAttribute('aria-keyshortcuts');
      el('seat-hint').textContent='拖动环看';picker.cancel();disposeCab();
      canvas.focus({preventScroll:true});return journey.data().sky?{sky:true}:null;
     }
@@ -244,7 +279,7 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,o
   },
   viewport(fov){if(orbit)orbit.fov=fov;return !!fleet.current;},
   data:(check=false)=>({id:fleet.current?.id??null,mode:fleet.current?.mode??null,view,phase,yaw,pitch,mailDistance:fleet.lines.find(l=>l.course)?.distance,active:fx.active(),cue:fx.cue(),
-    subjects:picker.collect(check),camera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),fov:camera.fov}}),
+    subjects:picker.collect(check),pocket:check&&pocketMesh()?pocketRect(pocketMesh()):null,camera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),fov:camera.fov}}),
   dispose(){finder.dispose();picker.dispose();disposeCab();fx.dispose();fleet.dispose();},
  };
 }

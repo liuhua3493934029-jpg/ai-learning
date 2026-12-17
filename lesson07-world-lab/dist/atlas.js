@@ -240,8 +240,8 @@ function setup(){
   let boardCourse;
   if(!params.has('fixed')&&opts.scenario!=='static'){
    courseReader=createLesson07Reader({course:lesson07Course,onContinue:startOnward,canOpen,
-    onModalChange:(open)=>{readerActive=open;reconcileOverlay();}});
-   const openCourse=(from)=>canOpen()?courseReader.open(from instanceof HTMLElement?from:renderer.domElement):false;
+    onModalChange:(open,fromPocket)=>{readerActive=open;reconcileOverlay();if(open&&fromPocket)renderer.render(scene,camera);}});
+   const openCourse=(from,options)=>canOpen()?courseReader.open(from instanceof HTMLElement?from:renderer.domElement,options):false;
    boardCourse=openCourse;
    const backup=$('district-course-open');
    backup.textContent='第七课 · MCP';backup.onclick=()=>openCourse(backup);

@@ -46,11 +46,25 @@ export function createLesson07Reader({
  ensureStyle();
  document.body.append(dialog);
 
- let opened=false,disposed=false,origin=null,backdropPointer=false;
+ let opened=false,disposed=false,origin=null,backdropPointer=false,showSource=null,unfold=null;
+ function unfoldFrom(from){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches||typeof dialog.animate!=='function')return;
+  const d=dialog.getBoundingClientRect(),sx=Math.min(1,from.width/d.width),sy=Math.min(1,from.height/d.height);
+  const x=from.left+from.width*.5-d.left-d.width*.5,y=from.top+from.height*.5-d.top-d.height*.5;
+  // Lift the folded sheet from the same on-screen seat, then open it flat.
+  unfold=dialog.animate([
+    {transform:`translate(${x}px,${y}px) scale(${sx},${sy}) rotate(-5deg)`,opacity:.95,offset:0},
+    {transform:`translate(${x*.64}px,${y*.61-34}px) scale(${Math.max(sx,.24)},${Math.max(sy,.25)}) rotate(-8deg)`,opacity:1,offset:.32},
+    {transform:`translate(${x*.18}px,${y*.13}px) scale(.87,.49) rotate(1deg)`,opacity:1,offset:.67},
+    {transform:'translate(0,0) scale(1,1) rotate(0deg)',opacity:1}
+  ],{duration:765,easing:'cubic-bezier(.22,.66,.25,1)'});
+ }
  function finish(restore){
   if(!opened)return null;
   const source=origin;
   opened=false;origin=null;backdropPointer=false;
+  unfold?.cancel();unfold=null;
+  showSource?.(true);showSource=null;
   onModalChange(false);
   if(restore&&!dialog.open)restoreFocus(source);
   return source;
@@ -78,12 +92,15 @@ export function createLesson07Reader({
   onContinue(source);
  });
  return {
-  open(trigger){
+  open(trigger,{from=null,showSource:toggle=null}={}){
    if(disposed||dialog.open||!canOpen(trigger))return false;
    origin=trigger?.focus&&trigger.isConnected?trigger:document.activeElement;
+   dialog.classList.toggle('l7-postcard--unfold',!!from);
    dialog.showModal();
    opened=true;
-   onModalChange(true);
+   showSource=toggle;showSource?.(false);
+   onModalChange(true,!!from);
+   if(from)unfoldFrom(from);
    return true;
   },
   close(){if(!dialog.open)return false;dismiss(true);return true;},

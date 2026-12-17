@@ -3,7 +3,7 @@
 import * as T from './phase1/vendor/three.module.js';
 const V=T.Vector3,ray=new T.Raycaster(),dir=new V(),v=new V();
 const _point=new V(),normal=new V();
-export function boarding({camera,scene,canvas,rides,journey,interactions,board,look,change,leave,resume}){
+export function boarding({camera,scene,canvas,rides,journey,interactions,board,look,change,leave,resume,pocketHit=()=>false,readPocket=()=>false}){
  let pin=null;
  const touches=new Map(),listeners=[],touch=matchMedia('(pointer:coarse)').matches;
  const on=(obj,k,fn)=>{obj.addEventListener(k,fn,{capture:true,passive:false});listeners.push(()=>obj.removeEventListener(k,fn,{capture:true}))};
@@ -112,7 +112,7 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
  const down=e=>{
    if(e.button!==0)return;
    for(const p of touches.values())p.cancelled=true;
-   touches.set(e.pointerId,{ride:pin?.pointerId===e.pointerId?pin.target:(!touches.size&&!rides.current?catchMail(e.clientX,e.clientY):null),x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,stamp:e.timeStamp,cancelled:touches.size>0||!!rides.current});
+   touches.set(e.pointerId,{pocket:!touches.size&&!!rides.current&&pocketHit(e.clientX,e.clientY),ride:pin?.pointerId===e.pointerId?pin.target:(!touches.size&&!rides.current?catchMail(e.clientX,e.clientY):null),x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,stamp:e.timeStamp,cancelled:touches.size>0});
    pin=null;
    if(rides.current){eat(e);canvas.setPointerCapture(e.pointerId)}
  };
@@ -125,7 +125,12 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
  };
  function end(e){
    const p=touches.get(e.pointerId);touches.delete(e.pointerId);
-   if(rides.current){eat(e);return;}
+   if(rides.current){
+    eat(e);
+    if(p?.pocket&&!p.cancelled&&e.type==='pointerup'&&e.timeStamp-p.stamp<=480&&
+      Math.hypot(e.clientX-p.ox,e.clientY-p.oy)<=(touch?8:5)&&pocketHit(e.clientX,e.clientY))readPocket();
+    return;
+   }
    if(!p||e.type!=='pointerup'||p.cancelled||e.timeStamp-p.stamp>480)return;
    if(Math.hypot(e.clientX-p.ox,e.clientY-p.oy)>(touch?8:5))return;
    // Let the original camera release capture before taking over.
@@ -140,6 +145,7 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
  on(window,'keydown',e=>{
    if(!rides.current||document.querySelector('dialog[data-lesson07-reader][open]')||document.body.hasAttribute('data-onward'))return;
    if(e.key==='Escape'){leave();eat(e);}
+   else if(e.key==='Enter'&&e.target===canvas&&readPocket())eat(e);
    else if(/^[123]$/.test(e.key)){change(Number(e.key)-1);eat(e);}
    else if(e.key.startsWith('Arrow')){look(e.key==='ArrowLeft'?-34:e.key==='ArrowRight'?34:0,e.key==='ArrowUp'?-26:e.key==='ArrowDown'?26:0);eat(e);}
  });
