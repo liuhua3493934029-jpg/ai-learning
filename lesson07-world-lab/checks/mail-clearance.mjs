@@ -3,6 +3,8 @@ import {coords,sphereNormal} from '../dist/zones.js';
 import {createWorld} from '../dist/world-lab.js';
 import {createMailOrbit,mod} from '../dist/mail-orbit.js';
 import {writeFileSync} from 'node:fs';
+import {clearanceProfile} from '../dist/mail-clearance-profile.js';
+import {measureVessels} from './mail-vessels.mjs';
 const root=new T.Group();
 const world=createWorld(root,{journey:true,interactive:true,harborUpgrade:true,lifeUpgrade:true,socialCount:6,mode:'merged'});
 root.updateMatrixWorld(true);
@@ -58,6 +60,51 @@ function height(v,verbose=false){
 const path=createMailOrbit(world.sampleRadius,{unbaked:process.argv.includes('--fit')||process.argv.includes('--baseline')});
 const N=Math.round(path.length/.185),p=a.clone(),q=new T.Quaternion(),side=new T.Vector3();
 const limit=0.004;
+const maritime=process.argv.includes('--check-vessels')||process.argv.includes('--raise-for-boats');
+const vessels=maritime?measureVessels(root,world):null;
+if(vessels){
+ const check=()=>{
+  const hits=[],crossings=new Set();let lowest=Infinity;
+  for(let d=0;d<path.length;d+=.035){
+   path.frame(d,p,q);side.set(0,0,1).applyQuaternion(q);
+   for(const o of [-.125,-.062,0,.062,.125]){
+    const at=p.clone().addScaledVector(side,o),[top,name]=vessels.at(at);
+    if(!top)continue;
+    crossings.add(name);const gap=at.length()-.120-top;lowest=Math.min(lowest,gap);
+    if(gap<.035||(o===0&&path.support(d)))hits.push({d:d.toFixed(2),at:coords(at).map(x=>+x.toFixed(2)),gap:+gap.toFixed(3),name});
+   }
+  }
+  console.log(JSON.stringify({vesselSamples:vessels.count,crossings:[...crossings],minHeadroom:lowest,failedSamples:hits.length,examples:hits.slice(0,6)}));
+  if(hits.length)process.exitCode=1;
+ };
+ if(process.argv.includes('--raise-for-boats')){
+  // Preserve every horizontal coordinate of the accepted spline.
+  // Blend only the added elevation, with a gentle approach on both sides.
+  const rows=clearanceProfile.map(([x,y,z,floor])=>({p:new T.Vector3(x,y,z),floor}));
+  const R=rows.length;
+  const need=rows.map(({p,floor},i)=>{
+   const n=p.clone().normalize();
+   const side=new T.Vector3().crossVectors(rows[mod(i+1,R)].p.clone().sub(rows[mod(i-1,R)].p),n).normalize();
+   let peak=0;
+   for(const o of [-.21,-.14,-.07,0,.07,.14,.21])peak=Math.max(peak,vessels.at(p.clone().addScaledVector(side,o))[0]);
+   return {lift:peak?Math.max(0,peak+.245-p.length()):0,pier:!peak?floor:0};
+  });
+  const graded=need.map(({lift},i)=>{
+   for(let j=-180;j<=180;j++)lift=Math.max(lift,need[mod(i+j,R)].lift-.0075*Math.abs(j));
+   return lift;
+  });
+  const out=rows.map(({p},i)=>{
+   let sum=0,w=0;for(let j=-9;j<=9;j++){const k=10-Math.abs(j);w+=k;sum+=k*graded[mod(i+j,R)];}
+   p.setLength(p.length()+Math.max(sum/w,need[i].lift));
+   return [...p.toArray().map(c=>+c.toFixed(5)),need[i].pier];
+  });
+  saveProfile(JSON.stringify(out));
+  console.log(JSON.stringify({lifted:graded.filter(x=>x>0).length,pierExclusions:need.filter((x,i)=>x.pier!==rows[i].floor).length,peakAddedHeight:Math.max(...graded)}));
+ }else check();
+}
+function saveProfile(output){
+ writeFileSync(new URL('../dist/mail-clearance-profile.js',import.meta.url),'// Baked from Nine Horizons meshes and vessel paths; see checks/mail-clearance.mjs.\nexport const clearanceProfile='+output+';\n');
+}
 function sweep(path){
  const hits=[];
  const frames=Math.ceil(path.length/.06);
@@ -146,6 +193,6 @@ if(!process.argv.includes('--fit')){
   return [...v.toArray().map(c=>+c.toFixed(5)),+(column<natural+.122?natural:0).toFixed(3)];
  }));
 
- writeFileSync(new URL('../dist/mail-clearance-profile.js',import.meta.url),'// Baked against actual Nine Horizons meshes; regenerate with checks/mail-clearance.mjs.\nexport const clearanceProfile='+output+';\n');
+ saveProfile(output);
  console.log(JSON.stringify({vertices:R,highest:high,geometry:tri.length}));
 }
