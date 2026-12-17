@@ -34,3 +34,19 @@ test('independent move/look/jump/ability pointers, cancel and focus cleanup',()=
  s=input.sample();assert.equal(s.x,0);assert.equal(s.rewind,false);assert.equal(stick.capture.size,0);
  input.dispose();
 });
+test('cancelling a gesture clears only its pending inputs; a quick completed tap still jumps',()=>{
+ globalThis.window=new EventTarget();globalThis.document=new EventTarget();
+ const [viewport,stick,jump,flow,rewind]=Array.from({length:5},()=>new Surface());
+ const input=makeInput({viewport,stick,jump,flow,rewind});
+ pointer(flow,'pointerdown',1,50,50);
+ pointer(viewport,'pointerdown',2,50,50);pointer(viewport,'pointermove',2,74,72);
+ pointer(jump,'pointerdown',3,50,50);
+ pointer(viewport,'pointercancel',2,74,72);
+ pointer(jump,'pointercancel',3,50,50);
+ const result=input.sample();
+ assert.equal(result.jump,false);assert.equal(result.lookX,0);assert.equal(result.lookY,0);
+ assert.equal(result.flow,true);
+ pointer(jump,'pointerdown',4,50,50);pointer(jump,'pointerup',4,50,50);
+ assert.equal(input.sample().jump,true);assert.equal(input.sample().jump,false);
+ input.dispose();
+});
