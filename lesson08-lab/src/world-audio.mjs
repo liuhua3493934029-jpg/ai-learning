@@ -71,6 +71,7 @@ export function worldAudio(){
  function setHidden(hidden){
   suspended=hidden;
   if(ctx&&hidden){target(rain,0,.08);target(fountain,0,.08);ctx.suspend().catch(()=>{});lastFlow=lastRewind=false;}
+  if(ctx&&!hidden&&ctx.state==='suspended')ctx.resume().catch(()=>{});
  }
  return {unlock,update,setMuted,setHidden,state:()=>ctx?.state??'locked',dispose:()=>{ctx?.close().catch(()=>{});ctx=null;}};
 }
