@@ -11,7 +11,11 @@ import {createJourney,STOPS} from './journey.js';
 const $=id=>document.getElementById(id);
 const host=$('view'), status=$('status'), perf=$('perf');
 const params=new URLSearchParams(location.search);
-const opts={lifeUpgrade:params.get('life')!=='base'&&params.get('harbor')!=='base',harborUpgrade:params.get('harbor')!=='base',interactive:!params.has("noJourney"),load:Math.max(1,Math.min(3,+params.get('load')||1)),mode:['full','merged'].includes(params.get('mode'))?params.get('mode'):'zoned',scenario:params.get('scenario')??'mixed',tileDegrees:params.get('tiles')==='45'?45:60,journey:!params.has('noJourney')};
+// Pilot limit per new neighbourhood, not a count of people currently on screen.
+// Reject malformed URL values rather than treating a missing parameter as zero.
+const socialTier=params.get('social');
+const socialCount=['0','2','4','6'].includes(socialTier)?Number(socialTier):4;
+const opts={socialCount,lifeUpgrade:params.get('life')!=='base'&&params.get('harbor')!=='base',harborUpgrade:params.get('harbor')!=='base',interactive:!params.has("noJourney"),load:Math.max(1,Math.min(3,+params.get('load')||1)),mode:['full','merged'].includes(params.get('mode'))?params.get('mode'):'zoned',scenario:params.get('scenario')??'mixed',tileDegrees:params.get('tiles')==='45'?45:60,journey:!params.has('noJourney')};
 const usingTouch=matchMedia('(pointer:coarse)').matches;
 $('hint').textContent=usingTouch?'拖动旋转 · 点车搭乘':'拖动旋转 · 点击车辆搭乘';
 let director, ambient, lights, renderer, scene, camera, input, world, journey, createControls, createWorld, regions=[], currentRegion=null;
