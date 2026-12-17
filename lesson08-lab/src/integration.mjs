@@ -9,6 +9,7 @@ import {attachBridge} from './bridge.mjs';
 import {makeTraveler} from './traveler.mjs';
 import {buildPlaza} from './plaza.mjs';
 import {makeFountain} from './fountain.mjs';
+import {floatingAlmanac} from './almanac.mjs';
 import {worldAudio} from './world-audio.mjs';
 const by=id=>document.getElementById(id);
 const status=by('status');
@@ -46,7 +47,25 @@ async function start(){
  }
  const field=createTimeField();
  const fountain=plaza?makeFountain(scene,R,world,field):null;
- const bridge=attachBridge(R,world,field,{stone:(_,size)=>block(0,0,0,size.x,size.y,size.z,0xa68a6b,false)});
+ const almanac=plaza?floatingAlmanac(scene,field):null;
+ const bridgeClad=plaza?new T.BoxGeometry(1,1,1):null;
+ const bridgeStone=plaza?new T.MeshStandardMaterial({color:0x666579,roughness:.82}):null;
+ const bridgeTrim=plaza?new T.MeshStandardMaterial({color:0x969097,roughness:.64,metalness:.14}):null;
+ const bridge=attachBridge(R,world,field,{stone:(i,size)=>{
+  if(!plaza)return block(0,0,0,size.x,size.y,size.z,0xa68a6b,false);
+  const slab=new T.Group();scene.add(slab);
+  const core=new T.Mesh(bridgeClad,bridgeStone);
+  core.scale.set(size.x*2,size.y*2,size.z*2);slab.add(core);
+  for(const side of [-1,1]){
+   const lip=new T.Mesh(bridgeClad,bridgeTrim);
+   lip.position.set(0,size.y*.49,(size.z+.009)*side);
+   lip.scale.set(size.x*1.91,.047,.020);slab.add(lip);
+   const paver=new T.Mesh(bridgeClad,bridgeTrim);
+   paver.position.set(i%2?.13:-.13,size.y+.001,(side*.57));
+   paver.scale.set(.016,.003,1.06);slab.add(paver);
+  }
+  return slab;
+ }});
  const points=[],group=new T.Group();scene.add(group);
  const rainMat=new T.MeshBasicMaterial({color:0xacc9ec});
  const drops=new T.InstancedMesh(new T.IcosahedronGeometry(plaza?.014:.022,0),rainMat,220);drops.frustumCulled=false;group.add(drops);
@@ -88,7 +107,7 @@ async function start(){
  const clear=()=>{prev=0;acc=0;queuedJump=false;};window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);
  const anchor=f=>({x:f.x,y:f.y+(plaza?.67:.56),z:f.z});
  const debug=new URLSearchParams(location.search).has('qa');
- if(debug)window.chimeQA={read:()=>({pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),fountain:fountain?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
+ if(debug)window.chimeQA={read:()=>({pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
  function frame(ms){
   raf=requestAnimationFrame(frame);
   const delta=prev?Math.min(.083,(ms-prev)/1000):0;prev=ms;acc+=delta;
@@ -126,4 +145,3 @@ async function start(){
   scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});renderer.dispose();
  },{once:true});
 }
-
