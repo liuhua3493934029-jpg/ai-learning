@@ -29,6 +29,10 @@ with sync_playwright() as p:
     now=page.evaluate("chimeQA.read().fountain")
     page.wait_for_function("chimeQA.read().traveler.power<.20")
     assert page.evaluate("chimeQA.read().fountain")==now
+    paper=page.evaluate("chimeQA.read().almanac")
+    assert paper>0
+    page.wait_for_timeout(230)
+    assert page.evaluate("chimeQA.read().almanac")==paper
     page.keyboard.down("KeyW")
     page.wait_for_function("chimeQA.read().pose.x>-2.05")
     page.keyboard.up("KeyW")
@@ -63,5 +67,25 @@ with sync_playwright() as p:
     page.wait_for_function("chimeQA.read().pose.speed<.06")
     landed=page.evaluate("chimeQA.read()")
     assert landed["pose"]["x"]>init["pose"]["x"]+.5 and not errors,(landed,errors)
-    print(json.dumps({"mobileChromium":{"landed":landed}},ensure_ascii=False))
+    send("touchStart",btn(2,"#flow"))
+    page.wait_for_function("chimeQA.read().almanac>.18")
+    send("touchEnd")
+    page.wait_for_function("chimeQA.read().power.flowing===0")
+    def move_forward():
+        m=btn(1,"#stick");send("touchStart",m)
+        send("touchMove",tp(1,m["x"],m["y"]-35))
+    move_forward()
+    page.wait_for_function("chimeQA.read().pose.x>-2.10")
+    send("touchEnd")
+    page.screenshot(path=str(OUT/"chime-plaza-broken-portrait.png"))
+    send("touchStart",btn(2,"#reverse"))
+    page.wait_for_function("chimeQA.read().bridge.time<.002")
+    send("touchEnd")
+    page.screenshot(path=str(OUT/"chime-plaza-mended-portrait.png"))
+    move_forward()
+    page.wait_for_function("chimeQA.read().pose.x>6.65",timeout=75000)
+    send("touchEnd")
+    crossed=page.evaluate("chimeQA.read()")
+    assert crossed["pose"]["grounded"] and crossed["pose"]["resets"]==0 and not errors
+    print(json.dumps({"mobileChromium":{"landed":landed,"crossed":crossed}},ensure_ascii=False))
     b.close()
