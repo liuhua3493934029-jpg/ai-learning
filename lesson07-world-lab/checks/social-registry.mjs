@@ -8,9 +8,10 @@ const options={interactive:true,harborUpgrade:true,lifeUpgrade:true};
 let ids;
 for(const count of [0,2,4,6]){
  const group=new T.Group(),camera=new T.PerspectiveCamera(76.6,390/844,.12,160);
- const world=createWorld(group,{...options,socialCount:count});
+ const world=createWorld(group,{...options,socialCount:count,socialWave:1});
  assert.equal(world.data().socialCount,count);
- const life=world.life();assert.equal(life.socialCount,count);
+ assert.equal(world.data().socialWave,count?1:0);
+ const life=world.life();assert.equal(life.socialCount,count);assert.equal(life.socialWave,count?1:0);
  const names=life.cells.map(c=>c.id);
  if(!count)ids=names;
  assert.deepEqual(names.filter(id=>ids.includes(id)),ids,'missing or reordered baseline cells');
@@ -47,4 +48,44 @@ for(const count of [0,2,4,6]){
  assert.deepEqual([...awake].sort(),added.sort(),'all new cells should produce active geometry');
  world.dispose();assert.equal(group.children.length,0);
  console.log({count,added,awake:[...awake]});
+}
+
+// Wave 2 strictly extends wave 1. These are render submissions and not player
+// visibility; the browser depth tests handle actual geometry occlusion.
+for(const count of [0,2,4,6]){
+ const group=new T.Group(),camera=new T.PerspectiveCamera(76.6,390/844,.12,160);
+ const world=createWorld(group,{...options,socialCount:count});
+ const expected={
+   ...(count>=2?{'harbor-lookout':count}:{}),
+   ...(count>=4?{'kingdom-bakery-square':count/2,'kingdom-picnic-lawn':count/2}:{}),
+ };
+ const ids=()=>world.life().cells.map(c=>c.id);
+ assert.equal(world.data().socialWave,count?2:0);
+ assert.equal(world.life().socialWave,count?2:0);
+ assert.equal(world.data().socialCount,count);
+ const pilot=new T.Group(),pilotWorld=createWorld(pilot,{...options,socialCount:count,socialWave:1});
+ const pilotIds=pilotWorld.life().cells.map(c=>c.id);
+ assert.deepEqual(ids().filter(id=>pilotIds.includes(id)),pilotIds);
+ assert.deepEqual(ids().filter(id=>!pilotIds.includes(id)).sort(),Object.keys(expected).sort());
+ pilotWorld.dispose();
+ let t=0;
+ for(const [u,region] of [[sphereNormal(18.4,2.45),'harbor-'],[sphereNormal(-69,26),'kingdom-']]){
+  for(const d of [48,21,-23]){
+   camera.position.copy(u).multiplyScalar(d);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+   world.update(.016,t+=.5,camera,844);
+   const snapshot=world.life(),local=snapshot.cells.filter(c=>c.id.startsWith(region)&&Object.hasOwn(expected,c.id));
+   for(const cell of local){
+    assert.equal(cell.active,d>0,cell.id+' visibility');
+    if(d<0)assert.equal(cell.action,null,cell.id+' should sleep behind the planet');
+    else{
+     assert(cell.boxes>0);
+     assert.equal(cell.action.visibleResidents,expected[cell.id]);
+     assert.equal(cell.action.highDetailResidents,d===21?expected[cell.id]:0);
+    }
+   }
+   assert(snapshot.draws<=2,'extra life batch');
+  }
+ }
+ world.dispose();assert.equal(group.children.length,0);
+ console.log({wave:count?2:0,count,expected});
 }

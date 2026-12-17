@@ -20,7 +20,7 @@ const skyDir=sphereNormal(101,-9),reefDir=sphereNormal(2,-38);
 export {REGIONS};
 const localBound=id=>id==='east'||id==='polar'||id==='volcano'||id==='desert';
 
-export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='double',tileDegrees=60,journey=true,interactive=false,harborUpgrade=false,lifeUpgrade=false,socialCount=0}={}){
+export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='double',tileDegrees=60,journey=true,interactive=false,harborUpgrade=false,lifeUpgrade=false,socialCount=0,socialWave=2}={}){
  const ground=new T.Group(),zoned=new T.Group(),details=new T.Group();
  group.add(ground,zoned,details);
  const hideTwoLegacyBoats=journey&&scenario!=='static';
@@ -52,6 +52,7 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const living=lifeUpgrade&&interactive&&journey&&scenario!=='static';
  // Non-atlas callers (legacy tests and comparison pages) remain opt-in.
  if(!living||![2,4,6].includes(socialCount))socialCount=0;
+ const configuredWave=socialCount?(socialWave===1?1:2):0;
  const l=buildLandmarks(T,details,REGIONS,{load:scenario==='traffic'?1:load,sampleRadius:b.sampleRadius,scenario,story:journey,railLines,living});
  const ferry=hideTwoLegacyBoats?createJourneyFerry(T,details,b,{load,interactive}):null;
  // Experimental layer only: retain the same world, controls and navigation in A/B.
@@ -59,7 +60,7 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const harborDetail=showHarbor?createHarborDetail(details):null;
  const harborLife=showHarbor&&scenario!=='static'?createHarborLife(details,b):null;
  const life=living
-   ?createLife(details,b,{rails:railLines,ferry,sky,socialCount}):null;
+   ?createLife(details,b,{rails:railLines,ferry,sky,socialCount,socialWave:configuredWave}):null;
  const kingdomDetail=life?createKingdomDetail(details,b):null;
  const quarterDetail=life?createQuarterDetail(details,b):null;
  const landDetail=life?createLandDetail(details,b):null;
@@ -79,8 +80,8 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const state={active:0,activeZones:0,detailRegions:0,dynamic:0,totalDynamic:legacyCount+animCity+(ferry?1:0)+traffic.total+flyers+fishCount+(reef?.extraTotal??0)-(reef&&!reef.fish?fishCount:0),routeCount:traffic.routes.length+(ferry?1:0),mode,load,scenario,map,tileDegrees,inside:false};
  return {
   radius:b.radius, maxRadius:Math.max(14.2,journey?14.4:0,...bounds.map(v=>(v.id==='kingdom'||localBound(v.id))&&journey?v.maxRadius:v.maxR)),
-  traffic,ferry,sky,bounds,sampleRadius:b.sampleRadius, data:()=>({...state,socialCount}),
-  life:()=>life?{...life.data(),socialCount,kingdom:kingdomDetail.data(),quarters:quarterDetail.data(),land:landDetail.data()}:null,
+  traffic,ferry,sky,bounds,sampleRadius:b.sampleRadius, data:()=>({...state,socialCount,socialWave:configuredWave}),
+  life:()=>life?{...life.data(),socialCount,socialWave:configuredWave,kingdom:kingdomDetail.data(),quarters:quarterDetail.data(),land:landDetail.data()}:null,
   harbor:()=>showHarbor?{detail:harborDetail?.data(),life:harborLife?.data()}:null,
   update(dt,t,camera,height=600,transit){
    const smart=mode==='zoned', inside=!!transit?.inside;

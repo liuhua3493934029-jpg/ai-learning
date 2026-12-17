@@ -9,10 +9,13 @@ import {routeLinkScenes} from './route-links.js';
 import {makeKingdomScenes} from '../living-kingdom-detail.js';
 import {makeTeaScenes} from './social-tea.js';
 import {makePlazaScenes} from './social-plaza.js';
+import {makeKingdomSocialScenes} from './social-kingdom.js';
+import {makeHarborSocialScenes} from './social-harbor.js';
 
 export function createLife(parent,surface,options){
- // Zero excludes both authored sets entirely, including staging capacity.
+ // Zero excludes all social cells entirely, including staging capacity.
  const config={...options,surface};
  const social=options.socialCount?[...makeTeaScenes(config),...makePlazaScenes(config)]:[];
+ if(options.socialCount&&options.socialWave===2)social.push(...makeKingdomSocialScenes(config),...makeHarborSocialScenes(config));
  return createWorldLife(parent,surface,[...harborScenes,...oceanScenes,...landScenes,...industryScenes,...skyScenes,...routeLinkScenes(options.rails),...makeKingdomScenes(surface),...social],options);
 }
