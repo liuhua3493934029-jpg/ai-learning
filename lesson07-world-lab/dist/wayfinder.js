@@ -4,7 +4,7 @@ export function wayfinder({fleet,journey,input,picker,resume}){
  const pin=document.getElementById('find-pin');
  if(!pin?.addEventListener)return {step(){},after(){},clear(){},dispose(){}};
  const nav=document.getElementById('finder'),buttons=[...nav.querySelectorAll('button')],route=document.getElementById('route-toggle');
- const options={rail:['north','south'],boat:['ferry'],air:['aero','harbor']},idx={rail:0,boat:0,air:0};
+ const options={rail:['north','south',...(fleet.lines.some(l=>l.course)?['course-mail']:[])],boat:['ferry'],air:['aero','harbor']},idx={rail:0,boat:0,air:0};
  let follow=null,zoom=2,duration=0,checkIn=0,clearShot=false,lastX=Infinity,lastY=Infinity;
  function clear(){
    if(!follow)return;
@@ -33,7 +33,7 @@ export function wayfinder({fleet,journey,input,picker,resume}){
   follow=line;button.setAttribute('aria-pressed','true');
   pin.textContent=line.name+' · 点'+({rail:'车',boat:'船',air:'艇'})[mode]+'搭乘';
   duration=0;clearShot=false;checkIn=0;lastX=lastY=Infinity;
-  zoom=mode==='air'?2.08:mode==='boat'?3.2:3.48;
+  zoom=line.course?2.76:mode==='air'?2.08:mode==='boat'?3.2:3.48;
   resume();journey.focus(line.p,zoom);
  }
  for(const b of buttons)b.onclick=()=>locate(b);
