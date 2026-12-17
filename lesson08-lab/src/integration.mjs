@@ -7,6 +7,7 @@ import {makeWalker,FIXED_DT,FEET_OFFSET} from './walker.mjs';
 import {createTimeField} from './time-field.mjs';
 import {attachBridge} from './bridge.mjs';
 import {makeTraveler} from './traveler.mjs';
+import {rainSky} from './rain-sky.mjs';
 import {buildPlaza} from './plaza.mjs';
 import {makeFountain} from './fountain.mjs';
 import {floatingAlmanac} from './almanac.mjs';
@@ -40,7 +41,7 @@ async function start(){
   if(solid)world.createCollider(R.ColliderDesc.cuboid(hx,hy,hz).setTranslation(x,y,z));
   return mesh;
  }
- if(plaza)buildPlaza(scene,R,world);
+ if(plaza){rainSky(scene);buildPlaza(scene,R,world);}
  else {
  block(-6,-.4,0,6,.4,5,0x515975);
  block(10,-.4,0,4,.4,4,0x485773);
@@ -100,6 +101,9 @@ async function start(){
  world.step();
  const orbit=makeOrbit({yaw:-Math.PI/2,pitch:plaza?.12:.3,distance:plaza?5.2:4.15});
  const traveler=makeTraveler(),player=traveler.figure;scene.add(player);
+ // Fade only the traveler, not the world, if a wall leaves no room behind the body.
+ // Alpha hash avoids sorting the many overlapped parts of the skinned coat.
+ traveler.skin.material.alphaHash=true;
  let shadow;
  if(plaza){
   const contact=document.createElement('canvas');contact.width=contact.height=48;
@@ -123,9 +127,9 @@ async function start(){
  const anchor=f=>({x:f.x,y:f.y+(plaza?.67:.56),z:f.z});
  const debug=params.has('qa');
  const perf=params.has('perf'), perfNode=by('perf');
- const timings=[];let firstFrame=0,lastFrame=0,perfAt=0,frameSnapshot=null;
+ const timings=[];let firstFrame=0,lastFrame=0,perfAt=0,frameSnapshot=null,cameraDistance=0;
  if(perf)perfNode.hidden=false;
- if(debug)window.chimeQA={read:()=>({perf:frameSnapshot,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
+ if(debug)window.chimeQA={read:()=>({perf:frameSnapshot,cameraDistance,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
  function frame(ms){
   raf=requestAnimationFrame(frame);
   const delta=prev?Math.min(.083,(ms-prev)/1000):0;prev=ms;acc+=delta;
@@ -150,7 +154,10 @@ async function start(){
   audio.update(delta,p,{...power,fountainGain:gain});
   bridge.render();
   const view=orbit.frame(anchor(p),delta,walker.sweep);
-  camera.position.copy(view.position);
+  camera.position.copy(view.position);cameraDistance=view.distance;
+  const travelerOpacity=T.MathUtils.smoothstep(view.distance,.56,1.36);
+  traveler.skin.visible=travelerOpacity>.006;
+  traveler.skin.material.opacity=travelerOpacity;
   if(view.distance>.001)camera.lookAt(view.pivot.x,view.pivot.y,view.pivot.z);
   else camera.lookAt(view.pivot.x-view.direction.x,view.pivot.y-view.direction.y,view.pivot.z-view.direction.z);
   if(ms>nextHint){
