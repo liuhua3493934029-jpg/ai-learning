@@ -10,20 +10,23 @@ const el=id=>document.getElementById(id);
 const seats={rail:['追车','车头','车窗'],boat:['船尾','船首','舷窗'],air:['随行','俯瞰','吊舱']};
 const snapshot=c=>({p:c.position.clone(),q:c.quaternion.clone(),fov:c.fov,near:c.near,zoom:c.zoom});
 function apply(c,d){c.position.copy(d.p);c.quaternion.copy(d.q);c.zoom=d.zoom;c.near=d.near;c.fov=d.fov;c.updateProjectionMatrix();c.updateMatrixWorld();}
-export function createDirector({scene,world,camera,canvas,input,journey,resume,courseTargets}){
- const fleet=createFleet(scene,world),fx=createInteractions({THREE:T,scene,world,camera,canvas});
+export function createDirector({scene,world,camera,canvas,input,journey,resume,openCourse}){
+ const fleet=createFleet(scene,world,{course:!!openCourse}),fx=createInteractions({THREE:T,scene,world,camera,canvas});
  const f=new V(),z=new V(),n=new V(),a=new V(),d=new V(),m=new M();
  const desired=new T.PerspectiveCamera(),lookAt=new V(),edge=new V(),source=new V();
+ const doorEye=new V(),doorAim=new V(),doorUp=new V(),doorSide=new V(),doorAimQ=new Q();
  const entry=new Q(),unit=new Q(),point=new V(),q=new Q(),delta=new Q(),euler=new T.Euler();
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const buttons=[...document.querySelectorAll('[data-seat]')],sheet=el('ride'),veil=el('seat-cut'),exit=el('ride-exit');
  let orbit=null,origin=null,departure=null,view=0,dest=0,phase='free',elapsed=0;
+ const courseButton=el('ride-course');
+ courseButton.onclick=()=>{if(fleet.current?.course&&phase==='seated')openCourse?.(courseButton);};
  let firstPose=true,queued=-1,yaw=0,pitch=0,wantYaw=0,wantPitch=0,cab=null,cabKey='';
  function disposeCab(){if(cab){cab.removeFromParent();cab.geometry.dispose();cab.material.dispose();cab=null;}}
  function board(id){
    const line=fleet.lines.find(l=>l.id===id);if(!line||fleet.current||journey.data().diving)return;
    finder.clear();journey.cancel();orbit=origin=snapshot(camera);fx.clear();fleet.current=line;
-   phase='boarding';firstPose=true;queued=-1;elapsed=0;dest=view=yaw=pitch=wantYaw=wantPitch=0;
+   courseButton.hidden=true;phase='boarding';firstPose=true;queued=-1;elapsed=0;dest=view=yaw=pitch=wantYaw=wantPitch=0;
    document.body.dataset.riding=line.mode;el('districts').open=false;sheet.hidden=false;
    el('service-name').textContent=line.name;
    el('seat-hint').textContent='拖动 360° 环看';
@@ -41,11 +44,11 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,c
      for(let i=0;i<28;i++)input.update(.08);
      orbit=snapshot(camera);apply(camera,departure);
    }
-   phase='leaving';elapsed=0;veil.style.opacity=0;
+   courseButton.hidden=true;phase='leaving';elapsed=0;veil.classList.remove('postal-door');veil.style.opacity=0;
  }
  function change(i){
    if(!fleet.current||phase==='leaving')return;
-   if(phase==='boarding'){queued=i===view?-1:i;return;}
+   if(phase==='boarding'){if(!fleet.current.course)queued=i===view?-1:i;return;}
    if(i===(phase==='switching'&&dest!==-1?dest:view))return;
    dest=i;elapsed=0;phase='switching';
  }
@@ -58,7 +61,7 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,c
    // Screen Y increases downwards; lifting the finger raises the view.
    wantPitch=clamp(wantPitch-dy*.0045,railWindow?-.46:view===2?-.25:-.41,railWindow?.46:view===2?.24:.51);
  }
- const picker=boarding({camera,scene,canvas,rides:fleet,journey,interactions:fx,board,look,change,leave,resume,courseTargets});
+ const picker=boarding({camera,scene,canvas,rides:fleet,journey,interactions:fx,board,look,change,leave,resume});
  const finder=wayfinder({fleet,journey,input,picker,resume});
  buttons.forEach((b,i)=>b.onclick=()=>change(i));exit.onclick=leave;
  function windowPose(line){
@@ -72,9 +75,9 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,c
      const car=line.cars[1],base=car.quaternion;
      n.set(0,1,0).applyQuaternion(base);z.set(0,0,1).applyQuaternion(base);
      cab.position.copy(car.position).addScaledVector(n,.163);
-     desired.position.copy(cab.position).addScaledVector(z,.024);
+     desired.position.copy(cab.position).addScaledVector(z,line.course?-.024:.024);
      cab.quaternion.copy(base);
-     desired.quaternion.copy(base).multiply(q.setFromEuler(euler.set(pitch-atan(.17),PI+atan(.24)+yaw,0,'YXZ')));
+     desired.quaternion.copy(base).multiply(q.setFromEuler(euler.set(pitch-atan(.17),(line.course?0:PI)+atan(.24)+yaw,0,'YXZ')));
    }else{
      // Preserve the accepted porthole/gondola eye and angle. The complete
      // interior is mounted on the craft, never on the look quaternion.
@@ -186,6 +189,35 @@ export function createDirector({scene,world,camera,canvas,input,journey,resume,c
      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===view)));
     }
     if(k>=1)phase='seated';
+   }
+   if(phase==='boarding'&&line.course){
+    // Same moving coach throughout: first approach outside, then continue
+    // under a short door wipe before revealing the actual 3D interior.
+    const k=reduced?1:min(elapsed/3.65,1);
+    const door=s(k,.67,.79)*(1-s(k,.82,.97));
+    veil.style.opacity=String(door);veil.classList.add('postal-door');
+    if(k<.79){
+     pose(line,camera.aspect,t);
+     const stepIn=s(k,.49,.78);
+     if(stepIn){
+      const car=line.cars[1];
+      doorUp.set(0,1,0).applyQuaternion(car.quaternion);
+      doorSide.set(0,0,1).applyQuaternion(car.quaternion);
+      doorEye.copy(car.position).addScaledVector(doorUp,.49).addScaledVector(doorSide,-.61);
+      doorAim.copy(car.position).addScaledVector(doorUp,.18);
+      doorAimQ.setFromRotationMatrix(m.lookAt(doorEye,doorAim,doorUp));
+      desired.position.lerp(doorEye,stepIn);desired.quaternion.slerp(doorAimQ,stepIn);
+     }
+     blend(origin,snapshot(desired),s(k,0,.57),line.p);
+    }else{
+     view=2;pose(line,camera.aspect,t);apply(camera,snapshot(desired));
+    }
+    if(k>=1){
+     veil.style.opacity=0;veil.classList.remove('postal-door');phase='seated';
+     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===2)));
+     courseButton.hidden=false;
+    }
+    return null;
    }
    pose(line,camera.aspect,t);
    if(phase==='boarding'){

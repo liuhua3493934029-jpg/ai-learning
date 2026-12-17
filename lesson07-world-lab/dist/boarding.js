@@ -3,7 +3,7 @@
 import * as T from './phase1/vendor/three.module.js';
 const V=T.Vector3,ray=new T.Raycaster(),dir=new V(),v=new V();
 const _point=new V(),normal=new V();
-export function boarding({camera,scene,canvas,rides,journey,interactions,board,look,change,leave,resume,courseTargets=()=>[]}){
+export function boarding({camera,scene,canvas,rides,journey,interactions,board,look,change,leave,resume}){
  let pin=null;
  const touches=new Map(),listeners=[],touch=matchMedia('(pointer:coarse)').matches;
  const on=(obj,k,fn)=>{obj.addEventListener(k,fn,{capture:true,passive:false});listeners.push(()=>obj.removeEventListener(k,fn,{capture:true}))};
@@ -56,13 +56,6 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
  }
  function pick(x,y){
    const rect=canvas.getBoundingClientRect(),near=[];
-   // Physical course card only. It owns a narrow projected hit area and
-   // real tap occlusion; it never changes the other 18 hit tolerances.
-   if(!journey.data().diving&&!journey.data().sky){
-     for(const card of courseTargets()){
-       if(card.hits(x,y,rect,{padding:touch?7:2})&&card.activate()!==false)return;
-     }
-   }
    for(const o of targets()){
      if(o.id==='reef'){
        if(o.shoal){
@@ -101,10 +94,25 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
    }
  }
  const eat=e=>{e.preventDefault();e.stopImmediatePropagation()};
+ function catchMail(x,y){
+   if(journey.data().diving||journey.data().sky)return null;
+   const line=rides.lines.find(l=>l.course);if(!line)return null;
+   const rect=canvas.getBoundingClientRect();
+   let hit=null,closest=Infinity;
+   for(const target of line.targets){
+     const p=project(target,rect);
+     if(!p.visible)continue;
+     const dx=x-p.x,dy=y-p.y,rr=Math.max(touch?12:7,p.r*1.35);
+     if(Math.abs(dy)>Math.max(touch?10:6,p.r*.88)||Math.abs(dx)>rr)continue;
+     const d=dx*dx+dy*dy;
+     if(d<closest&&project(target,rect,true).visible){hit=target;closest=d;}
+   }
+   return hit;
+ }
  const down=e=>{
    if(e.button!==0)return;
    for(const p of touches.values())p.cancelled=true;
-   touches.set(e.pointerId,{ride:pin?.pointerId===e.pointerId?pin.target:null,x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,stamp:e.timeStamp,cancelled:touches.size>0||!!rides.current});
+   touches.set(e.pointerId,{ride:pin?.pointerId===e.pointerId?pin.target:(!touches.size&&!rides.current?catchMail(e.clientX,e.clientY):null),x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,stamp:e.timeStamp,cancelled:touches.size>0||!!rides.current});
    pin=null;
    if(rides.current){eat(e);canvas.setPointerCapture(e.pointerId)}
  };
@@ -130,7 +138,7 @@ export function boarding({camera,scene,canvas,rides,journey,interactions,board,l
  for(const name of ['pointerup','pointercancel','lostpointercapture'])route(name,end);
  route('wheel',e=>{if(rides.current)eat(e)});
  on(window,'keydown',e=>{
-   if(!rides.current)return;
+   if(!rides.current||document.querySelector('dialog[data-lesson07-reader][open]')||document.body.hasAttribute('data-onward'))return;
    if(e.key==='Escape'){leave();eat(e);}
    else if(/^[123]$/.test(e.key)){change(Number(e.key)-1);eat(e);}
    else if(e.key.startsWith('Arrow')){look(e.key==='ArrowLeft'?-34:e.key==='ArrowRight'?34:0,e.key==='ArrowUp'?-26:e.key==='ArrowDown'?26:0);eat(e);}

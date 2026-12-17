@@ -10,7 +10,6 @@ import * as T from './phase1/vendor/three.module.js';
 import {createJourney,STOPS} from './journey.js';
 import {lesson07Course} from './lesson07-course.js';
 import {createLesson07Reader} from './lesson07-reader.js';
-import {createCoursePost} from './course-post.js';
 const $=id=>document.getElementById(id);
 const host=$('view'), status=$('status'), perf=$('perf');
 const params=new URLSearchParams(location.search);
@@ -26,7 +25,7 @@ let director, ambient, lights, renderer, scene, camera, input, world, journey, c
 let w=0,h=0, dpr=1, quality=0, slow=0, stable=0;
 let live=true, raf=0, previous=0,start=0, t=0, paused=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let tick=0, frames=[], sample=null, lost=false, firstFrame=null;
-let coursePost,courseReader,onward,readerActive=false,travelActive=false;
+let courseReader,onward,readerActive=false,travelActive=false;
 const onwardHost=$('course-onward');
 function reconcileOverlay(){
  const blocked=readerActive||travelActive;
@@ -123,7 +122,6 @@ function frame(now){
  const passage=director?director.step(t,dt):journey?journey.step(dt):(input.update(dt),null);
  world.update(paused?0:dt,t,camera,h,passage);director?.after(t,dt,passage);
  lights?.update(t,camera,h,passage);
- coursePost?.update({available:!passage?.inside&&!passage?.sky&&!document.body.dataset.riding});
  renderer.render(scene,camera);
  ambient?.update(camera,{sky:!!passage?.sky,inside:!!passage?.inside,ride:document.body.dataset.riding||null});
  if(firstFrame===null){firstFrame=performance.now();status.hidden=true;document.body.dataset.ready='true';}
@@ -167,7 +165,7 @@ function setup(){
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;suspend();status.hidden=false;status.textContent='图形已暂停，正在等待恢复…';});
  renderer.domElement.addEventListener('webglcontextrestored',()=>{lost=false;status.hidden=true;begin();});
  document.addEventListener('visibilitychange',()=>document.hidden?suspend():begin());
- addEventListener('pagehide',event=>{suspend();if(!event.persisted){live=false;onward?.dispose?.();courseReader?.dispose();coursePost?.dispose();director?.dispose();journey?.dispose();input.dispose();world.dispose();lights?.dispose();renderer.dispose();ambient?.dispose();}});
+ addEventListener('pagehide',event=>{suspend();if(!event.persisted){live=false;onward?.dispose?.();courseReader?.dispose();director?.dispose();journey?.dispose();input.dispose();world.dispose();lights?.dispose();renderer.dispose();ambient?.dispose();}});
  addEventListener('pageshow',()=>begin());
  window.tidalPlanet=Object.freeze({sample:()=>sample?{...sample}:null,mode:'standalone',home:()=>journey?journey.home():input.home()});
  const normal=(lon,lat)=>{const a=lon*Math.PI/180,b=lat*Math.PI/180;return [Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];};
@@ -238,18 +236,19 @@ function setup(){
  if(journey&&(params.get('view')==='port'||!location.search))journey.goTo(0);
  else if(journey&&params.get('view')==='quay')journey.focus(normal(-15,-.5),4.2);
  if(journey){
-  const canOpen=()=>!travelActive&&!document.body.dataset.riding&&!$('sky-letter').open;
+  const canOpen=()=>!travelActive&&(!document.body.dataset.riding||(director?.data()?.id==='course-mail'&&director.data().phase==='seated'))&&!$('sky-letter').open;
+  let boardCourse;
   if(!params.has('fixed')&&opts.scenario!=='static'){
    courseReader=createLesson07Reader({course:lesson07Course,onContinue:startOnward,canOpen,
     onModalChange:(open)=>{readerActive=open;reconcileOverlay();}});
    const openCourse=(from)=>canOpen()?courseReader.open(from instanceof HTMLElement?from:renderer.domElement):false;
-   coursePost=createCoursePost({scene:group,camera,canvas:renderer.domElement,meta:lesson07Course,openCourse});
+   boardCourse=openCourse;
    const backup=$('district-course-open');
    backup.textContent='第七课 · MCP';backup.onclick=()=>openCourse(backup);
    $('district-course').hidden=false;
   }
   director=createDirector({scene,world,camera,canvas:renderer.domElement,input,journey,
-   resume:()=>{paused=false;updatePause();},courseTargets:()=>coursePost?.targets()??[]});
+   resume:()=>{paused=false;updatePause();},openCourse:boardCourse});
  }
  let backend='WebGL 2';try{const gl=renderer.getContext(),ex=gl.getExtension('WEBGL_debug_renderer_info');backend=ex?gl.getParameter(ex.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);}catch{}
  window.__tinyPlanetBench=Object.freeze({life:()=>world.life(),ambient:()=>ambient?.stats(),light:()=>lights?.data(),harbor:()=>world.harbor(),ride:(check=false)=>director?.data(check),pose:(lon,lat,zoom)=>journey?journey.focus(normal(lon,lat),zoom):input.focus(normal(lon,lat),zoom),reset:()=>journey?journey.home():input.home(),journey:()=>journey?.data(),stats:()=>({...sample,...world.data(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,backingPixels:renderer.domElement.width*renderer.domElement.height,dpr,backend,firstFrame,region:currentRegion,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures})});

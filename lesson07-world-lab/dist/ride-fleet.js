@@ -1,5 +1,6 @@
 import * as T from './phase1/vendor/three.module.js';
 import {build,mesh,dispose} from './vertical/model.js';
+import {routeProfile} from './traffic.js';
 import {sphereNormal} from './zones.js';
 const {PI}=Math,{clamp,smoothstep:s}=T.MathUtils;
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4;
@@ -114,18 +115,18 @@ function trackside(path,id){
  return {track,sleepers,pillars};
 }
 
-function makeTrain(root,id,name,color,path,epoch,start=.65,end=.65){
+function makeTrain(root,id,name,color,path,epoch,start=.65,end=.65,course=false){
  const geometry=trackside(path,id),n=3,p=new V(),q=new Q(),turnQ=new Q();
  const cars=Array.from({length:n},(_,i)=>{
   const car=coach(color,i-1,false),trim=coach(color,i-1,true);
-  car.add(trim);root.add(car);return car;
+  car.add(trim);if(course){car.add(mailLivery(i));car.scale.set(1,1.22,1.13);}root.add(car);return car;
  });
  root.add(...Object.values(geometry));
  const targets=cars.map((car,i)=>({id,mode:'rail',point:new V(),radius:.192,object:car}));
  return {
-   id,name,mode:'rail',cars,targets,p,q,path,epoch,
+   id,name,mode:'rail',cars,targets,p,q,path,epoch,course,
    update(t,riding){
-    const a=timetable(t+epoch,path.length-start-end);
+    const a=timetable(t+epoch,path.length-start-end,course?.36:.73,course?2:4);
     const d=a.distance+start;this.turn=a.turn;this.distance=d;this.waiting=a.waiting;
     path.frame(d,p,q,.24);q.multiply(turnQ.setFromAxisAngle(UP,a.turn));
     for(let i=0;i<n;i++){
@@ -133,7 +134,7 @@ function makeTrain(root,id,name,color,path,epoch,start=.65,end=.65){
      path.frame(d+(i-1)*.421,o.position,o.quaternion);
      targets[i].point.set(0,.127,0).applyQuaternion(o.quaternion).add(o.position);
     }
-    geometry.sleepers.visible=geometry.track.visible=geometry.pillars.visible=riding;
+    geometry.track.visible=geometry.pillars.visible=riding||course;geometry.sleepers.visible=riding;
    },
    lod(camera,riding,view){
     const near=camera.position.distanceToSquared(p)<90;
@@ -147,6 +148,29 @@ function makeTrain(root,id,name,color,path,epoch,start=.65,end=.65){
     }
    }
  };
+}
+
+// Visible cream roofs and vermilion bodies identify this single service even
+// from orbit. The marking is physically attached to the middle coach.
+function mailLivery(index){
+ const group=new T.Group(),g=build();
+ g.box(0xffdb8b,0,.261,0,.281,.026,.137);
+ for(const side of [-1,1])g.box(0xffdc88,0,.102,side*.088,.272,.021,.006);
+ if(index!==1){g.box(0x84262b,0,.278,0,.133,.029,.105);group.add(light(g,'朱红邮车车顶'));return group;}
+ group.add(light(g,'第七课邮车铭牌'));
+ const c=document.createElement('canvas');c.width=192;c.height=96;
+ const ctx=c.getContext('2d');ctx.fillStyle='#fff1c4';ctx.fillRect(0,0,192,96);
+ ctx.strokeStyle='#86262a';ctx.lineWidth=6;ctx.strokeRect(5,5,182,86);
+ ctx.fillStyle='#86262a';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.font='bold 76px Georgia';ctx.fillText('07',96,52);
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
+ const mat=new T.MeshBasicMaterial({map,toneMapped:false,side:T.DoubleSide});
+ const badge=new T.Mesh(new T.PlaneGeometry(.244,.122),mat);badge.name='邮车 07';badge.position.y=.276;badge.rotation.x=-Math.PI/2;group.add(badge);
+ return group;
+}
+function mailPath(){
+ const nodes=new Map([['west',{lon:-28,lat:-14}],['east',{lon:27,lat:-12}]]);
+ return railway([routeProfile({from:'west',to:'east',mode:'rail',waypoints:[[-15,-11],[0,-10],[14,-10]]},nodes,{sampleRadius:()=>10.12})]);
 }
 
 function makeBoat(ferry){
@@ -185,14 +209,15 @@ function makeAir(root,sky,local){
    },lod(camera,riding,view){o.visible=!riding||view!==2;}
  };
 }
-export function createFleet(scene,world){
+export function createFleet(scene,world,{course=false}={}){
  const root=new T.Group();scene.add(root);
  const [east,west,south]=world.traffic.routes.filter(r=>r.mode==='rail');
  const north=railway([east,west]),dunes=railway([south]);
  const lines=[makeTrain(root,'north','雪线特快',red,north,12.1),makeTrain(root,'south','星盘快车',turquoise,dunes,7.1,2.39,1.17)];
+ if(course)lines.push(makeTrain(root,'course-mail','第七课 · 九境邮车',0xb5302f,mailPath(),11.7,.67,.67,true));
  if(world.ferry?.ready)lines.push(makeBoat(world.ferry));
  if(world.sky?.airship)lines.push(makeAir(root,world.sky,false),makeAir(root,world.sky,true));
  return {lines,root,update(t,id){for(const l of lines)l.update(t,id===l.id);},
   lod(camera,id,view){for(const l of lines)l.lod(camera,id===l.id,view)},
-  dispose(){dispose(root)}};
+  dispose(){root.traverse(o=>{if(o.name==='邮车 07')o.material.map.dispose();});dispose(root)}};
 }
