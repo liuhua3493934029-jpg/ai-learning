@@ -4,6 +4,9 @@ import {FEET_OFFSET} from './walker.mjs';
 // The same sampled centers drive visible stone and colliders.
 export const BRIDGE={x0:0,y:-.23,z:0,count:6,width:2.8,length:6,duration:2.8};
 const HALF=.23;
+// Alternating slabs are frozen in different moments of the collapse. The highest
+// ones remain well below the upper bank, and off the centerline.
+const DROP=[1.02,1.70,3.38,1.28,2.64,4.30];
 const smooth=t=>t*t*(3-2*t);
 const clamp=t=>Math.max(0,Math.min(1,t));
 export function stoneAt(index,time,s=BRIDGE){
@@ -11,7 +14,7 @@ export function stoneAt(index,time,s=BRIDGE){
  const p=smooth(clamp((phase-index*.027)/(1-index*.027)));
  const x=s.x0+(index+.5)*s.length/s.count;
  const side=index%2?-1:1;
- return {x:x+p*(index-s.count*.5)*.12,y:s.y-p*(2.75+index*.32),
+ return {x:x+p*(index-s.count*.5)*.12,y:s.y-p*(DROP[index]??(2.75+index*.32)),
    z:s.z+side*p*(1.72+index*.17)};
 }
 export function attachBridge(R,world,field,{spec=BRIDGE,stone,heroRadius=.32}={}){
