@@ -9,9 +9,9 @@ export const mailStops=Object.freeze([
  {id:'desert',lon:144,lat:-43},{id:'volcano',lon:-155,lat:-38},{id:'kingdom',lon:-76,lat:21}
 ]);
 export const mailSpeed=.76, mailEpoch=4.8;
-const nodes=[[-25,-13],[0,-10],[16,-18],[12,-34],[43,-37],[65,-23],[88,-20],[101,-9],[93,14],[77,27],
- [99,44],[132,54],[163,65],[178,41],[172,10],[158,-18],[144,-43],[165,-50],[-155,-38],
- [-139,-23],[-114,0],[-93,14],[-74,12],[-55,16],[-37,1]];
+const nodes=[[-25,-13],[0,-10],[16,-18],[12,-34],[43,-37],[65,-23],[88,-20],[101,-9],[88,6],[70,16],[64,28],[73,39],
+ [94,48],[127,55],[151,59],[168,56],[176,44],[174,21],[172,10],[158,-18],[144,-43],[165,-50],[-155,-38],
+ [-139,-23],[-114,0],[-93,14],[-73,17],[-55,16],[-37,1]];
 export const mod=(x,m)=>((x%m)+m)%m;
 export function createMailOrbit(sampleRadius,{unbaked=false}={}){
  const curve=new T.CatmullRomCurve3(nodes.map(([lon,lat])=>sphereNormal(lon,lat)),true,'centripetal');

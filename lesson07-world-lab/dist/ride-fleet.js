@@ -77,13 +77,17 @@ function coach(color,cab,detail){
 }
 function trackside(path,id){
  const g=build(),ties=build(),p=new V(),q=new Q(),a=new V();
- const n=Math.ceil(path.length/.105),delta=path.length/n;
+ const continuous=!!path.support;
+ const n=continuous?Math.ceil(path.length/.108)*2:Math.ceil(path.length/.105),delta=path.length/n;
  function box(b,c,x,y,z,w,h,d){
    a.set(x,y,z).applyQuaternion(q).add(p);
    b.box(c,a.x,a.y,a.z,w,h,d,q);
  }
  // Main rails + risers are carried by two continuous, mitred strips.
  const positions=[],colors=[],indices=[],rgb=new T.Color();
+ const edges=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,11],[11,10],[10,9],[9,8],[8,7],[7,6]];
+ if(continuous)edges.push([12,13],[13,14],[14,15],[15,12]);
+ const rowSize=continuous?16:12;
  const add=(col,z,y)=>{a.set(0,y,z).applyQuaternion(q).add(p);positions.push(...a.toArray());colors.push(...rgb.set(col).toArray());};
  for(let i=0;i<=n;i++){
    const distance=i*delta;
@@ -93,15 +97,20 @@ function trackside(path,id){
      add(0x92a7ae,sign*.072,.012);add(0xabc0c0,sign*.056,.012);
      add(0x344756,sign*.056,-.004);add(0x61463a,sign*.052,-.004);
    }
-   if(i)for(const [j,k] of [[0,1],[1,2],[2,3],[3,4],[4,5],[5,11],[11,10],[10,9],[9,8],[8,7],[7,6]]){
-     const b=i*12;indices.push(b+j-12,b+k-12,b+j,b+j,b+k-12,b+k);
+   // Sweep both rails AND the bridge deck with the same cross sections.
+   // Adjacent chunks share exact endpoint positions and tangents.
+   if(continuous){
+    add(0x86614b,-.099,-.014);add(0x86614b,.099,-.014);
+    add(0x5c4940,.092,-.116);add(0x5c4940,-.092,-.116);
+   }
+   if(i)for(const [j,k] of edges){
+     const b=i*rowSize;indices.push(b+j-rowSize,b+k-rowSize,b+j,b+j,b+k-rowSize,b+k);
    }
    if(i===n)continue;
    if(path.support){
-     // Continuous viaduct deck, with widened caps only where the route
-     // survey found an unobstructed column to the ground.
-     box(g,0x745647,delta*.49,-.065,0,delta*1.04,.112,.186);
-     if(i%6===0){
+     // Put footings only at clear columns. No per-step deck boxes:
+     // they overlapped at tight turns and opened gaps on a grade break.
+     if(i%12===0){
       const floor=path.support(distance),h=floor?p.length()-floor:0;
       if(h>.13){
        box(g,0x967862,0,-h*.5-.048,0,.098,h-.025,.144);
@@ -112,12 +121,12 @@ function trackside(path,id){
      box(g,0x765849,0,-.139,0,.086,.27,.155);
      box(g,0x9c8270,0,-.039,0,.145,.044,.198);
    }
-   if(i%11===0){
-     const sign=i%2?1:-1;
+   if(i%(continuous?22:11)===0){
+     const sign=Math.floor(i/(continuous?22:11))%2?1:-1;
      box(g,0x354953,0,.065,sign*.122,.026,.154,.023);
      box(g,brass,0,.15,sign*.122,.036,.034,.032);
    }
-   box(ties,0x8d5038,0,.002,0,.044,.008,.21);
+   if(!continuous||i%2===0)box(ties,0x8d5038,0,.002,0,.044,.008,.21);
  }
  const rail=new T.BufferGeometry();rail.setIndex(indices);
  rail.setAttribute('position',new T.Float32BufferAttribute(positions,3));rail.setAttribute('color',new T.Float32BufferAttribute(colors,3));rail.computeVertexNormals();

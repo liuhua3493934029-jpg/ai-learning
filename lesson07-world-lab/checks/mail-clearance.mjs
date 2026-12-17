@@ -117,7 +117,7 @@ if(!process.argv.includes('--fit')){
  }
  const dirs=best.arr.map((j,i)=>{
   const avg=new T.Vector3();let weight=0;
-  for(let k=-15;k<=15;k++){const w=16-Math.abs(k),j=mod(i+k,N);avg.addScaledVector(rows[j][best.arr[j]].center,w);weight+=w;}
+  for(let k=-25;k<=25;k++){const w=Math.exp(-.5*(k/10)**2),j=mod(i+k,N);avg.addScaledVector(rows[j][best.arr[j]].center,w);weight+=w;}
   return avg.divideScalar(weight).normalize();
  });
  const R=N*3, smooth=new T.CatmullRomCurve3(dirs,true,'centripetal'), points=[];
@@ -138,7 +138,7 @@ if(!process.argv.includes('--fit')){
  for(let i=0;i<R;i++){
   let sum=0,w=0;
   for(let j=-7;j<=7;j++){const k=8-Math.abs(j);w+=k;sum+=k*envelope[mod(i+j,R)];}
-  const radius=sum/w+.043;high=Math.max(radius,high);points[i].multiplyScalar(radius);
+  const radius=sum/w+.049;high=Math.max(radius,high);points[i].multiplyScalar(radius);
  }
  const output=JSON.stringify(points.map(v=>{
   const natural=Math.max(9.97,world.sampleRadius(...coords(v)));
