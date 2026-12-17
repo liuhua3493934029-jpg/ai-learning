@@ -54,13 +54,13 @@ export function buildPlaza(scene,R,world){
  function facadeBox(kind,col,cx,cz,a,x,y,z,w,h,d){
   const [X,Z]=local(cx,cz,a,x,z);box(kind,col,X,y,Z,w,h,d,a);
  }
- function lancet(cx,y,cz,a,w,h,bright=true){
+ function lancet(cx,y,cz,a,w,h,bright=true,glass=0xcea172){
   const s=shapeFor(w,h,w*.54);
   let g=new T.ShapeGeometry(s,8);
   add(g,'stone',0x9a9392,[cx,y,cz],[0,a,0]);g.dispose();
   const q=shapeFor(w*.81,h*.925,w*.44);g=new T.ShapeGeometry(q,8);
   const [ax,az]=local(cx,cz,a,0,.014);
-  add(g,'luminous',bright?0xcea172:0x456077,[ax,y+.055,az],[0,a,0]);g.dispose();
+  add(g,'luminous',bright?glass:0x456077,[ax,y+.055,az],[0,a,0]);g.dispose();
   facadeBox('bronze',0x5a4144,cx,cz,a,0,y+h*.4,.03,w*.055,h*.775,.02);
   facadeBox('bronze',0x5a4144,cx,cz,a,0,y+h*.49,.03,w*.81,.032,.02);
   facadeBox('stone',0x8a7e80,cx,cz,a,0,y-.037,.051,w*1.12,.074,.14);
@@ -76,12 +76,33 @@ export function buildPlaza(scene,R,world){
     facadeBox('stone',pool(masonry),x,z,a,s*(w/2-.09+(y%.74)*.055),y,d*.5+.02,.27,.24,.15);
    }
   }
+  const type=i%3;
+  const glass=type===1?0xd6a16e:type===2?0xaa835b:0xe5b88b;
   for(let floor=0;floor<3;floor++){
-   for(const k of [-1,0,1]){
+   for(const k of (type===1&&floor===2?[-.58,.58]:[-1,0,1])){
+    if(floor===0&&k===0)continue;
     const [X,Z]=local(x,z,a,k*w*.285,d*.5+.027);
     const bottom=.75+floor*(h-.8)/3;
-    lancet(X,bottom,Z,a,w*.18,Math.min(1.02,h*.23),floor===0?(i+k)%3!==0:(i+k+floor)%4===0);
+    lancet(X,bottom,Z,a,w*.18,Math.min(1.02,h*.23),floor===0?(i+k)%3!==0:(i+k+floor)%4===0,glass);
    }
+  }
+  const [doorX,doorZ]=local(x,z,a,0,d*.5+.12);
+  lancet(doorX,.08,doorZ,a,type===1?1.55:1.21,1.92,type===1,0xd3a26e);
+  for(const sign of [-1,1]) {
+   facadeBox('stone',0x77717d,x,z,a,sign*.73,.93,d*.5+.095,.13,1.84,.27);
+   facadeBox('bronze',0x594754,x,z,a,sign*.23,.09,d*.5+.27,.52,.16,.35);
+  }
+  if(type===1){
+   for(let k=0;k<9;k++){
+    const [X,Z]=local(x,z,a,(k-4)*w*.094,d*.5+.46);
+    add(sharedBox,'slate',[0x403449,0x534253][k%2],[X,2.16,Z],[.20,a,0],[w*.096,.057,.68]);
+    facadeBox('slate',k%2?0x584658:0x48394e,x,z,a,(k-4)*w*.094,2.078,d*.5+.76,w*.096,.12,.025);
+   }
+  }else if(type===2){
+   for(const k of [-1,1])facadeBox('bronze',0x626070,x,z,a,k*.48,h*.68,d*.5+.17,.62,.19,.28);
+   facadeBox('bronze',0x9b805d,x,z,a,.71,2.69,d*.5+.22,.046,.044,.37);
+   facadeBox('bronze',0x6f5355,x,z,a,.71,2.49,d*.5+.38,.32,.29,.065);
+   facadeBox('luminous',0xdcb678,x,z,a,.71,2.49,d*.5+.415,.16,.034,.008);
   }
   // The paired angled roof planes fold over a stepped masonry shell.
   for(const side of [-1,1]){
@@ -118,6 +139,25 @@ export function buildPlaza(scene,R,world){
   }
  }
  for(const [x,z] of [[-10.8,-2.9],[-8.1,3.8],[-4.7,-3.2],[-1.35,2.72],[-.75,-2.75],[6.55,2.35],[6.55,-2.35],[12.05,3.4]])post(x,z);
+ // Cut masonry and bolted channels frame the actual opening. Nothing extends across it.
+ for(const [x,dir] of [[-.085,-1],[6.085,1]]){
+  for(const side of [-1,1]){
+   const z=side*1.65;
+   pillar('stone',0x5b6175,x+dir*.25,z,.25,.89);
+   box('bronze',0x968278,x+dir*.25,.465,z,.37,.072,.37);
+   box('luminous',0xcfaa82,x+dir*.25,.54,z,.16,.103,.16);
+   box('stone',0x424d65,x+dir*.64,.086,z,.46,.2,.38);
+  }
+  for(let k=-4;k<=4;k++){
+   const z=k*.377;
+   box('stone',pool(masonry),x+(k%2)*.035,-.155,z,.22,.305,.337);
+   box('stone',0x9a909c,x-dir*.08,-.117,z,.033,.012,.277);
+  }
+ }
+ for(const [x,z,a] of [[-9.7,4.57,.12],[-3.7,-4.49,0],[-2.2,4.47,-.08],[10.4,3.58,0]]){
+  for(const side of [-1,1])facadeBox('bronze',0x514452,x,z,a,side*.50,.18,0,.065,.36,.30);
+  for(const slat of [-1,0,1])facadeBox('bronze',0x71605c,x,z,a,0,.385,slat*.084,1.21,.047,.072);
+ }
  // Feature lamps use textured ground pools without realtime shadows.
  const gCan=document.createElement('canvas');gCan.width=gCan.height=64;
  const ctx=gCan.getContext('2d');const grad=ctx.createRadialGradient(32,32,1,32,32,31);
