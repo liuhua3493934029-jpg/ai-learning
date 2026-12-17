@@ -11,11 +11,14 @@ import {makeTeaScenes} from './social-tea.js';
 import {makePlazaScenes} from './social-plaza.js';
 import {makeKingdomSocialScenes} from './social-kingdom.js';
 import {makeHarborSocialScenes} from './social-harbor.js';
+import {makeSnowSocialScenes} from './social-snow.js';
+import {makeSkySocialScenes} from './social-sky.js';
 
 export function createLife(parent,surface,options){
  // Zero excludes all social cells entirely, including staging capacity.
  const config={...options,surface};
  const social=options.socialCount?[...makeTeaScenes(config),...makePlazaScenes(config)]:[];
- if(options.socialCount&&options.socialWave===2)social.push(...makeKingdomSocialScenes(config),...makeHarborSocialScenes(config));
+ if(options.socialCount&&options.socialWave>=2)social.push(...makeKingdomSocialScenes(config),...makeHarborSocialScenes(config));
+ if(options.socialCount&&options.socialWave===3)social.push(...makeSnowSocialScenes(config),...makeSkySocialScenes(config));
  return createWorldLife(parent,surface,[...harborScenes,...oceanScenes,...landScenes,...industryScenes,...skyScenes,...routeLinkScenes(options.rails),...makeKingdomScenes(surface),...social],options);
 }

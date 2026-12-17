@@ -15,7 +15,8 @@ const params=new URLSearchParams(location.search);
 // Reject malformed URL values rather than treating a missing parameter as zero.
 const socialTier=params.get('social');
 const socialCount=['0','2','4','6'].includes(socialTier)?Number(socialTier):6;
-const socialWave=params.get('wave')==='1'?1:2;
+const waveParam=params.get('wave');
+const socialWave=['1','2','3'].includes(waveParam)?Number(waveParam):3;
 const opts={socialCount,socialWave,lifeUpgrade:params.get('life')!=='base'&&params.get('harbor')!=='base',harborUpgrade:params.get('harbor')!=='base',interactive:!params.has("noJourney"),load:Math.max(1,Math.min(3,+params.get('load')||1)),mode:['full','merged'].includes(params.get('mode'))?params.get('mode'):'zoned',scenario:params.get('scenario')??'mixed',tileDegrees:params.get('tiles')==='45'?45:60,journey:!params.has('noJourney')};
 const usingTouch=matchMedia('(pointer:coarse)').matches;
 $('hint').textContent=usingTouch?'拖动旋转 · 点车搭乘':'拖动旋转 · 点击车辆搭乘';

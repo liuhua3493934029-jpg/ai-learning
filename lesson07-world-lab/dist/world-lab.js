@@ -20,7 +20,7 @@ const skyDir=sphereNormal(101,-9),reefDir=sphereNormal(2,-38);
 export {REGIONS};
 const localBound=id=>id==='east'||id==='polar'||id==='volcano'||id==='desert';
 
-export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='double',tileDegrees=60,journey=true,interactive=false,harborUpgrade=false,lifeUpgrade=false,socialCount=0,socialWave=2}={}){
+export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='double',tileDegrees=60,journey=true,interactive=false,harborUpgrade=false,lifeUpgrade=false,socialCount=0,socialWave=3}={}){
  const ground=new T.Group(),zoned=new T.Group(),details=new T.Group();
  group.add(ground,zoned,details);
  const hideTwoLegacyBoats=journey&&scenario!=='static';
@@ -52,7 +52,7 @@ export function createWorld(group,{load=1,mode='zoned',scenario='mixed',map='dou
  const living=lifeUpgrade&&interactive&&journey&&scenario!=='static';
  // Non-atlas callers (legacy tests and comparison pages) remain opt-in.
  if(!living||![2,4,6].includes(socialCount))socialCount=0;
- const configuredWave=socialCount?(socialWave===1?1:2):0;
+ const configuredWave=socialCount?([1,2,3].includes(socialWave)?socialWave:3):0;
  const l=buildLandmarks(T,details,REGIONS,{load:scenario==='traffic'?1:load,sampleRadius:b.sampleRadius,scenario,story:journey,railLines,living});
  const ferry=hideTwoLegacyBoats?createJourneyFerry(T,details,b,{load,interactive}):null;
  // Experimental layer only: retain the same world, controls and navigation in A/B.
