@@ -15,11 +15,19 @@ button{width:55px;height:55px;border-radius:50%;font:inherit}
 #jump{right:max(22px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom))}
 #flow{right:max(26px,env(safe-area-inset-right));bottom:100px}
 #reverse{right:91px;bottom:38px}#reverse[aria-disabled=true]{opacity:.46}
+#perf{position:absolute;top:12px;right:10px;max-width:58vw;padding:5px;color:#fff;background:#080e1cf0;pointer-events:none;font:10px ui-monospace,monospace}
+.raincourt #hint{left:50%;transform:translateX(-50%);top:auto;bottom:max(160px,calc(157px + env(safe-area-inset-bottom)));width:max-content;max-width:88vw;text-align:center;background:none;border:none;padding:3px 9px;color:#f6e6cd;font-size:12px;text-shadow:0 2px 8px #02050d,0 1px 2px #02050d}
+.raincourt #status{color:#f6e6cd}
+.raincourt .internal{display:none}
+.raincourt.ready:not(.has-hint) #hint{display:none}
+.raincourt #pad>*{background:#151c2c78}
+.raincourt #reverse[aria-disabled=true]{opacity:0;pointer-events:none}
 @media(pointer:coarse){#pad{display:block}}
 </style></head>
 <body>
 <div id="world" aria-label="三维场景"></div>
-<div id="hint">工程联调 · 雨幕广场<span id="status" role="status">载入中</span></div>
+<div id="hint"><span class="internal">工程联调 · 雨幕广场</span><span id="status" role="status">载入中</span></div>
+<output id="perf" hidden></output>
 <div id="pad"><div id="stick" aria-label="移动摇杆"><div id="nub"></div></div><button id="jump" aria-label="跳跃">跳</button><button id="flow" aria-label="恢复附近时间">流动</button><button id="reverse" aria-label="倒流石桥" aria-disabled="true">倒流</button></div>
 <script type="module" src="./src/integration.mjs"></script>
 </body></html>
