@@ -1,0 +1,208 @@
+[
+ {
+  "stop": 1,
+  "worldTime": 3.366639999999998,
+  "output": [
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-salute",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "desert-post",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "parcel-future-dispatch",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 140,
+    "underUI": 0,
+    "bounds": [
+     331,
+     509,
+     344,
+     524
+    ]
+   }
+  ]
+ },
+ {
+  "stop": 1,
+  "worldTime": 6.683140000000015,
+  "output": [
+   {
+    "cell": "harbor-kite",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "harbor-kite",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "canal-salute",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "desert-post",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "parcel-future-dispatch",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 140,
+    "underUI": 0,
+    "bounds": [
+     331,
+     509,
+     344,
+     524
+    ]
+   }
+  ]
+ },
+ {
+  "stop": 5,
+  "worldTime": 10.599640000000004,
+  "output": [
+   {
+    "cell": "canal-salute",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 136,
+    "underUI": 0,
+    "bounds": [
+     224,
+     421,
+     240,
+     438
+    ]
+   },
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 2,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   }
+  ]
+ },
+ {
+  "stop": 5,
+  "worldTime": 15.016139999999998,
+  "output": [
+   {
+    "cell": "canal-salute",
+    "order": 0,
+    "kind": "person",
+    "lod": 2,
+    "pixels": 117,
+    "underUI": 0,
+    "bounds": [
+     225,
+     425,
+     236,
+     437
+    ]
+   },
+   {
+    "cell": "polar-platform",
+    "order": 0,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 1,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   },
+   {
+    "cell": "polar-platform",
+    "order": 2,
+    "kind": "person",
+    "lod": 1,
+    "pixels": 0,
+    "underUI": 0,
+    "bounds": null
+   }
+  ]
+ }
+]
