@@ -38,3 +38,8 @@
 - `db8e777196a91e3c7dccf24c535c7389982b92d5`：`lesson08-lab/integration.html?qa=1` 仅供内部联调；依赖仍本地放 `preflight/package/`。启动 `python -m http.server 8765` 后运行 `python checks/integration.py`（需要 Playwright 和 Chromium；通过 `CHROMIUM` 覆盖路径）。
 - Chromium 131 SwiftShader、桌面 1100×680：真实键盘走到桥口、按住 R 倒流、松开、再用键盘在实体桥面上走到 x=6.41，地面状态正常、没有重生或脚本传送。390×844、DPR 1 移动模拟通过三指同时摇杆/转相机/恢复时间，再取消触点，能力停止，角色减速至停；控制台无未捕获异常。模拟竖屏图已检查。不是 Android 实机或性能预算数据；按钮位置与两拇指实际手感未得到验证。
 - 工程场景和模型刻意低保真，**不对用户发布**。下一步先替换人形及动作、建立主游玩广场、视线层次和钟塔，再测触屏跳跃与手机通关。角色候选：[Quaternius RPG Character Pack](https://quaternius.com/packs/rpgcharacters.html) 官方页确认 CC0、骨骼及 glTF，尚未验证实际动画；另一个比例更自然的候选是 [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) + [Fantasy Outfits](https://quaternius.com/packs/modularcharacteroutfitsfantasy.html) + [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html)，需验证合法免费包、重定向及网格尺寸。优先拿角色在同一测试机位比较，后续重做实际石板广场、哥特建筑、喷泉及雨声。
+
+#### 骨骼候选实际比对（尚未选定角色）
+- 已用 Three.js GLTFLoader 和 AnimationMixer 各自装入并采样 Quaternius 的 Rogue、Ranger，横向比较同光照、同身高。两者皆为 32 骨骼蒙皮；主蒙皮网格分别约 1,058 / 1,618 三角面，原始自包含资源约 2.57 / 2.99 MB。具备 Idle、Walk、Run，但没有 Jump、Fall、Land，造型偏玩具且脸部表现粗糙，与本课需求不合。只作兼容性旁证，不放入交付画面。
+- 原作者 [CC0 授权页](https://quaternius.com/packs/rpgcharacters.html)。原共享盘当前下载配额耗尽，未尝试绕过。测试样本取自 [明确可再分发的 CC0 发布副本](https://github.com/euuuuuuan/cairnfall-public/blob/main/CREDITS.md) 所列 `assets/vendor/quaternius_rpg/{Rogue,Ranger}.gltf`。两文件未入本仓库。
+- 下一步优先对比真实比例的通用角色/服饰套件和动作合并，或由 Blender 自建原创样板旅行服饰配成熟 CC0 骨骼动作。运行机 `blender --version` 已实证为 4.3.2。动画锁定根运动防止重复位移，按实际速度配步频，不拿已有射击或翻滚动画当能力或跳跃。注意保留不携带武器、暗蓝夜色中能看清服装轮廓及四肢的剪影。后续最终主角形象仍待确认。
