@@ -18,7 +18,11 @@ async function start(){
  await R.init();
  const viewport=by('world'),scene=new T.Scene(),world=new R.World({x:0,y:-17.5,z:0});
  scene.background=new T.Color(0x141b31);scene.fog=new T.FogExp2(0x18233a,.032);
- const plaza=new URLSearchParams(location.search).get('stage')==='plaza';
+ const params=new URLSearchParams(location.search);
+ const plaza=params.get('stage')==='plaza';
+ if(plaza)document.body.classList.add('raincourt');
+ const coarse=matchMedia('(pointer:coarse)').matches;
+ const minimal=plaza&&!params.has('debug-ui');
  world.timestep=FIXED_DT;
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
  renderer.setClearColor(scene.background);
@@ -48,24 +52,35 @@ async function start(){
  const field=createTimeField();
  const fountain=plaza?makeFountain(scene,R,world,field):null;
  const almanac=plaza?floatingAlmanac(scene,field):null;
- const bridgeClad=plaza?new T.BoxGeometry(1,1,1):null;
- const bridgeStone=plaza?new T.MeshStandardMaterial({color:0x666579,roughness:.82}):null;
- const bridgeTrim=plaza?new T.MeshStandardMaterial({color:0x969097,roughness:.64,metalness:.14}):null;
+ const bridgeClad=plaza?new T.BoxGeometry(1,1,1).toNonIndexed():null;
+ const bridgeStone=plaza?new T.MeshStandardMaterial({vertexColors:true,roughness:.81,metalness:.075}):null;
  const bridge=attachBridge(R,world,field,{stone:(i,size)=>{
   if(!plaza)return block(0,0,0,size.x,size.y,size.z,0xa68a6b,false);
-  const slab=new T.Group();scene.add(slab);
-  const core=new T.Mesh(bridgeClad,bridgeStone);
-  core.scale.set(size.x*2,size.y*2,size.z*2);slab.add(core);
-  for(const side of [-1,1]){
-   const lip=new T.Mesh(bridgeClad,bridgeTrim);
-   lip.position.set(0,size.y*.49,(size.z+.009)*side);
-   lip.scale.set(size.x*1.91,.047,.020);slab.add(lip);
-   const paver=new T.Mesh(bridgeClad,bridgeTrim);
-   paver.position.set(i%2?.13:-.13,size.y+.001,(side*.57));
-   paver.scale.set(.016,.003,1.06);slab.add(paver);
+  // Each moving slab is a single draw while each cube contributes its own tint.
+  const boxP=bridgeClad.getAttribute('position').array;
+  const boxN=bridgeClad.getAttribute('normal').array;
+  const p=[],n=[],c=[];
+  function clad(x,y,z,sx,sy,sz,tint){
+   const tone=new T.Color(tint);
+   for(let j=0;j<boxP.length;j+=3){
+    p.push(x+boxP[j]*sx,y+boxP[j+1]*sy,z+boxP[j+2]*sz);
+    n.push(boxN[j],boxN[j+1],boxN[j+2]);
+    c.push(tone.r,tone.g,tone.b);
+   }
   }
-  return slab;
+  clad(0,0,0,size.x*2,size.y*2,size.z*2,0x666579);
+  for(const side of [-1,1]){
+   clad(0,size.y*.49,(size.z+.009)*side,size.x*1.91,.047,.020,0x969097);
+   clad(i%2?.13:-.13,size.y+.001,side*.57,.016,.003,1.06,0x827d8b);
+   clad(i%2?.16:-.16,-.108,side*(size.z+.012),size.x*1.05,.074,.035,0xac8d77);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  g.setAttribute('normal',new T.Float32BufferAttribute(n,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(c,3));
+  const slab=new T.Mesh(g,bridgeStone);scene.add(slab);return slab;
  }});
+ bridgeClad?.dispose();
  const points=[],group=new T.Group();scene.add(group);
  const rainMat=new T.MeshBasicMaterial({color:0xacc9ec});
  const drops=new T.InstancedMesh(new T.IcosahedronGeometry(plaza?.014:.022,0),rainMat,220);drops.frustumCulled=false;group.add(drops);
@@ -104,10 +119,13 @@ async function start(){
   stick(x,y){by('nub').style.transform='translate('+38*x+'px,'+38*y+'px)';}
  });
  let prev=0,acc=0,queuedJump=false,selected=null,nextHint=0,raf=0,power={flowing:0,rewinding:false},reset=false;
- const clear=()=>{prev=0;acc=0;queuedJump=false;};window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);
+ const clear=()=>{prev=0;acc=0;queuedJump=false;lastFrame=0;};window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);
  const anchor=f=>({x:f.x,y:f.y+(plaza?.67:.56),z:f.z});
- const debug=new URLSearchParams(location.search).has('qa');
- if(debug)window.chimeQA={read:()=>({pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
+ const debug=params.has('qa');
+ const perf=params.has('perf'), perfNode=by('perf');
+ const timings=[];let firstFrame=0,lastFrame=0,perfAt=0,frameSnapshot=null;
+ if(perf)perfNode.hidden=false;
+ if(debug)window.chimeQA={read:()=>({perf:frameSnapshot,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
  function frame(ms){
   raf=requestAnimationFrame(frame);
   const delta=prev?Math.min(.083,(ms-prev)/1000):0;prev=ms;acc+=delta;
@@ -135,8 +153,27 @@ async function start(){
   camera.position.copy(view.position);
   if(view.distance>.001)camera.lookAt(view.pivot.x,view.pivot.y,view.pivot.z);
   else camera.lookAt(view.pivot.x-view.direction.x,view.pivot.y-view.direction.y,view.pivot.z-view.direction.z);
-  if(ms>nextHint){status.textContent=selected?'按住 R 或「倒流」复原石桥':'WASD / 摇杆 · 拖动转镜头 · 空格跳 · E 流动';nextHint=ms+250;}
+  if(ms>nextHint){
+   const mended=field.get('bridge').time<.01;
+   const hint=minimal
+    ? selected&&!mended?(coarse?'按住倒流，让桥回到坠落之前':'按住 R，让桥回到坠落之前')
+      :p.x>6.2?'钟楼在雾的另一边':ms-firstFrame<7000
+        ?(coarse?'左手移动 · 右手看四周':'WASD 移动 · 拖动视角 · 空格跳跃 · E 恢复时间'):''
+    : selected?'按住 R 或「倒流」复原石桥':'WASD / 摇杆 · 拖动转镜头 · 空格跳 · E 流动';
+   status.textContent=hint; document.body.classList.toggle('has-hint',hint.length>0);nextHint=ms+250;
+  }
   renderer.render(scene,camera);
+  if(!firstFrame){firstFrame=ms;document.body.classList.add('ready');}
+  if((perf||debug)&&!document.hidden){
+   if(lastFrame&&ms-firstFrame>500){timings.push(ms-lastFrame);if(timings.length>240)timings.shift();}
+   lastFrame=ms;
+   if(ms>=perfAt&&timings.length>9){
+    const sorted=timings.slice().sort((a,b)=>a-b),f=q=>+sorted[Math.ceil(q*sorted.length)-1].toFixed(1);
+    frameSnapshot={samples:sorted.length,p50:f(.50),p95:f(.95),p99:f(.99),over50:sorted.filter(v=>v>50).length,firstFrameMs:Math.round(firstFrame)};
+    if(perf)perfNode.textContent=JSON.stringify(frameSnapshot)+' / '+renderer.info.render.calls+' calls / '+renderer.info.render.triangles+' tris';
+    perfAt=ms+650;
+   }
+  }
  }
  raf=requestAnimationFrame(frame);
  window.addEventListener('pagehide',event=>{
