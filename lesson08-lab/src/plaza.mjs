@@ -11,6 +11,8 @@ export function buildPlaza(scene,R,world){
   luminous:new T.MeshBasicMaterial({vertexColors:true}),
   beacon:new T.MeshBasicMaterial({vertexColors:true,fog:false}),
  };
+ const lanterns=[[-10.8,-2.9],[-8.1,3.8],[-4.7,-3.2],[-1.35,2.72],[-.75,-2.75],[6.55,2.35],[6.55,-2.35],[12.05,3.4]];
+ const copper=new T.Color(0xcf804e), wash=new T.Color(0x665a9c);
  const parts=new Map(Object.keys(palette).map(k=>[k,[]]));
  const bounds=new T.Matrix4(), quat=new T.Quaternion();
  const loc=new T.Vector3(),sc=new T.Vector3(1,1,1);
@@ -28,7 +30,7 @@ export function buildPlaza(scene,R,world){
  function pillar(kind,col,x,y,z,r,h){add(sharedRound,kind,col,[x,y,z],[0,0,0],[r,h,r]);}
  function collision(x,y,z,xw,yh,zd){world.createCollider(R.ColliderDesc.cuboid(xw/2,yh/2,zd/2).setTranslation(x,y,z));}
  function pool(cols){return cols[Math.floor(random()*cols.length)];}
- const masonry=[0x465064,0x50566a,0x55586d,0x485463,0x3a4557,0x595165];
+ const masonry=[0x454b5f,0x4a5264,0x535563,0x404b62,0x40495a,0x555367];
  // Staggered pavers; patches and metal drains give the stone believable scale.
  function pavement(a,b,depth){
   const count=Math.ceil(depth/.58);
@@ -138,7 +140,7 @@ export function buildPlaza(scene,R,world){
    box('bronze',0x5c493c,x+sx*.106,h+.075,z+sz*.106,.024,.365,.024);
   }
  }
- for(const [x,z] of [[-10.8,-2.9],[-8.1,3.8],[-4.7,-3.2],[-1.35,2.72],[-.75,-2.75],[6.55,2.35],[6.55,-2.35],[12.05,3.4]])post(x,z);
+ for(const [x,z] of lanterns)post(x,z);
  // Cut masonry and bolted channels frame the actual opening. Nothing extends across it.
  for(const [x,dir] of [[-.085,-1],[6.085,1]]){
   for(const side of [-1,1]){
@@ -163,9 +165,9 @@ export function buildPlaza(scene,R,world){
  const ctx=gCan.getContext('2d');const grad=ctx.createRadialGradient(32,32,1,32,32,31);
  [[0,'rgba(255,193,127,.47)'],[.26,'rgba(216,148,87,.30)'],[.65,'rgba(214,166,97,.1)'],[1,'rgba(255,163,84,0)']].forEach(([v,c])=>grad.addColorStop(v,c));
  ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);
- const pools=new T.InstancedMesh(new T.PlaneGeometry(4.4,4.4),new T.MeshBasicMaterial({map:new T.CanvasTexture(gCan),transparent:true,opacity:.67,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,blending:T.AdditiveBlending}),8);
+ const pools=new T.InstancedMesh(new T.PlaneGeometry(2.1,4.0),new T.MeshBasicMaterial({map:new T.CanvasTexture(gCan),transparent:true,opacity:.67,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,blending:T.AdditiveBlending}),8);
  const o=new T.Object3D();o.rotation.x=-Math.PI/2;
- [[-10.8,-2.9],[-8.1,3.8],[-4.7,-3.2],[-1.35,2.72],[-.75,-2.75],[6.55,2.35],[6.55,-2.35],[12.05,3.4]].forEach(([x,z],i)=>{o.position.set(x,.003,z);o.updateMatrix();pools.setMatrixAt(i,o.matrix);});
+ lanterns.forEach(([x,z],i)=>{o.position.set(x,.003,z);o.updateMatrix();pools.setMatrixAt(i,o.matrix);});
  scene.add(pools);
  // Clock tower has a legible silhouette and hands even without postprocessing.
  const tx=29.2,tz=-.85,face=-Math.PI/2,fc=[tx-2.17,13.6,tz];
@@ -195,6 +197,35 @@ export function buildPlaza(scene,R,world){
   add(sharedBox,mat,col,[fc[0]-f,fc[1]+v,fc[2]+u],[angle,face,0],[w,h,.017]);
  }
 
+ // The roof and crown read as a clockmaker's landmark, even in silhouette.
+ const needle=new T.ConeGeometry(.74,4.25,8);
+ add(needle,'slate',0x526079,[tx,22.7,tz],[0,0,0]);needle.dispose();
+ pillar('bronze',0xcfa979,tx,24.85,tz,.053,.86);
+ const sphere=new T.SphereGeometry(.14,8,6);
+ add(sphere,'beacon',0xe4bb89,[tx,25.22,tz]);sphere.dispose();
+ const outer=new T.TorusGeometry(2.05,.072,5,52);
+ add(outer,'bronze',0xa58577,[fc[0]-.11,fc[1],fc[2]],[0,face,0]);outer.dispose();
+ for(const sign of [-1,1]){
+  for(let k=0;k<3;k++){
+   box('stone',0x8c827f,tx-2.22,12.0+k*.24,tz+sign*1.78,.23,.13,.34);
+   box('stone',0x535d75,tx-2.20,14.95-k*.31,tz+sign*1.87,.19,.14,.30);
+  }
+ }
+ // Suspended clockwork breaks the skyline, separate from the physical bridge path.
+ const gear=new T.TorusGeometry(1.02,.073,5,22);
+ const ang=new T.Euler(.19,-.96,-.32);
+ add(gear,'bronze',0x7a665b,[21.2,11.2,4.1],[ang.x,ang.y,ang.z]);
+ const gearQ=new T.Quaternion().setFromEuler(ang);
+ const at=new T.Vector3(), orientation=new T.Quaternion();
+ for(let k=0;k<14;k++){
+  const phi=k*Math.PI/7;
+  at.set(1.04*Math.sin(phi),1.04*Math.cos(phi),0).applyQuaternion(gearQ);
+  orientation.copy(gearQ).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-phi));
+  const e=new T.Euler().setFromQuaternion(orientation);
+  add(sharedBox,'bronze',k%3?0x84716a:0xb09b7d,[21.2+at.x,11.2+at.y,4.1+at.z],[e.x,e.y,e.z],[.17,.22,.16]);
+ }
+ gear.dispose();
+
  // Brass linkage and two buttress pairs visually separate the clock from the residential facades.
  for(const k of [-1,1]){
   const pillarX=tx-1.98,pillarZ=tz+k*2.34;
@@ -216,10 +247,24 @@ export function buildPlaza(scene,R,world){
   let size=0;for(const [g] of all)size+=g.getAttribute('position').array.length;
   const p=new Float32Array(size),n=new Float32Array(size),c=new Float32Array(size);
   let offset=0;
+  const baked=new T.Color();
   for(const [g,col] of all){
    const a=g.getAttribute('position').array,b=g.getAttribute('normal').array;
    p.set(a,offset);n.set(b,offset);
-   for(let i=0;i<a.length;i+=3){c[offset+i]=col.r;c[offset+i+1]=col.g;c[offset+i+2]=col.b;}
+   for(let i=0;i<a.length;i+=3){
+    baked.copy(col);
+    if(key==='wet'&&b[i+1]>.5){
+     let warmth=0;
+     for(const [x,z] of lanterns){
+      const dx=(a[i]-x)*.55,dz=(a[i+2]-z)*.57;
+      const w=Math.max(0,1-dx*dx-dz*dz);warmth=Math.max(warmth,w*w);
+     }
+     baked.lerp(wash,.09+Math.max(0,.07*Math.sin(a[i]*1.1+a[i+2])));
+     baked.lerp(copper,warmth*.46);
+     baked.multiplyScalar(.94+.06*Math.sin(a[i]*19.3+a[i+2]*18.7)**2);
+    }
+    c[offset+i]=baked.r;c[offset+i+1]=baked.g;c[offset+i+2]=baked.b;
+   }
    offset+=a.length;g.dispose();
   }
   const geo=new T.BufferGeometry();
