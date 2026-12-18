@@ -12,6 +12,7 @@ import {buildPlaza} from './plaza.mjs';
 import {makeFountain} from './fountain.mjs';
 import {floatingAlmanac} from './almanac.mjs';
 import {worldAudio} from './world-audio.mjs';
+import {makeStation,STATION} from './station.mjs';
 const by=id=>document.getElementById(id);
 const status=by('status');
 try{await start();}catch(error){status.textContent='未能启动 WebGL 测试';console.error(error);}
@@ -50,6 +51,8 @@ async function start(){
  block(-12,1.75,0,.35,1.75,5,0x41475e);
  block(-6,.12,-2.0,.9,.12,.9,0x646d88);
  }
+ const station=plaza&&params.has('station-spike')?makeStation(scene,R,world):null;
+ station?.setDoor(1); // Engineering waypoint, until the arrival sequence owns the doors.
  const field=createTimeField();
  const fountain=plaza?makeFountain(scene,R,world,field):null;
  const almanac=plaza?floatingAlmanac(scene,field):null;
@@ -97,7 +100,7 @@ async function start(){
     });drops.instanceMatrix.needsUpdate=true;
   }});
  }
- const spawn={x:-8,y:.93,z:.5},walker=makeWalker(R,world,{spawn,spawnFacing:plaza?-Math.PI/2:0});
+ const spawn=station?STATION.spawn:{x:-8,y:.93,z:.5},walker=makeWalker(R,world,{spawn,spawnFacing:plaza?-Math.PI/2:0});
  world.step();
  const orbit=makeOrbit({yaw:-Math.PI/2,pitch:plaza?.12:.3,distance:plaza?5.2:4.15});
  const traveler=makeTraveler(),player=traveler.figure;scene.add(player);
@@ -134,7 +137,7 @@ async function start(){
  const perf=params.has('perf'), perfNode=by('perf');
  const timings=[];let firstFrame=0,lastFrame=0,perfAt=0,frameSnapshot=null,cameraDistance=0;
  if(perf)perfNode.hidden=false;
- if(debug)window.chimeQA={read:()=>({perf:frameSnapshot,cameraDistance,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
+ if(debug)window.chimeQA={read:()=>({perf:frameSnapshot,cameraDistance,stationSpike:!!station,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
  function frame(ms){
   raf=requestAnimationFrame(frame);
   const delta=prev?Math.min(.083,(ms-prev)/1000):0;prev=ms;acc+=delta;
