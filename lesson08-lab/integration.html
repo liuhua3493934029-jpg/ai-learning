@@ -24,14 +24,21 @@ button{width:55px;height:55px;border-radius:50%;font:inherit}
 .raincourt #pad>*{background:#151c2c78}
 .raincourt #reverse[aria-disabled=true]{opacity:0;pointer-events:none}
 @media(pointer:coarse){#pad{display:block}}
-#intro-skip{position:fixed;z-index:12;width:auto;white-space:nowrap;top:max(12px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));min-height:44px;padding:.45rem .8rem;border:1px solid #e6c19266;border-radius:22px;color:#ffebd1;background:#161d30a1}
+#intro-skip{position:fixed;z-index:12;width:auto;white-space:nowrap;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));min-height:44px;padding:.45rem .8rem;border:1px solid #e6c19266;border-radius:22px;color:#ffebd1;background:#161d30a1}
 #arrival-caption{position:fixed;z-index:11;bottom:12%;left:8%;width:84%;text-align:center;color:#fff0db;text-shadow:0 2px 8px #0a0c15;font:500 clamp(16px,2.4vw,22px)/1.65 "Noto Serif CJK SC","Songti SC",serif;letter-spacing:.08em;pointer-events:none}
-body.arriving #sound{right:auto;left:max(14px,env(safe-area-inset-left))}
+/* Keep the audio target fixed while the cinematic gives way to the HUD. */
+body:not(.ready) #pad{visibility:hidden}
+body.arriving #pad,body.arriving #hint{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ .raincourt.ready #pad,.raincourt.ready #hint{transition:opacity .32s ease-out}
+ .raincourt.ready #world:after{transition:opacity .5s ease-out}
+}
 body.arriving #stick,body.arriving #jump,body.arriving #flow,body.arriving #reverse,body.arriving #status{visibility:hidden}
 @media(pointer:fine){.raincourt #hint{bottom:6%;font-size:14px}}
 @media(max-height:470px){.raincourt #hint{bottom:10px;max-width:44vw}}
 @media(pointer:coarse){.raincourt #pad>*{-webkit-touch-callout:none}}
-body.arriving #world:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#080c1bbb,transparent 26%,transparent 80%,#080c1b66)}
+body.arriving #world:after{opacity:1}
+.raincourt #world:after{opacity:0;content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#080c1bbb,transparent 26%,transparent 80%,#080c1b66)}
 </style></head>
 <body>
 <div id="world" aria-label="三维场景"></div>
