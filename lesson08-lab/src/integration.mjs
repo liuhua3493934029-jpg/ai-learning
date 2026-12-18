@@ -13,6 +13,7 @@ import {makeFountain} from './fountain.mjs';
 import {floatingAlmanac} from './almanac.mjs';
 import {worldAudio} from './world-audio.mjs';
 import {makeStation,STATION} from './station.mjs';
+import {arrivalAt,ARRIVAL_END} from './arrival.mjs';
 const by=id=>document.getElementById(id);
 const status=by('status');
 try{await start();}catch(error){status.textContent='未能启动 WebGL 测试';console.error(error);}
@@ -51,8 +52,10 @@ async function start(){
  block(-12,1.75,0,.35,1.75,5,0x41475e);
  block(-6,.12,-2.0,.9,.12,.9,0x646d88);
  }
- const station=plaza&&params.has('station-spike')?makeStation(scene,R,world):null;
- station?.setDoor(1); // Engineering waypoint, until the arrival sequence owns the doors.
+ const arrivalRequested=plaza&&params.has('arrival');
+ const station=plaza&&(params.has('station-spike')||arrivalRequested)?makeStation(scene,R,world):null;
+ let arrivalTime=arrivalRequested&&!matchMedia('(prefers-reduced-motion:reduce)').matches?0:ARRIVAL_END;
+ station?.setDoor(arrivalTime===ARRIVAL_END?1:0);
  const field=createTimeField();
  const fountain=plaza?makeFountain(scene,R,world,field):null;
  const almanac=plaza?floatingAlmanac(scene,field):null;
@@ -130,6 +133,11 @@ async function start(){
  const input=makeInput({viewport,stick:by('stick'),jump:by('jump'),flow:by('flow'),rewind:by('reverse')},{
   stick(x,y){by('nub').style.transform='translate('+38*x+'px,'+38*y+'px)';}
  });
+ const introButton=by('intro-skip'), introCaption=by('arrival-caption');
+ function skipArrival(){arrivalTime=ARRIVAL_END;input.reset();introButton.blur();}
+ introButton.addEventListener('click',skipArrival);
+ const introPosition=new T.Vector3(),introAim=new T.Vector3(),orbitAim=new T.Vector3();
+ let wasIntro=false;
  let prev=0,acc=0,queuedJump=false,selected=null,nextHint=0,raf=0,power={flowing:0,rewinding:false},reset=false,hasUsedFlow=false,lastHint='';
  const clear=()=>{prev=0;acc=0;queuedJump=false;lastFrame=0;};window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);
  const anchor=f=>({x:f.x,y:f.y+(plaza?.67:.56),z:f.z});
@@ -137,11 +145,24 @@ async function start(){
  const perf=params.has('perf'), perfNode=by('perf');
  const timings=[];let firstFrame=0,lastFrame=0,perfAt=0,frameSnapshot=null,cameraDistance=0;
  if(perf)perfNode.hidden=false;
- if(debug)window.chimeQA={read:()=>({perf:frameSnapshot,cameraDistance,stationSpike:!!station,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
+ if(debug)window.chimeQA={read:()=>({perf:frameSnapshot,cameraDistance,stationSpike:!!station,arrivalTime,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
  function frame(ms){
   raf=requestAnimationFrame(frame);
-  const delta=prev?Math.min(.083,(ms-prev)/1000):0;prev=ms;acc+=delta;
-  const keys=input.sample();queuedJump||=keys.jump;
+  const delta=prev?Math.min(.083,(ms-prev)/1000):0;prev=ms;
+  const intro=arrivalTime<ARRIVAL_END;
+  if(intro)arrivalTime=Math.min(ARRIVAL_END,arrivalTime+delta);
+  if(wasIntro&&!intro){input.reset();acc=queuedJump=0;}
+  if(intro!==wasIntro)document.body.classList.toggle('arriving',intro);
+  introButton.hidden=!intro;wasIntro=intro;
+  const arrival=arrivalRequested?arrivalAt(arrivalTime):null;
+  if(arrival){
+   station.setOffset(arrival.offset);station.setCurtain(arrival.curtain);station.setDoor(arrival.door);
+   const line=intro?arrival.caption:'';
+   if(introCaption.textContent!==line)introCaption.textContent=line;
+   introCaption.hidden=!line;
+  }
+  if(!intro)acc+=delta;
+  const keys=intro?{}:input.sample();queuedJump||=keys.jump;
   orbit.aim(keys);let p=walker.pose();
   while(acc>=FIXED_DT){
    p=walker.pose();
@@ -168,7 +189,16 @@ async function start(){
   traveler.skin.material.opacity=travelerOpacity;
   if(view.distance>.001)camera.lookAt(view.pivot.x,view.pivot.y,view.pivot.z);
   else camera.lookAt(view.pivot.x-view.direction.x,view.pivot.y-view.direction.y,view.pivot.z-view.direction.z);
-  if(ms>nextHint){
+  if(intro&&arrival){
+   introPosition.fromArray(arrival.eye);introAim.fromArray(arrival.aim);
+   const q=arrival.handover;
+   camera.position.lerp(introPosition,1-q);
+   orbitAim.set(view.pivot.x,view.pivot.y,view.pivot.z).lerp(introAim,1-q);
+   camera.lookAt(orbitAim);
+   traveler.skin.visible=arrivalTime>7.5;
+   traveler.skin.material.opacity=T.MathUtils.lerp(1,travelerOpacity,q);
+  }
+  if(!intro&&ms>nextHint){
    const mended=field.get('bridge').time<.01;
    const hint=minimal
     ? selected&&!mended?(coarse?'按住倒流，让桥回到坠落之前':'按住 R，让桥回到坠落之前')

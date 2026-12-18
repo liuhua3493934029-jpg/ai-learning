@@ -24,6 +24,9 @@ button{width:55px;height:55px;border-radius:50%;font:inherit}
 .raincourt #pad>*{background:#151c2c78}
 .raincourt #reverse[aria-disabled=true]{opacity:0;pointer-events:none}
 @media(pointer:coarse){#pad{display:block}}
+#intro-skip{position:fixed;z-index:12;top:1rem;right:1rem;min-height:44px;padding:.45rem .8rem;border:1px solid #e6c19266;border-radius:6px;color:#ffebd1;background:#20242ce0}
+#arrival-caption{position:fixed;z-index:11;bottom:12%;left:8%;width:84%;text-align:center;color:#fff0db;text-shadow:0 2px 8px #0a0c15;font:500 17px/1.5 system-ui;pointer-events:none}
+body.arriving #stick,body.arriving #jump,body.arriving #flow,body.arriving #reverse,body.arriving #status{visibility:hidden}
 </style></head>
 <body>
 <div id="world" aria-label="三维场景"></div>
@@ -32,4 +35,5 @@ button{width:55px;height:55px;border-radius:50%;font:inherit}
 <output id="perf" hidden></output>
 <div id="pad"><div id="stick" aria-label="移动摇杆"><div id="nub"></div></div><button id="jump" aria-label="跳跃">跳</button><button id="flow" aria-label="恢复附近时间">流动</button><button id="reverse" aria-label="倒流石桥" aria-disabled="true">倒流</button></div>
 <script type="module" src="./src/integration.mjs"></script>
+<button id="intro-skip" hidden>跳过进站</button><div id="arrival-caption" aria-live="polite" hidden></div>
 </body></html>

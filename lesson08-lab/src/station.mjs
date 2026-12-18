@@ -13,6 +13,8 @@ export function makeStation(scene, R, world) {
   const stone = new T.MeshStandardMaterial({color:0x475064,roughness:.82});
   const edge = new T.MeshStandardMaterial({color:0x786b65,roughness:.67});
   const iron = new T.MeshStandardMaterial({color:0x2f364b,roughness:.59,metalness:.27});
+  const glass = new T.MeshStandardMaterial({color:0x7285a9,roughness:.22,transparent:true,opacity:.14,depthWrite:false});
+  const curtain = new T.MeshStandardMaterial({color:0x693744,roughness:.9});
   const wood = new T.MeshStandardMaterial({color:0x6b4438,roughness:.76});
   const enamel = new T.MeshStandardMaterial({color:0x253f46,roughness:.66,metalness:.18});
   const light = new T.MeshBasicMaterial({color:0xffbe7d});
@@ -35,14 +37,38 @@ export function makeStation(scene, R, world) {
     b(body,iron,-26,3.72,z,10.6,.22,.49);
   }
   b(body,iron,-27.2,3.80,0,8.9,.19,4.85);
+  // Rail viaduct seen from the carriage before the terminal hides the gorge.
   const c=STATION.cabinX;
+  b(body,stone,c,-.87,-22.0,3.75,.67,48);
+  for(const side of [-1,1])b(body,iron,c+side*.87,-.49,-22,.088,.09,48);
+  for(let i=0;i<20;i++){
+    const z=-45+i*2.38;
+    b(body,edge,c,-.60,z,2.5,.11,.17);
+    if(i%3===0)b(body,stone,c,-5.75,z,2.3,10.0,1.5);
+  }
   b(cabin,wood,c,-.14,0,3.42,.28,7.2,true);
   b(cabin,wood,c,2.69,0,3.46,.19,7.2,true);
   b(cabin,enamel,c-1.70,1.32,0,.13,2.64,7.2,true);
   for(const z of [-3.57,3.57]) b(cabin,enamel,c,1.32,z,3.47,2.64,.13,true);
+  // Leave a real aperture on the station-facing wall. An invisible safety hull
+  // keeps the player inside even though the pane is a thin visual surface.
+  const wz=1.78,ww=2.25;
+  b(cabin,wood,STATION.doorX,.52,wz,.15,1.04,ww);
+  b(cabin,wood,STATION.doorX,2.32,wz,.15,.64,ww);
+  b(cabin,glass,STATION.doorX,1.52,wz,.022,.97,ww,true);
+  for(const z of [wz-ww/2,wz+ww/2,wz]) b(cabin,wood,STATION.doorX-.075,1.54,z,.095,1.18,.055);
+  const drapes=[];
+  for(const side of [-1,1])for(let i=0;i<8;i++){
+    const q=(i+.5)*ww/16;
+    const fold=b(cabin,curtain,STATION.doorX-.139-.015*(i%2),1.54,wz+side*q,.075,1.09,.153);
+    drapes.push({fold,side,q});
+  }
+  function setCurtain(t){for(const {fold,side,q} of drapes){fold.position.z=wz+side*(q*(1-.74*t)+ww*.37*t);fold.scale.z=.153*(1-.62*t);}}
+  setCurtain(1);
   for(const side of [-1,1]){
     const from=STATION.doorHalfWidth,to=3.56;
-    b(cabin,enamel,STATION.doorX,1.32,(to+from)*side/2,.13,2.64,to-from,true);
+    if(side<0)b(cabin,enamel,STATION.doorX,1.32,-(to+from)/2,.13,2.64,to-from,true);
+    else b(cabin,enamel,STATION.doorX,1.32,(to+wz+ww/2)/2,.13,2.64,to-wz-ww/2,true);
     b(cabin,wood,c-.7,.36,side*2.24,1.65,.48,.65,true);
     b(cabin,light,c,2.565,side*2,1.35,.035,.12);
   }
@@ -57,5 +83,5 @@ export function makeStation(scene, R, world) {
     bridge.visible=t>.35;
   }
   setDoor(0);
-  return {group,cabin,setDoor};
+  return {group,cabin,setDoor,setCurtain,setOffset(offset){cabin.position.z=offset;}};
 }
