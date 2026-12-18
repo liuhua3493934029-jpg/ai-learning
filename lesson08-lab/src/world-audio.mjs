@@ -1,4 +1,4 @@
-// All sound is synthesized locally. No sample downloads, external voice or later-stage music.
+// Procedural sound plus optional on-device Mandarin speech. No network voices or samples.
 export function worldAudio(){
  const C=window.AudioContext||window.webkitAudioContext;
  let ctx,master,dry,rain,fountain,noise,lastFlow=false,lastRewind=false,nextStone=0,dist=0,muted=false;
@@ -51,10 +51,42 @@ export function worldAudio(){
   src.onended=()=>{f.disconnect();g.disconnect();};
   src.start(t,.78,duration+.01);
  }
- function update(dt,player,{flowing=0,rewinding=false,fountainGain=0}={}){
+ let lastOffset=null,lastDoor=0,lastLine='',speaking=null;
+ const speech=window.speechSynthesis;
+ function stopSpeech(){
+  if(speaking){speech?.cancel();speaking=null;}
+ }
+ function announce(line){
+  if(!line||line===lastLine||!speech||!window.SpeechSynthesisUtterance)return;
+  const voice=speech.getVoices().find(v=>v.localService&&/^zh[-_](CN|Hans)/i.test(v.lang));
+  if(!voice)return;
+  lastLine=line;
+  const utterance=new SpeechSynthesisUtterance(line);
+  utterance.voice=voice;utterance.lang=voice.lang;utterance.volume=.6;utterance.rate=1.12;
+  utterance.onend=utterance.onerror=()=>{if(speaking===utterance)speaking=null;};
+  speaking=utterance;speech.speak(utterance);
+ }
+ function arrivalCue(shot){
+  if(!shot){stopSpeech();return;}
+  if(!ctx||ctx.state!=='running'||muted||suspended)return;
+  if(lastOffset!==null){
+   if(Math.floor(lastOffset/5)!==Math.floor(shot.offset/5)){
+    bump(74,.175,.062);grit(268,.23,.072);
+   }
+   if(lastOffset<-39&&shot.offset>=-39)bump(842,.67,.058);
+   if(lastOffset<-32&&shot.offset>=-32)bump(631,.74,.046);
+   if(lastOffset<-3&&shot.offset>=-3)grit(1340,1.08,.061);
+   if(lastOffset<0&&shot.offset===0)bump(85,.49,.083);
+   if(lastDoor===0&&shot.door>0)grit(760,1.08,.146);
+   if(lastDoor<1&&shot.door===1){bump(148,.19,.069);grit(458,.13,.106);}
+  }
+  lastOffset=shot.offset;lastDoor=shot.door;
+  announce(shot.caption);
+ }
+ function update(dt,player,{flowing=0,rewinding=false,fountainGain=0,stepDistance,shot}={}){
   if(!ctx||ctx.state!=='running')return;
   const active=flowing>0;
-  target(rain,active?Math.min(.15,.038+flowing*.023):0,active?.34:.24);
+  target(rain,shot?.offset<0 ? .021 : active?Math.min(.15,.038+flowing*.023):0,active?.34:.24);
   target(fountain,Math.min(.13,fountainGain*.13),.25);
   if(active!==lastFlow){bump(active?365:248,.27,.022);lastFlow=active;}
   if(rewinding!==lastRewind){bump(rewinding?162:220,.36,.044);lastRewind=rewinding;}
@@ -63,15 +95,15 @@ export function worldAudio(){
   }
   if(player.grounded&&player.speed>.30){
    dist+=player.speed*dt;
-   const interval=player.speed>3.3?.66:.50;
+   const interval=stepDistance??(player.speed>3.3?.66:.50);
    if(dist>=interval){dist%=interval;bump(101,.095,.060);grit(812,.095,.060);}
   }else dist=0;
  }
- function setMuted(value){muted=value;if(master)target(master,value?0:.66,.11);}
+ function setMuted(value){muted=value;if(muted)stopSpeech();if(master)target(master,value?0:.66,.11);}
  function setHidden(hidden){
-  suspended=hidden;
+  suspended=hidden;if(hidden)stopSpeech();
   if(ctx&&hidden){target(rain,0,.08);target(fountain,0,.08);ctx.suspend().catch(()=>{});lastFlow=lastRewind=false;}
   if(ctx&&!hidden&&ctx.state==='suspended')ctx.resume().catch(()=>{});
  }
- return {unlock,update,setMuted,setHidden,state:()=>ctx?.state??'locked',dispose:()=>{ctx?.close().catch(()=>{});ctx=null;}};
+ return {unlock,update,arrivalCue,setMuted,setHidden,state:()=>ctx?.state??'locked',dispose:()=>{stopSpeech();ctx?.close().catch(()=>{});ctx=null;}};
 }

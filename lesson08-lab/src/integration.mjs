@@ -1,4 +1,4 @@
-// An internal room to prove the complete input/render/physics chain. Not the Phase 1 art deliverable.
+// Shared physics and controls for the original plaza, optional arrival and test room.
 import * as T from '../preflight/package/build/three.module.js';
 import R from '../preflight/package/rapier.mjs';
 import {makeInput} from './input.mjs';
@@ -7,7 +7,8 @@ import {makeWalker,FIXED_DT,FEET_OFFSET} from './walker.mjs';
 import {createTimeField} from './time-field.mjs';
 import {attachBridge} from './bridge.mjs';
 import {makeTraveler} from './traveler.mjs';
-import {rainSky} from './rain-sky.mjs';
+import {suspendedRain} from './viaduct.mjs';
+import {rainSky,midnightSky} from './rain-sky.mjs';
 import {buildPlaza} from './plaza.mjs';
 import {makeFountain} from './fountain.mjs';
 import {floatingAlmanac} from './almanac.mjs';
@@ -22,7 +23,8 @@ async function start(){
  const viewport=by('world'),scene=new T.Scene(),world=new R.World({x:0,y:-17.5,z:0});
  scene.background=new T.Color(0x141b31);scene.fog=new T.FogExp2(0x18233a,.032);
  const params=new URLSearchParams(location.search);
- const plaza=params.get('stage')==='plaza'||document.body.dataset.plaza==='true';
+ const arrivalRequested=(params.get('arrival')??document.body.dataset.arrival)==='1';
+ const plaza=arrivalRequested||params.get('stage')==='plaza'||document.body.dataset.plaza==='true';
  if(plaza)document.body.classList.add('raincourt');
  const coarse=matchMedia('(pointer:coarse)').matches;
  const minimal=plaza&&!params.has('debug-ui');
@@ -43,7 +45,12 @@ async function start(){
   if(solid)world.createCollider(R.ColliderDesc.cuboid(hx,hy,hz).setTranslation(x,y,z));
   return mesh;
  }
- if(plaza){rainSky(scene);buildPlaza(scene,R,world);}
+ const sky=arrivalRequested?midnightSky(scene):null;
+ if(plaza){
+  if(!sky)rainSky(scene);
+  else scene.fog=new T.FogExp2(0x283f62,.023);
+  buildPlaza(scene,R,world,{arrival:arrivalRequested});
+ }
  else {
  block(-6,-.4,0,6,.4,5,0x515975);
  block(10,-.4,0,4,.4,4,0x485773);
@@ -52,12 +59,12 @@ async function start(){
  block(-12,1.75,0,.35,1.75,5,0x41475e);
  block(-6,.12,-2.0,.9,.12,.9,0x646d88);
  }
- const arrivalRequested=plaza&&params.has('arrival');
  const station=plaza&&(params.has('station-spike')||arrivalRequested)?makeStation(scene,R,world):null;
  let arrivalTime=arrivalRequested&&!matchMedia('(prefers-reduced-motion:reduce)').matches?0:ARRIVAL_END;
  station?.setDoor(arrivalTime===ARRIVAL_END?1:0);
  const field=createTimeField();
- const fountain=plaza?makeFountain(scene,R,world,field):null;
+ if(arrivalRequested)suspendedRain(scene,field);
+ const fountain=plaza?makeFountain(scene,R,world,field,{arrival:arrivalRequested}):null;
  const almanac=plaza?floatingAlmanac(scene,field):null;
  const bridgeClad=plaza?new T.BoxGeometry(1,1,1).toNonIndexed():null;
  const bridgeStone=plaza?new T.MeshStandardMaterial({vertexColors:true,roughness:.81,metalness:.075}):null;
@@ -106,7 +113,7 @@ async function start(){
  const spawn=station?STATION.spawn:{x:-8,y:.93,z:.5},walker=makeWalker(R,world,{spawn,spawnFacing:plaza?-Math.PI/2:0});
  world.step();
  const orbit=makeOrbit({yaw:-Math.PI/2,pitch:plaza?.12:.3,distance:plaza?5.2:4.15});
- const traveler=makeTraveler(),player=traveler.figure;scene.add(player);
+ const traveler=makeTraveler({candidate:arrivalRequested&&params.get('traveler')!=='classic'}),player=traveler.figure;scene.add(player);
  // Fade only the traveler, not the world, if a wall leaves no room behind the body.
  // Alpha hash avoids sorting the many overlapped parts of the skinned coat.
  traveler.skin.material.alphaHash=true;
@@ -122,10 +129,24 @@ async function start(){
  const audio=worldAudio();
  const sound=by('sound');let muted=false;
  sound.hidden=!plaza;
- const changeSound=()=>{muted=!muted;audio.setMuted(muted);sound.textContent=muted?'静音':'声音';
-  sound.setAttribute('aria-pressed',String(muted));sound.setAttribute('aria-label',muted?'恢复声音':'静音');};
+ let awaitingSound=arrivalTime<ARRIVAL_END;
+ function syncSound(){
+  sound.textContent=awaitingSound?'开启声音':muted?'静音':'声音';
+  sound.setAttribute('aria-label',awaitingSound?'开启声音':muted?'恢复声音':'静音');
+  sound.setAttribute('aria-pressed',String(muted));
+ }
+ syncSound();
+ const changeSound=()=>{
+  if(awaitingSound){awaitingSound=false;audio.unlock();}
+  else muted=!muted;
+  audio.setMuted(muted);sound.blur();syncSound();
+ };
  sound.addEventListener('click',changeSound);
- const unlock=()=>audio.unlock();
+ const unlock=e=>{
+  if(e.target===sound&&awaitingSound)return;
+  if(awaitingSound){awaitingSound=false;syncSound();}
+  audio.unlock();
+ };
  document.addEventListener('pointerdown',unlock,{capture:true});
  document.addEventListener('keydown',unlock,{capture:true});
  function visibility(){audio.setHidden(document.hidden);}
@@ -137,7 +158,7 @@ async function start(){
  function skipArrival(){arrivalTime=ARRIVAL_END;input.reset();introButton.blur();}
  introButton.addEventListener('click',skipArrival);
  const introPosition=new T.Vector3(),introAim=new T.Vector3(),orbitAim=new T.Vector3();
- let wasIntro=false;
+ let wasIntro=false,playStart=0;
  let prev=0,acc=0,queuedJump=false,selected=null,nextHint=0,raf=0,power={flowing:0,rewinding:false},reset=false,hasUsedFlow=false,lastHint='';
  const clear=()=>{prev=0;acc=0;queuedJump=false;lastFrame=0;};window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);
  const anchor=f=>({x:f.x,y:f.y+(plaza?.67:.56),z:f.z});
@@ -145,18 +166,24 @@ async function start(){
  const perf=params.has('perf'), perfNode=by('perf');
  const timings=[];let firstFrame=0,lastFrame=0,perfAt=0,frameSnapshot=null,cameraDistance=0;
  if(perf)perfNode.hidden=false;
- if(debug)window.chimeQA={read:()=>({perf:frameSnapshot,cameraDistance,stationSpike:!!station,arrivalTime,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
+ if(debug)window.chimeQA={read:()=>({perf:frameSnapshot,cameraDistance,stationSpike:!!station,arrivalTime,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,rain:field.get('rain2')?.time,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
  function frame(ms){
   raf=requestAnimationFrame(frame);
-  const delta=prev?Math.min(.083,(ms-prev)/1000):0;prev=ms;
+  // Cap a single stall so shader compilation cannot swallow the curtain reveal.
+  const elapsed=prev&&!document.hidden?T.MathUtils.clamp((ms-prev)/1000,0,.35):0;prev=ms;
+  const delta=Math.min(.083,elapsed);
+  // Advance the shot on its own clock even when rendering is slower than physics.
+  arrivalTime=Math.min(ARRIVAL_END,arrivalTime+elapsed);
   const intro=arrivalTime<ARRIVAL_END;
-  if(intro)arrivalTime=Math.min(ARRIVAL_END,arrivalTime+delta);
-  if(wasIntro&&!intro){input.reset();acc=queuedJump=0;}
+  if(wasIntro&&!intro){input.reset();acc=0;queuedJump=false;awaitingSound=false;syncSound();audio.arrivalCue(null);}
+  const firstPlayable=!intro&&!playStart;
+  if(firstPlayable)playStart=ms;
   if(intro!==wasIntro)document.body.classList.toggle('arriving',intro);
   introButton.hidden=!intro;wasIntro=intro;
-  const arrival=arrivalRequested?arrivalAt(arrivalTime):null;
+  const arrival=arrivalRequested&&(intro||firstPlayable)?arrivalAt(arrivalTime):null;
   if(arrival){
    station.setOffset(arrival.offset);station.setCurtain(arrival.curtain);station.setDoor(arrival.door);
+   if(intro)audio.arrivalCue(arrival);
    const line=intro?arrival.caption:'';
    if(introCaption.textContent!==line)introCaption.textContent=line;
    introCaption.hidden=!line;
@@ -175,12 +202,12 @@ async function start(){
   }
   p=walker.pose(acc/FIXED_DT);
   if(reset){orbit.snap(anchor(p));reset=false;}
-  player.position.set(p.x,p.y-FEET_OFFSET,p.z); player.rotation.y=p.facing;
-  if(shadow){shadow.visible=(p.x<0||p.x>6||field.get('bridge').time<.055)&&p.y>-.5;shadow.position.set(p.x,.006,p.z);shadow.material.opacity=Math.max(0,.78-Math.max(0,p.y-.92)*.78);}
-  traveler.update(delta,p,{flow:power.flowing>0,rewind:power.rewinding});
+  player.position.set(p.x,p.y-FEET_OFFSET,p.z+(arrival?.offset??0)); player.rotation.y=p.facing;
+  if(shadow){shadow.visible=(p.x<0||p.x>6||field.get('bridge').time<.055)&&p.y>-.5;shadow.position.set(p.x,station&&p.x<-31.5 ? .018 : .006,player.position.z);shadow.material.opacity=Math.max(0,.78-Math.max(0,p.y-.92)*.78);}
+  traveler.update(delta,intro?{...p,grounded:true}:p,{flow:power.flowing>0,rewind:power.rewinding});
   const nearFountain=fountain?field.get('fountain'):null;
   const gain=nearFountain?.direction>0?Math.max(0,1-Math.hypot(p.x-fountain.anchor.x,p.z-fountain.anchor.z)/6):0;
-  audio.update(delta,p,{...power,fountainGain:gain});
+  audio.update(delta,p,{...power,fountainGain:gain,stepDistance:traveler.stepDistance,shot:intro?arrival:null});
   bridge.render();
   const view=orbit.frame(anchor(p),delta,walker.sweep);
   camera.position.copy(view.position);cameraDistance=view.distance;
@@ -195,19 +222,26 @@ async function start(){
    camera.position.lerp(introPosition,1-q);
    orbitAim.set(view.pivot.x,view.pivot.y,view.pivot.z).lerp(introAim,1-q);
    camera.lookAt(orbitAim);
-   traveler.skin.visible=arrivalTime>7.5;
+   traveler.skin.visible=true;
    traveler.skin.material.opacity=T.MathUtils.lerp(1,travelerOpacity,q);
+  }
+  if(sky){
+   sky.position.copy(camera.position);
+   scene.fog.density=.022+.031*(1-T.MathUtils.smoothstep(arrivalTime,1.2,2.95));
   }
   if(!intro&&ms>nextHint){
    const mended=field.get('bridge').time<.01;
    const hint=minimal
-    ? selected&&!mended?(coarse?'按住倒流，让桥回到坠落之前':'按住 R，让桥回到坠落之前')
-      :p.x>6.2?'钟楼在雾的另一边':!hasUsedFlow&&nearFountain?.near&&ms-firstFrame>2200
-         ?(coarse?'按住「流动」，让眼前的雨落下':'按住 E，让眼前的雨落下'):ms-firstFrame<7000
+    ? station&&p.x<-30.8?(coarse?'向上推摇杆，走下列车':'按 W 走下列车  ·  拖动环视')
+      :station&&p.x<-13&&ms-playStart<9000?(coarse?'左手移动  ·  右手环视':'按住 Shift 奔跑  ·  空格跳跃')
+      :selected&&!mended?(coarse?'按住倒流，让桥回到坠落之前':'按住 R，让桥回到坠落之前')
+      :p.x>6.2?'钟楼在雾的另一边':!hasUsedFlow&&nearFountain?.near&&ms-playStart>2200
+         ?(coarse?'按住「流动」，让眼前的雨落下':'按住 E，让眼前的雨落下'):!station&&ms-playStart<7000
         ?(coarse?'左手移动 · 右手看四周':'WASD 移动 · 拖动视角 · 空格跳跃 · E 恢复时间'):''
     : selected?'按住 R 或「倒流」复原石桥':'WASD / 摇杆 · 拖动转镜头 · 空格跳 · E 流动';
    if(hint!==lastHint){status.textContent=hint;document.body.classList.toggle('has-hint',hint.length>0);lastHint=hint;}nextHint=ms+250;
   }
+  if(!intro)station?.cull(camera);
   renderer.render(scene,camera);
   if(!firstFrame){firstFrame=ms;document.body.classList.add('ready');}
   if((perf||debug)&&!document.hidden){

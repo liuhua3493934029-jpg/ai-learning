@@ -1,8 +1,12 @@
-// Art blockout with authored silhouettes, not a city assembled from free models.
+// The platform looks straight down the square towards the tower.
 // Gameplay hulls stay low/simple. Decorative stone/glass/metal are batched.
 import * as T from '../preflight/package/build/three.module.js';
 
-export function buildPlaza(scene,R,world){
+import {makeSigns} from './plaza-signs.mjs';
+import {wetStone,addHalos} from './plaza-lights.mjs';
+
+export function buildPlaza(scene,R,world,{arrival=false}={}){
+ const signs=arrival?makeSigns(scene):null;
  const palette={
   wet:new T.MeshStandardMaterial({vertexColors:true,metalness:.17,roughness:.59}),
   stone:new T.MeshStandardMaterial({vertexColors:true,metalness:.025,roughness:.87}),
@@ -48,6 +52,7 @@ export function buildPlaza(scene,R,world){
  };
  palette.wet.customProgramCacheKey=()=>'wet-street-baked-v7';
  const lanterns=[[-10.8,-2.9],[-8.1,3.8],[-4.7,-3.2],[-1.35,2.72],[-.75,-2.75],[6.55,2.35],[6.55,-2.35],[12.05,3.4]];
+ if(arrival){wetStone(palette.wet,lanterns);addHalos(scene,lanterns);}
  const copper=new T.Color(0xcf804e), wash=new T.Color(0x665a9c);
  const parts=new Map(Object.keys(palette).map(k=>[k,[]]));
  const bounds=new T.Matrix4(), quat=new T.Quaternion();
@@ -98,15 +103,62 @@ export function buildPlaza(scene,R,world){
   add(g,'stone',0x9a9392,[cx,y,cz],[0,a,0]);g.dispose();
   const q=shapeFor(w*.81,h*.925,w*.44);g=new T.ShapeGeometry(q,8);
   const [ax,az]=local(cx,cz,a,0,.014);
-  add(g,'luminous',bright?glass:0x456077,[ax,y+.055,az],[0,a,0]);g.dispose();
+  add(g,'luminous',bright?glass:(arrival?0x283b55:0x456077),[ax,y+.055,az],[0,a,0]);g.dispose();
   facadeBox('bronze',0x5a4144,cx,cz,a,0,y+h*.4,.03,w*.055,h*.775,.02);
   facadeBox('bronze',0x5a4144,cx,cz,a,0,y+h*.49,.03,w*.81,.032,.02);
   facadeBox('stone',0x8a7e80,cx,cz,a,0,y-.037,.051,w*1.12,.074,.14);
  }
+ function storefront(x,z,a,w,d,type){
+  const front=d*.5;
+  const paint=[0x366665,0x8b3e48,0x34516a][type];
+  const frame=(kind,col,u,y,f,W,H,D)=>facadeBox(kind,col,x,z,a,u,y,front+f,W,H,D);
+  const [X,Z]=local(x,z,a,0,front+.14);
+  signs.stamp(X,1.21,Z,a,w-.30,2.34,type);
+  for(const side of [-1,1]){
+   frame('bronze',paint,side*(w/2-.19),1.18,.15,.13,2.36,.16);
+   for(const y of [.18,2.25])frame('bronze',0xcca575,side*(w/2-.19),y,.15,.18,.07,.21);
+   frame('bronze',paint,side*w*.137,1.01,.14,.078,1.92,.094);
+   frame('bronze',paint,side*w*.29,.48,.185,w*.265,.073,.24);
+  }
+  frame('slate',paint,0,2.41,.14,w,.12,.32);
+  frame('bronze',0xd9ae70,0,2.36,.31,w,.036,.045);
+  // Keep the arcaded stair unobstructed. Striped awnings face the south side.
+  if(x<-9){
+   // Darker side streets at the threshold. The upper lights remain visible.
+   frame('bronze',paint,0,2.15,.168,w-.40,.25,.04);
+   for(let k=-3;k<=3;k++){
+    const [u,v]=local(x,z,a,k*.38,front+.194);
+    add(sharedBox,'bronze',0xdbb77d,[u,2.15,v],[0,a,.785],[.083,.083,.023]);
+   }
+   for(const side of [-1,1])for(let k=0;k<5;k++){
+    const u=side*w*.29;
+    frame('slate',paint,u,.58+.135*k,.161,w*.235,.126,.043);
+   }
+  }
+  if(z>0&&type!==2){
+   for(let k=-5;k<=5;k++){
+    const [u,v]=local(x,z,a,k*w*.085,front+.51);
+    const col=k%2?paint:0xc3a07f;
+    add(sharedBox,'slate',col,[u,2.045,v],[.15,a,0,'YXZ'],[w*.086,.043,.77]);
+    frame('slate',col,k*w*.085,1.939,.88,w*.086,.106,.04);
+   }
+   frame('bronze',0xc2966c,0,1.885,.88,w*.94,.024,.05);
+  }
+  if(type===2&&z>0){
+   frame('bronze',0xb59061,-.95,2.91,.68,.058,.07,1.18);
+   frame('bronze',0xb59061,-.95,2.764,1.02,.055,.33,.06);
+   const [u,v]=local(x,z,a,-.95,front+1.02);
+   signs.stamp(u,2.36,v,-Math.PI/2,.70,.70,3);
+   const hoop=new T.TorusGeometry(.35,.026,5,28);
+   add(hoop,'bronze',0xc09661,[u,2.36,v],[0,-Math.PI/2,0]);hoop.dispose();
+  }
+ }
  function building(x,z,a,w,h,d,i){
+  const near=arrival && x<0;
   facadeBox('stone',pool(masonry),x,z,a,0,h*.5,0,w,h,d);
   // Base plinth, vertical corner quoins and a bay setback produce layered street silhouettes.
-  for(const f of [.12,.65,h*.46,h-.23,h-.12]){
+  const belt=near?(h+2.68)*.5-.21:arrival?h*.64:h*.46;
+  for(const f of [.12,.65,belt,h-.23,h-.12]){
    facadeBox('stone',f<1?0x697282:0x798295,x,z,a,0,f,d*.5+.02,w+.115,.10,.16);
   }
   for(const s of [-1,1]){
@@ -116,31 +168,34 @@ export function buildPlaza(scene,R,world){
   }
   const type=i%3;
   const glass=type===1?0xd6a16e:type===2?0xaa835b:0xe5b88b;
-  for(let floor=0;floor<3;floor++){
+  for(let floor=near?1:0;floor<3;floor++){
    for(const k of (type===1&&floor===2?[-.58,.58]:[-1,0,1])){
     if(floor===0&&k===0)continue;
     const [X,Z]=local(x,z,a,k*w*.285,d*.5+.027);
-    const bottom=.75+floor*(h-.8)/3;
+    const bottom=near?2.68+(floor-1)*(h-2.67)*.5:.75+floor*(h-.8)/3;
     lancet(X,bottom,Z,a,w*.18,Math.min(1.02,h*.23),floor===0?(i+k)%3!==0:(i+k+floor)%4===0,glass);
    }
   }
-  const [doorX,doorZ]=local(x,z,a,0,d*.5+.12);
-  lancet(doorX,.08,doorZ,a,type===1?1.55:1.21,1.92,type===1,0xd3a26e);
-  for(const sign of [-1,1]) {
-   facadeBox('stone',0x77717d,x,z,a,sign*.73,.93,d*.5+.095,.13,1.84,.27);
-   facadeBox('bronze',0x594754,x,z,a,sign*.23,.09,d*.5+.27,.52,.16,.35);
-  }
-  if(type===1){
-   for(let k=0;k<9;k++){
-    const [X,Z]=local(x,z,a,(k-4)*w*.094,d*.5+.46);
-    add(sharedBox,'slate',[0x403449,0x534253][k%2],[X,2.16,Z],[.20,a,0],[w*.096,.057,.68]);
-    facadeBox('slate',k%2?0x584658:0x48394e,x,z,a,(k-4)*w*.094,2.078,d*.5+.76,w*.096,.12,.025);
+  if(near)storefront(x,z,a,w,d,(i+(z>0?0:1))%3);
+  else{
+   const [doorX,doorZ]=local(x,z,a,0,d*.5+.12);
+   lancet(doorX,.08,doorZ,a,type===1?1.55:1.21,1.92,type===1,0xd3a26e);
+   for(const sign of [-1,1]) {
+    facadeBox('stone',0x77717d,x,z,a,sign*.73,.93,d*.5+.095,.13,1.84,.27);
+    facadeBox('bronze',0x594754,x,z,a,sign*.23,.09,d*.5+.27,.52,.16,.35);
    }
-  }else if(type===2){
-   for(const k of [-1,1])facadeBox('bronze',0x626070,x,z,a,k*.48,h*.68,d*.5+.17,.62,.19,.28);
-   facadeBox('bronze',0x9b805d,x,z,a,.71,2.69,d*.5+.22,.046,.044,.37);
-   facadeBox('bronze',0x6f5355,x,z,a,.71,2.49,d*.5+.38,.32,.29,.065);
-   facadeBox('luminous',0xdcb678,x,z,a,.71,2.49,d*.5+.415,.16,.034,.008);
+   if(type===1){
+    for(let k=0;k<9;k++){
+     const [X,Z]=local(x,z,a,(k-4)*w*.094,d*.5+.46);
+     add(sharedBox,'slate',[0x403449,0x534253][k%2],[X,2.16,Z],[.20,a,0],[w*.096,.057,.68]);
+     facadeBox('slate',k%2?0x584658:0x48394e,x,z,a,(k-4)*w*.094,2.078,d*.5+.76,w*.096,.12,.025);
+    }
+   }else if(type===2){
+    for(const k of [-1,1])facadeBox('bronze',0x626070,x,z,a,k*.48,h*.68,d*.5+.17,.62,.19,.28);
+    facadeBox('bronze',0x9b805d,x,z,a,.71,2.69,d*.5+.22,.046,.044,.37);
+    facadeBox('bronze',0x6f5355,x,z,a,.71,2.49,d*.5+.38,.32,.29,.065);
+    facadeBox('luminous',0xdcb678,x,z,a,.71,2.49,d*.5+.415,.16,.034,.008);
+   }
   }
   // The paired angled roof planes fold over a stepped masonry shell.
   for(const side of [-1,1]){
@@ -151,9 +206,42 @@ export function buildPlaza(scene,R,world){
    const e=new T.Euler().setFromQuaternion(roofRot);
    add(sharedBox,'slate',pool([0x29324c,0x392d44,0x313b55]),[X,ly,Z],[e.x,e.y,e.z],[w+.24,.127,d*.73]);
   }
-  const roofTip=shapeFor(w*.98,h*.36,w*.46);
-  const roofMesh=new T.ShapeGeometry(roofTip,5);const [px,pz]=local(x,z,a,0,d*.5+.03);
-  add(roofMesh,'slate',0x34394d,[px,h-.09,pz],[0,a,0]);roofMesh.dispose();
+  if(arrival){
+   // Side gables close the triangular voids under each pair of pitched planes.
+   const wedge=new T.Shape();
+   wedge.moveTo(-d*.5,0);wedge.lineTo(d*.5,0);wedge.lineTo(0,d*.35);wedge.closePath();
+   for(const side of [-1,1]){
+    const [u,v]=local(x,z,a,side*w*.5,0);
+    const sideWall=new T.ShapeGeometry(wedge);
+    add(sideWall,'stone',0x3c485f,[u,h-.12,v],[0,a+side*Math.PI/2,0]);sideWall.dispose();
+   }
+   facadeBox('bronze',0xbaa885,x,z,a,0,h+.93,0,w+.18,.061,.105);
+   facadeBox('stone',0x414960,x,z,a,0,-7.8,0,w,15.6,d);
+   // Visible gable ends on arrival and when turning back from the bridge.
+   if(near&&i!==1){
+    const side=i===0?-1:1;
+    const X=x+side*(w*.5+.009),orient=side*Math.PI/2;
+    for(const u of [-.5,.5]){
+     for(const y of [.58,2.73,4.11]){
+      if(y>h-1)continue;
+      lancet(X,y,z+u,orient,.62,y===.58?1.47:.97,(u>0)===(y===2.73),0xe3af77);
+     }
+    }
+    for(const y of [.18,2.17,2.32,h-.17])box('stone',0x8a8381,X,y,z,.16,.089,d+.04);
+    for(const u of [-1,1])box('stone',0x60687a,X,h*.5,z+u*1.24,.134,h,.16);
+    const rosette=new T.RingGeometry(.224,.257,16);
+    add(rosette,'luminous',0xbb935d,[X,h+.192,z],[0,orient,0]);rosette.dispose();
+   }
+   if(near&&i===1){
+    for(const f of [4.02,4.44])facadeBox('bronze',0x996e50,x,z,a,0,f,d*.5+.28,w*.9,.046,.054);
+    for(let k=-7;k<=7;k++)facadeBox('bronze',0x565066,x,z,a,k*w*.063,4.23,d*.5+.28,.038,.42,.038);
+    facadeBox('stone',0x5d6175,x,z,a,0,3.99,d*.5+.146,w*.94,.096,.363);
+   }
+  }else{
+   const roofTip=shapeFor(w*.98,h*.36,w*.46);
+   const roofMesh=new T.ShapeGeometry(roofTip,5);const [px,pz]=local(x,z,a,0,d*.5+.03);
+   add(roofMesh,'slate',0x34394d,[px,h-.09,pz],[0,a,0]);roofMesh.dispose();
+  }
   facadeBox('stone',0x524d5d,x,z,a,-w*.31,h+.62,-d*.05,.36,1.02,.42);
   facadeBox('stone',0x746d76,x,z,a,-w*.31,h+1.09,-d*.05,.46,.13,.52);
   if(Math.abs(z)<8&&x<15)collision(x,h*.5,z,Math.abs(Math.sin(a))>.7?d:w,h,Math.abs(Math.sin(a))>.7?w:d);
@@ -166,6 +254,21 @@ export function buildPlaza(scene,R,world){
   building(x,z,-Math.PI/2,w,h,3.8,Math.round(x));
  }
  function post(x,z,h=2.8){
+  if(arrival){
+   const iron=0x344458,gold=0xa58152;
+   for(const [y,r,height,col] of [[.08,.166,.16,iron],[.29,.115,.28,iron],[.44,.13,.048,gold],[.53,.09,.14,iron],[1.51,.055,2.04,iron],[2.38,.099,.07,gold],[2.56,.07,.26,iron],[2.68,.147,.058,iron],[3.1,.227,.041,gold],[3.33,.041,.17,gold]]){
+    pillar('bronze',col,x,y,z,r,height);
+   }
+   for(const [top,bottom,height,y,col,kind] of [[.18,.129,.39,2.894,0xffd28b,'luminous'],[.08,.255,.15,3.19,iron,'bronze'],[.21,.064,.116,2.61,iron,'bronze']]){
+    const piece=new T.CylinderGeometry(top,bottom,height,6);
+    add(piece,kind,col,[x,y,z]);piece.dispose();
+   }
+   for(let k=0;k<6;k++){
+    const a=k*Math.PI/3;
+    add(sharedBox,'bronze',iron,[x+.157*Math.sin(a),2.89,z+.157*Math.cos(a)],[.13,a,0,'YXZ'],[.018,.414,.022]);
+   }
+   return;
+  }
   pillar('bronze',0x34283a,x,h*.5,z,.043,h);
   pillar('stone',0x686576,x,.15,z,.137,.3);
   pillar('bronze',0x766052,x,h-.14,z,.16,.10);
@@ -194,18 +297,23 @@ export function buildPlaza(scene,R,world){
  trim.quadraticCurveTo(.93,.60,0,1.045);trim.quadraticCurveTo(-.93,.60,-1.04,0);
  const arcade=new T.ExtrudeGeometry(trim,{depth:.19,steps:1,bevelEnabled:false,curveSegments:9});
  add(arcade,'stone',0x9b8a83,[-6.45,2.53,-4.79]);arcade.dispose();
- for(let k=0;k<6;k++){
-  const x=-6.45+(k-2.5)*.195,y=2.58+.41*Math.sin((k+1)*Math.PI/7);
-  box('bronze',0x5b4b54,x,y,-4.60,.046,1.29,.048);
+ if(!arrival){
+  for(let k=0;k<6;k++){
+   const x=-6.45+(k-2.5)*.195,y=2.58+.41*Math.sin((k+1)*Math.PI/7);
+   box('bronze',0x5b4b54,x,y,-4.60,.046,1.29,.048);
+  }
+  const smallDial=new T.CircleGeometry(.235,24);
+  add(smallDial,'luminous',0xd7a56a,[-6.45,2.01,-4.535]);smallDial.dispose();
+  for(const l of [[-.042,.13,.018,.22],[.037,.032,.112,.022]])box('bronze',0x4e3d45,-6.45+l[0],2.01+l[1],-4.523,l[2],l[3],.015);
+ }else{
+  signs.stamp(-6.45,2.83,-4.546,0,.68,.68,3);
+  for(const side of [-1,1])box('bronze',0xb58960,-6.45+side*.46,2.74,-4.61,.036,.49,.046);
  }
- const smallDial=new T.CircleGeometry(.235,24);
- add(smallDial,'luminous',0xd7a56a,[-6.45,2.01,-4.535]);smallDial.dispose();
- for(const l of [[-.042,.13,.018,.22],[.037,.032,.112,.022]])box('bronze',0x4e3d45,-6.45+l[0],2.01+l[1],-4.523,l[2],l[3],.015);
  // Cut masonry and bolted channels frame the actual opening. Nothing extends across it.
  for(const [x,dir] of [[-.085,-1],[6.085,1]]){
   for(const side of [-1,1]){
    const z=side*1.65;
-   pillar('stone',0x5b6175,x+dir*.25,z,.25,.89);
+   pillar('stone',0x5b6175,x+dir*.25,0,z,.25,.89);
    box('bronze',0x968278,x+dir*.25,.465,z,.37,.072,.37);
    box('luminous',0xcfaa82,x+dir*.25,.54,z,.16,.103,.16);
    box('stone',0x424d65,x+dir*.64,.086,z,.46,.2,.38);
@@ -228,6 +336,7 @@ export function buildPlaza(scene,R,world){
  const pools=new T.InstancedMesh(new T.PlaneGeometry(2.1,4.0),new T.MeshBasicMaterial({map:new T.CanvasTexture(gCan),transparent:true,opacity:.67,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,blending:T.AdditiveBlending}),8);
  const o=new T.Object3D();o.rotation.x=-Math.PI/2;
  lanterns.forEach(([x,z],i)=>{o.position.set(x,.003,z);o.updateMatrix();pools.setMatrixAt(i,o.matrix);});
+ if(arrival)pools.material.opacity=.32;
  scene.add(pools);
  // Clock tower has a legible silhouette and hands even without postprocessing.
  const tx=29.2,tz=-.85,face=-Math.PI/2,fc=[tx-2.17,13.6,tz];
@@ -240,16 +349,40 @@ export function buildPlaza(scene,R,world){
  }
  const crown=new T.ConeGeometry(3.7,6.0,4);
  add(crown,'slate',0x41405b,[tx,18.45,tz],[0,Math.PI/4,0]);crown.dispose();
- bossDisk(1.68,.17,'bronze',0x9f715b);
- bossDisk(1.5,.207,'beacon',0xb97751);
- bossDisk(1.37,.232,'stone',0x3c3545);
- for(let k=0;k<12;k++){
-  const angle=k*Math.PI/6;
-  facePiece(Math.sin(angle)*1.18,Math.cos(angle)*1.18,.253,.062,.20,angle,'beacon',0xdab085);
+ if(arrival){
+  box('stone',0x36415d,tx,-9,tz,4.15,18,4.82);
+  box('stone',0x4d596d,tx,.057,tz,4.75,.36,5.31);
+  for(const side of [-1,1]){
+   box('stone',0x475067,tx-1.97,-7.02,tz+side*2.33,.72,14.06,.62);
+   // Piers run down into the fog. Keep the physical chasm entirely open.
+   box('stone',0x3c485e,6.75,-8,side*2.66,1.17,15.4,1.39);
+   box('stone',0x566076,6.75,-.82,side*2.66,1.38,.35,1.6);
+  }
+  box('stone',0x36445d,10.4,-8,0,8.1,15.23,7.83);
+  bossDisk(2.05,.17,'bronze',0xdeaa64);
+  signs.stamp(fc[0]-.227,fc[1],fc[2],face,3.86,3.86,3,true);
+  signs.finish();
+  for(const k of [-2,-1,0,1,2]){
+   lancet(fc[0]-.17,5.43,tz+k*.755,face,.52,4.49,true,k%2?0xe0a261:0x916e57);
+   lancet(fc[0]-.17,.45,tz+k*.755,face,.51,4.43,true,k%2?0x956558:0xd79c58);
+  }
+  for(const side of [-1,1]){
+   const x=tx-2.04,z=tz+side*2.2;
+   box('beacon',0xaa8860,x-.34,9.28,z,.042,12.15,.056);
+   for(const y of [3,8.4,11.14,15.64,16.88])box('bronze',0xd7b372,x,y,z,.86,.217,.86);
+  }
+ }else{
+  bossDisk(1.68,.17,'bronze',0x9f715b);
+  bossDisk(1.5,.207,'beacon',0xb97751);
+  bossDisk(1.37,.232,'stone',0x3c3545);
+  for(let k=0;k<12;k++){
+   const angle=k*Math.PI/6;
+   facePiece(Math.sin(angle)*1.18,Math.cos(angle)*1.18,.253,.062,.20,angle,'beacon',0xdab085);
+  }
+  facePiece(0,.42,.272,.072,.91,0,'beacon',0xffce8c);
+  facePiece(-.035,.58,.276,.035,1.17,-.057,'bronze',0xd7a578);
+  bossDisk(.10,.28,'beacon',0xffd69c);
  }
- facePiece(0,.42,.272,.072,.91,0,'beacon',0xffce8c);
- facePiece(-.035,.58,.276,.035,1.17,-.057,'bronze',0xd7a578);
- bossDisk(.10,.28,'beacon',0xffd69c);
  function bossDisk(radius,raised,mat,col){
   const c=new T.CircleGeometry(radius,48);add(c,mat,col,[fc[0]-raised,fc[1],fc[2]],[0,face,0]);c.dispose();
  }
@@ -297,6 +430,7 @@ export function buildPlaza(scene,R,world){
  for(const cy of [5.2,8.0,10.4,15.2])box('stone',0x626781,tx-2.03,cy,tz,.42,.23,4.84);
  const depths=[[-19,5.3,17],[-16.5,-8.9,12],[38,18,14],[43,-17,18],[48,8,12],[51,-20,11]];
  for(const [x,z,height] of depths){
+  if(arrival && x<0)continue;
   box('slate',0x333c58,x,height*.46-2,z,5.4,height*.92,5.1);
   const mesh=new T.ConeGeometry(4.1,height*.34,4);
   add(mesh,'slate',0x3d4361,[x,height-1.3,z],[0,Math.PI/4,0]);mesh.dispose();

@@ -1,5 +1,6 @@
 // Original provisional silhouette. One skinned vertex-colored mesh. The gameplay
 // collider and world time do not own this rig; a later GLB player can replace it.
+import {dressCandidate} from './traveler-candidate.mjs';
 import * as T from '../preflight/package/build/three.module.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -12,7 +13,7 @@ const c={
  leather:0x594238, belt:0x2d2223, sole:0x201a21, brass:0xbf9762, shadow:0x131b26,
  scarf:0x873b45, lip:0xb66f61, skin:0xc38d6c, skinShade:0x9f6a53, eye:0x252229, hair:0x312831
 };
-export function makeTraveler(){
+export function makeTraveler({candidate=false}={}){
  const figure=new T.Group(), rig=[], points=[], normals=[], colors=[], ind=[], weights=[];
  function joint(parent,x,y,z,name){
   const b=new T.Bone();b.name=name;b.position.set(x,y,z);
@@ -37,7 +38,7 @@ export function makeTraveler(){
  const light = new T.Color(), matrix=new T.Matrix4(), v=new T.Vector3(), n=new T.Vector3(), q=new T.Quaternion();
  function attach(source,b,color,offset,scale,rotation=[0,0,0],alternate=null){
   const geo=source.index?source.toNonIndexed():source;
-  const pos=geo.getAttribute('position'), nor=geo.getAttribute('normal');
+  const pos=geo.getAttribute('position'), nor=geo.getAttribute('normal'), tint=geo.getAttribute('color');
   q.setFromEuler(new T.Euler(...rotation));
   const sizing=new T.Vector3(...scale);
   matrix.compose(new T.Vector3(...offset),q,sizing);
@@ -46,10 +47,11 @@ export function makeTraveler(){
   for(let i=0;i<pos.count;i++){
    v.fromBufferAttribute(pos,i).applyMatrix4(matrix).add(bind);
    n.fromBufferAttribute(nor,i).divide(sizing).normalize().applyQuaternion(q);
-   light.setHex(color).multiplyScalar(clamp(.94+v.y*.09+n.x*.07-n.z*.025,.76,1.13));
+   if(tint)light.fromBufferAttribute(tint,i);else light.setHex(color);
+   light.multiplyScalar(clamp(.94+v.y*.09+n.x*.07-n.z*.025,.76,1.13));
    let w=alternate?.weight(v)??0;
    points.push(v.x,v.y,v.z); normals.push(n.x,n.y,n.z);
-   colors.push(light.r,light.g,light.b); ind.push(b,alternate?.bone??b,0,0);weights.push(1-w,w,0,0);
+   colors.push(light.r,light.g,light.b); ind.push(b,alternate?.sideBones?.[v.x<0?0:1]??alternate?.bone??b,0,0);weights.push(1-w,w,0,0);
   }
   if(geo!==source)geo.dispose();source.dispose();
  }
@@ -71,6 +73,9 @@ export function makeTraveler(){
   const rot=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.clone().normalize()));
   attach(new T.BoxGeometry(width,d.length(),depth),b,color,t.toArray(),[1,1,1],rot.toArray().slice(0,3));
  }
+ if(candidate)dressCandidate({hip,spine,head,neck,scarf,limbs,attach,bar});
+ else dressClassic();
+ function dressClassic(){
  // Coat closure, layered shoulder capelet, sash, seams, brass loops, map case.
  ell(hip,c.pants,0,.01,0,.216,.166,.139);
  robe(spine,c.coat,[[.205,-.11],[.218,.016],[.187,.11],[.205,.22],[.244,.334],[.23,.392],[.144,.437],[.087,.438]],0,TAU);
@@ -131,6 +136,7 @@ export function makeTraveler(){
   robe(tail,c.coat,[[.107,-.41],[.123,-.386],[.125,-.256],[.114,-.088],[.091,.025]],start,start+PI,[s*-.04,0,-.013],.98,{bone:hip,weight:p=>clamp((p.y-.87)*4,0,1)});
   robe(tail,c.coatLit,[[.108,-.418],[.112,-.393],[.119,-.376]],start,start+PI,[s*-.04,0,-.013],.98);
  }
+ }
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
  geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
@@ -140,32 +146,52 @@ export function makeTraveler(){
  const skin=new T.SkinnedMesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.88,side:T.DoubleSide}));
  skin.add(rig[hip]);skin.frustumCulled=false;skin.bind(new T.Skeleton(rig));figure.add(skin);
 
- let stride=0,clock=0,gait=0,power=0,lift=0,land=0,onGround=false;
+ let stepDistance,stride=0,clock=0,gait=0,power=0,lift=0,land=0,onGround=false;
  const feet=[0,0];
  const speedForPose=state=>clamp(state.speed??0,0,5);
  function update(dt,state,{flow=false,rewind=false}={}){
-  dt=clamp(dt,0,.05);clock+=dt;
+  dt=clamp(dt,0,candidate?.083:.05);clock+=dt;
   const vel=speedForPose(state),moving=clamp(vel/.7,0,1),run=smooth(clamp((vel-2.5)/2.3,0,1));
   gait=ease(gait,moving,13,dt);
   power=ease(power,rewind?1:flow?.82:0,rewind||flow?10:6,dt);
   lift=ease(lift,state.grounded?0:1,state.grounded?18:12,dt);
   if(state.grounded&&!onGround&&lift>.28)land=.084;
   onGround=state.grounded;land*=Math.exp(-dt*12);
-  const length=mix(.76,1.18,run);
-  stride=(stride+dt*vel/length)%1;
+  // One cycle spans two steps. At a run a shorter portion of the cycle
+  // is spent on the ground. Stance travel tracks the measured world speed.
+  const length=candidate?mix(1.46,2.30,run):mix(.76,1.18,run);
+  const stance=candidate?mix(.48,.31,run):.58;
+  // A short stick deflection shortens the step without dragging the boot.
+  const pace=candidate?vel/Math.max(.24,gait):vel;
+  if(candidate)stepDistance=length*.5*Math.max(.24,gait);
+  stride=(stride+dt*pace/length)%1;
   const step=TAU*stride;
   rig[hip].position.y=.909-.021*gait+.018*gait*Math.cos(step*2)-land+.008*Math.sin(clock*2.7)+.045*lift;
   rig[hip].rotation.set(-.04*run,0,.026*gait*Math.sin(step));
   rig[spine].rotation.set(-.13*run-.08*power+land*.45,.08*gait*Math.sin(step)+.11*power,-.025*gait*Math.sin(step));
   rig[head].rotation.set(.04*run,-.08*power,-.055*power+.025*Math.sin(clock*1.7));
   rig[scarf].rotation.set(.37*run+.15*power+.09*Math.sin(clock*6),.10*Math.sin(clock*5),.17*gait*Math.sin(step));
+  if(candidate){
+   // Lower the hips at contact to keep the reaching ankle within IK range.
+   const dip=(1-Math.cos(2*step-2*PI*stance))*.5;
+   rig[hip].rotation.x=0;
+   rig[spine].rotation.x-=.04*run;
+   // Account for the controller's 25 mm skin and the boot sole thickness.
+   rig[hip].position.y=.887-land+.005*Math.sin(clock*2.7)+.045*lift
+     -gait*(1-lift)*(.01+mix(.055,.084,run)*dip);
+   rig[spine].rotation.y=.095*gait*Math.cos(step)+.11*power;
+   rig[head].rotation.y=-.065*gait*Math.cos(step)-.18*power+.04*Math.sin(clock*1.4)*(1-gait);
+   rig[head].rotation.x=.048*run-.065*power;
+   rig[scarf].rotation.set(-.055-.51*run-.12*lift-.08*gait+.04*Math.sin(clock*5),
+     .065*Math.sin(clock*3.6),.07*gait*Math.sin(step));
+  }
   limbs.forEach(({s,thigh,shin,foot,shoulder,elbow,wrist,tail},i)=>{
-   const p=(stride+i*.5)%1;const swing=p>.58;
-   const h=swing?(p-.58)/.42:p/.58;
-   const travel=-length*.29+length*.58*(swing?smooth(1-h):h);
+   const p=(stride+i*.5)%1;const swing=p>stance;
+   const h=swing?(p-stance)/(1-stance):p/stance;
+   const travel=length*stance*((swing?smooth(1-h):h)-.5);
    const rise=swing?Math.sin(PI*h)*mix(.09,.20,run):0;
    const z=mix(travel*gait,s===1?-.145:.17,lift);
-   const y=mix(.082+rise*gait,state.verticalSpeed>0?.25+(s===1?.075:0):.19,lift);
+   const y=mix((candidate?.06:.082)+rise*gait,state.verticalSpeed>0?.25+(s===1?.075:0):.19,lift);
    feet[i]=y;
    const down=rig[hip].position.y-y;
    const d=clamp(Math.hypot(down,z),.22,.842);
@@ -173,14 +199,18 @@ export function makeTraveler(){
    const top=Math.atan2(-z,down)+Math.acos(clamp((.426**2+d*d-.419**2)/(2*.426*d),-1,1));
    rig[thigh].rotation.x=top;rig[shin].rotation.x=-knee;
    rig[foot].rotation.x=-top+knee+(swing?.26*Math.sin(PI*h)*gait:0);
-   const swingArm=.51*gait*Math.sin(step+i*PI);
+   const swingArm=candidate?-.49*gait*Math.cos(step+i*PI)-.13:.51*gait*Math.sin(step+i*PI);
    const cast=s===1?power:power*.18;
    rig[shoulder].rotation.set(mix(swingArm+.28*lift,1.29,cast),-s*.11, s*(.12+.21*lift)+cast*.15);
    rig[elbow].rotation.set(.25+.18*run+.30*lift+.37*cast,0,-s*.03);
    rig[wrist].rotation.set(-.24*cast,.13*s*cast,.16*cast);
    rig[tail].rotation.set(-.29*run-.12*lift+.09*gait*Math.sin(step+i*PI),.05*gait*Math.sin(step+i*PI),s*.085*gait);
+   if(candidate){
+    rig[tail].rotation.x-=.16*gait+.02*Math.sin(clock*3.2);
+    rig[elbow].rotation.x+=.16*run;
+   }
   });
  }
  update(0,{grounded:true,speed:0});
- return {figure,skin,update,inspect:()=>({bones:rig.length,triangles:points.length/9,gait,power,lift,feet:[...feet]})};
+ return {figure,skin,update,get stepDistance(){return stepDistance;},inspect:()=>({bones:rig.length,triangles:points.length/9,gait,power,lift,feet:[...feet]})};
 }
