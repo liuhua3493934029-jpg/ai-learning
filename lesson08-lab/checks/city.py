@@ -41,6 +41,8 @@ def entries(browser):
     shot(page, "root-walk")
     page.emulate_media(reduced_motion="reduce")
     modes=[('?quarter=0',True,False,True)] if quarter else []
+    if page.locator("body[data-birds]").count():
+        modes.append(('?birds=0',True,True,True))
     for query, city, candidate, train in modes+[
         ("?arrival=1&traveler=classic",True,False,True),
         ("?traveler=candidate",True,True,True),
@@ -52,6 +54,8 @@ def entries(browser):
         assert not page.locator("#intro-skip").is_visible()
         assert (snapshot["city"],snapshot["candidate"],snapshot["stationSpike"])==(city,candidate,train)
         assert snapshot["traveler"]["triangles"]==(10898 if candidate else 9824)
+        if query=="?birds=0":
+            assert snapshot["quarter"] and not snapshot["birds"]
         if quarter and query.startswith("?arrival=1"):
             assert snapshot["quarter"] and not page.locator("#hint").is_visible()
             page.locator("#help").tap()
@@ -181,6 +185,8 @@ if __name__ == '__main__':
         for mode in (sys.argv[1:] or ["entries","desktop","portrait"]):
             if mode=="entries":
                 entries(browser)
+            elif mode=="reduced-inverted":
+                play(browser,True,reduced=True,inverted=True)
             elif mode in ("desktop","portrait","legacy","reduced","inverted"):
                 play(browser,mode in ("portrait","reduced","legacy","inverted"),mode=="reduced",mode=="legacy",mode=="inverted")
             else:

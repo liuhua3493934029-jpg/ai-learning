@@ -2,16 +2,20 @@
 from arrival import state,point,touch
 
 def climb(page,cdp,start,stop,walk,report):
+    if cdp:
+        # Resolve touch coordinates before the run-up, outside the jump window.
+        stick=point(page,'#stick',1,-47)
+        jump_button=point(page,'#jump',2)
     def jump(label,launch,target):
         start('w')
         ready=state(page,f's.pose.x>{launch} || s.pose.resets>{resets}')
         assert ready['pose']['resets']==resets,ready['pose']
         if cdp:
-            stick=point(page,'#stick',1,-47)
-            touch(cdp,'Start',stick,point(page,'#jump',2))
-            touch(cdp,'End',point(page,'#jump',2))
+            touch(cdp,'Start',stick,jump_button)
+            touch(cdp,'End',jump_button)
         else:
             page.keyboard.press('Space')
+        print(label,'jump input',ready['pose']['x'],flush=True)
         airborne=state(page,'!s.pose.grounded || s.pose.resets>'+str(resets))
         assert airborne['pose']['verticalSpeed']>0,airborne['pose']
         state(page,f's.pose.x>{target} || s.pose.resets>{resets}')
@@ -45,7 +49,7 @@ def climb(page,cdp,start,stop,walk,report):
     assert high['pose']['grounded'] and high['pose']['y']<ridden['pose']['y']-1.35
     second=jump('second',71.55,74.36)
     assert second['flock']['support']==1 and second['flock']['time']==high['flock']['time']
-    peak=jump('peak',76.17,78.94)
+    peak=jump('peak',75.7,78.94)
     assert peak['flock']['saved']==2 and peak['pose']['y']<10
     end=walk('lookout','w','s.pose.x>81.5')
     assert end['pose']['resets']==1 and end['pose']['grounded']
