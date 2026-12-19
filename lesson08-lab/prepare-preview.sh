@@ -2,8 +2,13 @@
 # Build an isolated static web bundle. Does not deploy or change another lesson.
 set -euo pipefail
 src="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-out="${1:?Usage: bash prepare-preview.sh NEW_OUTPUT_DIRECTORY}"
+out="${1:?Usage: bash prepare-preview.sh NEW_OUTPUT_DIRECTORY [--city]}"
 if [ -e "$out" ]; then printf '%s\n' 'Output path already exists; choose a new directory.' >&2; exit 1; fi
+case "${2:-}" in
+  --city) body='<body data-plaza="true" data-city="1">' ;;
+  '') body='<body data-plaza="true">' ;;
+  *) echo 'Unknown preview mode' >&2; exit 1 ;;
+esac
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
 cd "$tmp"
@@ -20,6 +25,6 @@ tar xOf rapier.tgz package/rapier.mjs > preview/preflight/package/rapier.mjs
 tar xOf three.tgz package/LICENSE > preview/licenses/three-MIT.txt
 cp -- "$src"/licenses/rapier-Apache-2.0.txt preview/licenses/
 cp -- "$src"/src/*.mjs preview/src/
-sed -e 's/ · 工程联调//' -e 's/<body>/<body data-plaza="true">/' "$src/integration.html" > preview/index.html
+sed -e 's/ · 工程联调//' -e "s/<body>/$body/" "$src/integration.html" > preview/index.html
 cd "$src"
 mv -- "$tmp/preview" "$out"

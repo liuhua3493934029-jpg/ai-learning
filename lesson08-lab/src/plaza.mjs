@@ -5,7 +5,7 @@ import * as T from '../preflight/package/build/three.module.js';
 import {makeSigns} from './plaza-signs.mjs';
 import {wetStone,addHalos} from './plaza-lights.mjs';
 
-export function buildPlaza(scene,R,world,{arrival=false}={}){
+export function buildPlaza(scene,R,world,{arrival=false,city=false}={}){
  const signs=arrival?makeSigns(scene):null;
  const palette={
   wet:new T.MeshStandardMaterial({vertexColors:true,metalness:.17,roughness:.59}),
@@ -154,7 +154,7 @@ export function buildPlaza(scene,R,world,{arrival=false}={}){
   }
  }
  function building(x,z,a,w,h,d,i){
-  const near=arrival && x<0;
+  const near=arrival && (x<0 || (city && x>14 && x<19));
   facadeBox('stone',pool(masonry),x,z,a,0,h*.5,0,w,h,d);
   // Base plinth, vertical corner quoins and a bay setback produce layered street silhouettes.
   const belt=near?(h+2.68)*.5-.21:arrival?h*.64:h*.46;
@@ -251,7 +251,18 @@ export function buildPlaza(scene,R,world,{arrival=false}={}){
   for(let i=0;i<3;i++)building(-10.7+i*3.9,side*(6.4+(i%2)*.16),a,...depths[i],2.8,i);
  }
  for(const [x,z,w,h] of [[12,-5.4,4.1,7.2],[14,5.8,4.4,7.9],[18,-5.8,5.4,9.4],[20,5,4.2,7.1],[23,-9,5.7,11.0],[26,9,6.2,10.1],[31,-12,5.1,14.3],[35,9,6.9,14.1],[38,-6,4.5,10.6]]){
-  building(x,z,-Math.PI/2,w,h,3.8,Math.round(x));
+  if(city&&x>14)continue;
+  building(city&&x===14?12:x,z,-Math.PI/2,w,h,3.8,Math.round(x));
+ }
+ if(city){
+  // Porters’ court below and the gabled row beyond the turn at the tower.
+  building(16.5,-8.65,0,5.15,7.9,2.9,2);
+  building(16.5,5.33,Math.PI,5.15,6.9,2.9,1);
+  building(21.2,-4.33,0,4.3,8.5,3.3,1);
+  building(21.2,4.33,Math.PI,4.3,7.3,3.3,2);
+  for(const [x,h] of [[24.65,8.3],[28.72,6.6],[32.8,8.1]])building(x,10.92,Math.PI,4.04,h,3.4,Math.round(x));
+  building(25,-5.05,0,3.6,7.65,4.55,2);
+  building(33.44,-.18,Math.PI/2,4.68,7.8,3.9,1);
  }
  function post(x,z,h=2.8){
   if(arrival){
@@ -430,7 +441,7 @@ export function buildPlaza(scene,R,world,{arrival=false}={}){
  for(const cy of [5.2,8.0,10.4,15.2])box('stone',0x626781,tx-2.03,cy,tz,.42,.23,4.84);
  const depths=[[-19,5.3,17],[-16.5,-8.9,12],[38,18,14],[43,-17,18],[48,8,12],[51,-20,11]];
  for(const [x,z,height] of depths){
-  if(arrival && x<0)continue;
+  if(city||arrival && x<0)continue;
   box('slate',0x333c58,x,height*.46-2,z,5.4,height*.92,5.1);
   const mesh=new T.ConeGeometry(4.1,height*.34,4);
   add(mesh,'slate',0x3d4361,[x,height-1.3,z],[0,Math.PI/4,0]);mesh.dispose();

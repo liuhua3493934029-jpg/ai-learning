@@ -1,6 +1,7 @@
 // Shared physics and controls for the original plaza, optional arrival and test room.
 import * as T from '../preflight/package/build/three.module.js';
 import R from '../preflight/package/rapier.mjs';
+import {buildDistrict} from './district.mjs';
 import {makeInput} from './input.mjs';
 import {makeOrbit} from './orbit.mjs';
 import {makeWalker,FIXED_DT,FEET_OFFSET} from './walker.mjs';
@@ -23,7 +24,8 @@ async function start(){
  const viewport=by('world'),scene=new T.Scene(),world=new R.World({x:0,y:-17.5,z:0});
  scene.background=new T.Color(0x141b31);scene.fog=new T.FogExp2(0x18233a,.032);
  const params=new URLSearchParams(location.search);
- const arrivalRequested=(params.get('arrival')??document.body.dataset.arrival)==='1';
+ const city=(params.get('city')??document.body.dataset.city)==='1';
+ const arrivalRequested=city||(params.get('arrival')??document.body.dataset.arrival)==='1';
  const plaza=arrivalRequested||params.get('stage')==='plaza'||document.body.dataset.plaza==='true';
  if(plaza)document.body.classList.add('raincourt');
  const coarse=matchMedia('(pointer:coarse)').matches;
@@ -49,7 +51,7 @@ async function start(){
  if(plaza){
   if(!sky)rainSky(scene);
   else scene.fog=new T.FogExp2(0x283f62,.023);
-  buildPlaza(scene,R,world,{arrival:arrivalRequested});
+  buildPlaza(scene,R,world,{arrival:arrivalRequested,city});
  }
  else {
  block(-6,-.4,0,6,.4,5,0x515975);
@@ -63,6 +65,7 @@ async function start(){
  let arrivalTime=arrivalRequested&&!matchMedia('(prefers-reduced-motion:reduce)').matches?0:ARRIVAL_END;
  station?.setDoor(arrivalTime===ARRIVAL_END?1:0);
  const field=createTimeField();
+ const district=city?buildDistrict(scene,R,world,field):null;
  if(arrivalRequested)suspendedRain(scene,field);
  const fountain=plaza?makeFountain(scene,R,world,field,{arrival:arrivalRequested}):null;
  const almanac=plaza?floatingAlmanac(scene,field):null;
@@ -113,7 +116,8 @@ async function start(){
  const spawn=station?STATION.spawn:{x:-8,y:.93,z:.5},walker=makeWalker(R,world,{spawn,spawnFacing:plaza?-Math.PI/2:0});
  world.step();
  const orbit=makeOrbit({yaw:-Math.PI/2,pitch:plaza?.12:.3,distance:plaza?5.2:4.15});
- const traveler=makeTraveler({candidate:arrivalRequested&&params.get('traveler')!=='classic'}),player=traveler.figure;scene.add(player);
+ const candidate=city?params.get('traveler')==='candidate':arrivalRequested&&params.get('traveler')!=='classic';
+ const traveler=makeTraveler({candidate}),player=traveler.figure;scene.add(player);
  // Fade only the traveler, not the world, if a wall leaves no room behind the body.
  // Alpha hash avoids sorting the many overlapped parts of the skinned coat.
  traveler.skin.material.alphaHash=true;
@@ -166,7 +170,7 @@ async function start(){
  const perf=params.has('perf'), perfNode=by('perf');
  const timings=[];let firstFrame=0,lastFrame=0,perfAt=0,frameSnapshot=null,cameraDistance=0;
  if(perf)perfNode.hidden=false;
- if(debug)window.chimeQA={read:()=>({perf:frameSnapshot,cameraDistance,stationSpike:!!station,arrivalTime,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,rain:field.get('rain2')?.time,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
+ if(debug)window.chimeQA={read:()=>({city,candidate,district:district?.state(),perf:frameSnapshot,cameraDistance,stationSpike:!!station,arrivalTime,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,rain:field.get('rain2')?.time,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
  function frame(ms){
   raf=requestAnimationFrame(frame);
   // Cap a single stall so shader compilation cannot swallow the curtain reveal.
@@ -198,12 +202,14 @@ async function start(){
    power=field.step(FIXED_DT,p,keys);if(power.flowing>0)hasUsedFlow=true;
    walker.move({...keys,jump:queuedJump},orbit.yaw);queuedJump=false;
    world.step();if(walker.finish())reset=true;
+   district?.checkpoint(walker);
    acc-=FIXED_DT;
   }
   p=walker.pose(acc/FIXED_DT);
   if(reset){orbit.snap(anchor(p));reset=false;}
   player.position.set(p.x,p.y-FEET_OFFSET,p.z+(arrival?.offset??0)); player.rotation.y=p.facing;
-  if(shadow){shadow.visible=(p.x<0||p.x>6||field.get('bridge').time<.055)&&p.y>-.5;shadow.position.set(p.x,station&&p.x<-31.5 ? .018 : .006,player.position.z);shadow.material.opacity=Math.max(0,.78-Math.max(0,p.y-.92)*.78);}
+  const ground=district?.heightAt(p)??0;
+  if(shadow){shadow.visible=(p.x<0||p.x>6||field.get('bridge').time<.055)&&p.y>-.5;shadow.position.set(p.x,station&&p.x<-31.5 ? .018 : ground+.006,player.position.z);shadow.material.opacity=Math.max(0,.78-Math.max(0,p.y-ground-.92)*.78);}
   traveler.update(delta,intro?{...p,grounded:true}:p,{flow:power.flowing>0,rewind:power.rewinding});
   const nearFountain=fountain?field.get('fountain'):null;
   const gain=nearFountain?.direction>0?Math.max(0,1-Math.hypot(p.x-fountain.anchor.x,p.z-fountain.anchor.z)/6):0;
@@ -235,13 +241,14 @@ async function start(){
     ? station&&p.x<-30.8?(coarse?'向上推摇杆，走下列车':'按 W 走下列车  ·  拖动环视')
       :station&&p.x<-13&&ms-playStart<9000?(coarse?'左手移动  ·  右手环视':'按住 Shift 奔跑  ·  空格跳跃')
       :selected&&!mended?(coarse?'按住倒流，让桥回到坠落之前':'按住 R，让桥回到坠落之前')
-      :p.x>6.2?'钟楼在雾的另一边':!hasUsedFlow&&nearFountain?.near&&ms-playStart>2200
+      :p.x>6.2?(district?district.hint(p,coarse):'钟楼在雾的另一边'):!hasUsedFlow&&nearFountain?.near&&ms-playStart>2200
          ?(coarse?'按住「流动」，让眼前的雨落下':'按住 E，让眼前的雨落下'):!station&&ms-playStart<7000
         ?(coarse?'左手移动 · 右手看四周':'WASD 移动 · 拖动视角 · 空格跳跃 · E 恢复时间'):''
     : selected?'按住 R 或「倒流」复原石桥':'WASD / 摇杆 · 拖动转镜头 · 空格跳 · E 流动';
    if(hint!==lastHint){status.textContent=hint;document.body.classList.toggle('has-hint',hint.length>0);lastHint=hint;}nextHint=ms+250;
   }
   if(!intro)station?.cull(camera);
+  district?.update(camera,p,audio);
   renderer.render(scene,camera);
   if(!firstFrame){firstFrame=ms;document.body.classList.add('ready');}
   if((perf||debug)&&!document.hidden){
