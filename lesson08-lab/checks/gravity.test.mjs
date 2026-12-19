@@ -43,3 +43,40 @@ test('camera retains heading and finite pitch for every roll including 90 degree
   assert.ok(d.x<-.94);
  }
 });
+
+import * as T from '../preflight/package/build/three.module.js';
+import {buildQuarter} from '../src/quarter.mjs';
+import {buildDistrict} from '../src/district.mjs';
+import {createTimeField} from '../src/time-field.mjs';
+test('actual arch, lowering grille, narrow sky walk and return route share collision geometry',t=>{
+ const world=new R.World({x:0,y:-17.5,z:0}),scene=new T.Scene(),field=createTimeField();
+ world.timestep=FIXED_DT;
+ const d=buildDistrict(scene,R,world,field,true),street=buildQuarter(scene,R,world,field);
+ const w=makeWalker(R,world,{spawn:{x:34,y:2.05,z:CZ}}),g=makeGravity(w);
+ t.after(()=>{w.dispose();world.free()});world.step();
+ function advance(n,k={}){
+  for(let i=0;i<n;i++){
+   field.step(FIXED_DT,w.pose(),k);
+   w.move(g.step(FIXED_DT,k,street.sync()),-Math.PI/2);
+   world.step();w.finish();d.checkpoint(w);
+  }
+  return w.pose();
+ }
+ const forward={z:1},flow={flow:true},back={z:-1};
+ const locked=advance(160,forward);
+ assert.ok(locked.x>38&&locked.x<38.5,JSON.stringify(locked));
+ advance(160,flow);advance(151,forward);advance(12);
+ assert.ok(Math.abs(w.pose().x-CX)<.5);
+ const upper=advance(210,flow);
+ assert.ok(upper.up<0&&upper.grounded&&Math.abs(upper.y-12.215)<.01,JSON.stringify(upper));
+ const garden=advance(336,forward);assert.ok(garden.x>59&&garden.x<60&&garden.resets===0);
+ advance(75,flow);assert.ok(field.get('astrolabe').time>1);
+ advance(172,back);advance(14);
+ assert.ok(w.pose().x<53&&w.pose().x>50);
+ for(let i=0;i<200&&!w.pose().resets;i++)advance(1,{x:1});
+ const saved=advance(16);
+ assert.ok(saved.up===-1&&saved.resets===1&&saved.grounded);
+ const returned=advance(210,flow);
+ assert.ok(returned.up===1&&returned.grounded);
+ const home=advance(240,back);assert.ok(home.x<35&&home.resets===1,JSON.stringify(home));
+});

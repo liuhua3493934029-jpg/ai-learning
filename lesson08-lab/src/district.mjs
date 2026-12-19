@@ -22,10 +22,11 @@ export function gateHeight(t){
 }
 
 const gold=0xc69758,lit=0xffdd91,stone=0x455371,iron=0x202a40,blue=0x92ebff;
-export function buildDistrict(scene,R,world,field){
+export function buildDistrict(scene,R,world,field,quarter=false){
  const root=new T.Group(),gate=new T.Group(),bell=new T.Group();
  scene.add(root);root.add(gate,bell);
  const vista=buildInvertedVista(root);
+ if(quarter)vista.position.x+=19;
  const art=batch(root),bars=batch(gate),chime=batch(bell);
  const {box,round,beam,disc}=art;
  const lights=[],paving=batch(root);
@@ -64,7 +65,8 @@ export function buildDistrict(scene,R,world,field){
   const n=Math.ceil(len/.34);
   for(let i=0;i<=n;i++)box(iron,x+(X-x)*i/n,H+.68,z+(Z-z)*i/n,.056,.86,.056);
  }
- rail(38.4,2.8,38.4,8.92);rail(35.04,8.92,38.4,8.92);rail(35.4,2.8,38.4,2.8);
+ if(!quarter)rail(38.4,2.8,38.4,8.92);
+ rail(35.04,8.92,38.4,8.92);rail(35.4,2.8,38.4,2.8);
  // The open arch and the moving iron grille have separate hulls.
  for(const s of [-1,1]){
   block(stone,GATE,2.72,s*2.8,.7,5.44,2.14);
@@ -106,7 +108,7 @@ export function buildDistrict(scene,R,world,field){
    gate.position.set(GATE,gateHeight(t),0);grille.setTranslation({x:GATE,y:gate.position.y+1.59,z:0});
    dial.rotation.x=-t*tau/PERIOD;
   }});
- // A hanging bell overlooking the city. Its last stroke is the milestone.
+ // A hanging bell overlooking the city. Its last stroke releases the sky passage in the quarter build.
  const bx=36.58,bz=5.94;
  for(const s of [-1,1]){
   block(stone,bx,H+1.99,bz+s*1.65,.46,3.98,.46);
@@ -160,7 +162,7 @@ export function buildDistrict(scene,R,world,field){
  let saved=0,strokes=0;
  function checkpoint(walker){
   const p=walker.pose();
-  if(!p.grounded)return;
+  if(!p.grounded||p.up<0)return;
   const which=p.x>23.4&&p.y>1.9?2:p.x>8&&p.x<18?1:0;
   if(which>saved){
    saved=which;

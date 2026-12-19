@@ -2,9 +2,10 @@
 # Build an isolated static web bundle. Does not deploy or change another lesson.
 set -euo pipefail
 src="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-out="${1:?Usage: bash prepare-preview.sh NEW_OUTPUT_DIRECTORY [--city]}"
+out="${1:?Usage: bash prepare-preview.sh NEW_OUTPUT_DIRECTORY [--city|--quarter]}"
 if [ -e "$out" ]; then printf '%s\n' 'Output path already exists; choose a new directory.' >&2; exit 1; fi
 case "${2:-}" in
+  --quarter) body='<body data-plaza="true" data-city="1" data-quarter="1">' ;;
   --city) body='<body data-plaza="true" data-city="1">' ;;
   '') body='<body data-plaza="true">' ;;
   *) echo 'Unknown preview mode' >&2; exit 1 ;;

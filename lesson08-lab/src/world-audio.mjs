@@ -106,12 +106,12 @@ export function worldAudio(){
   if(ctx&&!hidden&&ctx.state==='suspended')ctx.resume().catch(()=>{});
  }
  // Inharmonic partials give the small bell a bright strike and a longer body.
- function chime(){
+ function chime(hz=392){
   if(!ctx||ctx.state!=='running'||muted)return;
   const at=ctx.currentTime;
   for(const [ratio,volume,life] of [[1,.087,2.4],[2.01,.043,1.6],[2.68,.021,1.2],[4.08,.011,.7]]){
    const tone=ctx.createOscillator(),env=ctx.createGain();
-   tone.frequency.value=392*ratio;
+   tone.frequency.value=hz*ratio;
    env.gain.setValueAtTime(.0001,at);
    env.gain.exponentialRampToValueAtTime(volume,at+.012);
    env.gain.exponentialRampToValueAtTime(.0001,at+life);

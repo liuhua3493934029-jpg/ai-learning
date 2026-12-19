@@ -1,6 +1,9 @@
 // Shared physics and controls for the original plaza, optional arrival and test room.
 import * as T from '../preflight/package/build/three.module.js';
 import R from '../preflight/package/rapier.mjs';
+import {LOW,HIGH,makeGravity} from './gravity.mjs';
+import {buildQuarter} from './quarter.mjs';
+import {resonance} from './resonance.mjs';
 import {buildDistrict} from './district.mjs';
 import {makeInput} from './input.mjs';
 import {makeOrbit} from './orbit.mjs';
@@ -24,7 +27,17 @@ async function start(){
  const viewport=by('world'),scene=new T.Scene(),world=new R.World({x:0,y:-17.5,z:0});
  scene.background=new T.Color(0x141b31);scene.fog=new T.FogExp2(0x18233a,.032);
  const params=new URLSearchParams(location.search);
- const city=(params.get('city')??document.body.dataset.city)==='1';
+ const city=(params.get('city')??document.body.dataset.city)==='1'||params.get('quarter')==='1';
+ const quarter=city&&(params.get('quarter')??document.body.dataset.quarter)==='1';
+ const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ let help=params.get('help')==='1';
+ const helpButton=by('help');
+ if(quarter){
+  document.body.classList.add('quarter');
+  helpButton.hidden=false;
+  helpButton.setAttribute('aria-pressed',String(help));
+  helpButton.onclick=()=>{help=!help;helpButton.setAttribute('aria-pressed',String(help));helpButton.blur();};
+ }
  const arrivalRequested=city||(params.get('arrival')??document.body.dataset.arrival)==='1';
  const plaza=arrivalRequested||params.get('stage')==='plaza'||document.body.dataset.plaza==='true';
  if(plaza)document.body.classList.add('raincourt');
@@ -62,10 +75,11 @@ async function start(){
  block(-6,.12,-2.0,.9,.12,.9,0x646d88);
  }
  const station=plaza&&(params.has('station-spike')||arrivalRequested)?makeStation(scene,R,world):null;
- let arrivalTime=arrivalRequested&&!matchMedia('(prefers-reduced-motion:reduce)').matches?0:ARRIVAL_END;
+ let arrivalTime=arrivalRequested&&!reduced?0:ARRIVAL_END;
  station?.setDoor(arrivalTime===ARRIVAL_END?1:0);
  const field=createTimeField();
- const district=city?buildDistrict(scene,R,world,field):null;
+ const district=city?buildDistrict(scene,R,world,field,quarter):null;
+ const street=quarter?buildQuarter(scene,R,world,field):null;
  if(arrivalRequested)suspendedRain(scene,field);
  const fountain=plaza?makeFountain(scene,R,world,field,{arrival:arrivalRequested}):null;
  const almanac=plaza?floatingAlmanac(scene,field):null;
@@ -116,7 +130,10 @@ async function start(){
  const spawn=station?STATION.spawn:{x:-8,y:.93,z:.5},walker=makeWalker(R,world,{spawn,spawnFacing:plaza?-Math.PI/2:0});
  world.step();
  const orbit=makeOrbit({yaw:-Math.PI/2,pitch:plaza?.12:.3,distance:plaza?5.2:4.15});
- const candidate=city?params.get('traveler')==='candidate':arrivalRequested&&params.get('traveler')!=='classic';
+ const gravity=quarter?makeGravity(walker):null;
+ const guide=quarter?resonance(scene,field,reduced):null;
+ let roll=0;
+ const candidate=city&&!quarter?params.get('traveler')==='candidate':arrivalRequested&&params.get('traveler')!=='classic';
  const traveler=makeTraveler({candidate}),player=traveler.figure;scene.add(player);
  // Fade only the traveler, not the world, if a wall leaves no room behind the body.
  // Alpha hash avoids sorting the many overlapped parts of the skinned coat.
@@ -165,12 +182,12 @@ async function start(){
  let wasIntro=false,playStart=0;
  let prev=0,acc=0,queuedJump=false,selected=null,nextHint=0,raf=0,power={flowing:0,rewinding:false},reset=false,hasUsedFlow=false,lastHint='';
  const clear=()=>{prev=0;acc=0;queuedJump=false;lastFrame=0;};window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);
- const anchor=f=>({x:f.x,y:f.y+(plaza?.67:.56),z:f.z});
+ const anchor=f=>({x:f.x,y:f.y+(plaza?.67:.56)*Math.cos(roll),z:f.z});
  const debug=params.has('qa');
  const perf=params.has('perf'), perfNode=by('perf');
  const timings=[];let firstFrame=0,lastFrame=0,perfAt=0,frameSnapshot=null,cameraDistance=0;
  if(perf)perfNode.hidden=false;
- if(debug)window.chimeQA={read:()=>({city,candidate,district:district?.state(),perf:frameSnapshot,cameraDistance,stationSpike:!!station,arrivalTime,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,rain:field.get('rain2')?.time,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
+ if(debug)window.chimeQA={read:()=>({city,candidate,quarter,roll,gravity:gravity?.state(),gravityY:world.gravity.y,district:district?.state(),perf:frameSnapshot,cameraDistance,stationSpike:!!station,arrivalTime,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,rain:field.get('rain2')?.time,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
  function frame(ms){
   raf=requestAnimationFrame(frame);
   // Cap a single stall so shader compilation cannot swallow the curtain reveal.
@@ -194,28 +211,40 @@ async function start(){
   }
   if(!intro)acc+=delta;
   const keys=intro?{}:input.sample();queuedJump||=keys.jump;
-  orbit.aim(keys);let p=walker.pose();
+  let p=walker.pose();orbit.aim(p.up>0?keys:{...keys,lookX:-keys.lookX});
   while(acc>=FIXED_DT){
    p=walker.pose();
    const near=p.x>-2.55&&p.x<8.55&&Math.abs(p.z)<3.35;
    if(near!==selected){selected=near;field.select(near?'bridge':null);by('reverse').setAttribute('aria-disabled',String(!near));nextHint=0;}
    power=field.step(FIXED_DT,p,keys);if(power.flowing>0)hasUsedFlow=true;
-   walker.move({...keys,jump:queuedJump},orbit.yaw);queuedJump=false;
+   const action={...keys,jump:queuedJump};
+   walker.move(gravity?gravity.step(FIXED_DT,action,street.sync(),audio):action,orbit.yaw);queuedJump=false;
    world.step();if(walker.finish())reset=true;
    district?.checkpoint(walker);
    acc-=FIXED_DT;
   }
   p=walker.pose(acc/FIXED_DT);
+  const phase=gravity?.fraction(p)??0;
+  roll=Math.PI*(reduced?Math.round(phase):phase);
+  if(quarter&&reduced)by('veil').style.opacity=String(T.MathUtils.smoothstep(1-Math.abs(phase*2-1),.35,.8));
   if(reset){orbit.snap(anchor(p));reset=false;}
-  player.position.set(p.x,p.y-FEET_OFFSET,p.z+(arrival?.offset??0)); player.rotation.y=p.facing;
-  const ground=district?.heightAt(p)??0;
-  if(shadow){shadow.visible=(p.x<0||p.x>6||field.get('bridge').time<.055)&&p.y>-.5;shadow.position.set(p.x,station&&p.x<-31.5 ? .018 : ground+.006,player.position.z);shadow.material.opacity=Math.max(0,.78-Math.max(0,p.y-ground-.92)*.78);}
+  player.rotation.set(0,p.facing,-roll,'YXZ');
+  player.position.set(0,-FEET_OFFSET,0).applyQuaternion(player.quaternion);
+  player.position.x+=p.x;player.position.y+=p.y;player.position.z+=p.z+(arrival?.offset??0);
+  const ground=p.up<0?HIGH:quarter&&p.x>=38.5?LOW:district?.heightAt(p)??0;
+  if(shadow){
+   shadow.visible=(p.x<0||p.x>6||field.get('bridge').time<.055)&&p.y>-.5&&!gravity?.state().flight;
+   shadow.rotation.x=-p.up*Math.PI/2;
+   shadow.position.set(p.x,station&&p.x<-31.5?.018:ground+p.up*.014,player.position.z);
+   shadow.material.opacity=Math.max(0,.78-Math.max(0,(p.y-ground)*p.up-.92)*.78);
+  }
   traveler.update(delta,intro?{...p,grounded:true}:p,{flow:power.flowing>0,rewind:power.rewinding});
   const nearFountain=fountain?field.get('fountain'):null;
   const gain=nearFountain?.direction>0?Math.max(0,1-Math.hypot(p.x-fountain.anchor.x,p.z-fountain.anchor.z)/6):0;
   audio.update(delta,p,{...power,fountainGain:gain,stepDistance:traveler.stepDistance,shot:intro?arrival:null});
   bridge.render();
-  const view=orbit.frame(anchor(p),delta,walker.sweep);
+  const view=orbit.frame(anchor(p),delta,walker.sweep,roll);
+  camera.up.copy(view.up);
   camera.position.copy(view.position);cameraDistance=view.distance;
   const travelerOpacity=T.MathUtils.smoothstep(view.distance,.56,1.36);
   traveler.skin.visible=travelerOpacity>.006;
@@ -237,7 +266,8 @@ async function start(){
   }
   if(!intro&&ms>nextHint){
    const mended=field.get('bridge').time<.01;
-   const hint=minimal
+   const hint=quarter&&!help?'':quarter&&p.up<0?'走过窄桥探索星盘，回到蓝光圆盘按住流动可返回':
+    quarter&&p.x>31&&field.get('bell').time>=2.4?'站在两座钟之间的蓝光圆盘上，按住流动':minimal
     ? station&&p.x<-30.8?(coarse?'向上推摇杆，走下列车':'按 W 走下列车  ·  拖动环视')
       :station&&p.x<-13&&ms-playStart<9000?(coarse?'左手移动  ·  右手环视':'按住 Shift 奔跑  ·  空格跳跃')
       :selected&&!mended?(coarse?'按住倒流，让桥回到坠落之前':'按住 R，让桥回到坠落之前')
@@ -249,6 +279,10 @@ async function start(){
   }
   if(!intro)station?.cull(camera);
   district?.update(camera,p,audio);
+  if(quarter){
+   const g=gravity.state();
+   street.update(camera,g,roll);guide(p,delta,g);
+  }
   renderer.render(scene,camera);
   if(!firstFrame){firstFrame=ms;document.body.classList.add('ready');}
   if((perf||debug)&&!document.hidden){

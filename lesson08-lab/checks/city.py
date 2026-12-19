@@ -1,4 +1,4 @@
-"""Run against the --city package. The root page owns the route and costume.
+"""Run against a --city or --quarter package. The root page owns the route and costume.
 Use CHIME_PREVIEW_URL, CHIME_QA_ARTIFACTS and CHIME_DPR as in arrival.py.
 The only testing flag exposes read-only telemetry for these checks.
 """
@@ -22,17 +22,26 @@ def entries(browser):
     assert page.evaluate("!window.chimeQA")
     page.locator("#intro-skip").tap()
     page.wait_for_selector("#stick:visible")
-    page.wait_for_function("document.querySelector('#status').innerText.includes('走下列车')")
+    quarter=page.locator("body.quarter").count()>0
+    if quarter:
+        assert not page.locator("#hint").is_visible()
+    else:
+        page.wait_for_function("document.querySelector('#status').innerText.includes('走下列车')")
     shot(page, "root-skipped")
     cdp=page.context.new_cdp_session(page)
     touch(cdp,"Start",point(page,"#stick",1,-48))
     # The second tutorial hint expires after 9 s of wall time, even at low fps.
     # The first one stays up until the player actually crosses x = -30.8.
-    page.wait_for_function("!document.querySelector('#status').textContent.includes('走下列车')")
+    if quarter:
+        # No hints or debug state on the new uninstrumented route.
+        page.evaluate("""async()=>{for(let n=0;n<56;n++)await new Promise(requestAnimationFrame)}""")
+    else:
+        page.wait_for_function("!document.querySelector('#status').textContent.includes('走下列车')")
     touch(cdp,"End")
     shot(page, "root-walk")
     page.emulate_media(reduced_motion="reduce")
-    for query, city, candidate, train in [
+    modes=[('?quarter=0',True,False,True)] if quarter else []
+    for query, city, candidate, train in modes+[
         ("?arrival=1&traveler=classic",True,False,True),
         ("?traveler=candidate",True,True,True),
         ("?city=0&arrival=1",False,True,True),
@@ -43,6 +52,12 @@ def entries(browser):
         assert not page.locator("#intro-skip").is_visible()
         assert (snapshot["city"],snapshot["candidate"],snapshot["stationSpike"])==(city,candidate,train)
         assert snapshot["traveler"]["triangles"]==(10898 if candidate else 9824)
+        if quarter and query.startswith("?arrival=1"):
+            assert snapshot["quarter"] and not page.locator("#hint").is_visible()
+            page.locator("#help").tap()
+            page.wait_for_selector("#hint:visible")
+            page.locator("#help").tap()
+            page.wait_for_selector("#hint:hidden")
         print(query, snapshot["pose"]["x"], snapshot["traveler"]["triangles"], flush=True)
     assert not errors,errors
     page.close()
@@ -59,7 +74,8 @@ def play(browser, mobile):
     page.goto(BASE+"?qa=1")
     page.wait_for_selector("body.ready.arriving")
     s = state(page)
-    assert s["city"] and not s["candidate"] and s["traveler"]["triangles"] == 9824
+    quarter = s.get("quarter",False)
+    assert s["city"] and s["candidate"]==quarter and s["traveler"]["triangles"] == (10898 if quarter else 9824)
     page.locator("#sound").click()
     page.wait_for_selector("#arrival-caption")
     shot(page, name+"-train")
@@ -119,7 +135,10 @@ def play(browser, mobile):
     result=step('rang','e','s.district.bell.time===2.4')
     assert result["district"]["saved"]==2
     assert not errors,errors
-    if mobile:
+    if quarter:
+        from quarter import invert
+        result=invert(page,name,cdp,start,stop,errors)
+    elif mobile:
         touch(cdp,"Start",dict(id=1,x=244,y=431))
         touch(cdp,"Move",dict(id=1,x=244,y=328))
         touch(cdp,"End")
