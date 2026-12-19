@@ -187,7 +187,7 @@ async function start(){
  const perf=params.has('perf'), perfNode=by('perf');
  const timings=[];let firstFrame=0,lastFrame=0,perfAt=0,frameSnapshot=null,cameraDistance=0;
  if(perf)perfNode.hidden=false;
- if(debug)window.chimeQA={read:()=>({city,candidate,quarter,roll,gravity:gravity?.state(),gravityY:world.gravity.y,district:district?.state(),perf:frameSnapshot,cameraDistance,stationSpike:!!station,arrivalTime,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,rain:field.get('rain2')?.time,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
+ if(debug)window.chimeQA={read:()=>({city,candidate,quarter,roll,starTime:field.get('astrolabe')?.time,gravity:gravity?.state(),gravityY:world.gravity.y,district:district?.state(),perf:frameSnapshot,cameraDistance,stationSpike:!!station,arrivalTime,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,rain:field.get('rain2')?.time,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
  function frame(ms){
   raf=requestAnimationFrame(frame);
   // Cap a single stall so shader compilation cannot swallow the curtain reveal.

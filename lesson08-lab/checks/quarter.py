@@ -37,7 +37,8 @@ def invert(page,name,cdp,start,stop,errors):
     walk('span','w','s.pose.x>50.4')
     garden=walk('garden','w','s.pose.x>56.2')
     assert garden['pose']['resets']==0 and garden['pose']['up']==-1
-    walk('orbit','e','s.power.flowing>0')
+    finished=walk('orbit','e','s.starTime===1.8')
+    assert finished['starTime']==1.8 and not page.locator('body.resonate').count()
     walk('back','s','s.pose.x<52.3')
     start('d')
     fallen=state(page,'s.pose.y>13.4 && !s.pose.grounded')
@@ -51,6 +52,7 @@ def invert(page,name,cdp,start,stop,errors):
     state(page,'s.pose.up===1 && !s.gravity.flight && s.pose.grounded')
     back=report('lower',stop('e'))
     assert back['gravity']['flips']==2 and abs(back['pose']['y']-2.025)<.02
+    assert back['starTime']==1.8
     assert back['gravityY']<0 and back['roll']==0
     result=walk('home','s','s.pose.x<35')
     assert result['pose']['resets']==1

@@ -109,9 +109,27 @@ export function buildQuarter(scene,R,world,field){
     const a=i*tau/16;
     stars.box(white,0,1.54*Math.cos(a),1.54*Math.sin(a),.1,i%4?.19:.72,.082,a);
    }
-   stars.finish();
-   field.register({id:'astrolabe',position:{x,y:HIGH-1,z:CZ},sample(t){
-    orbits.rotation.set(t*.72,.58*Math.sin(t),0);
+   const rim=stars.finish();
+   // A permanent bloom at the end of the stroke distinguishes completion
+   // from pausing halfway. The two clockwork trees frame the opened iris.
+   const iris=new T.Group();group.add(iris);iris.position.set(x-.14,2.38,0);
+   const petals=batch(iris);
+   for(let i=0;i<12;i++){
+    const a=i*tau/12;
+    for(const s of sides){
+     const point=(r,b)=>[0,r*Math.cos(b),r*Math.sin(b)];
+     const shoulder=point(1.66,a+s*.195);
+     petals.beam(ice,point(.52,a),shoulder,.068);
+     petals.beam(white,shoulder,point(i%2?1.95:2.32,a),.066);
+    }
+   }
+   petals.finish();
+   field.register({id:'astrolabe',length:1.8,position:{x,y:HIGH-1,z:CZ},sample(t){
+    const q=t/1.8,opened=T.MathUtils.smoothstep(q,.38,1);
+    orbits.rotation.set(q*Math.PI,.94*Math.sin(Math.PI*q),0);
+    rim.material.color.setRGB(1,1+opened*.43,1+opened);
+    iris.visible=q>.38;iris.scale.setScalar(.12+.88*opened);
+    iris.rotation.x=(1-opened)*Math.PI/3;
    }});
   }
   // Paired landing dials. The open centre is clear of all pendulums.
@@ -174,7 +192,7 @@ export function buildQuarter(scene,R,world,field){
  const barrier=solid(38.53,LOW+.85,CZ,.16,1.7,3.8);
  function sync(){
   const t=field.get('bell').time;
-  const y=LOW-1.84*Math.max(0,(t-1.6)/.8);
+  const y=LOW-.64*t/2.4-1.2*Math.max(0,(t-1.6)/.8);
   barrier.setTranslation({x:38.53,y:y+.85,z:CZ});
   lock.position.set(38.53,y,CZ);
   return t>=2.4;

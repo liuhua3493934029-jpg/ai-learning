@@ -57,28 +57,41 @@ def entries(browser):
             page.locator("#help").tap()
             page.wait_for_selector("#hint:visible")
             page.locator("#help").tap()
-            page.wait_for_selector("#hint:hidden")
+            page.wait_for_selector("#hint",state="hidden")
         print(query, snapshot["pose"]["x"], snapshot["traveler"]["triangles"], flush=True)
     assert not errors,errors
     page.close()
 
 
-def play(browser, mobile):
-    name = "portrait" if mobile else "desktop"
+def play(browser, mobile, reduced=False, legacy=False):
+    name = "legacy" if legacy else "reduced" if reduced else "portrait" if mobile else "desktop"
     page = browser.new_page(viewport=dict(width=390, height=844) if mobile else dict(width=800, height=450),
                             has_touch=mobile, is_mobile=mobile, device_scale_factor=DPR)
     page.set_default_timeout(120000)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == 'error' else None)
-    page.goto(BASE+"?qa=1")
-    page.wait_for_selector("body.ready.arriving")
+    if reduced:
+        page.emulate_media(reduced_motion="reduce")
+    page.goto(BASE+("?quarter=0&qa=1" if legacy else "?qa=1"))
+    page.wait_for_selector("body.ready:not(.arriving)" if reduced else "body.ready.arriving")
     s = state(page)
     quarter = s.get("quarter",False)
     assert s["city"] and s["candidate"]==quarter and s["traveler"]["triangles"] == (10898 if quarter else 9824)
-    page.locator("#sound").click()
-    page.wait_for_selector("#arrival-caption")
-    shot(page, name+"-train")
+    if reduced:
+        assert not page.locator("#intro-skip").is_visible()
+        page.evaluate("""() => {
+          window.observedRolls=new Set();
+          function observe(){
+            observedRolls.add(window.chimeQA.read().roll);
+            requestAnimationFrame(observe);
+          }
+          observe();
+        }""")
+    else:
+        page.locator("#sound").click()
+        page.wait_for_selector("#arrival-caption")
+        shot(page, name+"-train")
     page.wait_for_selector("body.ready:not(.arriving)")
     assert state(page,"s.pose.grounded")["pose"]["x"] < -33
     shot(page, name+"-door")
@@ -138,6 +151,10 @@ def play(browser, mobile):
     if quarter:
         from quarter import invert
         result=invert(page,name,cdp,start,stop,errors)
+        if reduced:
+            rolls=page.evaluate("Array.from(observedRolls)")
+            assert rolls==[0,3.141592653589793],rolls
+            print("reduced camera samples",rolls,flush=True)
     elif mobile:
         touch(cdp,"Start",dict(id=1,x=244,y=431))
         touch(cdp,"Move",dict(id=1,x=244,y=328))
@@ -164,8 +181,8 @@ if __name__ == '__main__':
         for mode in (sys.argv[1:] or ["entries","desktop","portrait"]):
             if mode=="entries":
                 entries(browser)
-            elif mode in ("desktop","portrait"):
-                play(browser,mode=="portrait")
+            elif mode in ("desktop","portrait","legacy","reduced"):
+                play(browser,mode in ("portrait","reduced","legacy"),mode=="reduced",mode=="legacy")
             else:
                 raise ValueError(mode)
         browser.close()

@@ -71,6 +71,7 @@ test('actual arch, lowering grille, narrow sky walk and return route share colli
  assert.ok(upper.up<0&&upper.grounded&&Math.abs(upper.y-12.215)<.01,JSON.stringify(upper));
  const garden=advance(336,forward);assert.ok(garden.x>59&&garden.x<60&&garden.resets===0);
  advance(75,flow);assert.ok(field.get('astrolabe').time>1);
+ advance(60,flow);assert.equal(field.get('astrolabe').time,1.8);
  advance(172,back);advance(14);
  assert.ok(w.pose().x<53&&w.pose().x>50);
  for(let i=0;i<200&&!w.pose().resets;i++)advance(1,{x:1});

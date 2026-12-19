@@ -57,7 +57,7 @@ export function resonance(scene,field,reduced,audio){
  rain.setAttribute('position',p);
  const column=new T.LineSegments(rain,new T.LineBasicMaterial({color:ice,transparent:true,opacity:.54,depthWrite:false}));
  column.position.set(CX,1.18,CZ);scene.add(column);column.frustumCulled=false;
- let time=0,wasMended=false,wasOpen=false,chargeTone=0;
+ let time=0,wasMended=false,wasOpen=false,chargeTone=0,flower=false;
  return (player,dt,g)=>{
   time+=reduced?0:dt;
   const mended=field.get('bridge').time===0;
@@ -89,12 +89,14 @@ export function resonance(scene,field,reduced,audio){
    p.needsUpdate=true;
   }
   const reverse=!mended&&player.x>-2.55&&player.x<8.55&&Math.abs(player.z)<3.35;
+  const flowerTime=field.get('astrolabe').time;
+  if(!flower&&flowerTime>=1.8){flower=true;audio.chime(523);audio.chime(784);}
   const flow=g.near||['astrolabe','orrery','grille','bell','fountain'].some(id=>{
    const e=field.get(id);
-   return e.near&&!(id==='bell'&&e.time>=2.4)&&!(id==='grille'&&open);
+   return e.near&&!(id==='astrolabe'&&flower)&&!(id==='bell'&&e.time>=2.4)&&!(id==='grille'&&open);
   });
   const held=reverse?1-field.get('bridge').time/2.8:g.near?g.charge:
-   field.get('bell').near?field.get('bell').time/2.4:field.get('grille').near?Math.min(1,lift/1.65):0;
+   field.get('astrolabe').near?flowerTime/1.8:field.get('bell').near?field.get('bell').time/2.4:field.get('grille').near?Math.min(1,lift/1.65):0;
   document.body.style.setProperty('--held',(100*held).toFixed(1)+'%');
   document.body.classList.toggle('resonate',flow&&!reverse);
   document.body.classList.toggle('unwind',reverse);
