@@ -44,12 +44,13 @@ def counterweight(page,cdp,start,stop,walk,report):
     if cdp:
         grip=point(page,'#flow',1)
         stick=point(page,'#stick',2)
-        touch(cdp,'Start',grip,{**stick,'x':stick['x']-32})
+        left={**stick,'x':stick['x']-32}
+        touch(cdp,'Start',grip,left)
     else:
         page.keyboard.down('a')
     state(page,'s.works.plate===-1 && s.pose.z>5.65')
     if cdp:
-        touch(cdp,'End',grip)
+        touch(cdp,'End',left)
     else:
         page.keyboard.up('a')
     state(page,'s.works.phase===0 && s.works.plate===-1')
