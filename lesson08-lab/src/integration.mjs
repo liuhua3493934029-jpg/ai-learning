@@ -28,6 +28,7 @@ async function start(){
  const viewport=by('world'),scene=new T.Scene(),world=new R.World({x:0,y:-17.5,z:0});
  scene.background=new T.Color(0x141b31);scene.fog=new T.FogExp2(0x18233a,.032);
  const params=new URLSearchParams(location.search);
+ const coarse=matchMedia('(pointer:coarse)').matches;
  const birdMode=(params.get('birds')??document.body.dataset.birds)==='1';
  const city=(params.get('city')??document.body.dataset.city)==='1'||params.get('quarter')==='1'||params.get('birds')==='1';
  const quarter=city&&((params.get('quarter')??document.body.dataset.quarter)==='1'||params.get('birds')==='1');
@@ -37,6 +38,7 @@ async function start(){
  const helpButton=by('help');
  if(quarter){
   document.body.classList.add('quarter');
+  if(birds&&!coarse)by('keys').firstElementChild.textContent='WASD 移动 · Shift 跑';
   helpButton.hidden=false;
   helpButton.setAttribute('aria-pressed',String(help));
   helpButton.onclick=()=>{help=!help;helpButton.setAttribute('aria-pressed',String(help));helpButton.blur();};
@@ -44,7 +46,6 @@ async function start(){
  const arrivalRequested=city||(params.get('arrival')??document.body.dataset.arrival)==='1';
  const plaza=arrivalRequested||params.get('stage')==='plaza'||document.body.dataset.plaza==='true';
  if(plaza)document.body.classList.add('raincourt');
- const coarse=matchMedia('(pointer:coarse)').matches;
  const minimal=plaza&&!params.has('debug-ui');
  world.timestep=FIXED_DT;
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});

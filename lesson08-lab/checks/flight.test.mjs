@@ -70,3 +70,33 @@ test('falling beside a wing returns to this cliff and preserves the frozen time'
 test('the flower and previous bell cannot wake a distant flock',t=>{
  const go=run(t,62.25);assert.equal(go(60,flow).time,0);
 });
+test('oncoming wing catches a jump before the first glide, and does not carry a jumping player',t=>{
+ const go=run(t);
+ go(54,flow);
+ go(14,{...flow,...runKey});
+ go(33,{...flow,...runKey,jump:true});
+ const p=go(13,flow);
+ assert.ok(p.direction===1&&p.time<2.4&&p.support===0&&p.resets===0,JSON.stringify(p));
+ const air=go(7,{...flow,jump:true});
+ assert.ok(!air.grounded&&air.support===-1&&air.y<p.y-.36,JSON.stringify(air));
+ assert.equal(go(40,flow).support,0);
+});
+test('no invisible bridge and no automatic access to the lookout',t=>{
+ const go=run(t);
+ const p=go(140,runKey);
+ assert.ok(p.x<77.45&&p.saved===1&&p.time===0,JSON.stringify(p));
+});
+test('the lookout becomes the next recovery point after the second landing',t=>{
+ const go=run(t);
+ go(160,flow);go(14,runKey);go(33,{...runKey,jump:true});go(20);
+ go(185,flow);go(18,runKey);go(36,{...runKey,jump:true});go(20);
+ go(19,runKey);go(36,{...runKey,jump:true});go(25);
+ const high=go(135,flow);
+ assert.ok(high.saved===2&&high.heights[1]<1);
+ go(32,{z:-1,run:true});
+ const back=go(40);
+ assert.equal(back.support,1);
+ go(36,{x:1,run:true});
+ const drop=go(140);
+ assert.ok(drop.saved===2&&drop.resets===1&&drop.grounded&&Math.abs(drop.x-79.45)<.05,JSON.stringify({back,drop}));
+});

@@ -1,6 +1,7 @@
 import * as T from '../preflight/package/build/three.module.js';
 import {HIGH,CZ} from './gravity.mjs';
 import {EDGE,END,TOP,CENTRES,makeFlight} from './flight.mjs';
+import {facade} from './court-facade.mjs';
 import {whitewing} from './whitewing.mjs';
 import {batch,halos,tau} from './station-art.mjs';
 import {wetPaving} from './district-weather.mjs';
@@ -10,6 +11,7 @@ export function birdCourt(scene,R,world,field){
  const flight=makeFlight(R,world,field),root=new T.Group();
  root.position.set(0,HIGH,CZ);root.rotation.x=Math.PI;scene.add(root);
  const art=batch(root),tiles=batch(root),{round,box,beam}=art,lights=[];
+ const rise=facade(root,art,lights);
  const birds=CENTRES.map((x,i)=>{
   const b=whitewing(root,i?-1:1);b.root.position.x=x;return b;
  });
@@ -100,13 +102,14 @@ export function birdCourt(scene,R,world,field){
  let beat=-1,last=-1,arrived=false,aligned=false;
  function render(p,audio){
   root.visible=p.up<0&&p.x>40;
-  if(!root.visible)return;
+  if(!root.visible){document.body.classList.remove('lift-off');return;}
   const state=flight.state(p),t=state.time;
   birds.forEach(({root:mesh,sample},i)=>{
    mesh.position.y=state.heights[i];sample(t+i*.37);
   });
+  rise(state.heights[0]);
   glitter.position.y=state.heights[0]+.63;
-  const next=Math.floor(t*1.24);
+  const next=Math.floor(t*1.5);
   if(state.direction&&next!==beat)audio.wingbeat();
   beat=next;
   const level=state.heights[0]>.1&&state.heights[0]<.32||state.heights[1]>1.88;
@@ -116,6 +119,12 @@ export function birdCourt(scene,R,world,field){
   last=state.support;
   if(state.saved===2&&!arrived){arrived=true;audio.chime(784);audio.chime(523);}
   crest.visible=arrived;
+  // The existing jump control catches the same warm light as the ledge
+  // only when a frozen surface ahead is within the traveller's jump height.
+  const [first,second]=state.heights;
+  const reachable=state.support===0?second-first<.6:
+   state.support===1?TOP-second<.6:p.x>66&&p.x<=EDGE&&Math.abs(first)<.54;
+  document.body.classList.toggle('lift-off',p.grounded&&reachable&&!state.direction);
   if(state.near){
    document.body.classList.add('resonate');
    document.body.style.setProperty('--held',(100*(state.heights[0]+1.16)/2.75).toFixed(2)+'%');

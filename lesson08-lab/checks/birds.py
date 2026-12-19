@@ -9,7 +9,7 @@ def climb(page,cdp,start,stop,walk,report):
         if cdp:
             stick=point(page,'#stick',1,-47)
             touch(cdp,'Start',stick,point(page,'#jump',2))
-            touch(cdp,'End',stick)
+            touch(cdp,'End',point(page,'#jump',2))
         else:
             page.keyboard.press('Space')
         airborne=state(page,'!s.pose.grounded || s.pose.resets>'+str(resets))

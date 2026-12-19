@@ -51,13 +51,14 @@ body.arriving #world:after{opacity:1}
 .quarter.unwind #reverse,.quarter.unwind #key-r{color:#fff1ff;border-color:#d3b5ff;box-shadow:0 0 16px #c6a0ffc9,inset 0 0 15px #bc84ff91}
 .quarter.resonate #flow,.quarter.unwind #reverse,.quarter.resonate #keys #key-e,.quarter.unwind #keys #key-r{
  background:linear-gradient(to right,#466783c9 var(--held),#101a30c9 var(--held));border-color:currentColor}
+.raincourt.lift-off #jump,.lift-off #keys #key-jump{color:#ffe6a0;border-color:#ffdd93;box-shadow:0 0 15px #ffcb6494,inset 0 0 14px #e9944b6b}
 #veil{position:fixed;inset:0;pointer-events:none;background:#0c1326;opacity:0}
 </style></head>
 <body>
 <div id="world" aria-label="三维场景"></div>
 <div id="veil"></div>
 <button id="help" aria-label="切换文字指引" aria-pressed="false" hidden>?</button>
-<div id="keys"><span>WASD 移动</span><span>空格 跳跃</span><span id="key-e">E 流动</span><span id="key-r">R 倒流</span></div>
+<div id="keys"><span>WASD 移动</span><span id="key-jump">空格 跳跃</span><span id="key-e">E 流动</span><span id="key-r">R 倒流</span></div>
 <div id="hint"><span class="internal">工程联调 · 雨幕广场</span><span id="status" role="status">载入中</span></div>
 <button id="sound" hidden aria-label="静音" aria-pressed="false">声音</button>
 <output id="perf" hidden></output>

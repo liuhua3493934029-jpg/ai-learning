@@ -124,7 +124,7 @@ export function whitewing(parent,side){
  torso.finish();
  const head=neck.finish(),tips=near.finish(),wing=far.finish();
  function sample(t){
-  const phase=3.65*t+side*.51;
+  const phase=Math.PI*t+side*.51; // six complete strokes per local loop
   head.rotation.z=.068*Math.sin(phase-.6);
   head.rotation.y=.15*side+.095*Math.cos(phase*.5);
   tips.rotation.x=.41*Math.sin(phase-.39);

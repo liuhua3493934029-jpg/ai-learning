@@ -17,7 +17,7 @@ export function height(i,t){
 export function makeFlight(R,world,field){
  const collider=(x,y,z,w,h,d)=>world.createCollider(R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,y,z));
  function bank(a,b,h,r){
-  collider((a+b)/2,HIGH-h+.55,CZ,b-a,1.1,r*2);
+  collider((a+b)/2,HIGH-h+1.15,CZ,b-a,2.3,r*2);
   for(const s of [-1,1])collider((a+b)/2,HIGH-h-.54,CZ+s*(r-.08),b-a,1.08,.16);
  }
  bank(61.6,EDGE,0,2.92);bank(END,85.5,TOP,3.8);
