@@ -80,3 +80,19 @@ test('actual arch, lowering grille, narrow sky walk and return route share colli
  assert.ok(returned.up===1&&returned.grounded);
  const home=advance(240,back);assert.ok(home.x<35&&home.resets===1,JSON.stringify(home));
 });
+
+test('both ends of the usable dial clear the two overhead bell frames',t=>{
+ for(const [x,z] of [[47.48,6],[42.39,6],[45,8.39],[45,3.61]]){
+  const world=new R.World({x:0,y:-17.5,z:0}),field=createTimeField();
+  world.timestep=FIXED_DT;
+  field.register({id:'bell',initial:2.4,length:2.4,position:{x:36,y:2,z:6},sample(){}});
+  const street=buildQuarter(new T.Scene(),R,world,field);
+  const w=makeWalker(R,world,{spawn:{x,y:2.06,z}}),g=makeGravity(w);
+  t.after(()=>{w.dispose();world.free()});world.step();
+  for(let i=0;i<220;i++){
+   w.move(g.step(FIXED_DT,{flow:true},street.sync()),-Math.PI/2);world.step();w.finish();
+  }
+  const p=w.pose();
+  assert.ok(p.up===-1&&p.grounded&&Math.abs(p.y-12.215)<.02,JSON.stringify(p));
+ }
+});

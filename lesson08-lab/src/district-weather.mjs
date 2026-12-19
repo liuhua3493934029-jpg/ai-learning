@@ -37,10 +37,11 @@ export function districtRain(parent,field){
 }
 
 export function wetPaving(material,lights){
+ material.customProgramCacheKey=()=>'wet-paving-'+lights.length;
  material.onBeforeCompile=shader=>{
   shader.uniforms.reflections={value:lights.map(([x,y,z])=>new T.Vector3(x,y,z))};
   shader.vertexShader='varying vec3 street;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-   '#include <begin_vertex>\nstreet=position;');
+   '#include <begin_vertex>\nstreet=(modelMatrix*vec4(position,1.)).xyz;');
   shader.fragmentShader='varying vec3 street;\nuniform vec3 reflections['+lights.length+'];\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    vec2 q=street.xz;
    vec2 ray=q-cameraPosition.xz;
@@ -51,7 +52,7 @@ export function wetPaving(material,lights){
    vec2 side=vec2(-dir.y,dir.x);
    float shine=0.;
    float pool=0.;
-   float slope=2.8/max(.38,cameraPosition.y-street.y);
+   float slope=2.8/max(.38,abs(cameraPosition.y-street.y));
    for(int i=0;i<${lights.length};i++){
     vec2 delta=q-reflections[i].xz;
     float crosswise=dot(delta,side)+ripple;

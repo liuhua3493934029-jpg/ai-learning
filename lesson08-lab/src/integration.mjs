@@ -131,7 +131,6 @@ async function start(){
  world.step();
  const orbit=makeOrbit({yaw:-Math.PI/2,pitch:plaza?.12:.3,distance:plaza?5.2:4.15});
  const gravity=quarter?makeGravity(walker):null;
- const guide=quarter?resonance(scene,field,reduced):null;
  let roll=0;
  const candidate=city&&!quarter?params.get('traveler')==='candidate':arrivalRequested&&params.get('traveler')!=='classic';
  const traveler=makeTraveler({candidate}),player=traveler.figure;scene.add(player);
@@ -148,6 +147,7 @@ async function start(){
   shadow.rotation.x=-Math.PI/2;scene.add(shadow);
  }
  const audio=worldAudio();
+ const guide=quarter?resonance(scene,field,reduced,audio):null;
  const sound=by('sound');let muted=false;
  sound.hidden=!plaza;
  let awaitingSound=arrivalTime<ARRIVAL_END;
@@ -180,7 +180,7 @@ async function start(){
  introButton.addEventListener('click',skipArrival);
  const introPosition=new T.Vector3(),introAim=new T.Vector3(),orbitAim=new T.Vector3();
  let wasIntro=false,playStart=0;
- let prev=0,acc=0,queuedJump=false,selected=null,nextHint=0,raf=0,power={flowing:0,rewinding:false},reset=false,hasUsedFlow=false,lastHint='';
+ let prev=0,acc=0,queuedJump=false,selected=null,nextHint=0,raf=0,power={flowing:0,rewinding:false},reset=false,hasUsedFlow=false,lastHint=null;
  const clear=()=>{prev=0;acc=0;queuedJump=false;lastFrame=0;};window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);
  const anchor=f=>({x:f.x,y:f.y+(plaza?.67:.56)*Math.cos(roll),z:f.z});
  const debug=params.has('qa');

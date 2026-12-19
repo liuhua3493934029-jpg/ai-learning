@@ -1,5 +1,6 @@
 import * as T from '../preflight/package/build/three.module.js';
 import {batch,halos,tau} from './station-art.mjs';
+import {wetPaving} from './district-weather.mjs';
 import {LOW,HIGH,CX,CZ,RADIUS} from './gravity.mjs';
 
 const ink=0x15203b,stone=0x425478,slate=0x273754,trim=0x8294bb,bronze=0xb57a49,
@@ -22,6 +23,7 @@ export function buildQuarter(scene,R,world,field){
   const inverted=up<0,y=inverted?HIGH:LOW;
   const group=new T.Group();root.add(group);
   group.position.set(0,y,CZ);group.rotation.x=inverted?Math.PI:0;
+  const pavingArt=inverted?batch(group):null;
   const art=batch(group),{box,beam,round,disc}=art;
   const hull=(x,h,z,w,b,d)=>solid(x,y+up*h,CZ+up*z,w,b,d);
   function paving(a,b,width){
@@ -30,7 +32,7 @@ export function buildQuarter(scene,R,world,field){
    box(ink,(a+b)/2,-.55,0,b-a,1.04,width);
    for(let i=0;i<n;i++)for(let j=0;j<m;j++){
     const x=a+(i+.5)*(b-a)/n,z=((j+.5)/m-.5)*width;
-    box(new T.Color(inverted?0x536893:0x435877).multiplyScalar(.7+.25*Math.sin(i*5+j*14)),
+    (pavingArt??art).box(new T.Color(inverted?0x536893:0x435877).multiplyScalar(.7+.25*Math.sin(i*5+j*14)),
      x,-.054,z,(b-a)/n-.012,.104,width/m-.012);
    }
    for(const s of sides){
@@ -128,16 +130,22 @@ export function buildQuarter(scene,R,world,field){
    lamps.push([CX,y+up*3.67,CZ+up*z,1.19]);
   }
   // Upper and lower bells face the player on both approaches, leaving headroom.
-  const b=inverted?42:47.9;
+  // Keep the beam outside the swept capsule even at the edge of the dial.
+  const b=inverted?41.32:48.68;
+  // Keep the bell behind the upper landing above the jumping camera.
+  const rise=inverted?1.72:0;
   for(const s of sides){
-   round(slate,b,2.17,s*2.48,.205,4.34);
-   hull(b,2.17,s*2.48,.41,4.34,.41);
-   for(const h of [.3,3.17,4.22])round(gold,b,h,s*2.48,.28,.19);
+   box(stone,b-.47*up,-.18,s*2.48,1.62,.36,.78);
+   beam(bronze,[b,-.33,s*2.48],[b-1.14*up,-1.02,s*2.48],.16);
+   round(slate,b,2.17+rise/2,s*2.48,.205,4.34+rise);
+   hull(b,2.17+rise/2,s*2.48,.41,4.34+rise,.41);
+   for(const h of [.3,3.17+rise,4.22+rise])round(gold,b,h,s*2.48,.28,.19);
   }
-  box(bronze,b,4.38,0,.4,.28,5.41);hull(b,4.38,0,.4,.28,5.41);
+  box(bronze,b,4.38+rise,0,.4,.28,5.41);hull(b,4.38+rise,0,.4,.28,5.41);
   for(const [h,r,d,c] of [[4.03,.13,.52,bronze],[3.67,.45,.27,gold],[3.22,.56,.66,blue],[2.85,.74,.16,gold],[2.61,.14,.34,white]])
-   round(c,b,h,0,r,d);
-  const crown=new T.Group();group.add(crown);crown.position.set(b,3.41,0);crowns.push(crown);
+   round(c,b,h+rise,0,r,d);
+  hull(b,3.31+rise,0,1.4,1.7,1.4);
+  const crown=new T.Group();group.add(crown);crown.position.set(b,3.41+rise,0);crowns.push(crown);
   const ring=batch(crown);
   for(const r of [1.13,1.37])ring.disc(ice,-.06,0,0,r,true);
   for(let i=0;i<12;i++){
@@ -153,6 +161,7 @@ export function buildQuarter(scene,R,world,field){
   }
   ticks.finish();rotors.push(rotor);
   art.finish();
+  if(pavingArt)wetPaving(pavingArt.finish().material,lamps.filter(l=>l[1]>6));
  }
  street(1);street(-1);halos(root,lamps);
  // Three strikes lower a real barrier. Its silhouette reveals the second dial.
