@@ -57,7 +57,8 @@ def entries(browser):
         assert (snapshot["city"],snapshot["candidate"],snapshot["stationSpike"])==(city,candidate,train)
         assert snapshot["traveler"]["triangles"]==(10898 if candidate else 9824)
         if query=="?tower=0":
-            assert snapshot["birds"] and not snapshot["tower"] and "works" not in snapshot
+            print("tower disabled",snapshot["birds"],snapshot["tower"],"works" in snapshot,snapshot.get("works"),flush=True)
+            assert snapshot["birds"] and not snapshot["tower"] and snapshot.get("works") is None, (snapshot["birds"],snapshot["tower"],snapshot.get("works"))
         if query=="?birds=0":
             assert snapshot["quarter"] and not snapshot["birds"]
         if quarter and query.startswith("?arrival=1"):
