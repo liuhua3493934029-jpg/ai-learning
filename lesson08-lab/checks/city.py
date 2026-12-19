@@ -1,4 +1,4 @@
-"""Run against a --city, --quarter or --birds package. The root page owns the route and costume.
+"""Run against a --city, --quarter, --birds or --tower package. The root page owns the route and costume.
 Use CHIME_PREVIEW_URL, CHIME_QA_ARTIFACTS and CHIME_DPR as in arrival.py.
 The only testing flag exposes read-only telemetry for these checks.
 """
@@ -43,6 +43,8 @@ def entries(browser):
     modes=[('?quarter=0',True,False,True)] if quarter else []
     if page.locator("body[data-birds]").count():
         modes.append(('?birds=0',True,True,True))
+    if page.locator("body[data-tower]").count():
+        modes.append(('?tower=0',True,True,True))
     for query, city, candidate, train in modes+[
         ("?arrival=1&traveler=classic",True,False,True),
         ("?traveler=candidate",True,True,True),
@@ -54,6 +56,8 @@ def entries(browser):
         assert not page.locator("#intro-skip").is_visible()
         assert (snapshot["city"],snapshot["candidate"],snapshot["stationSpike"])==(city,candidate,train)
         assert snapshot["traveler"]["triangles"]==(10898 if candidate else 9824)
+        if query=="?tower=0":
+            assert snapshot["birds"] and not snapshot["tower"] and "works" not in snapshot
         if query=="?birds=0":
             assert snapshot["quarter"] and not snapshot["birds"]
         if quarter and query.startswith("?arrival=1"):

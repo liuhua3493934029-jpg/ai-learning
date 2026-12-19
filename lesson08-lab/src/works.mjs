@@ -55,7 +55,7 @@ export function makeWorks(R,world,field){
  }
  function checkpoint(w){
   const p=w.pose();
-  if(p.x<82){saved=0;return;}
+  if(p.x<85.5){saved=0;return;}
   if(!p.grounded||p.up!==-1)return;
   const n=banks.findIndex(([a,b,h,r])=>p.x>a+.35&&p.x<b-.35&&Math.abs(p.z-CZ)<r&&Math.abs(p.y+FEET_OFFSET-BASE+h)<.08);
   if(n<0||saved===n+1)return;

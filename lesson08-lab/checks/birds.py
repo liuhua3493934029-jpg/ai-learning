@@ -53,4 +53,7 @@ def climb(page,cdp,start,stop,walk,report):
     assert peak['flock']['saved']==2 and peak['pose']['y']<10
     end=walk('lookout','w','s.pose.x>81.5')
     assert end['pose']['resets']==1 and end['pose']['grounded']
+    if end.get("tower"):
+        from tower import tower
+        return tower(page,start,stop,walk,report,end)
     return end

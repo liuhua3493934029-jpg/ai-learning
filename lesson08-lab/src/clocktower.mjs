@@ -10,7 +10,7 @@ export function clocktower(scene,R,world,field){
  const works=makeWorks(R,world,field);
  const root=new T.Group();root.position.set(0,BASE,CZ);root.rotation.x=Math.PI;scene.add(root);
  const art=batch(root),{box,beam,disc,round}=art,lights=[];
- const marks=batch(root);
+ const marks=batch(root),inlay=batch(root);
  function rail(x,y,z,w,d){
   box(ink,x,y+.12,z,w,.24,d);
   box(gold,x,y+1.06,z,w,.085,d);
@@ -46,6 +46,31 @@ export function clocktower(scene,R,world,field){
   }
  }
  rail(111.84,RISE,0,.32,7.6);
+ // A double height gauge sits flush in the masonry. Its two lit enamel
+ // blocks travel with the hoist. At the rim they meet the gilded landing.
+ for(const s of sides){
+  for(const z of [.19,1.52])box(gold,103.976,1.49,s*z,.042,3,.056);
+  for(let j=0;j<12;j++){
+   const h=.12+.25*j;
+   box(j%3?stone:steel,103.96,h,s*.856,.057,.212,1.12);
+   box(gold,103.91,h,s*1.26,.06,.047,j%3?.2:.4);
+  }
+  for(let j=0;j<4;j++){
+   const z=s*(1.88+j*.55);
+   box(stone,103.97,1.4,z,.08,3.02,.43);
+   box(bronze,103.9,1.44,z,.074,2.42-j*.24,.13);
+  }
+
+ }
+ for(const h of [.035,2.92])box(gold,103.926,h,0,.098,.088,3.61);
+ for(let i=0;i<30;i++){
+  const a=i*tau/30;
+  const at=r=>[108.34+Math.cos(a)*r,RISE+.029,Math.sin(a)*r];
+  beam(bronze,at(.64),at(i%5?1.34:1.88),i%5?.051:.089);
+  inlay.box(lit,...at(1.55),.32,.032,.102,0,-a);
+  inlay.box(glass,...at(.62),.092,.032,.123,0,-a);
+ }
+ const medallion=inlay.finish();
  // The tower's open lancets leave the night sky visible behind the works.
  for(const X of [95.2,104.9,111.4]){
   const z=X<100?3.38:4.23,H=X<100?5.9:9.4;
@@ -91,6 +116,10 @@ export function clocktower(scene,R,world,field){
     deck.box(gold,X,-.2,0,.15,.41,3.49);
     for(let j=0;j<5;j++)deck.box(lit,X,.019,s*(.42+j*.24),.15,.018,.136);
    }
+   if(i){
+    deck.box(glass,103.873,.024,s*.86,.041,.124,1.16);
+    deck.box(lit,103.866,.024,s*1.52,.045,.19,.19,.785);
+   }
    deck.box(bronze,x,-2.68,s*1.43,.52,4.4,.52);
    for(let j=0;j<9;j++)deck.box(gold,x-.29,-.69-j*.47,s*1.43,.16,.16,.48);
   }
@@ -114,19 +143,24 @@ export function clocktower(scene,R,world,field){
   b.disc(ink,-.03,0,0,.21*r);b.disc(gold,-.05,0,0,.125*r);
   const mesh=b.finish();mesh.material.side=T.DoubleSide;mesh.position.set(x,y,z);return mesh;
  }
- const gears=sides.map(s=>wheel(94.32,1.52,s*3.89,1.86,24));
- const crown=wheel(111.04,10.4,0,2.26,30);
+ const gears=sides.map(s=>wheel(92.28,1.42,s*4.18,1.92,24));
+ // The clock body is supported behind the pendulum, beyond the playable balcony.
+ for(const s of sides)for(const z of [2,10,18]){
+  round(stone,121.5,-9,s*z,1.28,22);
+  for(const y of [-1.2,-5.4])round(bronze,121.5,y,s*z,1.4,.23);
+ }
+ const crown=wheel(112.18,12.4,0,2.26,30);
  // The pendulum swings beyond the balustrade. Nothing crosses the walkable lane.
  const bob=batch(root);
- for(const s of sides)bob.box(gold,0,-2.29,s*.102,.14,4.58,.071);
- bob.disc(ink,0,-4.64,0,1.04);
- for(const r of [1,.82,.35])bob.disc(gold,-.06,-4.64,0,r,true);
+ for(const s of sides)bob.box(gold,0,-3.24,s*.102,.14,6.48,.071);
+ bob.disc(ink,0,-6.54,0,1.04);
+ for(const r of [1,.82,.35])bob.disc(gold,-.06,-6.54,0,r,true);
  for(let j=0;j<12;j++){
   const a=tau*j/12;
-  bob.box(lit,-.1,-4.64+.57*Math.cos(a),.57*Math.sin(a),.1,.29,.09,a);
+  bob.box(lit,-.1,-6.54+.57*Math.cos(a),.57*Math.sin(a),.1,.29,.09,a);
  }
- bob.box(glass,-.15,-4.64,0,.18,.41,.41,.785);
- const pendulum=bob.finish();pendulum.position.set(112.36,10.4,0);
+ bob.box(glass,-.15,-6.54,0,.18,.41,.41,.785);
+ const pendulum=bob.finish();pendulum.position.set(112.36,12.4,0);
  art.finish();halos(root,lights);
  const teeth=marks.finish();
  let previous=-1,tick=-1,arrived=false;
@@ -146,6 +180,7 @@ export function clocktower(scene,R,world,field){
    if(dock!==previous&&dock>=0)audio.chime(dock?494:659);
    if(direction&&tick!==Math.floor(time*3))audio.ratchet();
   }
+  medallion.material.color.set(saved===3?0xffffff:0x72596a);
   if(saved===3&&!arrived){audio.chime(784);audio.chime(988);arrived=true;}
   previous=dock;tick=Math.floor(time*3);
  }

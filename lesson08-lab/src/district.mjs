@@ -26,7 +26,7 @@ export function buildDistrict(scene,R,world,field,quarter=false,birds=false,towe
  const root=new T.Group(),gate=new T.Group(),bell=new T.Group();
  scene.add(root);root.add(gate,bell);
  const vista=buildInvertedVista(root);
- if(tower){vista.position.x=65;vista.position.y-=4.6;}
+ if(tower){vista.position.x=69;vista.position.y-=7.85;}
  else if(quarter)vista.position.x+=birds?53:19;
  const art=batch(root),bars=batch(gate),chime=batch(bell);
  const {box,round,beam,disc}=art;

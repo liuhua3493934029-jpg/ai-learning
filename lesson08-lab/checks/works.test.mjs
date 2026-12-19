@@ -97,3 +97,11 @@ test('the old balustrade still blocks the legacy route and the flock cannot move
  const far=start(t,80)(90,flow);
  check(far,far.birds.time>1&&far.time===1.15&&!far.near);
 });
+test('stepping back across the seam re-arms the approach checkpoint',t=>{
+ const go=start(t);
+ go(82,walk);go(10);go(60,back);const bird=go(10);
+ check(bird,bird.birds.saved===2&&bird.saved===0);
+ go(61,walk);go(10);go(177,flow);go(112,walk);go(11);
+ go(45,side);const s=go(115);
+ check(s,s.resets===1&&s.saved===1&&s.grounded&&Math.abs(s.x-86.6)<.01);
+});
