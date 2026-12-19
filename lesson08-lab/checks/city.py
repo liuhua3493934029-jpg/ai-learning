@@ -26,7 +26,9 @@ def entries(browser):
     shot(page, "root-skipped")
     cdp=page.context.new_cdp_session(page)
     touch(cdp,"Start",point(page,"#stick",1,-48))
-    page.wait_for_function("document.querySelector('#status').innerText.includes('环视')")
+    # The second tutorial hint expires after 9 s of wall time, even at low fps.
+    # The first one stays up until the player actually crosses x = -30.8.
+    page.wait_for_function("!document.querySelector('#status').textContent.includes('走下列车')")
     touch(cdp,"End")
     shot(page, "root-walk")
     page.emulate_media(reduced_motion="reduce")
