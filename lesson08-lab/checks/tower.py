@@ -4,13 +4,17 @@ from arrival import state
 def tower(page,start,stop,walk,report,lookout):
     assert lookout['works']['phase']==0 and not lookout['works']['direction']
     counter=lookout['flock']['time']
-    edge=walk('rack','w','s.pose.x>86.4')
-    assert edge['works']['saved']==1 and edge['works']['near']
-    start('e')
-    mid=report('wheels',state(page,'s.works.phase>.45'))
-    assert mid['works']['direction']==1
-    state(page,'s.works.phase===1')
-    dock=report('joint',stop('e'))
+    if lookout.get("puzzles"):
+        from puzzles import counterweight
+        dock=counterweight(page,start,stop,walk,report)
+    else:
+        edge=walk('rack','w','s.pose.x>86.4')
+        assert edge['works']['saved']==1 and edge['works']['near']
+        start('e')
+        mid=report('wheels',state(page,'s.works.phase>.45'))
+        assert mid['works']['direction']==1
+        state(page,'s.works.phase===1')
+        dock=report('joint',stop('e'))
     assert dock['works']['levels']==[0,0]
     on=walk('bridgework','w','s.pose.x>90.35')
     assert on['works']['support']==0
@@ -25,7 +29,7 @@ def tower(page,start,stop,walk,report,lookout):
     assert saved['works']['time']==dock['works']['time']
     boarded=walk('aboard','w','s.pose.x>100.38')
     start('e')
-    rising=report('winding-up',state(page,'s.works.phase<.63'))
+    rising=report('winding-up',state(page,'s.works.phase<.56'))
     assert rising['works']['support']==1 and rising['works']['direction']==1
     state(page,'s.works.phase===0')
     high=report('balance',stop('e'))

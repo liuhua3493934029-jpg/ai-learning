@@ -2,15 +2,17 @@ import * as T from '../preflight/package/build/three.module.js';
 import {HIGH,CZ} from './gravity.mjs';
 import {EDGE,END,TOP,CENTRES,makeFlight} from './flight.mjs';
 import {facade} from './court-facade.mjs';
+import {diveGauge} from './puzzle-art.mjs';
 import {whitewing} from './whitewing.mjs';
 import {batch,halos,tau} from './station-art.mjs';
 import {wetPaving} from './district-weather.mjs';
 
 const ivory=0xffe5a5,brass=0xca8b4c,blue=0x88edff,ink=0x152444,slate=0x465981;
-export function birdCourt(scene,R,world,field,tower=false){
- const flight=makeFlight(R,world,field,tower),root=new T.Group();
+export function birdCourt(scene,R,world,field,tower=false,puzzles=false){
+ const flight=makeFlight(R,world,field,tower,puzzles),root=new T.Group();
  root.position.set(0,HIGH,CZ);root.rotation.x=Math.PI;scene.add(root);
  const art=batch(root),tiles=batch(root),{round,box,beam}=art,lights=[];
+ const gauge=puzzles?diveGauge(root):null;
  const rise=facade(root,art,lights);
  const birds=CENTRES.map((x,i)=>{
   const b=whitewing(root,i?-1:1);b.root.position.x=x;return b;
@@ -111,14 +113,15 @@ export function birdCourt(scene,R,world,field,tower=false){
   if(!root.visible){document.body.classList.remove('lift-off');return;}
   const state=flight.state(p),t=state.time;
   birds.forEach(({root:mesh,sample},i)=>{
-   mesh.position.y=state.heights[i];sample(t+i*.37);
+   mesh.position.y=state.heights[i];sample((i&&puzzles?state.dive.time:t)+i*.37);
   });
+  gauge?.(p,state,audio);
   rise(state.heights[0]);
   glitter.position.y=state.heights[0]+.63;
-  const next=Math.floor(t*1.5);
-  if(state.direction&&next!==beat)audio.wingbeat();
+  const next=Math.floor((state.dive?.direction===-1?state.dive.time:t)*1.5);
+  if((state.direction||state.dive?.direction)&&next!==beat)audio.wingbeat();
   beat=next;
-  const level=state.heights[0]>.1&&state.heights[0]<.32||state.heights[1]>1.88;
+  const level=state.heights[0]>.1&&state.heights[0]<.32||(puzzles?state.heights[0]>1.54:state.heights[1]>1.88);
   if(level&&!aligned)audio.chime(state.heights[1]>1?659:494);
   aligned=level;
   if(state.support>=0&&last!==state.support)audio.chime(state.support?587:440);
@@ -128,13 +131,22 @@ export function birdCourt(scene,R,world,field,tower=false){
   // The existing jump control catches the same warm light as the ledge
   // only when a frozen surface ahead is within the traveller's jump height.
   const [first,second]=state.heights;
-  const reachable=state.support===0?second-first<.6:
+  const reachable=state.support===0?second-first<.6&&(!puzzles||second>1.74):
    state.support===1?TOP-second<.6:p.x>66&&p.x<=EDGE&&Math.abs(first)<.54;
-  document.body.classList.toggle('lift-off',p.grounded&&reachable&&!state.direction);
+  document.body.classList.toggle('lift-off',p.grounded&&reachable&&!state.direction&&!state.dive?.direction);
   if(state.near){
    document.body.classList.add('resonate');
    document.body.style.setProperty('--held',(100*(state.heights[0]+1.16)/2.75).toFixed(2)+'%');
   }
  }
- return {...flight,render};
+ function hint(p){
+  const s=flight.state(p);
+  if(s.support===1)return s.heights[1]<1.67?'按住倒流让脚下的白鸟回升':'松手定格，朝高台助跑跳跃';
+  if(s.support===0){
+   if(s.heights[0]<1.4)return '按住流动，乘近鸟升到高处再松手';
+   return s.heights[1]>2.25?'倒得太远，恢复流动让远鸟降低':'紫环只牵引远鸟，倒流到金色刻度后松手';
+  }
+  return '近鸟上升时，等翅膀接近崖面，松手跳上去';
+ }
+ return {...flight,render,hint};
 }

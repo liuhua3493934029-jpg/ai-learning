@@ -47,6 +47,9 @@ def climb(page,cdp,start,stop,walk,report):
     state(page,'s.flock.time>5.68')
     high=report('glide',stop('e'))
     assert high['pose']['grounded'] and high['pose']['y']<ridden['pose']['y']-1.35
+    if high.get("puzzles"):
+        from puzzles import rescue
+        rescue(page,cdp,high,report)
     second=jump('second',71.55,74.36)
     assert second['flock']['support']==1 and second['flock']['time']==high['flock']['time']
     peak=jump('peak',75.7,78.94)

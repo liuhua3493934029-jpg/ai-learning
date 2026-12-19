@@ -1,4 +1,5 @@
 import * as T from '../preflight/package/build/three.module.js';
+import {balanceTiles,rackFace} from './puzzle-art.mjs';
 import {CZ} from './gravity.mjs';
 import {batch,halos,tau} from './station-art.mjs';
 import {BASE,RISE,PERIOD,banks,stages,radius,makeWorks} from './works.mjs';
@@ -6,8 +7,8 @@ import {BASE,RISE,PERIOD,banks,stages,radius,makeWorks} from './works.mjs';
 const ink=0x111831,stone=0x34446a,steel=0x7186aa,bronze=0xb47439,
  gold=0xffc56c,lit=0xffefbd,glass=0x77e6ff;
 const sides=[-1,1];
-export function clocktower(scene,R,world,field){
- const works=makeWorks(R,world,field);
+export function clocktower(scene,R,world,field,puzzles=false){
+ const works=makeWorks(R,world,field,puzzles);
  const root=new T.Group();root.position.set(0,BASE,CZ);root.rotation.x=Math.PI;scene.add(root);
  const art=batch(root),{box,beam,disc,round}=art,lights=[];
  const marks=batch(root),inlay=batch(root);
@@ -98,8 +99,10 @@ export function clocktower(scene,R,world,field){
    for(let j=0;j<13;j++)box(steel,X,-4+j*.73,s*2.14,.42,.085,.42);
   }
  }
+ const tiles=puzzles?balanceTiles(root,art):null;
  const decks=stages.map(([a,b],i)=>{
   const deck=batch(root),x=(a+b)/2,w=b-a-.04;
+  if(puzzles)rackFace(deck,a,b);
   deck.box(ink,x,-.27,0,w,.42,radius*2);
   for(let j=0;j<12;j++){
    const X=a+.02+w*(j+.5)/12;
@@ -167,7 +170,9 @@ export function clocktower(scene,R,world,field){
  function render(p,audio){
   root.visible=p.up<0&&p.x>60;
   if(!root.visible)return;
-  const {time,levels,phase,direction,near,saved}=works.state(p);
+  const state=works.state(p);
+  tiles?.(state,audio);
+  const {time,levels,phase,direction,near,saved}=state;
   decks.forEach((d,i)=>d.position.y=levels[i]);
   gears.forEach((g,i)=>g.rotation.x=(i?1:-1)*phase*2.1);
   crown.rotation.x=time*tau/PERIOD;
@@ -185,7 +190,13 @@ export function clocktower(scene,R,world,field){
   previous=dock;tick=Math.floor(time*3);
  }
  function hint(p){
-  const {phase,support}=works.state(p);
+  const {phase,support,plate}=works.state(p);
+  if(puzzles&&p.x<104){
+   if(support===1)return phase===0?'松手，踏上高台':'在吊台上恢复流动，随它上升';
+   if(phase===1)return '保持冻结，走过铜桥，站到远端吊台上';
+   if(plate>=0)return '站稳后按住流动，等台面接平再松手';
+   return '看天平下的金线，试试踩住脚印';
+  }
   if(p.x>=104)return '塔基上层 · 沿金线可原路折返';
   if(support===1)return phase===0?'松手定格，走上高台':'按住流动，让吊台载你升高';
   return phase===1?'松手定格，沿金线走上吊台':'按住流动，让两端的金线接平';

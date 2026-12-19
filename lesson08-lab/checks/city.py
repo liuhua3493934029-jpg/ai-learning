@@ -45,6 +45,8 @@ def entries(browser):
         modes.append(('?birds=0',True,True,True))
     if page.locator("body[data-tower]").count():
         modes.append(('?tower=0',True,True,True))
+    if page.locator("body[data-puzzles]").count():
+        modes.append(('?puzzles=0',True,True,True))
     for query, city, candidate, train in modes+[
         ("?arrival=1&traveler=classic",True,False,True),
         ("?traveler=candidate",True,True,True),
@@ -56,6 +58,8 @@ def entries(browser):
         assert not page.locator("#intro-skip").is_visible()
         assert (snapshot["city"],snapshot["candidate"],snapshot["stationSpike"])==(city,candidate,train)
         assert snapshot["traveler"]["triangles"]==(10898 if candidate else 9824)
+        if query=="?puzzles=0":
+            assert snapshot["tower"] and not snapshot["puzzles"] and not snapshot["flock"].get("dive")
         if query=="?tower=0":
             print("tower disabled",snapshot["birds"],snapshot["tower"],"works" in snapshot,snapshot.get("works"),flush=True)
             assert snapshot["birds"] and not snapshot["tower"] and snapshot.get("works") is None, (snapshot["birds"],snapshot["tower"],snapshot.get("works"))

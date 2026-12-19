@@ -14,7 +14,14 @@ export function height(i,t){
  if(a<5.6)return mid+(high-mid)*smooth((a-3.6)/2);
  return high;
 }
-export function makeFlight(R,world,field,tower=false){
+// The far bird is partway through a dive. Its glide crosses the landing
+// for 2.4 s. Rewinding all the way leaves it above the near wing.
+export function diveHeight(t){
+ if(t<1.65)return 3.62-1.64*smooth(t/1.65);
+ if(t<=4.05)return 1.98;
+ return 1.98-3.54*smooth((t-4.05)/3.15);
+}
+export function makeFlight(R,world,field,tower=false,puzzles=false){
  const collider=(x,y,z,w,h,d)=>world.createCollider(R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,y,z));
  function bank(a,b,h,r){
   collider((a+b)/2,HIGH-h+1.15,CZ,b-a,2.3,r*2);
@@ -22,8 +29,9 @@ export function makeFlight(R,world,field,tower=false){
  }
  bank(61.6,EDGE,0,2.92);bank(END,85.5,TOP,3.8);
  if(!tower)collider(85.42,HIGH-TOP-.57,CZ,.16,1.14,7.6);
+ const diveStart=5.64;
  const wings=CENTRES.map((x,i)=>{
-  const y=HIGH-height(i,0);
+  const y=HIGH-(puzzles&&i?diveHeight(diveStart):height(i,0));
   const wing=collider(x,y+.12,CZ,2*halfX,.24,2*halfZ);
   const body=collider(x,y,CZ+(i?1:-1)*2.03,2.4,1.02,.92);
   return {x,y,wing,body};
@@ -31,7 +39,14 @@ export function makeFlight(R,world,field,tower=false){
  let saved=0;
  field.register({id:'flock',length:12,loop:true,range:8.52,
   position:{x:73,y:HIGH-1.7,z:CZ},
-  sample(t){wings.forEach((w,i)=>{w.next=HIGH-height(i,t);});}});
+  sample(t){
+   wings[0].next=HIGH-height(0,t);
+   if(!puzzles)wings[1].next=HIGH-height(1,t);
+  }});
+ if(puzzles)field.register({id:'dive',length:7.2,initial:diveStart,reversible:true,
+  position:{x:73,y:HIGH-1.7,z:CZ},range:8.52,
+  sample(t){wings[1].next=HIGH-diveHeight(t);}});
+
  // Rapier sweeps against the previous pose. A ground contact with a wing
  // shares its displacement, including the first frame of a landing. Update
  // both collision shapes before stepping the world. No carry on jump.
@@ -71,6 +86,6 @@ export function makeFlight(R,world,field,tower=false){
    walker.checkpoint({x:next===1?66.25:79.45,y:HIGH-(next===1?0:TOP)-.93,z:CZ});
   }
  }
- return {carry,sync,ground,contact,checkpoint,state:p=>({...field.get('flock'),support:contact(p),saved,
+ return {carry,sync,ground,contact,checkpoint,state:p=>({...field.get('flock'),dive:field.get('dive'),support:contact(p),saved,
    heights:wings.map(w=>HIGH-w.y)})};
 }
