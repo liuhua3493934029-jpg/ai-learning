@@ -28,7 +28,7 @@ export function makeWalker(R,world,{spawn={x:0,y:.93,z:0},failY=-12,spawnFacing=
  let before={...spawn}, after={...spawn}, speed=0, resets=0, launched=false;
  const wanted={x:0,y:0,z:0};
  const excludeSensors=R.QueryFilterFlags.EXCLUDE_SENSORS;
- function move(input,yaw,dt=FIXED_DT,carrier=origin) {
+ function move(input,yaw,dt=FIXED_DT,carry=null) {
   before={...body.translation()};
   launched=false;
   grace=ground?.09:Math.max(0,grace-dt);
@@ -49,14 +49,22 @@ export function makeWalker(R,world,{spawn={x:0,y:.93,z:0},failY=-12,spawnFacing=
   }
   if(buffer>0&&grace>0){velY=5.15;ground=false;buffer=grace=0;launched=true;}
   else velY=ground?-.55:Math.max(-20,velY+up*world.gravity.y*dt);
-  const carried=ground&&!launched?carrier:origin;
-  wanted.x=velX*dt+carried.x;wanted.y=up*velY*dt+carried.y;wanted.z=velZ*dt+carried.z;
+  wanted.x=velX*dt;wanted.y=up*velY*dt;wanted.z=velZ*dt;
   controller.computeColliderMovement(collider,wanted,excludeSensors);
   const actual=controller.computedMovement();
   const wasRising=velY>0;
   ground=!launched&&controller.computedGrounded();
   if((ground&&velY<0)||(wasRising&&up*(actual.y-wanted.y)<-.003))velY=0;
-  speed=Math.hypot(actual.x-carried.x,actual.z-carried.z)/dt;
+  speed=Math.hypot(actual.x,actual.z)/dt;
+  if(ground&&carry){
+   for(let i=0;i<controller.numComputedCollisions();i++){
+    const hit=controller.computedCollision(i);
+    if(hit.collider&&hit.normal1.y*up>.6){
+     actual.y+=carry(hit.collider);
+     break;
+    }
+   }
+  }
   body.setNextKinematicTranslation({x:before.x+actual.x,y:before.y+actual.y,z:before.z+actual.z});
  }
  function finish(){

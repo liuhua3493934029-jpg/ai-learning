@@ -3,11 +3,11 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export function createTimeField({radius=5.6,exitMargin=.24}={}){
  const entries=new Map();
  let selected=null;
- function register({id,position,length=Infinity,initial=0,loop=false,reversible=false,sample,canSample}){
+ function register({id,position,length=Infinity,initial=0,loop=false,reversible=false,sample,canSample,range=radius}){
   if(entries.has(id))throw Error('duplicate time track: '+id);
   if(!(length>0)||(loop&&!Number.isFinite(length)))throw Error('invalid time track length: '+id);
   let time=clamp(initial,0,length);
-  const entry={id,position,length,loop,reversible,sample,canSample,time,near:false,direction:0};
+  const entry={id,position,length,loop,reversible,sample,canSample,range,time,near:false,direction:0};
   sample(time,{direction:0,previous:time});
   entries.set(id,entry);
   return ()=>{if(selected===id)selected=null;entries.delete(id);};
@@ -17,7 +17,7 @@ export function createTimeField({radius=5.6,exitMargin=.24}={}){
   let flowing=0,rewinding=false;
   for(const e of entries.values()){
    const p=typeof e.position==='function'?e.position():e.position;
-   const r=radius+(e.near?exitMargin:0);
+   const r=e.range+(e.near?exitMargin:0);
    e.near=!!p&&(p.x-player.x)**2+(p.y-player.y)**2+(p.z-player.z)**2<=r*r;
    // Rewind takes precedence on the selected track; nearby unrelated effects can still flow.
    let dir=e.near?(rewind&&e.id===selected?-1:flow?1:0):0;
