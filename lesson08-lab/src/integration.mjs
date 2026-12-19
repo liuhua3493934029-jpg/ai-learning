@@ -229,6 +229,7 @@ async function start(){
    const target=near?'bridge':puzzles&&field.get('dive').near?'dive':null;
    if(target!==selected){
     selected=target;field.select(target);
+    document.body.classList.toggle('dive-control',target==='dive');
     by('reverse').setAttribute('aria-disabled',String(!target));
     by('reverse').setAttribute('aria-label',target==='dive'?'倒流紫环白鸟':'倒流石桥');
     nextHint=0;

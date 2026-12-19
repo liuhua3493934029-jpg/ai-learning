@@ -1,12 +1,12 @@
 """Walk from the lookout without jumping, including release and fall recovery."""
 from arrival import state
 
-def tower(page,start,stop,walk,report,lookout):
-    assert lookout['works']['phase']==0 and not lookout['works']['direction']
+def tower(page,cdp,start,stop,walk,report,lookout):
+    assert abs(lookout['works']['phase']-(.43 if lookout.get('puzzles') else 0))<.001 and not lookout['works']['direction']
     counter=lookout['flock']['time']
     if lookout.get("puzzles"):
         from puzzles import counterweight
-        dock=counterweight(page,start,stop,walk,report)
+        dock=counterweight(page,cdp,start,stop,walk,report)
     else:
         edge=walk('rack','w','s.pose.x>86.4')
         assert edge['works']['saved']==1 and edge['works']['near']

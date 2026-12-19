@@ -5,6 +5,8 @@ import {TOP} from './flight.mjs';
 import {FEET_OFFSET} from './walker.mjs';
 export const BASE=HIGH-TOP, RISE=3, PERIOD=9;
 export const banks=[[85.5,88.5,0,2.4],[94.5,99,0,3],[104,112,RISE,3.8]];
+// The tall return rail keeps the projecting lamp base from being a stair.
+export const railHeight=(x,puzzles)=>puzzles&&x>88&&x<89?1.6:1.1;
 export const stages=[[88.5,94.5],[99,104]], radius=1.77;
 export function stroke(time){
  const u=Math.max(0,Math.min(1,(Math.min(time,PERIOD-time)-1.15)/2.6));
@@ -25,7 +27,9 @@ export function makeWorks(R,world,field,puzzles=false){
    box((a+b)/2,h+.55,s*(r-.08),b-a,1.1,.16);
    for(const x of [a+.09,b-.09]){
     if(x<86||x>111)continue;
-    box(x,h+.55,s*(r+radius)/2,.18,1.1,r-radius);
+    const H=railHeight(x,puzzles);
+    box(x,h+H/2,s*(r+radius)/2,.18,H,r-radius);
+    if(puzzles)box(x,h+1.08,s*1.91,.28,2.16,.28);
    }
   }
  }
@@ -36,8 +40,10 @@ export function makeWorks(R,world,field,puzzles=false){
   return {x,h,next:h,depth,slab:box(x,h-depth/2,0,b-a-.04,depth,radius*2)};
  });
  let phase=0,saved=0;
+ // Loaded plates lower both racks together. The released counterweight
+ // runs faster so a sprint off the tile cannot beat the returning face.
  const transmission=puzzles?{
-  initial:.43*2.2,length:2.2,drive:p=>pressure(p)>=0?1:-1
+  initial:.43*2.2,length:2.2,drive:p=>pressure(p)>=0?1:-1.6
  }:{initial:1.15,length:PERIOD,loop:true};
  field.register({id:'works',...transmission,range:13.6,position:{x:96,y:BASE-1.45,z:CZ},
   sample(time){

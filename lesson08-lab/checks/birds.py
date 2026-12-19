@@ -45,6 +45,14 @@ def climb(page,cdp,start,stop,walk,report):
     mid=report('ride',state(page,'s.flock.time>4.25'))
     assert mid['flock']['direction']==1 and mid['flock']['support']==0
     state(page,'s.flock.time>5.68')
+    if at.get("puzzles"):
+        # Keep holding through a full orbit, including both low and high stops.
+        samples=[state(page,'s.flock.time>=5.8'),state(page,'s.flock.time>11.65'),
+                 state(page,'s.flock.time<.42'),state(page,'s.flock.time>6.05')]
+        print("held orbit (game time, far wing)",[(s['flock']['time'],s['flock']['heights'][1]) for s in samples],flush=True)
+        for s in samples:
+            assert s['flock']['support']==0 and s['flock']['direction']==1 and s['flock']['dive']['time']==7.2
+        report('held',samples[-1])
     high=report('glide',stop('e'))
     assert high['pose']['grounded'] and high['pose']['y']<ridden['pose']['y']-1.35
     if high.get("puzzles"):
@@ -58,5 +66,5 @@ def climb(page,cdp,start,stop,walk,report):
     assert end['pose']['resets']==1 and end['pose']['grounded']
     if end.get("tower"):
         from tower import tower
-        return tower(page,start,stop,walk,report,end)
+        return tower(page,cdp,start,stop,walk,report,end)
     return end

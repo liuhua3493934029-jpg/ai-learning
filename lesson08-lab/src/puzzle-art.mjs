@@ -1,12 +1,11 @@
 // Shared visual vocabulary: the bridge's violet dial follows a reversible
 // object. A pair of amber pans marks the physical load on the transmission.
-import * as T from '../preflight/package/build/three.module.js';
 import {batch,tau} from './station-art.mjs';
 import {plates,padHalf} from './works.mjs';
 import {CENTRES} from './flight.mjs';
 const gold=0xffc161,white=0xfff0c1,ink=0x182343,ice=0x78ebff,violet=0xd7a1ff;
 
-export function diveGauge(root){
+export function diveGauge(root,farBird){
  const x=CENTRES[1]-.5,z=1.48;
  const face=batch(root),hand=batch(root),marker=batch(root),rest=batch(root);
  face.disc(ink,0,0,0,.43);
@@ -18,23 +17,30 @@ export function diveGauge(root){
  hand.box(white,-.055,.14,0,.041,.31,.046);
  hand.box(white,-.055,0,0,.043,.09,.09,.785);
  const ring=face.finish(),needle=hand.finish();
- // A violet plumb line on the diving bird stays visible below the cliff lip.
+ // Miniature of the diving wing. Keep the entire gauge above the lip:
+ // the real wing disappears behind the nearer one at the bottom of the dive.
+ const gauge=h=>3.12+.35*h;
  for(let j=0;j<21;j++){
-  const y=-1.56+j*.25;
-  rest.box(j===14?white:0xa183c8,x,y,z,.039,.084,j===14?.6:.068);
+  const y=gauge(-1.56+j*.25);
+  rest.box(j===14?white:violet,x,y,z,.039,.049,j===14?.6:.075);
  }
+ const feathers=batch(farBird);
  for(const s of [-1,1]){
-  rest.box(gold,x,1.98,z+s*.36,.08,.2,.065);
-  marker.box(white,0,0,s*.12,.08,.14,.14,.785);
+  rest.box(gold,x,gauge(1.98),z+s*.37,.085,.22,.073);
+  for(let j=0;j<3;j++){
+   marker.beam(j?white:violet,[0,.012*j,.084*s*j],[0,.135+j*.035,s*(.26+.058*j)],.05);
+   feathers.beam(j?violet:white,[-.85+.16*j,.043,s*.24],[-1.09+.15*j,.043,s*.93],.066);
+  }
  }
+ feathers.finish();
  rest.finish();
  const level=marker.finish();
  let prior=false;
  return (p,s,audio)=>{
   const d=s.dive,h=s.heights[1],aligned=Math.abs(h-1.98)<.075;
-  ring.position.set(x,4.27,z);needle.position.copy(ring.position);
+  ring.position.set(x,5.04,z);needle.position.copy(ring.position);
   needle.rotation.x=d.time*tau/3.6;
-  level.position.set(x-.04,h,z);
+  level.position.set(x-.065,gauge(h),z);
   ring.material.color.set(aligned?0xffffff:0xe2cbff);
   if(d.near){
    document.body.classList.add('unwind');
@@ -104,6 +110,11 @@ export function rackFace(deck,a,b){
   for(const z of [-1.52,1.52]){
    deck.box(gold,X,-2.18,z,.05,3.75,.068);
    for(let j=0;j<12;j++)deck.box(white,X,-.55-j*.29,z*.89,.052,.06,.21);
+  }
+  // Same motif as the weight tile, visible even if the player passes it.
+  for(const side of [-1,1]){
+   deck.box(white,X+.052*s,-1.46,side*.148,.052,.31,.127,-side*.12);
+   deck.box(gold,X+.052*s,-1.73,side*.134,.052,.11,.119);
   }
   for(const r of [.45,.78])deck.disc(gold,X+.07*s,-1.52,0,r,true);
   for(let j=0;j<12;j++){

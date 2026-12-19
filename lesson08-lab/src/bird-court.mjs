@@ -12,11 +12,11 @@ export function birdCourt(scene,R,world,field,tower=false,puzzles=false){
  const flight=makeFlight(R,world,field,tower,puzzles),root=new T.Group();
  root.position.set(0,HIGH,CZ);root.rotation.x=Math.PI;scene.add(root);
  const art=batch(root),tiles=batch(root),{round,box,beam}=art,lights=[];
- const gauge=puzzles?diveGauge(root):null;
  const rise=facade(root,art,lights);
  const birds=CENTRES.map((x,i)=>{
   const b=whitewing(root,i?-1:1);b.root.position.x=x;return b;
  });
+ const gauge=puzzles?diveGauge(root,birds[1].root):null;
  function rail(x,h,z,w,d){
   box(ink,x,h+.14,z,w,.28,d);
   box(brass,x,h+1.02,z,w,.078,d);

@@ -21,7 +21,7 @@ def rescue(page,cdp,high,report):
     assert level['flock']['time']==high['flock']['time']
     assert abs(level['flock']['heights'][1]-1.98)<.001
 
-def counterweight(page,start,stop,walk,report):
+def counterweight(page,cdp,start,stop,walk,report):
     # First try powering the mechanism while standing on the central line.
     wall=walk('rack','w','s.pose.x>86.62')
     assert wall['works']['saved']==1 and wall['works']['plate']==-1
@@ -38,6 +38,27 @@ def counterweight(page,start,stop,walk,report):
     start('e')
     mid=report('wheels',state(page,'s.works.phase>.45'))
     assert mid['works']['direction']==1
+    state(page,'s.works.phase===1')
+    # Intentionally forget to freeze on leaving the loaded tile. Track
+    # the motion all the way to the upper stop rather than sleeping.
+    if cdp:
+        grip=point(page,'#flow',1)
+        stick=point(page,'#stick',2)
+        touch(cdp,'Start',grip,{**stick,'x':stick['x']-32})
+    else:
+        page.keyboard.down('a')
+    state(page,'s.works.plate===-1 && s.pose.z>5.65')
+    if cdp:
+        touch(cdp,'End',grip)
+    else:
+        page.keyboard.up('a')
+    state(page,'s.works.phase===0 && s.works.plate===-1')
+    missed=report('rebound',stop('e'))
+    print('left under power',missed['works'],flush=True)
+    assert missed['works']['levels']==[3.8,3] and missed['pose']['x']<85
+    again=walk('reload','d','s.pose.z<4.63')
+    assert again['works']['plate']==0
+    start('e')
     state(page,'s.works.phase===1')
     dock=report('joint',stop('e'))
     release=walk('leave','a','s.pose.z>5.7')

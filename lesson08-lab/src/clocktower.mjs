@@ -2,7 +2,7 @@ import * as T from '../preflight/package/build/three.module.js';
 import {balanceTiles,rackFace} from './puzzle-art.mjs';
 import {CZ} from './gravity.mjs';
 import {batch,halos,tau} from './station-art.mjs';
-import {BASE,RISE,PERIOD,banks,stages,radius,makeWorks} from './works.mjs';
+import {BASE,RISE,PERIOD,banks,stages,radius,railHeight,makeWorks} from './works.mjs';
 
 const ink=0x111831,stone=0x34446a,steel=0x7186aa,bronze=0xb47439,
  gold=0xffc56c,lit=0xffefbd,glass=0x77e6ff;
@@ -12,14 +12,14 @@ export function clocktower(scene,R,world,field,puzzles=false){
  const root=new T.Group();root.position.set(0,BASE,CZ);root.rotation.x=Math.PI;scene.add(root);
  const art=batch(root),{box,beam,disc,round}=art,lights=[];
  const marks=batch(root),inlay=batch(root);
- function rail(x,y,z,w,d){
+ function rail(x,y,z,w,d,H=1.1){
   box(ink,x,y+.12,z,w,.24,d);
-  box(gold,x,y+1.06,z,w,.085,d);
+  box(gold,x,y+H-.04,z,w,.085,d);
   const n=Math.ceil(Math.max(w,d)/.55);
   for(let j=0;j<=n;j++){
    const X=x+(w>d?w*(j/n-.5):0),Z=z+(w>d?0:d*(j/n-.5));
-   box(steel,X,y+.61,Z,.065,.89,.065);
-   box(bronze,X,y+.68,Z,.11,.19,.11,0,0,.67);
+   box(steel,X,y+.06+H/2,Z,.065,H-.21,.065);
+   box(bronze,X,y+.13+H/2,Z,.11,.19,.11,0,0,.67);
   }
  }
  // Pairs of notches at each joint continue across the moving surface.
@@ -34,7 +34,7 @@ export function clocktower(scene,R,world,field,puzzles=false){
    box(bronze,x,h+.01,s*1.52,w,.015,.088);
    for(const X of [a+.09,b-.09]){
     if(X>86&&X<111){
-     rail(X,h,s*(r+radius)/2,.18,r-radius);
+     rail(X,h,s*(r+radius)/2,.18,r-radius,railHeight(X,puzzles));
      round(ink,X,h+.77,s*1.91,.14,1.54);
      round(lit,X,h+1.45,s*1.91,.135,.55);
      round(bronze,X,h+1.94,s*1.91,.23,.48,true);
