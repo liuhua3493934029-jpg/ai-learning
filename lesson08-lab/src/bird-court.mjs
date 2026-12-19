@@ -7,8 +7,8 @@ import {batch,halos,tau} from './station-art.mjs';
 import {wetPaving} from './district-weather.mjs';
 
 const ivory=0xffe5a5,brass=0xca8b4c,blue=0x88edff,ink=0x152444,slate=0x465981;
-export function birdCourt(scene,R,world,field){
- const flight=makeFlight(R,world,field),root=new T.Group();
+export function birdCourt(scene,R,world,field,tower=false){
+ const flight=makeFlight(R,world,field,tower),root=new T.Group();
  root.position.set(0,HIGH,CZ);root.rotation.x=Math.PI;scene.add(root);
  const art=batch(root),tiles=batch(root),{round,box,beam}=art,lights=[];
  const rise=facade(root,art,lights);
@@ -55,7 +55,11 @@ export function birdCourt(scene,R,world,field){
   for(let j=-5;j<=5;j++)box(ivory,lip+(h?.1:-.1),h+.018,j*.364,.15,.025,.22);
  }
  landing(61.6,EDGE,0,2.92);landing(END,85.5,TOP,3.8);
- rail(85.42,TOP,0,.16,7.6);
+ if(tower)for(const s of [-1,1]){
+  rail(85.42,TOP,s*3.1,.16,1.4);
+  world.createCollider(R.ColliderDesc.cuboid(.08,.54,.7).setTranslation(85.42,HIGH-TOP-.54,CZ-s*3.1));
+ }
+ else rail(85.42,TOP,0,.16,7.6);
  for(const s of [-1,1]){
   rail(61.5,0,s*3.84,.16,1.92);
   // A pair of low flying buttresses ends in the broken arch over the ravine.
@@ -80,9 +84,11 @@ export function birdCourt(scene,R,world,field){
   }
  }
  // The distant clock sits on a tall masonry drum, outside playable space.
+ if(!tower){
  round(ink,104,-8,0,3.35,18);round(brass,104,1,0,3.62,.18);
  for(let i=0;i<20;i++){
   const a=i*tau/20;box(slate,104+3.35*Math.cos(a),-6,3.35*Math.sin(a),.35,14,.35);
+ }
  }
  // Two lanterns and a feather crest light on arrival at the belvedere.
  const crest=new T.Group();root.add(crest);crest.position.set(85.29,TOP+1.08,0);
@@ -118,7 +124,7 @@ export function birdCourt(scene,R,world,field){
   if(state.support>=0&&last!==state.support)audio.chime(state.support?587:440);
   last=state.support;
   if(state.saved===2&&!arrived){arrived=true;audio.chime(784);audio.chime(523);}
-  crest.visible=arrived;
+  crest.visible=arrived&&!tower;
   // The existing jump control catches the same warm light as the ledge
   // only when a frozen surface ahead is within the traveller's jump height.
   const [first,second]=state.heights;

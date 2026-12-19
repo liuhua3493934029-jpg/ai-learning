@@ -22,11 +22,12 @@ export function gateHeight(t){
 }
 
 const gold=0xc69758,lit=0xffdd91,stone=0x455371,iron=0x202a40,blue=0x92ebff;
-export function buildDistrict(scene,R,world,field,quarter=false,birds=false){
+export function buildDistrict(scene,R,world,field,quarter=false,birds=false,tower=false){
  const root=new T.Group(),gate=new T.Group(),bell=new T.Group();
  scene.add(root);root.add(gate,bell);
  const vista=buildInvertedVista(root);
- if(quarter)vista.position.x+=birds?53:19;
+ if(tower){vista.position.x=65;vista.position.y-=4.6;}
+ else if(quarter)vista.position.x+=birds?53:19;
  const art=batch(root),bars=batch(gate),chime=batch(bell);
  const {box,round,beam,disc}=art;
  const lights=[],paving=batch(root);

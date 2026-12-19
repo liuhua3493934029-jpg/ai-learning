@@ -14,14 +14,14 @@ export function height(i,t){
  if(a<5.6)return mid+(high-mid)*smooth((a-3.6)/2);
  return high;
 }
-export function makeFlight(R,world,field){
+export function makeFlight(R,world,field,tower=false){
  const collider=(x,y,z,w,h,d)=>world.createCollider(R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,y,z));
  function bank(a,b,h,r){
   collider((a+b)/2,HIGH-h+1.15,CZ,b-a,2.3,r*2);
   for(const s of [-1,1])collider((a+b)/2,HIGH-h-.54,CZ+s*(r-.08),b-a,1.08,.16);
  }
  bank(61.6,EDGE,0,2.92);bank(END,85.5,TOP,3.8);
- collider(85.42,HIGH-TOP-.57,CZ,.16,1.14,7.6);
+ if(!tower)collider(85.42,HIGH-TOP-.57,CZ,.16,1.14,7.6);
  const wings=CENTRES.map((x,i)=>{
   const y=HIGH-height(i,0);
   const wing=collider(x,y+.12,CZ,2*halfX,.24,2*halfZ);
@@ -62,6 +62,7 @@ export function makeFlight(R,world,field){
  }
  function checkpoint(walker){
   const p=walker.pose();
+  if(tower&&p.x>=85.5){saved=0;return;}
   if(p.x<59)saved=0;
   if(p.up!==-1||!p.grounded||p.x<61.6)return;
   const next=p.x>=END+.38?2:p.x>63&&p.x<EDGE-.35?1:0;

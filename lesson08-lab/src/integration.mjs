@@ -2,6 +2,7 @@
 import * as T from '../preflight/package/build/three.module.js';
 import R from '../preflight/package/rapier.mjs';
 import {LOW,HIGH,makeGravity} from './gravity.mjs';
+import {clocktower} from './clocktower.mjs';
 import {birdCourt} from './bird-court.mjs';
 import {buildQuarter} from './quarter.mjs';
 import {resonance} from './resonance.mjs';
@@ -33,6 +34,7 @@ async function start(){
  const city=(params.get('city')??document.body.dataset.city)==='1'||params.get('quarter')==='1'||params.get('birds')==='1';
  const quarter=city&&((params.get('quarter')??document.body.dataset.quarter)==='1'||params.get('birds')==='1');
  const birds=quarter&&birdMode;
+ const tower=birds&&(params.get('tower')??document.body.dataset.tower)==='1';
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  let help=params.get('help')==='1';
  const helpButton=by('help');
@@ -82,9 +84,12 @@ async function start(){
  let arrivalTime=arrivalRequested&&!reduced?0:ARRIVAL_END;
  station?.setDoor(arrivalTime===ARRIVAL_END?1:0);
  const field=createTimeField();
- const district=city?buildDistrict(scene,R,world,field,quarter,birds):null;
+ const district=city?buildDistrict(scene,R,world,field,quarter,birds,tower):null;
  const street=quarter?buildQuarter(scene,R,world,field,birds):null;
- const court=birds?birdCourt(scene,R,world,field):null;
+ const court=birds?birdCourt(scene,R,world,field,tower):null;
+ const works=tower?clocktower(scene,R,world,field):null;
+ const carry=works?c=>works.carry(c)||court.carry(c):court?.carry;
+ const floor=p=>works&&p.x>=85.5?works.ground(p):court?.ground(p);
  if(arrivalRequested)suspendedRain(scene,field);
  const fountain=plaza?makeFountain(scene,R,world,field,{arrival:arrivalRequested}):null;
  const almanac=plaza?floatingAlmanac(scene,field):null;
@@ -192,7 +197,7 @@ async function start(){
  const perf=params.has('perf'), perfNode=by('perf');
  const timings=[];let firstFrame=0,lastFrame=0,perfAt=0,frameSnapshot=null,cameraDistance=0;
  if(perf)perfNode.hidden=false;
- if(debug)window.chimeQA={read:()=>({city,candidate,quarter,birds,flock:court?.state(walker.pose()),roll,starTime:field.get('astrolabe')?.time,gravity:gravity?.state(),gravityY:world.gravity.y,district:district?.state(),perf:frameSnapshot,cameraDistance,stationSpike:!!station,arrivalTime,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,rain:field.get('rain2')?.time,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
+ if(debug)window.chimeQA={read:()=>({city,candidate,quarter,birds,tower,works:works?.state(walker.pose()),flock:court?.state(walker.pose()),roll,starTime:field.get('astrolabe')?.time,gravity:gravity?.state(),gravityY:world.gravity.y,district:district?.state(),perf:frameSnapshot,cameraDistance,stationSpike:!!station,arrivalTime,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,rain:field.get('rain2')?.time,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
  function frame(ms){
   raf=requestAnimationFrame(frame);
   // Cap a single stall so shader compilation cannot swallow the curtain reveal.
@@ -223,10 +228,10 @@ async function start(){
    if(near!==selected){selected=near;field.select(near?'bridge':null);by('reverse').setAttribute('aria-disabled',String(!near));nextHint=0;}
    power=field.step(FIXED_DT,p,keys);if(power.flowing>0)hasUsedFlow=true;
    const action={...keys,jump:queuedJump};
-   walker.move(gravity?gravity.step(FIXED_DT,action,street.sync(),audio):action,orbit.yaw,FIXED_DT,court?.carry);queuedJump=false;
-   court?.sync();
+   walker.move(gravity?gravity.step(FIXED_DT,action,street.sync(),audio):action,orbit.yaw,FIXED_DT,carry);queuedJump=false;
+   court?.sync();works?.sync();
    world.step();if(walker.finish())reset=true;
-   district?.checkpoint(walker);court?.checkpoint(walker);
+   district?.checkpoint(walker);court?.checkpoint(walker);works?.checkpoint(walker);
    acc-=FIXED_DT;
   }
   p=walker.pose(acc/FIXED_DT);
@@ -237,9 +242,9 @@ async function start(){
   player.rotation.set(0,p.facing,-roll,'YXZ');
   player.position.set(0,-FEET_OFFSET,0).applyQuaternion(player.quaternion);
   player.position.x+=p.x;player.position.y+=p.y;player.position.z+=p.z+(arrival?.offset??0);
-  const ground=p.up<0?(court?.ground(p)??HIGH):quarter&&p.x>=38.5?LOW:district?.heightAt(p)??0;
+  const ground=p.up<0?(floor(p)??HIGH):quarter&&p.x>=38.5?LOW:district?.heightAt(p)??0;
   if(shadow){
-   shadow.visible=(!court||p.up>0||court.ground(p)!=null)&&(p.x<0||p.x>6||field.get('bridge').time<.055)&&p.y>-.5&&!gravity?.state().flight;
+   shadow.visible=(!court||p.up>0||floor(p)!=null)&&(p.x<0||p.x>6||field.get('bridge').time<.055)&&p.y>-.5&&!gravity?.state().flight;
    shadow.rotation.x=-p.up*Math.PI/2;
    shadow.position.set(p.x,station&&p.x<-31.5?.018:ground+p.up*.014,player.position.z);
    shadow.material.opacity=Math.max(0,.78-Math.max(0,(p.y-ground)*p.up-.92)*.78);
@@ -272,7 +277,7 @@ async function start(){
   }
   if(!intro&&ms>nextHint){
    const mended=field.get('bridge').time<.01;
-   const hint=quarter&&!help?'':birds&&p.up<0&&p.x>62?
+   const hint=quarter&&!help?'':works&&p.up<0&&p.x>=77.45?works.hint(p):birds&&p.up<0&&p.x>62?
      (p.x>=77.45?'从露台眺望钟塔，可沿原路折返':'按住流动让白鸟上升，松开定格 · 向前跳上羽翼'):
     birds&&p.up<0&&field.get('astrolabe').time>=1.8?'穿过星花下的拱门，沿金线前往崖边':quarter&&p.up<0?'走过窄桥探索星盘，回到蓝光圆盘按住流动可返回':
     quarter&&p.x>31&&field.get('bell').time>=2.4?'站在两座钟之间的蓝光圆盘上，按住流动':minimal
@@ -289,7 +294,7 @@ async function start(){
   district?.update(camera,p,audio);
   if(quarter){
    const g=gravity.state();
-   street.update(camera,g,roll);guide(p,delta,g);court?.render(p,audio);
+   street.update(camera,g,roll);guide(p,delta,g);court?.render(p,audio);works?.render(p,audio);
   }
   renderer.render(scene,camera);
   if(!firstFrame){firstFrame=ms;document.body.classList.add('ready');}
