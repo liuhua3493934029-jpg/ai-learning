@@ -71,3 +71,29 @@ test('a side excursion returns to the gate without leaving solid paving',t=>{
  const gate=move(120,1);
  assert.ok(gate.x>18.6&&gate.x<19&&gate.grounded,JSON.stringify(gate));
 });
+
+test('the side-court instrument can turn without raising the distant gate',t=>{
+ const {move,read}=route(t);
+ move(200,1);move(10);
+ move(133,0,-1);const view=move(14);
+ assert.ok(view.z<-5.8&&view.grounded);
+ move(60,0,0,true);
+ const before=read();
+ assert.ok(Math.abs(before.orrery.time-1)<1e-6);
+ assert.equal(before.lift,0);
+ move(130,0,1);
+ assert.equal(before.orrery.time,read().orrery.time);
+});
+
+test('crossing earns a local recovery point without changing the suspended gate',t=>{
+ const {move,w,read}=route(t);
+ move(293,1);
+ move(102,0,0,true);
+ const lift=read().lift;
+ assert.equal(read().saved,1);
+ w.reset();
+ const p=move(15);
+ assert.equal(p.resets,1);
+ assert.ok(p.grounded&&Math.abs(p.x-9)<.02);
+ assert.equal(read().lift,lift);
+});

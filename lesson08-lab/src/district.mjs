@@ -1,6 +1,8 @@
 // Each rectangle is [west,east,north,south,top]. The very same list builds
 // visible paving, Rapier support and the traveller's contact-shadow height.
 import * as T from '../preflight/package/build/three.module.js';
+import {districtRain,wetPaving} from './district-weather.mjs';
+import {orrery,towerTrim} from './district-court.mjs';
 import {buildInvertedVista} from './inverted-vista.mjs';
 import {batch,halos,tau} from './station-art.mjs';
 
@@ -26,7 +28,8 @@ export function buildDistrict(scene,R,world,field){
  const vista=buildInvertedVista(root);
  const art=batch(root),bars=batch(gate),chime=batch(bell);
  const {box,round,beam,disc}=art;
- const lights=[];
+ const lights=[],paving=batch(root);
+ districtRain(root,field);
  function solid(x,y,z,w,h,d){
   return world.createCollider(R.ColliderDesc.cuboid(w*.5,h*.5,d*.5).setTranslation(x,y,z));
  }
@@ -38,7 +41,7 @@ export function buildDistrict(scene,R,world,field){
   const nx=Math.ceil(w/.93),nz=Math.ceil(depth/.62);
   for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
    const col=new T.Color(0x465370).multiplyScalar(.71+.27*Math.sin(i*52+j*33));
-   box(col,a+(i+.5)*w/nx,h-.05,c+(j+.5)*depth/nz,w/nx-.011,.098,depth/nz-.011);
+   paving.box(col,a+(i+.5)*w/nx,h-.05,c+(j+.5)*depth/nz,w/nx-.011,.098,depth/nz-.011);
   }
   if(w<.4)box(gold,a+.036,h,z,.05,.012,depth);
  }
@@ -112,8 +115,10 @@ export function buildDistrict(scene,R,world,field){
  }
  block(iron,bx,H+3.87,bz,.52,.32,3.38);
  bell.position.set(bx,H+3.75,bz);
- for(const [y,r,h,c] of [[-.26,.075,.55,gold],[-.58,.38,.24,gold],[-.89,.48,.47,0xa47551],
-  [-1.17,.55,.135,gold],[-1.28,.68,.099,lit],[-1.42,.127,.27,gold]]){
+ solid(bx,H+3.06,bz,1.21,1.43,1.45);
+ for(const [y,r,h,c] of [[-.26,.075,.55,gold],[-.58,.38,.24,gold],[-.73,.43,.106,0xffcf7d],
+  [-.85,.45,.16,0xb77945],[-.971,.479,.081,0xb98048],[-1.05,.51,.09,0xbe8340],
+  [-1.13,.564,.078,gold],[-1.198,.608,.072,0x885439],[-1.27,.68,.088,lit],[-1.42,.127,.25,gold]]){
   chime.round(c,0,y,0,r,h);
  }
  chime.finish();
@@ -131,6 +136,7 @@ export function buildDistrict(scene,R,world,field){
   halo.rotation.x=t*Math.PI/2.4;halo.scale.setScalar(.77+.36*t/2.4);
  }});
  function lamp(x,y,z){
+  solid(x,y+1.35,z,.14,2.7,.14);
   round(iron,x,y+1.35,z,.057,2.7);
   round(gold,x,y+2.56,z,.21,.116);
   round(lit,x,y+2.84,z,.155,.47);
@@ -147,6 +153,9 @@ export function buildDistrict(scene,R,world,field){
   box(gold,24.64+v,H+.004,2.97,.026,.007,5.94-2*v);
   box(gold,30.61+v/2,H+.004,5.94-v,11.94-v,.007,.026);
  }
+ towerTrim(art);
+ orrery(root,art,solid,field);
+ wetPaving(paving.finish().material,lights);
  art.finish();halos(root,lights);
  let saved=0,strokes=0;
  function checkpoint(walker){
@@ -160,21 +169,23 @@ export function buildDistrict(scene,R,world,field){
  }
  function hint(p,coarse){
   const key=coarse?'「流动」':'E';
-  if(p.x<13.72)return '沿灯火前行，穿过钟匠街的铁闸';
-  if(p.z<-3.65&&p.x<19)return '钟匠的侧院  ·  向右回到铁闸';
+  if(p.x<13.72)return '钟匠街  ·  左侧星仪，前方铁闸';
+  if(p.z<-3.65&&p.x<19)return '按住'+key+' 拨动星仪  ·  松开定格';
   if(p.x<19.65){
-   if(gate.position.y>=2.03)return '松开冻结铁闸，穿门登阶';
-   return '按住'+key+'让铁闸升起，抬高后松开';
+   if(gate.position.y>=2.03)return field.get('grille').direction?'松开，让铁闸停在高处':'穿过铁闸，沿金线登阶';
+   return '按住'+key+' 让铁闸升起，抬高后松开';
   }
-  if(p.x<26.4&&p.z<3.35)return '登阶后向右，沿金线绕过塔楼';
-  if(p.x<31.3)return '沿露台走向悬钟';
+  if(p.x<26.4&&p.z<3.35)return '沿金线登阶，在月纹墙前右转';
+  if(!field.get('bell').near)return '沿露台走向悬钟';
   return field.get('bell').time>=2.4?'钟声响了  ·  抬头看倒悬的街道':'按住'+key+'，让悬钟敲响';
  }
  function update(camera,p,audio){
+  // The gatehouse sits behind the train and the bridge. Only the distant
+  // skyline needs a separate cutoff, since the tower masks it on approach.
   root.visible=camera.position.x>-28;
   vista.visible=camera.position.x>12;
   const count=Math.floor((field.get('bell').time+.4)/.8);
   if(count>strokes){audio.chime?.();strokes=count;}
  }
- return {heightAt,checkpoint,hint,update,state:()=>({lift:gate.position.y,gate:field.get('grille'),bell:field.get('bell'),saved})};
+ return {heightAt,checkpoint,hint,update,state:()=>({lift:gate.position.y,gate:field.get('grille'),orrery:field.get('orrery'),bell:field.get('bell'),saved})};
 }

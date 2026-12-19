@@ -260,9 +260,12 @@ export function buildPlaza(scene,R,world,{arrival=false,city=false}={}){
   building(16.5,5.33,Math.PI,5.15,6.9,2.9,1);
   building(21.2,-4.33,0,4.3,8.5,3.3,1);
   building(21.2,4.33,Math.PI,4.3,7.3,3.3,2);
+  // Keep the upper row's thresholds flush with the new landing.
+  const raised=[...parts.values()].map(group=>[group,group.length]);
   for(const [x,h] of [[24.65,8.3],[28.72,6.6],[32.8,8.1]])building(x,10.92,Math.PI,4.04,h,3.4,Math.round(x));
   building(25,-5.05,0,3.6,7.65,4.55,2);
   building(33.44,-.18,Math.PI/2,4.68,7.8,3.9,1);
+  for(const [group,start] of raised)for(let i=start;i<group.length;i++)group[i][0].translate(0,1.12,0);
  }
  function post(x,z,h=2.8){
   if(arrival){
