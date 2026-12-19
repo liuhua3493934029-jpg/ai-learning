@@ -1,0 +1,52 @@
+"""Continue from the double-tree astrolabe using physical input only."""
+from arrival import state,point,touch
+
+def climb(page,cdp,start,stop,walk,report):
+    def jump(label,launch,target):
+        start('w')
+        ready=state(page,f's.pose.x>{launch} || s.pose.resets>{resets}')
+        assert ready['pose']['resets']==resets,ready['pose']
+        if cdp:
+            stick=point(page,'#stick',1,-47)
+            touch(cdp,'Start',stick,point(page,'#jump',2))
+            touch(cdp,'End',stick)
+        else:
+            page.keyboard.press('Space')
+        airborne=state(page,'!s.pose.grounded || s.pose.resets>'+str(resets))
+        assert airborne['pose']['verticalSpeed']>0,airborne['pose']
+        state(page,f's.pose.x>{target} || s.pose.resets>{resets}')
+        result=report(label,stop('w'))
+        print(label,'lift-off',round(airborne['pose']['x'],3),'landing',result['flock'],flush=True)
+        assert result['pose']['resets']==resets
+        return result
+    resets=0
+    at=walk('cliff','w','s.pose.x>65.87')
+    assert at['flock']['saved']==1 and at['flock']['time']==0
+    start('e')
+    rising=report('rise',state(page,'s.flock.time>.92'))
+    assert rising['flock']['direction']==1
+    state(page,'s.flock.time>2.48')
+    frozen=report('freeze',stop('e'))
+    assert abs(frozen['flock']['heights'][0]-.18)<.02
+    first=jump('wing',67.64,69.94)
+    assert first['flock']['support']==0 and first['flock']['time']==frozen['flock']['time']
+    start('a')
+    state(page,'s.pose.y>13.1 && !s.pose.grounded')
+    restored=report('nest',stop('a'))
+    resets=1
+    assert restored['pose']['resets']==1 and abs(restored['pose']['x']-66.25)<.1
+    assert restored['flock']['time']==first['flock']['time']
+    ridden=jump('retry',67.64,69.94)
+    start('e')
+    mid=report('ride',state(page,'s.flock.time>4.25'))
+    assert mid['flock']['direction']==1 and mid['flock']['support']==0
+    state(page,'s.flock.time>5.68')
+    high=report('glide',stop('e'))
+    assert high['pose']['grounded'] and high['pose']['y']<ridden['pose']['y']-1.35
+    second=jump('second',71.55,74.36)
+    assert second['flock']['support']==1 and second['flock']['time']==high['flock']['time']
+    peak=jump('peak',76.17,78.94)
+    assert peak['flock']['saved']==2 and peak['pose']['y']<10
+    end=walk('lookout','w','s.pose.x>81.5')
+    assert end['pose']['resets']==1 and end['pose']['grounded']
+    return end

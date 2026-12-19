@@ -120,5 +120,9 @@ export function worldAudio(){
    tone.start(at);tone.stop(at+life+.01);
   }
  }
- return {unlock,update,chime,arrivalCue,setMuted,setHidden,state:()=>ctx?.state??'locked',dispose:()=>{stopSpeech();ctx?.close().catch(()=>{});ctx=null;}};
+ function wingbeat(){
+  if(!ctx||ctx.state!=='running'||muted||suspended)return;
+  grit(780,.34,.083);grit(2450,.17,.036);bump(194,.21,.025);
+ }
+ return {unlock,update,chime,wingbeat,arrivalCue,setMuted,setHidden,state:()=>ctx?.state??'locked',dispose:()=>{stopSpeech();ctx?.close().catch(()=>{});ctx=null;}};
 }

@@ -62,6 +62,7 @@ export function makeFlight(R,world,field){
  }
  function checkpoint(walker){
   const p=walker.pose();
+  if(p.x<59)saved=0;
   if(p.up!==-1||!p.grounded||p.x<61.6)return;
   const next=p.x>=END+.38?2:p.x>63&&p.x<EDGE-.35?1:0;
   if(next&&saved!==next){

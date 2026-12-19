@@ -14,7 +14,7 @@ function torus(art,x,h,z,r,c,n=48,w=.045){
 }
 // The suspended street is modelled in its own right-handed frame. Support
 // volumes use the very same dimensions, transformed into world coordinates.
-export function buildQuarter(scene,R,world,field){
+export function buildQuarter(scene,R,world,field,birds=false){
  const root=new T.Group();scene.add(root);
  const lamps=[];
  const solid=(x,y,z,w,h,d)=>world.createCollider(R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,y,z));
@@ -57,7 +57,7 @@ export function buildQuarter(scene,R,world,field){
    }
   }else{
    paving(41.6,49,7.4);paving(49,54,4.2);paving(54,61.6,9.6);
-   fence(41.7,0,.16,7.4);fence(61.5,0,.16,9.6);
+   fence(41.7,0,.16,7.4);if(!birds)fence(61.5,0,.16,9.6);
    for(const s of sides){
     fence(45.3,s*3.62,7.4,.16);fence(49,s*2.9,.16,1.6);
     fence(54,s*3.38,.16,2.64);fence(57.8,s*4.72,7.6,.16);
@@ -99,9 +99,19 @@ export function buildQuarter(scene,R,world,field){
    }
    // A celestial instrument at the cul-de-sac: time opens the outer orbits.
    const x=60.12;
-   hull(x,1.5,0,.86,3,1.12);
-   round(ink,x,.24,0,1.1,.48);round(bronze,x,.52,0,.92,.1);
-   round(white,x,2.48,0,.41,1,true);round(gold,x,1.91,0,.24,.19);
+   const lock=hull(x,1.5,0,.86,3,1.12);
+   const pedestal=new T.Group();group.add(pedestal);
+   const parts=batch(pedestal);
+   parts.round(ink,x,.24,0,1.1,.48);parts.round(bronze,x,.52,0,.92,.1);
+   parts.round(white,x,2.48,0,.41,1,true);parts.round(gold,x,1.91,0,.24,.19);parts.finish();
+   const bars=new T.Group();group.add(bars);
+   const door=birds?hull(61.5,1.05,0,.15,2.1,5.84):null;
+   if(birds){
+    const lattice=batch(bars);
+    for(let i=-7;i<=7;i++)lattice.box(bronze,61.5,1.04,i*.388,.105,2.08,.061);
+    for(const h of [.25,1.75,2.06])lattice.box(gold,61.5,h,0,.13,.068,5.84);
+    lattice.finish();
+   }
    const orbits=new T.Group();group.add(orbits);orbits.position.set(x,2.38,0);
    const stars=batch(orbits);
    for(const r of [1.27,1.58,1.76])stars.disc(r===1.58?ice:gold,0,0,0,r,true);
@@ -126,6 +136,14 @@ export function buildQuarter(scene,R,world,field){
    petals.finish();
    field.register({id:'astrolabe',length:1.8,position:{x,y:HIGH-1,z:CZ},sample(t){
     const q=t/1.8,opened=T.MathUtils.smoothstep(q,.38,1);
+    if(birds){
+     const lift=T.MathUtils.smoothstep(q,.45,1);
+     iris.position.y=orbits.position.y=2.38+3.57*lift;
+     pedestal.position.y=-3.25*lift;
+     lock.setTranslation({x,y:HIGH-1.5+3.25*lift,z:CZ});
+     bars.position.y=-2.3*lift;
+     door.setTranslation({x:61.5,y:HIGH-1.05+2.3*lift,z:CZ});
+    }
     orbits.rotation.set(q*Math.PI,.94*Math.sin(Math.PI*q),0);
     rim.material.color.setRGB(1,1+opened*.43,1+opened);
     iris.visible=q>.38;iris.scale.setScalar(.12+.88*opened);

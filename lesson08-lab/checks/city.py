@@ -1,4 +1,4 @@
-"""Run against a --city or --quarter package. The root page owns the route and costume.
+"""Run against a --city, --quarter or --birds package. The root page owns the route and costume.
 Use CHIME_PREVIEW_URL, CHIME_QA_ARTIFACTS and CHIME_DPR as in arrival.py.
 The only testing flag exposes read-only telemetry for these checks.
 """
@@ -63,8 +63,8 @@ def entries(browser):
     page.close()
 
 
-def play(browser, mobile, reduced=False, legacy=False):
-    name = "legacy" if legacy else "reduced" if reduced else "portrait" if mobile else "desktop"
+def play(browser, mobile, reduced=False, legacy=False, inverted=False):
+    name = "inverted" if inverted else "legacy" if legacy else "reduced" if reduced else "portrait" if mobile else "desktop"
     page = browser.new_page(viewport=dict(width=390, height=844) if mobile else dict(width=800, height=450),
                             has_touch=mobile, is_mobile=mobile, device_scale_factor=DPR)
     page.set_default_timeout(120000)
@@ -73,7 +73,7 @@ def play(browser, mobile, reduced=False, legacy=False):
     page.on("console", lambda m: errors.append(m.text) if m.type == 'error' else None)
     if reduced:
         page.emulate_media(reduced_motion="reduce")
-    page.goto(BASE+("?quarter=0&qa=1" if legacy else "?qa=1"))
+    page.goto(BASE+("?birds=0&qa=1" if inverted else "?quarter=0&qa=1" if legacy else "?qa=1"))
     page.wait_for_selector("body.ready:not(.arriving)" if reduced else "body.ready.arriving")
     s = state(page)
     quarter = s.get("quarter",False)
@@ -181,8 +181,8 @@ if __name__ == '__main__':
         for mode in (sys.argv[1:] or ["entries","desktop","portrait"]):
             if mode=="entries":
                 entries(browser)
-            elif mode in ("desktop","portrait","legacy","reduced"):
-                play(browser,mode in ("portrait","reduced","legacy"),mode=="reduced",mode=="legacy")
+            elif mode in ("desktop","portrait","legacy","reduced","inverted"):
+                play(browser,mode in ("portrait","reduced","legacy","inverted"),mode=="reduced",mode=="legacy",mode=="inverted")
             else:
                 raise ValueError(mode)
         browser.close()

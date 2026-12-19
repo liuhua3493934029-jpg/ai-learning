@@ -39,6 +39,9 @@ def invert(page,name,cdp,start,stop,errors):
     assert garden['pose']['resets']==0 and garden['pose']['up']==-1
     finished=walk('orbit','e','s.starTime===1.8')
     assert finished['starTime']==1.8 and not page.locator('body.resonate').count()
+    if finished.get('birds'):
+        from birds import climb
+        return climb(page,cdp,start,stop,walk,report)
     walk('back','s','s.pose.x<52.3')
     start('d')
     fallen=state(page,'s.pose.y>13.4 && !s.pose.grounded')
