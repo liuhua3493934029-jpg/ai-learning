@@ -857,6 +857,7 @@ const spaceComic = (() => {
 
     function turn(step) {
       if (!session || !['settled', 'reading'].includes(dialog.dataset.phase)) return;
+      gesture = null;
       const index = session.index + step;
       if (index < 0) return;
       if (index >= pages.length) {
@@ -890,8 +891,10 @@ const spaceComic = (() => {
         turn(event.key === 'ArrowRight' ? 1 : -1);
       }
     });
+    // A second contact can land on a margin or the toolbar. Cancel the
+    // pending swipe before dispatch, without preventing native pinch zoom.
+    dialog.addEventListener('pointerdown', () => { gesture = null; }, true);
     stage.addEventListener('pointerdown', event => {
-      gesture = null;
       if (event.button !== 0 || !event.isPrimary || event.target.closest('.comic-file')) {
         return;
       }
@@ -921,6 +924,7 @@ const spaceComic = (() => {
     });
     document.addEventListener('visibilitychange', () => {
       if (!session) return;
+      if (document.hidden) gesture = null;
       session.animations.forEach(animation => {
         if (document.hidden && animation.playState === 'running') animation.pause();
         else if (!document.hidden && animation.playState === 'paused') animation.play();
