@@ -37,3 +37,11 @@ Kenney 官方 ZIP 在开发环境返回 403，使用了上表的 CC0 副本。Fr
 - Spine 方案会涉及相应编辑器和运行时许可。 [Spine 运行时许可](https://esotericsoftware.com/spine-runtimes-license)
 - Han 试用包的像素角色有独立服装层，作者禁止公开重新分发原始素材。Kmaron 的免费资源有多种表情，开放包主要用于 RPG 和视觉小说立绘。两者都未提供这次连续的全身动作组合。 [Han 试用包](https://bluesyu.itch.io/han-free-character-sample) · [Kmaron 角色样例](https://kmaroonn.itch.io/free-sample-2d-rpg-vn-characters)
 - OpenGameArt 的 CC0 模块化角色动画包和 CC BY 4.0 哥特角色可用在各自授权范围内，画风与本课高对比线描、近景手部及成人身形差别较大。 [CC0 模块化角色](https://opengameart.org/content/free-cc0-modular-animated-vector-characters-2d) · [2DPIXX 哥特角色](https://opengameart.org/content/2d-character-cartoon-gothic-for-animation)
+
+## 《夜线》连续分镜预览
+
+本版以本项目的银发信使原画（起跳、飞跃、降落、着地、伸手、持信）为形象和动作参考，通过 OpenAI 图像生成工具绘制以下原创分镜，输出 WebP。没有引入外部角色、第三方下载图、字体或新音频。
+
+- `line-pickups.webp` 是三排分镜稿。第 3 页只取第一排屋沿起跳，第 5 页只取最后一排摊掌等信。中排草稿的手部不合格，不用于演出。
+- `line-flight.webp`、`line-descent.webp`、`line-impact.webp` 依次为俯视越楼、仰视下落和贴地撑掌。仰视稿独立重绘。
+- `line-contact.webp`、`line-letter.webp` 为指尖碰到信封的近景和接稳后端详。信封随后接入原来的课程文件。第 3 至 5 页的旧透明立绘、拼接手臂与前景围巾不再用于播放，文件仍保留以便回退。原版开场、回头、环境和音效的来源见上。

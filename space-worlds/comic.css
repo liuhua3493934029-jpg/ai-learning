@@ -411,7 +411,17 @@ html[data-theme="space"] .comic-world {
   font-weight: 900;
   transform: skewX(-14deg) rotate(-5deg);
 }
-.comic-balloon { top: 18%; left: 6%; font-size: clamp(17px, 3.2cqw, 42px); opacity: 0; }
+.comic-balloon { top: 11%; left: 3%; border-radius: 50%; font-size: clamp(17px, 2.8cqw, 38px); opacity: 0; }
+.comic-balloon::after, .comic-catch-caption::after {
+  content: '';
+  position: absolute;
+  width: 36%;
+  height: 40%;
+  right: -6%;
+  bottom: -12%;
+  clip-path: polygon(0 0,100% 100%,23% 60%);
+  background: #171315;
+}
 .comic-acting .comic-eye-panel img { animation: comic-eye-snap 505ms both; }
 .comic-acting .comic-turn-slice { animation: comic-turn-streak 460ms both; }
 .comic-acting .comic-balloon { animation: comic-ink-in 350ms 95ms both; }
@@ -431,296 +441,98 @@ html[data-theme="space"] .comic-world {
   60%, 100% { opacity: 1; scale: 1; }
 }
 
-/* Leap. The figure traverses the roof slab and the exterior edge of the plate. */
-.comic-sheet[data-page="3"] { background: #eae3d6; }
-.comic-dive-panel {
-  inset: -2% -2% -2% 1%;
-  clip-path: polygon(9% 0, 100% 0, 100% 86%, 18% 100%, 0 65%);
-  background: #29272a;
+/* The roof and the street read as two beats, with the impact on the
+   right of a spread or under the wide strip on a phone. */
+.comic-sheet:is([data-page="3"],[data-page="4"],[data-page="5"]) {
+  background: #171315;
 }
-.comic-dive-panel img { width: 100%; height: 100%; object-fit: cover; object-position: 45% 50%; transform: scale(1.07); }
-.comic-roof-edge {
+.comic-lead, .comic-insert, .comic-payoff { overflow: hidden; background: #f7ecdc; }
+.comic-lead { inset: 0 auto auto 0; width: 58.4%; aspect-ratio: 2; }
+.comic-lead img, .comic-insert img, .comic-payoff img {
   inset: 0;
-  clip-path: polygon(0 65%, 39% 60%, 47% 64%, 41% 73%, 0 98%);
-  background: repeating-linear-gradient(153deg, #262325 0px 2px, #111013 2px 7px);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-.comic-roof-edge::after {
+/* A single strip sheet. Use the first and last panels only. */
+.comic-sheet[data-page="3"] .comic-lead img,
+.comic-sheet[data-page="5"] .comic-lead img { height: 300%; object-fit: fill; }
+.comic-sheet[data-page="5"] .comic-lead img { top: -200%; }
+.comic-insert { inset: calc(29.2cqw + .65cqw) 41.6% 0 0; background: #20191a; }
+.comic-insert img { object-position: 52% 55%; }
+.comic-insert::after {
   content: '';
   position: absolute;
   inset: 0;
-  clip-path: polygon(0 65%, 39% 60%, 47% 64%, 0 76%);
-  background:
-    radial-gradient(circle,#201b1a36 .7px,transparent 1.15px) 1px 0 / 5px 4px,
-    repeating-linear-gradient(160deg,#a797856c 0 1.4px,transparent 1.5px 9px),
-    linear-gradient(159deg,#b9ad9b,#f2ece0 61%,#d0c5b5);
+  background: repeating-conic-gradient(from 10deg at 72% 72%,#181517 0 .6deg,transparent .9deg 5deg);
+  mask-image: radial-gradient(ellipse at 72% 72%,transparent 35%,black);
 }
-.comic-jump-position {
-  z-index: 3;
-  bottom: 34%;
-  left: 15%;
-  height: 60%;
-  width: 29%;
-}
-.comic-jump-air, .comic-fall, .comic-crouch {
-  filter: drop-shadow(2px 2px 0 #141114) drop-shadow(-1px -1px 0 #fff9eb);
-}
-.comic-jump-stand, .comic-jump-coil { position: absolute; }
-.comic-jump-stand { bottom: 0; left: 39%; height: 100%; aspect-ratio: 307/869; }
-.comic-jump-coil { bottom: -1%; right: 1%; height: 82%; aspect-ratio: 679/732; opacity: 0; }
-.comic-jump-position img { width: 100%; height: 100%; inset: 0; }
-.comic-jump-stand::before, .comic-jump-coil::before {
-  content: '';
-  position: absolute;
-  inset: auto -11% -1.08% -11%;
-  height: 5%;
-  background: radial-gradient(ellipse at center,#171219a8 4%,#17121967 44%,transparent 69%) 0 50% / 40% 100% no-repeat,
-    radial-gradient(ellipse at center,#171219a8 4%,#17121967 44%,transparent 69%) 100% 33% / 42% 100% no-repeat;
-}
-.comic-jump-coil::before {
-  inset: auto -5% -.6% 46%;
-  background: radial-gradient(ellipse at center,#171219ac 12%,#17121962 47%,transparent 70%);
-}
-.comic-jump-air {
-  z-index: 4;
-  right: 8%;
-  top: 3%;
-  height: 90%;
-  opacity: 0;
-  transform: translate(-71%, -5%) scale(.58) rotate(-17deg);
-}
-.comic-jump-rush {
-  inset: 0;
-  z-index: 2;
-  opacity: 0;
-  background: var(--comic-red);
-  clip-path: polygon(0 9%, 62% 44%, 20% 9%, 85% 54%, 9% 22%, 73% 59%, 36% 38%, 92% 71%,
-    53% 54%, 100% 78%, 100% 86%, 61% 60%, 100% 92%, 32% 49%, 67% 64%, 16% 32%, 0 24%);
-}
+.comic-sheet[data-page="4"] .comic-insert img { object-position: 50% 90%; }
+.comic-sheet[data-page="5"] .comic-insert::after { display: none; }
+.comic-sheet[data-page="5"] .comic-insert img { object-position: 50% 44%; }
+.comic-payoff { inset: 0 0 0 59.05%; }
+.comic-payoff .comic-before { object-position: 48% 50%; }
+.comic-payoff .comic-after { visibility: hidden; object-fit: contain; background: #171315; }
+.comic-sheet[data-frozen] .comic-after { visibility: visible; }
 .comic-onomatopoeia {
   z-index: 5;
-  color: var(--comic-red);
-  -webkit-text-stroke: max(1px, .13cqw) #f6efe6;
+  left: 6%;
+  bottom: 6%;
+  color: #cd0d2b;
+  -webkit-text-stroke: .055em #fff6e7;
   paint-order: stroke fill;
-  font-size: clamp(60px, 12cqw, 160px);
+  font-size: 10cqw;
   font-weight: 950;
   font-style: italic;
   letter-spacing: -.12em;
   line-height: 1;
   white-space: nowrap;
-  text-shadow: .065em .055em #1b1014;
+  text-shadow: .045em .055em #170b13;
   opacity: 0;
   transform: rotate(-12deg) skewX(-12deg);
 }
-.comic-jump-sfx { right: 9%; bottom: 10%; }
-.comic-acting .comic-dive-panel img { animation: comic-dive 880ms both; }
-.comic-acting .comic-jump-stand { animation: comic-leave-roof 920ms both; }
-.comic-acting .comic-jump-coil { animation: comic-coil 920ms both; }
-.comic-acting .comic-jump-air { animation: comic-airborne 920ms both; }
-.comic-acting .comic-jump-rush { animation: comic-jump-rush 920ms both; }
-.comic-acting .comic-jump-sfx { animation: comic-ink-in 465ms 290ms both; }
-@keyframes comic-dive {
-  0%, 25% { transform: scale(1.07); }
-  72% { transform: scale(1.22) translate(-3%, -1%); }
-  100% { transform: scale(1.2) translate(-2.5%, -1%); }
-}
-@keyframes comic-leave-roof {
-  0% { opacity: 1; transform: none; transform-origin: 50% 100%; }
-  12% { opacity: 1; transform: skewX(-2deg) scaleY(.91); transform-origin: 50% 100%; }
-  22%, 100% { opacity: 0; transform: skewX(-3deg) scaleY(.85); transform-origin: 50% 100%; }
-}
-@keyframes comic-coil {
-  0%, 9% { opacity: 0; transform: translateX(-5%); }
-  19%, 26% { opacity: 1; transform: translateX(0); }
-  36%, 100% { opacity: 0; transform: translate(28%, -19%) rotate(-9deg); }
-}
-@keyframes comic-airborne {
-  0%, 24% { opacity: 0; transform: translate(-71%, -5%) scale(.58) rotate(-17deg); }
-  34% { opacity: 1; transform: translate(-54%, -12%) scale(.69) rotate(-12deg); }
-  69% { opacity: 1; transform: translate(1%, 6%) scale(1.035) rotate(4deg); }
-  100% { opacity: 1; transform: translate(4%, 8%) scale(1.06) rotate(7deg); }
-}
-@keyframes comic-jump-rush {
-  0%, 18% { opacity: 0; transform: translate(-12%, -20%); }
-  38% { opacity: .93; }
-  76% { opacity: .82; transform: translate(2%, 2%); }
-  100% { opacity: .72; transform: translate(1%, 1%); }
-}
-
-/* The still after impact retains both the crouch and the printed sound. */
-.comic-sheet[data-page="4"] { background: #151314; }
-.comic-impact-scene { inset: 0; }
-.comic-street-panel {
-  position: absolute;
-  inset: 0 0 2% 4%;
-  clip-path: polygon(12% 0, 100% 0, 100% 92%, 0 100%);
-  background: #bdb4aa;
-}
-.comic-street-panel img { width: 100%; height: 100%; object-fit: cover; object-position: 49% 50%; }
-.comic-street-detail {
-  position: absolute;
-  inset: 0 70% -3% 0;
-  clip-path: polygon(0 0, 44% 0, 100% 67%, 61% 100%, 0 100%);
-  border-right: 10px solid #151314;
-  background: #fff2df;
-}
-.comic-street-detail img { width: 260%; height: 100%; object-fit: cover; object-position: 5% center; opacity: .62; filter: contrast(1.3); }
-.comic-impact-shadow {
-  position: absolute;
-  left: 36%;
-  right: 13%;
-  bottom: 3%;
-  height: 17%;
-  opacity: .14;
-  background: #151113;
-  clip-path: polygon(0 58%, 18% 37%, 39% 33%, 62% 0, 92% 25%, 100% 80%, 58% 100%, 34% 80%, 10% 97%);
-}
-.comic-impact-rays {
-  position: absolute;
-  inset: 0;
-  background: #e7163e;
-  clip-path: polygon(11% 100%, 56% 73%, 19% 88%, 54% 64%, 32% 77%, 57% 48%, 61% 75%, 98% 51%,
-    71% 79%, 100% 68%, 81% 85%, 100% 81%, 100% 95%, 70% 91%, 45% 100%);
-  opacity: 0;
-}
-.comic-fall, .comic-crouch { position: absolute; z-index: 3; }
-.comic-fall { height: 84%; right: 18%; bottom: 10%; aspect-ratio: 718 / 858; transform: translateY(-22%) rotate(-4deg); }
-.comic-crouch { height: 77%; right: 17%; bottom: 4%; aspect-ratio: 656 / 689; opacity: 0; transform-origin: 51% 100%; }
-.comic-fall img, .comic-crouch img { width: 100%; height: 100%; }
-.comic-impact-scarf {
-  position: absolute;
-  left: 20%;
-  top: 10%;
-  width: 44%;
-  height: 23%;
-  transform-origin: 98% 86%;
-  clip-path: polygon(100% 77%, 74% 45%, 51% 19%, 28% 23%, 0 3%, 5% 32%, 29% 53%, 52% 49%, 73% 65%, 100% 93%);
-  background: linear-gradient(165deg, #f3334f 27%, #d8183b 63%, #a60427 64%);
-}
-.comic-fall .comic-impact-scarf { left: 16%; top: 0; transform: rotate(17deg); }
-.comic-land-sfx { bottom: 14%; left: 12%; }
-.comic-acting .comic-impact-scene { animation: comic-impact-scene 760ms both; }
-.comic-acting .comic-impact-shadow { animation: comic-impact-shadow 760ms both; }
-.comic-acting .comic-fall { animation: comic-fall 760ms both; }
-.comic-acting .comic-crouch { animation: comic-crouch 760ms both; }
-.comic-acting .comic-crouch .comic-impact-scarf { animation: comic-scarf-recoil 760ms both; }
-.comic-acting .comic-impact-rays { animation: comic-impact-rays 760ms both; }
-.comic-acting .comic-land-sfx { animation: comic-ink-in 330ms 288ms both; }
-@keyframes comic-impact-scene {
-  0%, 36% { transform: none; }
-  39% { transform: translateY(1.6%) rotate(-.8deg) scale(1.02); }
-  50% { transform: translateY(-.65%) rotate(.2deg) scale(1.012); }
-  67%, 100% { transform: none; }
-}
-@keyframes comic-impact-shadow {
-  0% { opacity: .16; scale: .76; }
-  35% { opacity: .36; scale: .96; }
-  45%, 100% { opacity: .66; scale: 1; }
-}
-@keyframes comic-fall {
-  0% { opacity: 1; transform: translateY(-22%) rotate(-4deg); }
-  32% { opacity: 1; transform: translateY(5%) rotate(-1deg); }
-  41%, 100% { opacity: 0; transform: translateY(13%); }
-}
-@keyframes comic-crouch {
-  0%, 31% { opacity: 0; transform: translateY(-7%) scaleY(1.12); }
-  39% { opacity: 1; transform: translateY(0) scaleY(.94); }
-  58% { opacity: 1; transform: scaleY(1.025); }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes comic-impact-rays {
-  0%, 36% { opacity: 0; transform: scale(.85); }
-  43% { opacity: .94; transform: scale(1); }
-  100% { opacity: .49; transform: scale(1.055); }
-}
-@keyframes comic-scarf-recoil {
-  0%, 36% { transform: rotate(17deg); }
-  57% { transform: rotate(-19deg); }
-  84% { transform: rotate(4deg); }
-  100% { transform: rotate(-2deg); }
-}
-
-/* The courier's arm moves from the extended pose to a real grip. */
-.comic-sheet[data-page="5"] { background: radial-gradient(circle, #ada39d 1px, #eee9df 1.45px) 0 0 / 5px 5px; }
-.comic-catch-panel {
-  inset: 0;
-  clip-path: polygon(0 0, 82% 0, 66% 38%, 100% 53%, 100% 100%, 0 100%);
-  background: #1d1918;
-}
-.comic-catch-panel img { width: 100%; height: 100%; object-fit: cover; object-position: 30% 40%; filter: grayscale(1) contrast(.8); opacity: .56; }
-.comic-catch-lines {
-  inset: 4% 0 20% 22%;
-  background: #fbf6eb;
-  clip-path: polygon(0 52%, 99% 0, 100% 2%, 20% 55%, 99% 30%, 100% 33%, 42% 57%, 100% 50%, 100% 60%, 34% 58%);
-  opacity: .6;
-}
-.comic-catch-portrait {
-  z-index: 3;
-  bottom: -9%;
-  left: 17%;
-  height: 102%;
-  aspect-ratio: 928 / 796;
-}
-.comic-catch-portrait img {
-  bottom: 0;
-  left: 0;
-  height: 100%;
-  filter: drop-shadow(2px 2px #181317) drop-shadow(-1px 0 #fffbf1);
-}
-.comic-reach { position: absolute; inset: 0; }
-.comic-reach-body { clip-path: polygon(0 0, 65.5% 0, 65.5% 53%, 100% 53%, 100% 100%, 0 100%); }
-.comic-reach-hand {
-  clip-path: inset(0 0 47% 59.5%);
-  transform-origin: 62% 42%;
-  transform: rotate(16deg);
-}
-.comic-received { opacity: 0; transform: translateX(1.5%); }
-.comic-envelope-flight {
-  position: absolute;
-  z-index: 4;
-  width: 23%;
-  aspect-ratio: 1.66;
-  top: 17%;
-  right: 0;
-  transform: translate(155%, 1%) rotate(-9deg);
-  opacity: 0;
-}
+.comic-sheet[data-page="4"] .comic-onomatopoeia { left: 32%; }
 .comic-catch-caption {
-  z-index: 6;
-  right: 10%;
-  top: 13%;
-  font-size: clamp(13px, 2.2cqw, 25px);
+  right: 44%;
+  top: 60%;
+  font-size: clamp(14px, 2.1cqw, 29px);
+  border-radius: 55%;
+  transform: rotate(-5deg);
 }
-.comic-acting .comic-reach { animation: comic-reaching 780ms both; }
-.comic-acting .comic-reach-hand { animation: comic-reaching-arm 780ms both; }
-.comic-acting .comic-received { animation: comic-catching 780ms both; }
-.comic-acting .comic-envelope-flight { animation: comic-mail-flight 780ms both; }
-.comic-acting .comic-catch-lines { animation: comic-mail-lines 580ms both; }
-@keyframes comic-reaching {
-  0% { opacity: 1; transform: none; }
-  42% { opacity: 1; transform: translateX(1.8%) rotate(.5deg); }
-  49%, 100% { opacity: 0; transform: translateX(1%) rotate(-.6deg); }
+.comic-acting[data-page="3"] .comic-before { animation: comic-plunge 580ms ease-in both; }
+.comic-acting[data-page="4"] .comic-before { animation: comic-plunge 320ms ease-in both; }
+.comic-acting .comic-after { visibility: visible; animation: comic-launch 660ms 115ms both; }
+.comic-acting .comic-onomatopoeia { animation: comic-ink-in 370ms 210ms both; }
+.comic-acting[data-page="4"] .comic-onomatopoeia { animation-delay: 286ms; }
+.comic-acting[data-page="4"] .comic-after { animation: comic-touchdown 540ms 182ms both; }
+.comic-acting[data-page="5"] .comic-after { animation: comic-grip 630ms 230ms both; }
+.comic-acting .comic-catch-caption { animation: comic-ink-in 340ms 355ms both; }
+@keyframes comic-plunge {
+  from { transform: scale(1.2) translateY(6%); }
+  to { transform: scale(1.2) translateY(-6%); }
 }
-@keyframes comic-reaching-arm {
-  0%, 12% { transform: rotate(16deg); }
-  42% { transform: rotate(-2deg); }
-  50%, 100% { transform: rotate(0); }
+@keyframes comic-launch {
+  0% { clip-path: polygon(0 0,0 0,0 0,0 0); }
+  40% { clip-path: polygon(0 0,100% 0,100% 61%,0 100%); }
+  72%,100% { clip-path: polygon(0 0,100% 0,100% 100%,0 100%); }
 }
-@keyframes comic-catching {
-  0%, 42% { opacity: 0; transform: translate(2.5%, -1%); }
-  49% { opacity: 1; transform: translate(1.5%, -1%); }
-  66% { opacity: 1; transform: translateX(-.8%) rotate(-1.15deg); }
-  100% { opacity: 1; transform: translateX(1.5%); }
+@keyframes comic-touchdown {
+  0% { clip-path: inset(0 0 100%); }
+  19% { clip-path: inset(0); transform: translateY(0); }
+  24% { transform: scale(1.025) translateY(1%); }
+  37% { transform: scale(1.013) translateY(-.5%); }
+  64%,100% { clip-path: inset(0); transform: none; }
 }
-@keyframes comic-mail-flight {
-  0%, 9% { opacity: 0; transform: translate(155%, 1%) rotate(-9deg); }
-  16% { opacity: 1; }
-  42% { opacity: 1; transform: translate(-7%, -1%) rotate(-12deg); }
-  49%, 100% { opacity: 0; transform: translate(-11%, 0) rotate(-12deg); }
+@keyframes comic-contact {
+  0%, 14% { visibility: hidden; clip-path: inset(0 0 0 100%); }
+  15% { visibility: visible; }
+  34%, 68% { visibility: visible; clip-path: inset(0); }
+  90%,100% { visibility: hidden; clip-path: inset(0 100% 0 0); }
 }
-@keyframes comic-mail-lines {
-  0% { opacity: .6; }
-  44% { opacity: 1; transform: translateX(-4%); }
-  100% { opacity: .75; transform: none; }
+@keyframes comic-grip {
+  0% { clip-path: inset(0 0 0 100%); }
+  20% { clip-path: inset(0 0 0 56%); }
+  60%,100% { clip-path: inset(0); }
 }
 
 /* The lid, pocket and real HTML file are depth layers of the final panel. */
@@ -789,7 +601,8 @@ html[data-theme="space"] .comic-world {
   transform: translateX(-50%);
   border: .25cqw solid #200f15;
   border-radius: 50%;
-  background: #f4e9dd radial-gradient(circle, transparent 39%, #d21a3b 41% 48%, transparent 50%);
+  background: radial-gradient(circle,#faf1dd 6%,transparent 9% 49%,#776d62 51% 53%,#f3e9d7 55%),
+    repeating-conic-gradient(#81796e 0 7deg,#e4dece 9deg 21deg);
 }
 .comic-address {
   position: absolute;
@@ -993,9 +806,11 @@ html[data-theme="space"] .comic-world {
   .comic-toolbar button { min-height: 43px; padding-inline: 9px; }
   .comic-exit span { display: none; }
   .comic-stage {
-    aspect-ratio: .71;
-    height: min(calc((100vw - 28px) / .71), calc(100dvh - 135px));
+    aspect-ratio: .57;
+    height: min(calc((100vw - 28px) / .57), calc(100dvh - 135px));
     min-height: 320px;
+    max-width: 100%;
+    margin-inline: auto;
     box-shadow: 0 13px 29px #0009, 0 0 0 3px #252120;
   }
   .comic-footer { margin-top: 13px; gap: 6px; }
@@ -1013,37 +828,34 @@ html[data-theme="space"] .comic-world {
   .comic-cover h2 { font-size: 24cqw; margin-block: 1.7cqh 0; }
   .comic-cover-rule { width: 42px; }
   .comic-cover-en { font-size: 7cqw; }
-  .comic-cover p { font-size: max(11px, 3cqw); margin-top: 1.9cqh; }
-  .comic-roof-figure { bottom: 2%; right: 0; height: 78%; }
+  .comic-cover p { font-size: max(11px, 3cqw); margin-top: 1.3cqh; }
+  .comic-roof-figure { bottom: 1%; right: -3%; height: 65%; }
   .comic-wind-lines { inset: 23% 4% 52% 5%; }
   .comic-turn-panel { clip-path: polygon(0 0, 100% 0, 92% 63%, 0 82%); }
   .comic-turn-city { width: 100%; }
   .comic-turn-shade { inset: 0 0 10%; }
-  .comic-turn-portrait { inset: 5% 1% 24% 1%; }
+  .comic-turn-portrait { inset: 10% 0 27%; }
   .comic-turn-portrait :is(img,canvas) { height: 91%; }
   .comic-manga-gutter { clip-path: polygon(100% 61%, 100% 63%, 0 83%, 0 81%); }
   .comic-eye-panel { inset: 55% -2% 9% 17%; }
-  .comic-skyline-panel { inset: 81% 24% 0 -2%; clip-path: polygon(0 21%, 100% 0, 94% 100%, 0 100%); }
+  .comic-skyline-panel { inset: 81% -7% 0 -2%; clip-path: polygon(0 21%, 100% 0, 94% 100%, 0 100%); }
   .comic-skyline-panel > div { clip-path: polygon(0 21%, 100% 0, 94% 100%, 0 100%); }
-  .comic-balloon { left: 8%; top: 8%; font-size: 6cqw; }
-  .comic-dive-panel { clip-path: polygon(0 0, 100% 0, 100% 91%, 10% 100%, 0 70%); }
-  .comic-dive-panel img { object-position: 47% 50%; }
-  .comic-roof-edge { clip-path: polygon(0 64%, 41% 59%, 53% 63%, 45% 69%, 0 87%); }
-  .comic-roof-edge::after { clip-path: polygon(0 64%, 41% 59%, 53% 63%, 0 73%); }
-  .comic-jump-position { bottom: 35%; left: 4%; width: 53%; height: 42%; }
-  .comic-jump-air { right: -3%; top: 28%; height: 63%; }
-  .comic-jump-sfx { bottom: 8%; right: 7%; font-size: 20cqw; }
-  .comic-street-panel { inset: 0 0 3% 0; clip-path: polygon(7% 0,100% 0,100% 95%,0 100%); }
-  .comic-street-panel img { object-position: 47% 50%; }
-  .comic-street-detail { inset: 0 35% 75% 0; clip-path: polygon(0 0,100% 0,78% 67%,0 100%); }
-  .comic-fall { right: 3%; height: 63%; bottom: 12%; }
-  .comic-crouch { right: 1%; height: 62%; bottom: 8%; }
-  .comic-land-sfx { bottom: 7%; left: 5%; font-size: 20cqw; }
-  .comic-catch-portrait { left: -3%; height: auto; width: 102%; bottom: 6%; }
-  .comic-catch-panel img { object-position: 53% 40%; }
-  .comic-catch-panel { clip-path: polygon(0 0,100% 0,96% 16%,70% 25%,100% 62%,100% 86%,0 100%); }
-  .comic-catch-lines { inset: 24% 0 15% 13%; }
-  .comic-catch-caption { right: 11%; top: 17%; font-size: 5cqw; }
+  .comic-balloon { left: 6%; top: 5%; font-size: 6cqw; }
+  .comic-lead { width: 100%; }
+  .comic-insert { display: none; }
+  .comic-payoff { inset: calc(50cqw + 1.5cqw) 0 0; background: #171315; }
+  .comic-sheet[data-page="5"] .comic-insert {
+    display: block;
+    z-index: 3;
+    inset: 44% 0 auto;
+    aspect-ratio: 3;
+    visibility: hidden;
+    border-block: 3px solid #141214;
+  }
+  .comic-acting[data-page="5"] .comic-insert { animation: comic-contact 720ms both; }
+  .comic-onomatopoeia { left: auto; right: 5%; bottom: auto; top: 21%; font-size: 17cqw; }
+  .comic-sheet[data-page="4"] .comic-onomatopoeia { right: auto; left: 3%; top: 23%; }
+  .comic-catch-caption { top: auto; bottom: 8%; right: 7%; font-size: 5cqw; }
   .comic-delivery { width: 68%; }
   .comic-file { --comic-file-small: .27; inset: 4% 0; width: 91%; max-height: 92%; }
   .comic-file-scroll { padding: 16px 16px 12px; }

@@ -2,11 +2,18 @@
 const spaceComic = (() => {
   const soundPreference = 'ai_learning_space_muted';
   const ink = (name, classes = '') => `<img class="${classes}" data-art="${name}" alt="" draggable="false">`;
-  const envelope = `
-    <div class="comic-envelope-back"></div>
-    <div class="comic-envelope-face"></div>
-    <div class="comic-envelope-flap"></div>
-    <div class="comic-envelope-seal"></div>`;
+  // Keep the printed anticipation visible after the action lands. Desktop
+  // adds a narrow detail below it, portrait reads straight down the page.
+  function action(lead, detail, finish, caption) {
+    return `
+      <div class="comic-lead">${ink(lead)}</div>
+      <div class="comic-insert">${ink(detail)}</div>
+      <div class="comic-payoff">
+        ${ink(finish==='line-letter'?'street':detail, 'comic-before')}
+        ${ink(finish, 'comic-after')}
+      </div>
+      ${caption}`;
+  }
   const pages = [
     {
       title: '楼顶登场', description: '银发信使站在楼顶俯瞰城市，红围巾在风中扬起。',
@@ -48,48 +55,22 @@ const spaceComic = (() => {
         <p class="comic-balloon">谁？</p>`
     },
     {
-      title: '跃出楼顶', description: '信使屈膝跃出楼沿，她的身形和红色速度线冲破城市分镜。',
+      title: '跃出楼顶', description: '信使在楼沿屈膝蓄力，向右跃入楼群之间，红围巾向后扬起。',
       cues: [['jump', 210, .86]],
-      art: `
-        <div class="comic-dive-panel">${ink('drop')}</div>
-        <div class="comic-roof-edge"></div>
-        <div class="comic-jump-rush"></div>
-        <div class="comic-jump-position">
-          <div class="comic-jump-stand">${ink('rooftop-courier')}</div>
-          <div class="comic-jump-coil">${ink('coiled')}</div>
-        </div>
-        ${ink('airborne', 'comic-jump-air')}
-        <span class="comic-onomatopoeia comic-jump-sfx">唰</span>`
+      art: action('line-pickups', 'drop', 'line-flight',
+        '<span class="comic-onomatopoeia">唰</span>')
     },
     {
-      title: '落地', description: '信使从上方落进街道分镜，一手撑地，屈膝缓冲。',
+      title: '落地', description: '从街心仰望，信使靴底逼近。她右掌撑住斑马线，左手按膝，水花四溅。',
       cues: [['land', 286, 1]],
-      art: `
-        <div class="comic-impact-scene">
-          <div class="comic-street-panel">${ink('street')}</div>
-          <div class="comic-street-detail">${ink('street')}</div>
-          <div class="comic-impact-shadow"></div>
-          <div class="comic-impact-rays"></div>
-          <div class="comic-fall">${ink('descending')}<div class="comic-impact-scarf"></div></div>
-          <div class="comic-crouch">${ink('landing')}<div class="comic-impact-scarf"></div></div>
-          <span class="comic-onomatopoeia comic-land-sfx">砰！</span>
-        </div>`
+      art: action('line-descent', 'street', 'line-impact',
+        '<span class="comic-onomatopoeia">砰！</span>')
     },
     {
-      title: '收到信封', description: '一只红色信封从右侧飞来，被信使伸手接住。',
+      title: '收到信封', description: '一封带银色封印的红信自右飞来。信使抬起左手，接住信封，低眼辨认。',
       cues: [['catch', 355, .94]],
-      art: `
-        <div class="comic-catch-panel">${ink('street')}</div>
-        <div class="comic-catch-lines"></div>
-        <div class="comic-catch-portrait">
-          <div class="comic-reach">
-            ${ink('reach', 'comic-reach-hand')}
-            ${ink('reach', 'comic-reach-body')}
-          </div>
-          ${ink('received', 'comic-received')}
-          <div class="comic-envelope-flight">${envelope}</div>
-        </div>
-        <p class="comic-catch-caption">给你的。</p>`
+      art: action('line-pickups', 'line-contact', 'line-letter',
+        '<p class="comic-catch-caption">给你的。</p>')
     },
     {
       title: '信封与课程文件', description: '红色信封开启，里面的课程文件被快速抽出，移到画面前方。',
@@ -305,12 +286,12 @@ const spaceComic = (() => {
         const breadth = 10 + (13 + 11 * gust) * Math.sin(Math.PI * t * .84);
         knots.push([x, y, breadth]);
       }
-      function cloth(top, bottom, fill, outline = false) {
+      function cloth(top, bottom, fill, outline = false, path = knots) {
         context.beginPath();
-        knots.forEach(([x, y, r], i) => i ? context.lineTo(x, y + top * r) : context.moveTo(x, y + top * r));
-        for (let i = knots.length - 1; i >= 0; i--) {
-          const [x, y, r] = knots[i];
-          context.lineTo(x + (i === knots.length - 1 ? 13 : 0), y + bottom * r);
+        path.forEach(([x, y, r], i) => i ? context.lineTo(x, y + top * r) : context.moveTo(x, y + top * r));
+        for (let i = path.length - 1; i >= 0; i--) {
+          const [x, y, r] = path[i];
+          context.lineTo(x + (i === path.length - 1 ? 13 : 0), y + bottom * r);
         }
         context.closePath();
         context.fillStyle = fill;
@@ -322,9 +303,15 @@ const spaceComic = (() => {
           context.stroke();
         }
       }
-      cloth(-1, 1, '#e7193f', true);
-      cloth(.24, .93, '#a30828');
-      cloth(-.83, -.58, '#ff655e');
+      const tail = knots.map(([x,y,r], i) => {
+        const t=i/(knots.length-1);
+        return [x+(650-x)*.16, y+gust*t*(88+29*Math.sin(8*t+progress*5)), r*(.83-.33*t)];
+      });
+      cloth(-1, 1, '#820a18', true, tail);
+      cloth(-.8, .16, '#b1111d', false, tail);
+      cloth(-1, 1, '#bd101f', true);
+      cloth(.24, .93, '#770a1d');
+      cloth(-.80, -.67, '#ec4238');
 
       // Deform the original coat from the belt down and keep the boots planted.
       if (!progress) {
