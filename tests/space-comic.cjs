@@ -29,6 +29,7 @@ function watchPhases() {
         window.comicAudit.turns.push({
           outgoing: Number(outgoing?.dataset.page), incoming: Number(incoming?.dataset.page),
           frozen: outgoing?.hasAttribute('data-frozen'),
+          printed: outgoing?.querySelector('.comic-after')?.checkVisibility({visibilityProperty:true}),
           oldAnimations: outgoing?.getAnimations({subtree: true}).length,
           newAnimations: incoming?.getAnimations({subtree: true}).length
         });
@@ -83,6 +84,33 @@ async function ready(page, index) {
     element.getAnimations({subtree: true}).some(animation => animation.playState === 'running')), false);
 }
 
+async function verifyProgress(page) {
+  // Space counts its six lessons, excluding the two prelude stops.
+  assert.equal(await page.locator('#count').innerText(), '2 / 6');
+  assert.equal(await page.locator('#pct').innerText(), '33%');
+}
+
+async function twoFingers(context, page) {
+  const {x,y,width,height} = await page.locator(stage).boundingBox();
+  const primary = {id:1,x:x+width*.86,y:y+height*.5};
+  const client = await context.newCDPSession(page);
+  const touch = (type,...touchPoints) => client.send('Input.dispatchTouchEvent',{type,touchPoints});
+  try {
+    for (const top of [y+height*.25,y-8]) {
+      const finger = {id:2,x:x+width*.37,y:top};
+      await touch('touchStart',primary);
+      await touch('touchStart',primary,finger);
+      await touch('touchMove',{...primary,x:x+width*.14},finger);
+      await touch('touchEnd',finger);
+      await touch('touchEnd');
+      assert.equal(await page.locator(dialog).getAttribute('data-phase'),'settled');
+      assert.equal(await page.locator(dialog).getAttribute('data-page'),'1');
+    }
+  } finally {
+    await client.detach();
+  }
+}
+
 async function swipe(context, page, x0, y0, x1, y1) {
   const {x, y, width, height} = await page.locator(stage).boundingBox();
   const client = await context.newCDPSession(page);
@@ -115,6 +143,7 @@ function verifyTiming({phases, pull, turns}) {
     holds.push(dwell);
   }
   for (const turn of turns.filter(sample => sample.outgoing)) {
+    if ([3,4,5].includes(turn.outgoing)) assert.equal(turn.printed, true, 'Keep the final drawing on the turning leaf');
     assert.equal(turn.frozen, true, 'The original outgoing image rides the paper');
     assert.equal(turn.oldAnimations, 0);
     assert.equal(turn.newAnimations, 0);
@@ -183,8 +212,9 @@ async function walk(browser, url, name, viewport, mobile) {
       await ready(page, index);
       if (index === 1) {
         assert.ok(fetched.has('art/roofs.webp'));
-        assert.ok(!fetched.has('art/landing.webp') && !fetched.has('art/received.webp'), 'Distant pages stay unloaded');
+        assert.ok(![...fetched].some(name => name.startsWith('art/line-')), 'Distant pages stay unloaded');
         if (mobile) {
+          await twoFingers(context, page);
           await swipe(context, page, .72, .38, .67, .39);
           await swipe(context, page, .64, .3, .58, .64);
           await ready(page, 1);
@@ -244,7 +274,7 @@ async function walk(browser, url, name, viewport, mobile) {
     assert.deepEqual(await file.boundingBox(), before);
     assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
     assert.equal(await file.locator('.comic-study-status').innerText(), '已完成');
-    assert.equal(await page.locator('#pct').innerText(), '40%');
+    await verifyProgress(page);
     const statuses = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).statuses, progressKey);
     assert.equal(statuses['old-6'], 'done');
     assert.equal(statuses['old-3'], 'done');
@@ -279,7 +309,7 @@ async function walk(browser, url, name, viewport, mobile) {
     await course.locator('.comic-entry').waitFor({state: 'attached'});
     assert.equal(await course.locator('.toggle').getAttribute('aria-pressed'), 'true');
     await page.reload();
-    assert.equal(await page.locator('#pct').innerText(), '40%');
+    await verifyProgress(page);
     assert.equal(await page.locator(dialog + ' .comic-sound').getAttribute('aria-pressed'), 'false');
     assert.deepEqual(errors, []);
     const intervals = audit.frames.flatMap(frame => frame.intervals).sort((a, b) => a - b);
