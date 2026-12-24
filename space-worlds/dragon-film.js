@@ -17,6 +17,7 @@ const spaceDragonFilm = (() => {
   ]);
   const talonReach=[.145,.145,.15,.16,.19,.20,.19,.17,.16,.15];
   const talonLift=[.13,.12,.15,.19,.28,.35,.36,.30,.15,.11];
+  const rates=[9,12,11];
   const exposure = (time,fps=10) => Math.floor(Math.max(0,time)*fps+.0001)/fps;
   const restingAngles=[-.017,.022,-.014];
 
@@ -150,9 +151,9 @@ const spaceDragonFilm = (() => {
     let comic, next;
 
     function composition(width,height) {
-      if (comic?.width===width&&comic.height===height&&comic.pixels===canvas.width) return comic;
+      if (comic?.width===width&&comic.height===height&&comic.pixels===canvas.width && comic.rows===canvas.height) return comic;
       next=null;
-      comic={width,height,pixels:canvas.width,boxes:boxes(width,height),layers:[],drafts:[],held:[],live:null,cutout:null};
+      comic={width,height,pixels:canvas.width,rows:canvas.height,boxes:boxes(width,height),layers:[],drafts:[],held:[],live:null,cutout:null};
       return comic;
     }
 
@@ -308,7 +309,7 @@ const spaceDragonFilm = (() => {
     }
 
     function castleAct(layer,index,time) {
-      const t=exposure(time,index===0?9:12);
+      const t=exposure(time,rates[index]);
       const p=balcony(layer,index);
       const figure=Math.min(layer.h*(index===0?.374:.36),layer.w*.35);
       const pressure=index===1?ease(.19,1.29,t):0;
@@ -334,7 +335,7 @@ const spaceDragonFilm = (() => {
     }
 
     function third(game,page,time,final=false) {
-      const full=thirdView(page),t=exposure(time,11);
+      const full=thirdView(page),t=exposure(time,rates[2]);
       const step=ease(.82,1.73,t);
       const x=game.hero.x-68*(1-step);
       const stroke=t>=.17&&t<.74,walking=t>=.83&&t<1.73;
@@ -394,7 +395,7 @@ const spaceDragonFilm = (() => {
           draft(page,index,game).draw(ctx,box.x,box.y,box.w,box.h,strength);
         }
         inkFrame(ctx,box,index,trace);
-      },{entry});
+      },{entry,weight:page.mount===index?0:1});
     }
 
     function pageDraw(page,shot,age,game) {
@@ -402,21 +403,36 @@ const spaceDragonFilm = (() => {
       // identical pictures, but keep the paper and pencil sweeps continuous.
       const local=age-actionStarts[shot];
       if(local>=0) {
-        const cel=local>=action[shot]?-1:exposure(local,[9,12,11][shot]);
+        const cel=local>=action[shot]?-1:exposure(local,rates[shot]);
         if(page.shot===shot && page.cel===cel) return;
         page.shot=shot;
         page.cel=cel;
       }
-      scene.paper();
-      for(let index=shot+1;index<page.boxes.length;index++) ghostPaper(ctx,page.boxes[index],index);
-      page.boxes.forEach((box,index)=>{
-        if(index<shot) {
+      // Once a sheet has landed, the stock, its shadow, and every
+      // earlier panel stay fixed. Repaint only the active illustration.
+      if(page.mount===shot) {
+        ctx.save();
+        ctx.resetTransform();
+        ctx.drawImage(page.underlay,0,0);
+        ctx.restore();
+      } else {
+        scene.paper();
+        for(let index=shot+1;index<page.boxes.length;index++) ghostPaper(ctx,page.boxes[index],index);
+        for(let index=0;index<shot;index++) {
+          const box=page.boxes[index];
           placePaper(ctx,stock,box,index,()=>{
             picture(ctx,frozen(page,index,game),box);
             inkFrame(ctx,box,index);
           });
-        } else if(index===shot) rail(page,index,box,reduced?0:age,game);
-      });
+        }
+        if(game && (!shot || age>=paperEntry)) {
+          placePaper(ctx,stock,page.boxes[shot],shot,()=>{});
+          page.mount=shot;
+          page.underlay=copy(canvas);
+        }
+      }
+      rail(page,shot,page.boxes[shot],age,game);
+      if(local>=0) page.drafts[shot]=null;
       if(shot<2 && age>=actionStarts[shot]+action[shot]) draft(page,shot+1,game);
       canvas.dataset.panelCount=String(shot+1);
       const brushAge=age-brushStarts[shot];

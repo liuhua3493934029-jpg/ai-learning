@@ -148,7 +148,7 @@ const spaceDragonScene = (() => {
     let width=0,height=0,dpr=1, cameraX=start+210,cameraY=430,zoom=1, transform, sealBox;
     let sparks=[];
     let entranceDrawing;
-    let sheet, scenery, previousPan;
+    let sheet, scenery, previousPan, panorama;
     const visible=(x,padding=100)=>x>transform.left-padding && x<transform.right+padding;
 
     function viewport(viewWidth=canvas.clientWidth,viewHeight=canvas.clientHeight) {
@@ -159,7 +159,7 @@ const spaceDragonScene = (() => {
         width=w;
         height=h;
         dpr=ratio;
-        sheet=scenery=previousPan=null;
+        sheet=scenery=previousPan=panorama=null;
         canvas.width=Math.round(w*dpr);
         canvas.height=Math.round(h*dpr);
       }
@@ -240,19 +240,34 @@ const spaceDragonScene = (() => {
       blit(target,sheet.draw);
     }
 
-    function back(image,pan,tall,alpha=1,target=ctx) {
+    function back(image,pan,tall,alpha=1,target=ctx,scrolling=false) {
       const scale=Math.max(width/image.width,height/image.height)*(tall||1);
       const x=(width-image.width*scale)*pan;
       const y=(height-image.height*scale)*.43;
       target.save();
       target.globalAlpha*=alpha;
       target.globalCompositeOperation='multiply';
-      target.drawImage(image,x,y,image.width*scale,image.height*scale);
+      // Full-resolution, single-panorama cache. Use the source directly
+      // through dissolves and on ultra-wide/tall viewports.
+      const pixels=Math.ceil(image.width*scale*dpr);
+      if(scrolling && alpha===1 && pixels<=4096 && pixels*canvas.height<=3000000) {
+        if(panorama?.image!==image) {
+          const strip=document.createElement('canvas');
+          strip.width=pixels;
+          strip.height=canvas.height;
+          const pen=strip.getContext('2d');
+          pen.imageSmoothingQuality='high';
+          pen.drawImage(image,0,y*dpr,image.width*scale*dpr,image.height*scale*dpr);
+          panorama={image,strip};
+        }
+        target.resetTransform();
+        target.drawImage(panorama.strip,Math.round(x*dpr),0);
+      } else target.drawImage(image,x,y,image.width*scale,image.height*scale);
       target.restore();
       return {x,y,w:image.width*scale,h:image.height*scale};
     }
 
-    function backdrop(dark,portrait,ruled) {
+    function backdrop(dark,portrait,ruled,scrolling) {
       const vale=mix(.13,.92,ease(260,3600,cameraX));
       const cavePan=mix(.19,.88,ease(cave,end,cameraX));
       // During a pan or crossfade, draw straight to the stage. Only keep
@@ -261,7 +276,7 @@ const spaceDragonScene = (() => {
       const tall=dark?(portrait?1.06:1.08):(portrait?1.04:1.13);
       const span=image.width*Math.max(width/image.width,height/image.height)*tall-width;
       const key=dark>0&&dark<1?null:
-        [ruled,dark,Math.round((dark?cavePan:vale)*span*dpr*8)].join('/');
+        [ruled,dark,scrolling,Math.round((dark?cavePan:vale)*span*dpr*8)].join('/');
       if(key && key===scenery?.key) {
         blit(ctx,scenery.draw);
         return;
@@ -270,8 +285,8 @@ const spaceDragonScene = (() => {
       previousPan=key;
       const target=hold?(scenery?.draw||pageLayer()):ctx;
       paper(ruled,target);
-      if(dark<1) back(art.vale,vale,portrait?1.04:1.13,1-dark*.88,target);
-      if(dark) back(art.cave,cavePan,portrait?1.06:1.08,dark,target);
+      if(dark<1) back(art.vale,vale,portrait?1.04:1.13,1-dark*.88,target,scrolling);
+      if(dark) back(art.cave,cavePan,portrait?1.06:1.08,dark,target,scrolling);
       if(hold) {
         scenery={key,draw:target};
         blit(ctx,target);
@@ -1018,7 +1033,7 @@ const spaceDragonScene = (() => {
         cameraY=mix(cameraY,high,1-Math.exp(-dt*4));
       }
 
-      backdrop(dark,portrait,!options.plainPaper);
+      backdrop(dark,portrait,!options.plainPaper,!options.snap);
       sparrows(time,(1-dark)*.52);
       const roarAge=dragon.age-bossEntrance.roar;
       const shiver=arriving&&!reduced&&roarAge>=0&&roarAge<.39?
