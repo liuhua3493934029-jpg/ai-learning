@@ -501,38 +501,45 @@ html[data-theme="space"] .comic-world {
 }
 .comic-acting[data-page="3"] .comic-before { animation: comic-plunge 580ms ease-in both; }
 .comic-acting[data-page="4"] .comic-before { animation: comic-plunge 320ms ease-in both; }
-.comic-acting .comic-after { visibility: visible; animation: comic-launch 660ms 115ms both; }
+/* Cut on contact. Never wipe through a face, split a wrist across two
+   backgrounds or show the flying envelope on top of the closed hand. */
+.comic-acting .comic-after { animation: comic-print 440ms 210ms forwards; }
 .comic-acting .comic-onomatopoeia { animation: comic-ink-in 370ms 210ms both; }
 .comic-acting[data-page="4"] .comic-onomatopoeia { animation-delay: 286ms; }
-.comic-acting[data-page="4"] .comic-after { animation: comic-touchdown 540ms 182ms both; }
-.comic-acting[data-page="5"] .comic-after { animation: comic-grip 630ms 230ms both; }
-.comic-acting .comic-catch-caption { animation: comic-ink-in 340ms 355ms both; }
+.comic-acting[data-page="4"] .comic-after { animation: comic-touchdown 440ms 286ms forwards; }
+.comic-acting[data-page="5"] .comic-after { animation-delay: 545ms; }
+.comic-acting .comic-catch-caption { animation: comic-ink-in 340ms 545ms both; }
+.comic-traces {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #fff9ee;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 116;
+  opacity: 0;
+}
+.comic-acting .comic-traces { animation: comic-streaks 445ms 160ms both; }
+.comic-acting[data-page="4"] .comic-traces { animation-delay: 286ms; }
+@keyframes comic-streaks {
+  0% { opacity: 0; stroke-dashoffset: 116; }
+  24% { opacity: .95; }
+  100% { opacity: 0; stroke-dashoffset: -116; }
+}
 @keyframes comic-plunge {
   from { transform: scale(1.2) translateY(6%); }
   to { transform: scale(1.2) translateY(-6%); }
 }
-@keyframes comic-launch {
-  0% { clip-path: polygon(0 0,0 0,0 0,0 0); }
-  40% { clip-path: polygon(0 0,100% 0,100% 61%,0 100%); }
-  72%,100% { clip-path: polygon(0 0,100% 0,100% 100%,0 100%); }
+@keyframes comic-print {
+  from, to { visibility: visible; }
 }
 @keyframes comic-touchdown {
-  0% { clip-path: inset(0 0 100%); }
-  19% { clip-path: inset(0); transform: translateY(0); }
-  24% { transform: scale(1.025) translateY(1%); }
-  37% { transform: scale(1.013) translateY(-.5%); }
-  64%,100% { clip-path: inset(0); transform: none; }
-}
-@keyframes comic-contact {
-  0%, 14% { visibility: hidden; clip-path: inset(0 0 0 100%); }
-  15% { visibility: visible; }
-  34%, 68% { visibility: visible; clip-path: inset(0); }
-  90%,100% { visibility: hidden; clip-path: inset(0 100% 0 0); }
-}
-@keyframes comic-grip {
-  0% { clip-path: inset(0 0 0 100%); }
-  20% { clip-path: inset(0 0 0 56%); }
-  60%,100% { clip-path: inset(0); }
+  0%, 100% { visibility: visible; transform: none; }
+  9% { transform: scale(1.025) translateY(1%); }
+  23% { transform: scale(1.013) translateY(-.5%); }
+  51% { transform: none; }
 }
 
 /* The lid, pocket and real HTML file are depth layers of the final panel. */
@@ -852,7 +859,7 @@ html[data-theme="space"] .comic-world {
     visibility: hidden;
     border-block: 3px solid #141214;
   }
-  .comic-acting[data-page="5"] .comic-insert { animation: comic-contact 720ms both; }
+  .comic-acting[data-page="5"] .comic-insert { animation: comic-print 385ms 160ms; }
   .comic-onomatopoeia { left: auto; right: 5%; bottom: auto; top: 21%; font-size: 17cqw; }
   .comic-sheet[data-page="4"] .comic-onomatopoeia { right: auto; left: 3%; top: 23%; }
   .comic-catch-caption { top: auto; bottom: 8%; right: 7%; font-size: 5cqw; }

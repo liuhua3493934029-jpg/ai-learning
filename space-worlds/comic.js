@@ -4,6 +4,10 @@ const spaceComic = (() => {
   const ink = (name, classes = '') => `<img class="${classes}" data-art="${name}" alt="" draggable="false">`;
   // Keep the printed anticipation visible after the action lands. Desktop
   // adds a narrow detail below it, portrait reads straight down the page.
+  const strokes = {
+    'line-flight': 'M-4 28l86 51 M12 50l57 34 M-2 207l76 52 M312 195l94 68 M363 253l40 29',
+    'line-impact': 'M170 454q-30-17-61-16 M162 459l-75 3 M218 455q33-22 74-21 M227 461l91 6 M228 448l39-31'
+  };
   function action(lead, detail, finish, caption) {
     return `
       <div class="comic-lead">${ink(lead)}</div>
@@ -11,6 +15,7 @@ const spaceComic = (() => {
       <div class="comic-payoff">
         ${ink(finish==='line-letter'?'street':detail, 'comic-before')}
         ${ink(finish, 'comic-after')}
+        ${strokes[finish] ? `<svg class="comic-traces" aria-hidden="true" viewBox="0 0 400 500"><path d="${strokes[finish]}"/></svg>` : ''}
       </div>
       ${caption}`;
   }
