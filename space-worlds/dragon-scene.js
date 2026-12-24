@@ -148,6 +148,7 @@ const spaceDragonScene = (() => {
     let width=0,height=0,dpr=1, cameraX=start+210,cameraY=430,zoom=1, transform, sealBox;
     let sparks=[];
     let entranceDrawing;
+    let sheet, scenery, previousPan;
     const visible=(x,padding=100)=>x>transform.left-padding && x<transform.right+padding;
 
     function viewport(viewWidth=canvas.clientWidth,viewHeight=canvas.clientHeight) {
@@ -158,6 +159,7 @@ const spaceDragonScene = (() => {
         width=w;
         height=h;
         dpr=ratio;
+        sheet=scenery=previousPan=null;
         canvas.width=Math.round(w*dpr);
         canvas.height=Math.round(h*dpr);
       }
@@ -166,31 +168,31 @@ const spaceDragonScene = (() => {
       return true;
     }
 
-    function ruling(opacity=.23) {
+    function ruling(opacity=.23,target=ctx) {
       const pitch=Math.round(clamp(width*.018,14,20));
       const margin=clamp(width*.074,26,104);
-      ctx.save();
-      ctx.globalAlpha=opacity;
-      ctx.strokeStyle='#6b87a6';
-      ctx.lineWidth=.82;
-      ctx.beginPath();
+      target.save();
+      target.globalAlpha=opacity;
+      target.strokeStyle='#6b87a6';
+      target.lineWidth=.82;
+      target.beginPath();
       for (let y=pitch*.72;y<height;y+=pitch) {
-        ctx.moveTo(0,y);
-        ctx.lineTo(width,y);
+        target.moveTo(0,y);
+        target.lineTo(width,y);
       }
-      ctx.stroke();
-      ctx.strokeStyle='#b45d57';
-      ctx.lineWidth=.9;
-      ctx.beginPath();
-      ctx.moveTo(margin,0);
-      ctx.lineTo(margin,height);
-      ctx.moveTo(margin+3,0);
-      ctx.lineTo(margin+3,height);
-      ctx.stroke();
-      ctx.restore();
+      target.stroke();
+      target.strokeStyle='#b45d57';
+      target.lineWidth=.9;
+      target.beginPath();
+      target.moveTo(margin,0);
+      target.lineTo(margin,height);
+      target.moveTo(margin+3,0);
+      target.lineTo(margin+3,height);
+      target.stroke();
+      target.restore();
     }
 
-    function paper(ruled=true) {
+    function paintPaper(ctx,ruled) {
       ctx.fillStyle='#f8efd8';
       ctx.fillRect(0,0,width,height);
       const tint=ctx.createLinearGradient(0,0,width*.57,height);
@@ -208,19 +210,72 @@ const spaceDragonScene = (() => {
       ctx.restore();
       ctx.fillStyle=fiber;
       ctx.fillRect(0,0,width,height);
-      if(ruled) ruling(.30);
+      if(ruled) ruling(.30,ctx);
     }
 
-    function back(image,pan,tall,alpha=1) {
+    // Compose paper stock once at the actual backing resolution. Blit 1:1,
+    // including when fractional DPR rounds one of the viewport dimensions.
+    function pageLayer() {
+      const layer=document.createElement('canvas');
+      layer.width=canvas.width;
+      layer.height=canvas.height;
+      const draw=layer.getContext('2d',{alpha:false});
+      draw.setTransform(dpr,0,0,dpr,0,0);
+      draw.imageSmoothingQuality='high';
+      return draw;
+    }
+
+    function blit(target,layer) {
+      target.save();
+      target.resetTransform();
+      target.drawImage(layer.canvas,0,0);
+      target.restore();
+    }
+
+    function paper(ruled=true,target=ctx) {
+      if(!sheet || sheet.ruled!==ruled) {
+        sheet={draw:pageLayer(),ruled};
+        paintPaper(sheet.draw,ruled);
+      }
+      blit(target,sheet.draw);
+    }
+
+    function back(image,pan,tall,alpha=1,target=ctx) {
       const scale=Math.max(width/image.width,height/image.height)*(tall||1);
       const x=(width-image.width*scale)*pan;
       const y=(height-image.height*scale)*.43;
-      ctx.save();
-      ctx.globalAlpha*=alpha;
-      ctx.globalCompositeOperation='multiply';
-      ctx.drawImage(image,x,y,image.width*scale,image.height*scale);
-      ctx.restore();
+      target.save();
+      target.globalAlpha*=alpha;
+      target.globalCompositeOperation='multiply';
+      target.drawImage(image,x,y,image.width*scale,image.height*scale);
+      target.restore();
       return {x,y,w:image.width*scale,h:image.height*scale};
+    }
+
+    function backdrop(dark,portrait,ruled) {
+      const vale=mix(.13,.92,ease(260,3600,cameraX));
+      const cavePan=mix(.19,.88,ease(cave,end,cameraX));
+      // During a pan or crossfade, draw straight to the stage. Only keep
+      // a composite when the camera settles within 1/8 of a device pixel.
+      const image=dark?art.cave:art.vale;
+      const tall=dark?(portrait?1.06:1.08):(portrait?1.04:1.13);
+      const span=image.width*Math.max(width/image.width,height/image.height)*tall-width;
+      const key=dark>0&&dark<1?null:
+        [ruled,dark,Math.round((dark?cavePan:vale)*span*dpr*8)].join('/');
+      if(key && key===scenery?.key) {
+        blit(ctx,scenery.draw);
+        return;
+      }
+      const hold=key && key===previousPan;
+      previousPan=key;
+      const target=hold?(scenery?.draw||pageLayer()):ctx;
+      paper(ruled,target);
+      if(dark<1) back(art.vale,vale,portrait?1.04:1.13,1-dark*.88,target);
+      if(dark) back(art.cave,cavePan,portrait?1.06:1.08,dark,target);
+      if(hold) {
+        scenery={key,draw:target};
+        blit(ctx,target);
+      }
     }
 
     function prop(name,x,y,h,flipped=false) {
@@ -783,6 +838,7 @@ const spaceDragonScene = (() => {
     }
 
     function effects(time) {
+      if(!sparks.length) return;
       sparks=sparks.filter(f=>time-f.born<f.live);
       for (const f of sparks) {
         if (!visible(f.x,160)) continue;
@@ -936,7 +992,6 @@ const spaceDragonScene = (() => {
       const actorX=pose?.x??hero.x, actorY=pose?.y??hero.y;
       const dark=ease(cave-18,cave+270,hero.x);
       const portrait=width/height<.81;
-      paper(!options.plainPaper);
       const active=dragon.phase!=='sleeping'&&!dragon.cleared;
       const arriving=dragon.phase==='arrival';
       const entranceFocus=arriving?ease(0,.40,dragon.age)*(1-ease(2.91,bossEntrance.end,dragon.age)):0;
@@ -963,8 +1018,7 @@ const spaceDragonScene = (() => {
         cameraY=mix(cameraY,high,1-Math.exp(-dt*4));
       }
 
-      if(dark<1) back(art.vale,mix(.13,.92,ease(260,3600,cameraX)),portrait?1.04:1.13,1-dark*.88);
-      if(dark) back(art.cave,mix(.19,.88,ease(cave,end,cameraX)),portrait?1.06:1.08,dark);
+      backdrop(dark,portrait,!options.plainPaper);
       sparrows(time,(1-dark)*.52);
       const roarAge=dragon.age-bossEntrance.roar;
       const shiver=arriving&&!reduced&&roarAge>=0&&roarAge<.39?

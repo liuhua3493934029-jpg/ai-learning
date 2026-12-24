@@ -150,9 +150,9 @@ const spaceDragonFilm = (() => {
     let comic, next;
 
     function composition(width,height) {
-      if (comic?.width===width&&comic.height===height) return comic;
+      if (comic?.width===width&&comic.height===height&&comic.pixels===canvas.width) return comic;
       next=null;
-      comic={width,height,boxes:boxes(width,height),layers:[],drafts:[],held:[],live:null,cutout:null};
+      comic={width,height,pixels:canvas.width,boxes:boxes(width,height),layers:[],drafts:[],held:[],live:null,cutout:null};
       return comic;
     }
 
@@ -398,6 +398,15 @@ const spaceDragonFilm = (() => {
     }
 
     function pageDraw(page,shot,age,game) {
+      // The three acts already expose at 9/12/11 cels per second. Hold
+      // identical pictures, but keep the paper and pencil sweeps continuous.
+      const local=age-actionStarts[shot];
+      if(local>=0) {
+        const cel=local>=action[shot]?-1:exposure(local,[9,12,11][shot]);
+        if(page.shot===shot && page.cel===cel) return;
+        page.shot=shot;
+        page.cel=cel;
+      }
       scene.paper();
       for(let index=shot+1;index<page.boxes.length;index++) ghostPaper(ctx,page.boxes[index],index);
       page.boxes.forEach((box,index)=>{
@@ -471,6 +480,7 @@ const spaceDragonFilm = (() => {
 
     return {
       times,cues,spreadTime,spread,
+      release(){comic=next=null;},
       cover(width,height) {
         if(scene.viewport(width,height)) pageDraw(composition(width,height),0,0);
       },

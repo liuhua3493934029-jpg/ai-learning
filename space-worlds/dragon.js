@@ -226,7 +226,8 @@ const spaceDragon = (() => {
       const {enemyHealth}=spaceDragonGame;
       const max=bossActive?enemyHealth.dragon:moss?enemyHealth.moss:0;
       const life=bossActive?dragon.hp:moss?.hp;
-      battle.hidden=!max||phase!=='play';
+      const hideBattle=!max||phase!=='play';
+      if(battle.hidden!==hideBattle) battle.hidden=hideBattle;
       if (max && (marks.dataset.life!==String(life) || marks.dataset.max!==String(max))) {
         battle.firstElementChild.textContent=bossActive?'洞窟恶龙':'苔石兽';
         battle.setAttribute('aria-label',battle.firstElementChild.textContent+'，生命 '+life+' / '+max);
@@ -265,6 +266,7 @@ const spaceDragon = (() => {
     function play() {
       if (phase==='play') return;
       const continueShot=phase==='drawing'&&elapsed>=film.spreadTime;
+      film.release();
       audio.unlock();
       setPhase('play');
       canvas.focus({preventScroll:true});
