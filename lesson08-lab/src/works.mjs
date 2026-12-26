@@ -19,7 +19,7 @@ export function pressure(p){
  if(!p.grounded||p.up!==-1||Math.abs(p.y+FEET_OFFSET-BASE)>.085)return -1;
  return plates.findIndex(([x,z])=>Math.abs(p.x-x)<=padHalf&&Math.abs(CZ-p.z-z)<=padHalf);
 }
-export function makeWorks(R,world,field,puzzles=false){
+export function makeWorks(R,world,field,puzzles=false,finale=false){
  const box=(x,h,z,w,b,d)=>world.createCollider(R.ColliderDesc.cuboid(w/2,b/2,d/2).setTranslation(x,BASE-h,CZ-z));
  for(const [a,b,h,r] of banks){
   box((a+b)/2,h-2.5,0,b-a,5,2*r);
@@ -33,7 +33,7 @@ export function makeWorks(R,world,field,puzzles=false){
    }
   }
  }
- box(111.84,RISE+.6,0,.32,1.2,7.6);
+ if(!finale)box(111.84,RISE+.6,0,.32,1.2,7.6);
  const decks=stages.map(([a,b],i)=>{
   const x=(a+b)/2,h=puzzles?(i?RISE:3.8)*.57:i?RISE:-3.8;
   const depth=puzzles?4.08:.48;

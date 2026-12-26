@@ -12,7 +12,7 @@ export function createTimeField({radius=5.6,exitMargin=.24}={}){
   entries.set(id,entry);
   return ()=>{if(selected===id)selected=null;entries.delete(id);};
  }
- function step(dt,player,{flow=false,rewind=false}={}){
+ function step(dt,player,{flow=false,rewind=false,bells=0}={}){
   const seconds=clamp(dt,0,.05);
   let flowing=0,rewinding=false;
   for(const e of entries.values()){
@@ -21,6 +21,10 @@ export function createTimeField({radius=5.6,exitMargin=.24}={}){
    e.near=!!p&&(p.x-player.x)**2+(p.y-player.y)**2+(p.z-player.z)**2<=r*r;
    // Rewind takes precedence on the selected track; nearby unrelated effects can still flow.
    let dir=e.near?(rewind&&e.id===selected?-1:flow?1:0):0;
+   // Only city-life tracks wake globally. Never drive a collision puzzle remotely.
+   const waking=bells>0&&(e.id.startsWith('rain')||e.id.startsWith('mist')||e.id.startsWith('streetRain')||
+    (bells>=2&&e.id==='fountain')||(bells>=5&&(e.id.startsWith('watch')||['almanac','orrery','escapement','plazaClock','plazaGear','gorgeGear','vistaClock','celestial'].includes(e.id))));
+   if(waking)dir=1;
    // A physical linkage can turn either way under forward power. Rewind
    // still belongs only to the selected object, independent of the linkage.
    const ratio=dir===1&&e.drive?e.drive(player):1;
@@ -29,7 +33,7 @@ export function createTimeField({radius=5.6,exitMargin=.24}={}){
    if(!dir||next===e.time||e.canSample?.(next,e.time,player,dir)===false){next=e.time;dir=0;}
    if(next!==e.time||dir!==e.direction)e.sample(next,{direction:dir,previous:e.time});
    e.time=next;e.direction=dir;
-   if(dir>0)flowing++;
+   if(dir>0&&!waking)flowing++;
    if(dir<0)rewinding=true;
   }
   return {flowing,rewinding};

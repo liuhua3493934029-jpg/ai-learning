@@ -83,10 +83,10 @@ export function worldAudio(){
   lastOffset=shot.offset;lastDoor=shot.door;
   announce(shot.caption);
  }
- function update(dt,player,{flowing=0,rewinding=false,fountainGain=0,stepDistance,shot}={}){
+ function update(dt,player,{flowing=0,rewinding=false,fountainGain=0,bells=0,stepDistance,shot}={}){
   if(!ctx||ctx.state!=='running')return;
   const active=flowing>0;
-  target(rain,shot?.offset<0 ? .021 : active?Math.min(.15,.038+flowing*.023):0,active?.34:.24);
+  target(rain,bells?.047:shot?.offset<0 ? .021 : active?Math.min(.15,.038+flowing*.023):0,active?.34:.24);
   target(fountain,Math.min(.13,fountainGain*.13),.25);
   if(active!==lastFlow){bump(active?365:248,.27,.022);lastFlow=active;}
   if(rewinding!==lastRewind){bump(rewinding?162:220,.36,.044);lastRewind=rewinding;}
@@ -128,5 +128,21 @@ export function worldAudio(){
   if(!ctx||ctx.state!=="running"||muted||suspended)return;
   grit(1400,.066,.041);bump(246,.096,.042);
  }
- return {unlock,update,chime,wingbeat,ratchet,arrivalCue,setMuted,setHidden,state:()=>ctx?.state??'locked',dispose:()=>{stopSpeech();ctx?.close().catch(()=>{});ctx=null;}};
+ // A single cast bell. The tail overlaps the next stroke, never scheduled
+ // beyond the visible frame. Pausing or muting cannot queue unheard strikes.
+ function toll(number){
+  if(!ctx||ctx.state!=='running'||muted||suspended)return null;
+  const start=ctx.currentTime,linger=number===13?1.42:1;
+  grit(1820,.115,.081);bump(77,.29,.13);
+  for(const [f,a,t] of [[98,.085,4.4],[197,.14,3.1],[235,.063,2.2],[293,.042,1.6],[401,.046,1.7],[548,.019,.9],[812,.016,.55]]){
+   const o=ctx.createOscillator(),g=ctx.createGain(),end=start+t*linger;
+   o.frequency.value=f;g.gain.setValueAtTime(.0001,start);
+   g.gain.exponentialRampToValueAtTime(a,start+.014);
+   g.gain.exponentialRampToValueAtTime(.0001,end);
+   o.connect(g);g.connect(dry);o.onended=()=>{o.disconnect();g.disconnect();};
+   o.start(start);o.stop(end+.02);
+  }
+  return start;
+ }
+ return {toll,narrate(line){if(!line)stopSpeech();else if(!muted&&!suspended)announce(line);},unlock,update,chime,wingbeat,ratchet,arrivalCue,setMuted,setHidden,state:()=>ctx?.state??'locked',dispose:()=>{stopSpeech();ctx?.close().catch(()=>{});ctx=null;}};
 }

@@ -7,8 +7,8 @@ import {BASE,RISE,PERIOD,banks,stages,radius,railHeight,makeWorks} from './works
 const ink=0x111831,stone=0x34446a,steel=0x7186aa,bronze=0xb47439,
  gold=0xffc56c,lit=0xffefbd,glass=0x77e6ff;
 const sides=[-1,1];
-export function clocktower(scene,R,world,field,puzzles=false){
- const works=makeWorks(R,world,field,puzzles);
+export function clocktower(scene,R,world,field,puzzles=false,finale=false){
+ const works=makeWorks(R,world,field,puzzles,finale);
  const root=new T.Group();root.position.set(0,BASE,CZ);root.rotation.x=Math.PI;scene.add(root);
  const art=batch(root),{box,beam,disc,round}=art,lights=[];
  const marks=batch(root),inlay=batch(root);
@@ -46,7 +46,7 @@ export function clocktower(scene,R,world,field,puzzles=false){
    }
   }
  }
- rail(111.84,RISE,0,.32,7.6);
+ if(!finale)rail(111.84,RISE,0,.32,7.6);
  // A double height gauge sits flush in the masonry. Its two lit enamel
  // blocks travel with the hoist. At the rim they meet the gilded landing.
  for(const s of sides){
@@ -148,7 +148,7 @@ export function clocktower(scene,R,world,field,puzzles=false){
  }
  const gears=sides.map(s=>wheel(92.28,1.42,s*4.18,1.92,24));
  // The clock body is supported behind the pendulum, beyond the playable balcony.
- for(const s of sides)for(const z of [2,10,18]){
+ for(const s of sides)for(const z of (finale?[10,18]:[2,10,18])){
   round(stone,121.5,-9,s*z,1.28,22);
   for(const y of [-1.2,-5.4])round(bronze,121.5,y,s*z,1.4,.23);
  }
@@ -166,6 +166,10 @@ export function clocktower(scene,R,world,field,puzzles=false){
  const pendulum=bob.finish();pendulum.position.set(112.36,12.4,0);
  art.finish();halos(root,lights);
  const teeth=marks.finish();
+ // Free escapement behind the safety rail. Power still reaches it at either rack stop.
+ let spin=0;
+ if(finale)field.register({id:'escapement',position:{x:102,y:BASE-2,z:CZ},range:16,
+  sample(t){spin=t;}});
  let previous=-1,tick=-1,arrived=false;
  function render(p,audio){
   root.visible=p.up<0&&p.x>60;
@@ -174,9 +178,9 @@ export function clocktower(scene,R,world,field,puzzles=false){
   tiles?.(state,audio);
   const {time,levels,phase,direction,near,saved}=state;
   decks.forEach((d,i)=>d.position.y=levels[i]);
-  gears.forEach((g,i)=>g.rotation.x=(i?1:-1)*phase*2.1);
-  crown.rotation.x=time*tau/PERIOD;
-  pendulum.rotation.x=.48*Math.sin(time*tau*3/PERIOD);
+  gears.forEach((g,i)=>g.rotation.x=(i?1:-1)*(phase*2.1+spin*.7));
+  crown.rotation.x=(time+spin)*tau/PERIOD;
+  pendulum.rotation.x=.48*Math.sin((time+spin)*tau*3/PERIOD);
   const dock=phase===1?1:phase===0?0:-1;
   teeth.material.color.set(dock<0?0x796776:0xffffff);
   if(near){
