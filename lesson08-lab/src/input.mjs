@@ -8,7 +8,12 @@ export function makeInput({viewport,stick,jump,flow,rewind},events={}){
   const p=held.get(id);if(!p)return;
   held.delete(id);roles.delete(p.role);
   if(cancelled&&p.role==='look')lookX=lookY=0;
-  if(cancelled&&p.role==='jump'&&pointerJump===id)pointerJump=null;
+  if(p.role==='jump'&&pointerJump===id){
+   // A finished tap belongs to the next physics step. Cancelling a
+   // subsequent finger before the next frame must not erase it.
+   if(!cancelled)jumps++;
+   pointerJump=null;
+  }
   if(p.role==='move'){moveX=moveY=0;events.stick?.(0,0);}
  }
  function reset(){
@@ -21,7 +26,10 @@ export function makeInput({viewport,stick,jump,flow,rewind},events={}){
   const b=el.getBoundingClientRect();
   const p={role,el,x:e.clientX,y:e.clientY,cx:b.left+b.width/2,cy:b.top+b.height/2,r:Math.max(24,Math.min(b.width,b.height)*.38)};
   held.set(e.pointerId,p);roles.set(role,e.pointerId);
-  el.setPointerCapture(e.pointerId);
+  // A quick tap can already be up when the main thread receives
+  // pointerdown. Retain its edge and use the window fallback below.
+  try{el.setPointerCapture?.(e.pointerId);}
+  catch(error){if(error.name!=='NotFoundError')throw error;}
   if(role==='jump')pointerJump=e.pointerId;
   if(role==='move')update(p,e);
  }
@@ -34,14 +42,23 @@ export function makeInput({viewport,stick,jump,flow,rewind},events={}){
  }
  for(const [el,role] of [[stick,'move'],[jump,'jump'],[flow,'flow'],[rewind,'rewind'],[viewport,'look']]){
   on(el,'pointerdown',e=>acquire(role,el,e),{passive:false});
+  on(el,'contextmenu',e=>e.preventDefault());
   on(el,'pointermove',e=>{const p=held.get(e.pointerId);if(p?.el===el)update(p,e);});
   for(const type of ['pointerup','pointercancel','lostpointercapture'])on(el,type,e=>{if(held.get(e.pointerId)?.el===el)drop(e.pointerId,type!=='pointerup');});
  }
+ // Some touch webviews provide implicit capture only. Route events
+ // delivered outside the original control by pointer ID in that case.
+ on(window,'pointermove',e=>{
+  const p=held.get(e.pointerId);
+  if(p&&e.target!==p.el&&!p.el.contains?.(e.target))update(p,e);
+ });
+ for(const type of ['pointerup','pointercancel'])on(window,type,e=>drop(e.pointerId,type==='pointercancel'));
+ on(window,'pagehide',reset);
  on(viewport,'wheel',e=>{e.preventDefault();zoom+=Math.sign(e.deltaY);},{passive:false});
  on(window,'keydown',e=>{
   if(!recognized.has(e.code)||e.ctrlKey||e.metaKey||e.altKey||e.target?.matches?.('input, textarea, select, button, [contenteditable]'))return;
   e.preventDefault();
-  if(e.code==='Space'&&!keys.has('Space'))jumps++;
+  if(e.code==='Space'&&!e.repeat&&!keys.has('Space'))jumps++;
   keys.add(e.code);
  });
  on(window,'keyup',e=>keys.delete(e.code));

@@ -2,8 +2,8 @@
 // Its broken astrolabe is separate from the actual clock tower beyond the plaza.
 import {batch,halos,tau} from './station-art.mjs';
 import * as T from '../preflight/package/build/three.module.js';
-export function buildGorge(parent){
- const {box,disc,round,beam,finish}=batch(parent);
+export function buildGorge(parent,field){
+ const {box,round,beam,finish}=batch(parent);
  const metal=0x23334f, gold=0xe1a15b, amber=0xffdb8e;
  const lights=[];
  const c=-34.25;
@@ -78,19 +78,25 @@ export function buildGorge(parent){
  box(metal,-6.6,-1.7,-23,1.6,1,38);
  for(let i=0;i<8;i++)box(gold,-7.5,-1.4,-39+i*4.7,.15,.21,.16);
  // Suspended gear with an open centre and a detached segment.
- const x=-9.1,y=4.28,z=-23;
- disc(0xffba65,x,y,z,3.32,true);disc(0xf3be68,x-.03,y,z,2.94,true);
- disc(0x674955,x-.04,y,z,2.60,true);disc(amber,x-.05,y,z,.41,true);
+ finish();halos(parent,lights);
+ const rotor=batch(parent);
+ const x=0,y=0,z=0;
+ const ring=rotor.disc;
+ ring(0xffba65,x,y,z,3.32,true);ring(0xf3be68,x-.03,y,z,2.94,true);
+ ring(0x674955,x-.04,y,z,2.60,true);ring(amber,x-.05,y,z,.41,true);
  for(let i=0;i<48;i++){
   const a=i*tau/48,r=i>=15&&i<=19?3.88:3.43;
-  const mark=(c,r,w,h)=>box(c,x-.09,y+r*Math.cos(a),z+r*Math.sin(a),.16,h,w,a);
+  const mark=(c,r,w,h)=>rotor.box(c,x-.09,y+r*Math.cos(a),z+r*Math.sin(a),.16,h,w,a);
   mark(0xb18464,r,.215,.36);
   mark(amber,2.73,i%4?.046:.128,i%4?.15:.48);
   if(i%8===0)mark(0xc78752,1.57,.074,2.21);
  }
- box(amber,x-.11,y+1.05,z,.14,2.62,.104);
- box(amber,x-.11,y+.49,z-.87,.13,2.17,.094,-1.05);
- finish();halos(parent,lights);
+ rotor.box(amber,x-.11,y+1.05,z,.14,2.62,.104);
+ rotor.box(amber,x-.11,y+.49,z-.87,.13,2.17,.094,-1.05);
+ const gear=rotor.finish();
+ gear.name='gorgeGear';gear.position.set(-9.1,4.28,-23);
+ field?.register({id:gear.name,position:{x:-22,y:1,z:-1.5},range:10,
+  sample(t){gear.rotation.x=t*tau/28;}});
 }
 
 // Thin streaks lie in world space. The traveller can turn to see them from

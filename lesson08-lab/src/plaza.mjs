@@ -2,11 +2,11 @@
 // Gameplay hulls stay low/simple. Decorative stone/glass/metal are batched.
 import * as T from '../preflight/package/build/three.module.js';
 
-import {makeSigns} from './plaza-signs.mjs';
+import {makeSigns,clockHands} from './plaza-signs.mjs';
 import {wetStone,addHalos} from './plaza-lights.mjs';
 
-export function buildPlaza(scene,R,world,{arrival=false,city=false}={}){
- const signs=arrival?makeSigns(scene):null;
+export function buildPlaza(scene,R,world,{arrival=false,city=false,field}={}){
+ const signs=arrival?makeSigns(scene,field):null;
  const palette={
   wet:new T.MeshStandardMaterial({vertexColors:true,metalness:.17,roughness:.59}),
   stone:new T.MeshStandardMaterial({vertexColors:true,metalness:.025,roughness:.87}),
@@ -393,10 +393,12 @@ export function buildPlaza(scene,R,world,{arrival=false,city=false}={}){
    const angle=k*Math.PI/6;
    facePiece(Math.sin(angle)*1.18,Math.cos(angle)*1.18,.253,.062,.20,angle,'beacon',0xdab085);
   }
-  facePiece(0,.42,.272,.072,.91,0,'beacon',0xffce8c);
-  facePiece(-.035,.58,.276,.035,1.17,-.057,'bronze',0xd7a578);
   bossDisk(.10,.28,'beacon',0xffd69c);
  }
+ // The plaza and the bank facing the tower share one visible skyline.
+ // Use the sightline at street level, not the unreachable 13 m pin.
+ clockHands(scene,fc[0]-(arrival?.227:.28),fc[1],fc[2],face,arrival?3.86:2.7,
+  field,'plazaClock',{x:6,y:1,z:0});
  function bossDisk(radius,raised,mat,col){
   const c=new T.CircleGeometry(radius,48);add(c,mat,col,[fc[0]-raised,fc[1],fc[2]],[0,face,0]);c.dispose();
  }
@@ -420,16 +422,15 @@ export function buildPlaza(scene,R,world,{arrival=false,city=false}={}){
  }
  // Suspended clockwork breaks the skyline, separate from the physical bridge path.
  const gear=new T.TorusGeometry(1.02,.073,5,22);
- const ang=new T.Euler(.19,-.96,-.32);
- add(gear,'bronze',0x7a665b,[21.2,11.2,4.1],[ang.x,ang.y,ang.z]);
- const gearQ=new T.Quaternion().setFromEuler(ang);
- const at=new T.Vector3(), orientation=new T.Quaternion();
+ const axle=new T.Group();axle.position.set(21.2,11.2,4.1);
+ axle.rotation.set(.19,-.96,-.32);scene.add(axle);
+ // The teeth and rim have a common local axis and one bronze draw.
+ parts.set('plazaGear',[]);
+ add(gear,'plazaGear',0x7a665b,[0,0,0]);
  for(let k=0;k<14;k++){
   const phi=k*Math.PI/7;
-  at.set(1.04*Math.sin(phi),1.04*Math.cos(phi),0).applyQuaternion(gearQ);
-  orientation.copy(gearQ).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-phi));
-  const e=new T.Euler().setFromQuaternion(orientation);
-  add(sharedBox,'bronze',k%3?0x84716a:0xb09b7d,[21.2+at.x,11.2+at.y,4.1+at.z],[e.x,e.y,e.z],[.17,.22,.16]);
+  add(sharedBox,'plazaGear',k%3?0x84716a:0xb09b7d,
+   [1.04*Math.sin(phi),1.04*Math.cos(phi),0],[0,0,-phi],[.17,.22,.16]);
  }
  gear.dispose();
 
@@ -479,7 +480,11 @@ export function buildPlaza(scene,R,world,{arrival=false,city=false}={}){
   geo.setAttribute('position',new T.BufferAttribute(p,3));
   geo.setAttribute('normal',new T.BufferAttribute(n,3));
   geo.setAttribute('color',new T.BufferAttribute(c,3));geo.computeBoundingSphere();triangles+=size/9;
-  scene.add(new T.Mesh(geo,palette[key]));
+  if(key==='plazaGear'){
+   const rotor=new T.Mesh(geo,palette.bronze);rotor.name=key;axle.add(rotor);
+   field?.register({id:key,position:{x:7.5,y:1,z:1},range:17,
+    sample(t){rotor.rotation.z=t*Math.PI/6;}});
+  }else scene.add(new T.Mesh(geo,palette[key]));
  }
  sharedBox.dispose();sharedRound.dispose();
  return {triangles};

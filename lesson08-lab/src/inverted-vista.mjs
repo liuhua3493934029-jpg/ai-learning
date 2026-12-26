@@ -2,7 +2,7 @@
 // then turn the entire batch over at the end, including the clock hands.
 import {batch, tau} from './station-art.mjs';
 
-export function buildInvertedVista(parent) {
+export function buildInvertedVista(parent,field) {
  const {box, round, disc, beam, finish} = batch(parent);
  const slate=0x111930, stone=0x33415e, edge=0x62779a, copper=0xab7746;
  const gold=0xffcf7e, ember=0xe4944c;
@@ -56,7 +56,7 @@ export function buildInvertedVista(parent) {
   const a=i*tau/60, hour=i%5===0;
   box(hour?gold:edge,48.94,cy+1.36*Math.cos(a),1.36*Math.sin(a),.045,hour?.38:.11,hour?.1:.045,a);
  }
- beam(gold,[48.9,cy-.28,0],[48.9,cy+1.48,-.14],.077);
+
  beam(gold,[48.87,cy,0],[48.87,cy+.93,-.01],.142);
  disc(gold,48.74,cy,0,.19);
 
@@ -117,22 +117,31 @@ export function buildInvertedVista(parent) {
   belfry(64+Math.sin(i)*2,i*4.46,h,1.46+.42*Math.sin(i*7));
  }
 
+ const city=finish();
+ const needle=batch(city);
+ needle.beam(gold,[0,-.28,0],[0,1.48,-.14],.077);
+ const hand=needle.finish();hand.position.set(48.9,cy,0);hand.name='vistaClock';
  function gear(x,y,z,r,n){
-  disc(copper,x,y,z,r,true);
-  disc(copper,x,y,z,r*.86,true);
-  disc(gold,x,y,z,r*.23,true);
+  const teeth=batch(city);
+  teeth.disc(copper,0,0,0,r,true);
+  teeth.disc(copper,0,0,0,r*.86,true);
+  teeth.disc(gold,0,0,0,r*.23,true);
   for(let i=0;i<n;i++){
    const a=i*tau/n;
-   const point=d=>[x,y+r*d*Math.cos(a),z+r*d*Math.sin(a)];
-   box(copper,...point(.973),.17,r*.27,r*.14,a);
-   if(i%3===0)beam(copper,point(.2),point(.9),r*.065);
+   const point=d=>[0,r*d*Math.cos(a),r*d*Math.sin(a)];
+   teeth.box(copper,...point(.973),.17,r*.27,r*.14,a);
+   if(i%3===0)teeth.beam(copper,point(.2),point(.9),r*.065);
   }
+  const mesh=teeth.finish();mesh.position.set(x,y,z);
+  return mesh;
  }
- gear(47.8,10.71,3.39,.91,18);
- gear(49,10.1,-5.07,1.36,24);
- gear(46.8,11.86,-3.53,.55,12);
-
- const city=finish();
+ const a=gear(47.8,10.71,3.39,.91,18);
+ const b=gear(49,10.1,-5.07,1.36,24);
+ const c=gear(46.8,11.86,-3.53,.55,12);
+ field?.register({id:hand.name,position:{x:44,y:7,z:6},range:11,sample(t){
+  hand.rotation.x=t*tau/60;
+  a.rotation.x=t*tau/18;b.rotation.x=-t*tau/24;c.rotation.x=t*tau/12;
+ }});
  city.position.set(0,14.5,6);
  city.rotation.x=Math.PI;
  return city;

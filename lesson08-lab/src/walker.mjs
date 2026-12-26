@@ -31,8 +31,10 @@ export function makeWalker(R,world,{spawn={x:0,y:.93,z:0},failY=-12,spawnFacing=
  function move(input,yaw,dt=FIXED_DT,carry=null) {
   before={...body.translation()};
   launched=false;
-  grace=ground?.09:Math.max(0,grace-dt);
-  buffer=input.jump?.12:Math.max(0,buffer-dt);
+  // A late tap at the wing edge may arrive after a full 83 ms catch-up
+  // frame. Keep one short grace interval, consumed on launch in either up.
+  grace=ground?.13:Math.max(0,grace-dt);
+  buffer=input.jump?.15:Math.max(0,buffer-dt);
   let dx=(input.x||0)*up,dz=input.z||0;
   const magnitude=Math.hypot(dx,dz);
   const gain=magnitude>.10?Math.min(1,(magnitude-.10)/.90):0;

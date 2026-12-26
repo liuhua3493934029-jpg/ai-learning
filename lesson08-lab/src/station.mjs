@@ -183,7 +183,7 @@ function platform(parent,hull){
  finish();halos(parent,lights);
 }
 
-export function makeStation(scene,R,world){
+export function makeStation(scene,R,world,field){
  const group=new T.Group(),cabin=new T.Group();
  group.name='Midnight terminus';scene.add(group);group.add(cabin);
  function hull(x,y,z,w,h,d){
@@ -192,7 +192,7 @@ export function makeStation(scene,R,world){
  const landing=new T.Group(),gorge=new T.Group();
  group.add(landing,gorge);
  platform(landing,hull);
- buildGorge(gorge);
+ buildGorge(gorge,field);
  const {doors,setCurtain}=train(cabin,hull);
  const gate=hull(STATION.doorX,1.18,0,.12,2.36,STATION.doorHalfWidth*2);
  hull(STATION.doorX,2.68,0,.15,.64,1.62);

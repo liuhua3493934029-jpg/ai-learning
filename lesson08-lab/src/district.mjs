@@ -25,7 +25,7 @@ const gold=0xc69758,lit=0xffdd91,stone=0x455371,iron=0x202a40,blue=0x92ebff;
 export function buildDistrict(scene,R,world,field,quarter=false,birds=false,tower=false){
  const root=new T.Group(),gate=new T.Group(),bell=new T.Group();
  scene.add(root);root.add(gate,bell);
- const vista=buildInvertedVista(root);
+ const vista=buildInvertedVista(root,field);
  if(tower){vista.position.x=69;vista.position.y-=7.85;}
  else if(quarter)vista.position.x+=birds?53:19;
  const art=batch(root),bars=batch(gate),chime=batch(bell);
@@ -133,11 +133,21 @@ export function buildDistrict(scene,R,world,field,quarter=false,birds=false,towe
   ring.box(lit,0,Math.cos(a),Math.sin(a),.08,.164,.053,a);
  }
  ring.finish();
+ bell.name='streetBell';
  const bellPoint={x:bx,y:H+1.6,z:bz};
  field.register({id:'bell',position:bellPoint,length:2.4,sample(t){
   bell.rotation.x=.64*Math.sin(t*Math.PI*1.25)*Math.sin(t*Math.PI/2.4);
   halo.rotation.x=t*Math.PI/2.4;halo.scale.setScalar(.77+.36*t/2.4);
  }});
+ // Keep the completed lock at its physical end stop. Only the free
+ // bell and its halo can turn again, with no repeat of the unlock cue.
+ field.register({id:'bellEcho',position:bellPoint,
+  canSample:()=>field.get('bell').time>=2.4,
+  sample(t){
+   if(!t)return;
+   bell.rotation.x=.26*Math.sin(t*tau/2.4);
+   halo.rotation.x=Math.PI+t*tau/9;
+  }});
  function lamp(x,y,z){
   solid(x,y+1.35,z,.14,2.7,.14);
   round(iron,x,y+1.35,z,.057,2.7);

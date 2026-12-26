@@ -2,7 +2,7 @@
 // locally drawn 1024px atlas. Only the far dial ignores distance fog.
 import * as T from '../preflight/package/build/three.module.js';
 
-function dial(g) {
+function dial(g,paintHands=true) {
  const ink='#18243a',gold='#ffcf84',pale='#fff1b0';
  const ring=(r,c,w)=>{
   g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.strokeStyle=c;g.lineWidth=w;g.stroke();
@@ -26,6 +26,7 @@ function dial(g) {
   g.restore();
  }
  ring(43,'#ca9c5e',4);ring(22,pale,5);
+ if(!paintHands)return;
  // At 23:59:59 the second hand is a tick short of twelve.
  g.rotate(-Math.PI/30);g.fillStyle='#ff9461';g.fillRect(-2,-213,4,273);
  g.rotate(Math.PI/30);g.fillStyle=pale;
@@ -86,15 +87,49 @@ function shop(g,i) {
  }
 }
 
-export function makeSigns(scene) {
+// Keep the engraved face in the atlas. The three blades share one draw,
+// pivot around their pin and retain the same phase between uses of flow.
+export function clockHands(scene,x,y,z,angle,size,field,id,anchor){
+ const mesh=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+  fog:!anchor,toneMapped:false,side:T.DoubleSide}),4);
+ mesh.name=id;
+ mesh.rotation.y=angle;
+ mesh.position.set(x,y,z);
+ mesh.scale.setScalar(size);
+ mesh.boundingSphere=new T.Sphere(new T.Vector3(),.5);
+ const blade=new T.Object3D();
+ const parts=[
+  [0xff9461,-60,213,8],[0xffedb5,-20,182,9],[0xffdf95,-9,104,15],[0xfff3ce,-10,10,20]
+ ];
+ parts.forEach(([colour],i)=>mesh.setColorAt(i,new T.Color(colour)));
+ scene.add(mesh);
+ function sample(t){
+  const dt=(t-1)*Math.PI/30;
+  const angles=[dt,dt/60,dt/720,Math.PI/4];
+  for(let i=0;i<4;i++){
+   const [,base,tip,width]=parts[i],r=(tip+base)/1024,a=angles[i];
+   blade.position.set(Math.sin(a)*r,Math.cos(a)*r,.004+.001*i);
+   blade.rotation.z=-a;
+   blade.scale.set(width/512,(tip-base)/512,1);
+   blade.updateMatrix();mesh.setMatrixAt(i,blade.matrix);
+  }
+  mesh.instanceMatrix.needsUpdate=true;
+ }
+ if(field)field.register({id,position:anchor??{x,y,z},range:anchor?18:undefined,sample});
+ else sample(0);
+ return mesh;
+}
+
+export function makeSigns(scene,field) {
  const canvas=document.createElement('canvas');canvas.width=canvas.height=1024;
  const g=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas);
  texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
  for(let i=0;i<4;i++){
   g.save();g.translate(i%2*512,(i>>1)*512);
-  if(i<3)shop(g,i);else dial(g);
+  if(i<3)shop(g,i);else dial(g,false);
   g.restore();
  }
+ let watches=0;
  const pos=[],uv=[];
  function stamp(x,y,z,a,w,h,id,far=false){
   const geo=id===3?new T.CircleGeometry(.5,48):new T.PlaneGeometry(1,1);
@@ -103,6 +138,7 @@ export function makeSigns(scene) {
   for(let i=0;i<st.count;i++){
    st.setXY(i,(id%2+st.getX(i)*.99+.005)*.5,(1-(id>>1)+st.getY(i)*.99+.005)*.5);
   }
+  if(id===3&&!far)clockHands(scene,x,y,z,a,w,field,'watch'+watches++);
   if(far){
    const dialMat=new T.MeshBasicMaterial({map:texture,fog:false,toneMapped:false});
    dialMat.addEventListener('dispose',()=>texture.dispose());

@@ -134,7 +134,9 @@ export function buildQuarter(scene,R,world,field,birds=false){
     }
    }
    petals.finish();
-   field.register({id:'astrolabe',length:1.8,position:{x,y:HIGH-1,z:CZ},sample(t){
+   const anchor={x,y:HIGH-1,z:CZ};
+   orbits.name='starOrbits';
+   field.register({id:'astrolabe',length:1.8,position:anchor,sample(t){
     const q=t/1.8,opened=T.MathUtils.smoothstep(q,.38,1);
     if(birds){
      const lift=T.MathUtils.smoothstep(q,.45,1);
@@ -149,6 +151,15 @@ export function buildQuarter(scene,R,world,field,birds=false){
     iris.visible=q>.38;iris.scale.setScalar(.12+.88*opened);
     iris.rotation.x=(1-opened)*Math.PI/3;
    }});
+   // Counter-rotation continues above the open passage, independent
+   // of the locked pedestal, door and colliders.
+   field.register({id:'astrolabeEcho',position:anchor,
+    canSample:()=>field.get('astrolabe').time>=1.8,
+    sample(t){
+     if(!t)return;
+     orbits.rotation.x=Math.PI+t*tau/10;
+     iris.rotation.x=-t*tau/18;
+    }});
   }
   // Paired landing dials. The open centre is clear of all pendulums.
   round(ink,CX,.004,0,RADIUS,.012);
