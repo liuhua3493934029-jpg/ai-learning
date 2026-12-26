@@ -256,7 +256,7 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
    const n=count;
    if(n<=3){
     const flight=reduced?.25:ease(age,3,4.5);
-    view(camera,[-8.42,1.72,-2.08],[-4.72+flight*3.22,1.39+flight*2.72,-1.55+flight*.85]);
+    view(camera,[-9.2,2.85,-.35],[-4.72+flight*3.22,1.52+flight*2.59,-1.55+flight*.85]);
    }
    else if(n<=5)view(camera,[-6.6,1.65,-3.25],[-6.55,1.27,3.2]);
    else if(n<=8)view(camera,[1.3,1.8,-1.02],[-7,1,.7]);
