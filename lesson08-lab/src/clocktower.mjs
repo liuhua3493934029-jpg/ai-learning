@@ -152,7 +152,7 @@ export function clocktower(scene,R,world,field,puzzles=false,finale=false){
   round(stone,121.5,-9,s*z,1.28,22);
   for(const y of [-1.2,-5.4])round(bronze,121.5,y,s*z,1.4,.23);
  }
- const crown=wheel(112.18,12.4,0,2.26,30);
+ const crown=wheel(112.18,finale?16.4:12.4,0,2.26,30);
  // The pendulum swings beyond the balustrade. Nothing crosses the walkable lane.
  const bob=batch(root);
  for(const s of sides)bob.box(gold,0,-3.24,s*.102,.14,6.48,.071);
@@ -163,7 +163,7 @@ export function clocktower(scene,R,world,field,puzzles=false,finale=false){
   bob.box(lit,-.1,-6.54+.57*Math.cos(a),.57*Math.sin(a),.1,.29,.09,a);
  }
  bob.box(glass,-.15,-6.54,0,.18,.41,.41,.785);
- const pendulum=bob.finish();pendulum.position.set(112.36,12.4,0);
+ const pendulum=bob.finish();pendulum.position.set(112.36,finale?16.4:12.4,0);
  art.finish();halos(root,lights);
  const teeth=marks.finish();
  // Free escapement behind the safety rail. Power still reaches it at either rack stop.

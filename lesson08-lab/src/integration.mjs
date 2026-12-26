@@ -2,6 +2,7 @@
 import * as T from '../preflight/package/build/three.module.js';
 import R from '../preflight/package/rapier.mjs';
 import {LOW,HIGH,makeGravity} from './gravity.mjs';
+import {BASE,RISE} from './works.mjs';
 import {clocktower} from './clocktower.mjs';
 import {birdCourt} from './bird-court.mjs';
 import {buildQuarter} from './quarter.mjs';
@@ -36,6 +37,7 @@ async function start(){
  const birds=quarter&&birdMode;
  const tower=birds&&(params.get('tower')??document.body.dataset.tower)==='1';
  const puzzles=tower&&(params.get('puzzles')??document.body.dataset.puzzles)==='1';
+ const finale=puzzles&&document.body.dataset.finale==='1'&&params.get('finale')!=='0';
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  let help=params.get('help')==='1';
  const helpButton=by('help');
@@ -67,11 +69,12 @@ async function start(){
   if(solid)world.createCollider(R.ColliderDesc.cuboid(hx,hy,hz).setTranslation(x,y,z));
   return mesh;
  }
+ const field=createTimeField();
  const sky=arrivalRequested?midnightSky(scene):null;
  if(plaza){
   if(!sky)rainSky(scene);
   else scene.fog=new T.FogExp2(0x283f62,.023);
-  buildPlaza(scene,R,world,{arrival:arrivalRequested,city});
+  buildPlaza(scene,R,world,{arrival:arrivalRequested,city,field});
  }
  else {
  block(-6,-.4,0,6,.4,5,0x515975);
@@ -81,16 +84,16 @@ async function start(){
  block(-12,1.75,0,.35,1.75,5,0x41475e);
  block(-6,.12,-2.0,.9,.12,.9,0x646d88);
  }
- const station=plaza&&(params.has('station-spike')||arrivalRequested)?makeStation(scene,R,world):null;
+ const station=plaza&&(params.has('station-spike')||arrivalRequested)?makeStation(scene,R,world,field):null;
  let arrivalTime=arrivalRequested&&!reduced?0:ARRIVAL_END;
  station?.setDoor(arrivalTime===ARRIVAL_END?1:0);
- const field=createTimeField();
- const district=city?buildDistrict(scene,R,world,field,quarter,birds,tower):null;
+
+ const district=city?buildDistrict(scene,R,world,field,quarter,birds,tower,finale):null;
  const street=quarter?buildQuarter(scene,R,world,field,birds):null;
  const court=birds?birdCourt(scene,R,world,field,tower,puzzles):null;
- const works=tower?clocktower(scene,R,world,field,puzzles):null;
+ const works=tower?clocktower(scene,R,world,field,puzzles,finale):null;
  const carry=works?c=>works.carry(c)||court.carry(c):court?.carry;
- const floor=p=>works&&p.x>=85.5?works.ground(p):court?.ground(p);
+ const floor=p=>finale&&p.x>=112?BASE-RISE:works&&p.x>=85.5?works.ground(p):court?.ground(p);
  if(arrivalRequested)suspendedRain(scene,field);
  const fountain=plaza?makeFountain(scene,R,world,field,{arrival:arrivalRequested}):null;
  const almanac=plaza?floatingAlmanac(scene,field):null;
@@ -194,11 +197,19 @@ async function start(){
  let prev=0,acc=0,queuedJump=false,selected=null,nextHint=0,raf=0,power={flowing:0,rewinding:false},reset=false,hasUsedFlow=false,lastHint=null;
  const clear=()=>{prev=0;acc=0;queuedJump=false;lastFrame=0;};window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);
  const anchor=f=>({x:f.x,y:f.y+(plaza?.67:.56)*Math.cos(roll),z:f.z});
+ const story=finale?(await import('./finale.mjs')).makeFinale({
+  scene,R,world,field,input,audio,player,reduced,
+  travel(point){
+   walker.setUp(point.up);walker.checkpoint(point);walker.reset();
+   court.sync();works.sync();street.sync();world.step();
+   reset=true;clear();
+  }
+ }):null;
  const debug=params.has('qa');
  const perf=params.has('perf'), perfNode=by('perf');
  const timings=[];let firstFrame=0,lastFrame=0,perfAt=0,frameSnapshot=null,cameraDistance=0;
  if(perf)perfNode.hidden=false;
- if(debug)window.chimeQA={read:()=>({city,candidate,quarter,birds,tower,puzzles,works:works?.state(walker.pose()),flock:court?.state(walker.pose()),roll,starTime:field.get('astrolabe')?.time,gravity:gravity?.state(),gravityY:world.gravity.y,district:district?.state(),perf:frameSnapshot,cameraDistance,stationSpike:!!station,arrivalTime,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,rain:field.get('rain2')?.time,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
+ if(debug)window.chimeQA={read:()=>({story:story?.state(),city,candidate,quarter,birds,tower,puzzles,works:works?.state(walker.pose()),flock:court?.state(walker.pose()),roll,starTime:field.get('astrolabe')?.time,gravity:gravity?.state(),gravityY:world.gravity.y,district:district?.state(),perf:frameSnapshot,cameraDistance,stationSpike:!!station,arrivalTime,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,rain:field.get('rain2')?.time,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
  function frame(ms){
   raf=requestAnimationFrame(frame);
   // Cap a single stall so shader compilation cannot swallow the curtain reveal.
@@ -221,8 +232,8 @@ async function start(){
    introCaption.hidden=!line;
   }
   if(!intro)acc+=delta;
-  const keys=intro?{}:input.sample();queuedJump||=keys.jump;
-  let p=walker.pose();orbit.aim(p.up>0?keys:{...keys,lookX:-keys.lookX});
+  const keys=intro||story?.busy?{}:input.sample();if(story)keys.bells=story.bells;queuedJump||=keys.jump;
+  let p=walker.pose();orbit.aim(p.up>0?keys:{...keys,lookX:-(keys.lookX??0)});
   while(acc>=FIXED_DT){
    p=walker.pose();
    const near=p.x>-2.55&&p.x<8.55&&Math.abs(p.z)<3.35;
@@ -247,6 +258,7 @@ async function start(){
   roll=Math.PI*(reduced?Math.round(phase):phase);
   if(quarter&&reduced)by('veil').style.opacity=String(T.MathUtils.smoothstep(1-Math.abs(phase*2-1),.35,.8));
   if(reset){orbit.snap(anchor(p));reset=false;}
+  player.visible=true;
   player.rotation.set(0,p.facing,-roll,'YXZ');
   player.position.set(0,-FEET_OFFSET,0).applyQuaternion(player.quaternion);
   player.position.x+=p.x;player.position.y+=p.y;player.position.z+=p.z+(arrival?.offset??0);
@@ -257,10 +269,10 @@ async function start(){
    shadow.position.set(p.x,station&&p.x<-31.5?.018:ground+p.up*.014,player.position.z);
    shadow.material.opacity=Math.max(0,.78-Math.max(0,(p.y-ground)*p.up-.92)*.78);
   }
-  traveler.update(delta,intro?{...p,grounded:true}:p,{flow:power.flowing>0,rewind:power.rewinding});
+  traveler.update(delta,intro?{...p,grounded:true}:p,{flow:power.flowing>0||story?.cast,rewind:power.rewinding});
   const nearFountain=fountain?field.get('fountain'):null;
   const gain=nearFountain?.direction>0?Math.max(0,1-Math.hypot(p.x-fountain.anchor.x,p.z-fountain.anchor.z)/6):0;
-  audio.update(delta,p,{...power,fountainGain:gain,stepDistance:traveler.stepDistance,shot:intro?arrival:null});
+  audio.update(delta,p,{...power,bells:story?.bells,fountainGain:story?.bells>=2&&story.busy?.46:gain,stepDistance:traveler.stepDistance,shot:intro?arrival:null});
   bridge.render();
   const view=orbit.frame(anchor(p),delta,walker.sweep,roll);
   camera.up.copy(view.up);
@@ -279,13 +291,14 @@ async function start(){
    traveler.skin.visible=true;
    traveler.skin.material.opacity=T.MathUtils.lerp(1,travelerOpacity,q);
   }
+  story?.update(elapsed,p,camera,intro,help);
   if(sky){
    sky.position.copy(camera.position);
    scene.fog.density=.022+.031*(1-T.MathUtils.smoothstep(arrivalTime,1.2,2.95));
   }
   if(!intro&&ms>nextHint){
    const mended=field.get('bridge').time<.01;
-   const hint=quarter&&!help?'':works&&p.up<0&&p.x>=77.45?works.hint(p):birds&&p.up<0&&p.x>62?
+   const hint=quarter&&!help?'':story&&p.x>104?'沿金线进入透明钟芯，靠近书本':works&&p.up<0&&p.x>=77.45?works.hint(p):birds&&p.up<0&&p.x>62?
      (puzzles?court.hint(p):p.x>=77.45?'从露台眺望钟塔，可沿原路折返':'按住流动让白鸟上升，松开定格 · 向前跳上羽翼'):
     birds&&p.up<0&&field.get('astrolabe').time>=1.8?'穿过星花下的拱门，沿金线前往崖边':quarter&&p.up<0?'走过窄桥探索星盘，回到蓝光圆盘按住流动可返回':
     quarter&&p.x>31&&field.get('bell').time>=2.4?'站在两座钟之间的蓝光圆盘上，按住流动':minimal

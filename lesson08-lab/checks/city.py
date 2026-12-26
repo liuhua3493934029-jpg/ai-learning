@@ -166,6 +166,9 @@ def play(browser, mobile, reduced=False, legacy=False, inverted=False, previous=
     if quarter:
         from quarter import invert
         result=invert(page,name,cdp,start,stop,errors)
+        if result.get('story'):
+            from finale import ending
+            result=ending(page,name,cdp,start,stop,errors)
         if reduced:
             rolls=page.evaluate("Array.from(observedRolls)")
             assert rolls==[0,3.141592653589793],rolls

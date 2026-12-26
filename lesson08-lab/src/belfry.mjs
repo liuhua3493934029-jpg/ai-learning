@@ -61,7 +61,7 @@ export function belfry(scene,R,world,field){
  collider(R.ColliderDesc.cylinder(.55,7),CX,-.55,0);
  collider(R.ColliderDesc.cuboid(.55,.38,3.2),112.52,-.38,0);
  art.box(ink,112.52,-.39,0,1.1,.77,6.4);
- const stone=new T.Mesh(new T.CylinderGeometry(7,6.92,1.1,80),new T.MeshStandardMaterial({color:0x334e71,metalness:.42,roughness:.36}));
+ const stone=new T.Mesh(new T.CylinderGeometry(7,6.92,1.1,80),new T.MeshBasicMaterial({color:0x253854}));
  stone.position.set(CX,-.55,0);root.add(stone);
  for(let i=0;i<72;i++){
   const a=i*tau/72,b=(i+1)*tau/72;

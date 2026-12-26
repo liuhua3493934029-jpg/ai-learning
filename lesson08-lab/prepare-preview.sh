@@ -2,9 +2,10 @@
 # Build an isolated static web bundle. Does not deploy or change another lesson.
 set -euo pipefail
 src="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-out="${1:?Usage: bash prepare-preview.sh NEW_OUTPUT_DIRECTORY [--city|--quarter|--birds|--tower|--puzzles]}"
+out="${1:?Usage: bash prepare-preview.sh NEW_OUTPUT_DIRECTORY [--city|--quarter|--birds|--tower|--puzzles|--finale]}"
 if [ -e "$out" ]; then printf '%s\n' 'Output path already exists; choose a new directory.' >&2; exit 1; fi
 case "${2:-}" in
+  --finale) body='<body data-plaza="true" data-city="1" data-quarter="1" data-birds="1" data-tower="1" data-puzzles="1" data-finale="1">' ;;
   --puzzles) body='<body data-plaza="true" data-city="1" data-quarter="1" data-birds="1" data-tower="1" data-puzzles="1">' ;;
   --tower) body='<body data-plaza="true" data-city="1" data-quarter="1" data-birds="1" data-tower="1">' ;;
   --birds) body='<body data-plaza="true" data-city="1" data-quarter="1" data-birds="1">' ;;
@@ -29,6 +30,10 @@ tar xOf rapier.tgz package/rapier.mjs > preview/preflight/package/rapier.mjs
 tar xOf three.tgz package/LICENSE > preview/licenses/three-MIT.txt
 cp -- "$src"/licenses/rapier-Apache-2.0.txt preview/licenses/
 cp -- "$src"/src/*.mjs preview/src/
+if [[ "${2:-}" == --finale ]]; then
+  node "$src/pack-reader.mjs" "$tmp/preview"
+  cp "$src/src/finale.css" preview/src/
+fi
 sed -e 's/ · 工程联调//' -e "s/<body>/$body/" "$src/integration.html" > preview/index.html
 cd "$src"
 mv -- "$tmp/preview" "$out"

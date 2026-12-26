@@ -38,6 +38,13 @@ export function createTimeField({radius=5.6,exitMargin=.24}={}){
   }
   return {flowing,rewinding};
  }
- return {register,step,select(id){selected=entries.get(id)?.reversible?id:null;return selected;},
+ function restore(id,t){
+  const e=entries.get(id);
+  if(!e||!Number.isFinite(t))return;
+  const previous=e.time;
+  e.time=clamp(t,0,e.length);e.direction=0;e.near=false;
+  e.sample(e.time,{direction:0,previous});
+ }
+ return {register,step,restore,select(id){selected=entries.get(id)?.reversible?id:null;return selected;},
    get selected(){return selected;},get(id){const e=entries.get(id);return e&&{time:e.time,near:e.near,direction:e.direction};}};
 }
