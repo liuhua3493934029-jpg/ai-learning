@@ -191,7 +191,8 @@ export function makeReader({onClose, onReady}) {
   load();
   return {open(bound=false) {
     if (book.open) return;
-    book.classList.toggle('bound',bound);
+    // Also allow use as a direct click handler. A DOM event is not a camera handoff.
+    book.classList.toggle('bound',bound===true);
     book.showModal();
     if (entry) present();
   }};
