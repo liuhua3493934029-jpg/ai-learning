@@ -1,0 +1,90 @@
+#reader {
+  --ink:#152c42;
+  --gilt:#916028;
+  --edge:clamp(24px,6vw,58px);
+  box-sizing:border-box;
+  width:min(590px,92vw);
+  max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px);
+  max-height:none;
+  height:fit-content;
+  padding:0;
+  color:var(--ink);
+  background:#13283e;
+  border:1px solid #caa968;
+  border-radius:4px 7px 7px 4px;
+  box-shadow:0 0 0 4px #101d30,0 22px 70px #020812aa;
+  font:17px/1.85 Georgia,"Songti SC","Noto Serif CJK SC",serif;
+  overflow:hidden;
+}
+#reader::backdrop {background:radial-gradient(ellipse,#07172818 37%,#03091da3)}
+#reader[open] {display:flex;flex-direction:column}
+#reader header {
+  display:flex;justify-content:space-between;align-items:center;
+  padding:0 12px 0 var(--edge);margin:3px 3px 0;
+  color:#f4dbac;font-size:15px;letter-spacing:.25em;
+  background:linear-gradient(90deg,#0b1c32,#233d54 31%,#12243d);
+}
+#reader button {
+  border:0;border-radius:2px;
+  width:auto;height:auto;min-height:44px;padding:0 12px;
+  font:500 15px/1.5 "Songti SC","Noto Serif CJK SC",serif;
+  background:none;color:inherit;touch-action:manipulation;cursor:pointer;
+}
+#reader button:focus-visible,#reader a:focus-visible,#reader summary:focus-visible {outline:2px solid #ce9348;outline-offset:1px}
+#reader #reader-scroll {
+  overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;
+  max-height:min(740px,calc(90dvh - 56px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  margin:0 5px 8px;padding:clamp(14px,3.3vh,38px) var(--edge) clamp(22px,4vh,44px);
+  background:
+    linear-gradient(90deg,#8c5a3454,transparent 4%,#fff8e53d 8%,transparent 23%,transparent 97%,#a67f444d),
+    repeating-linear-gradient(24deg,#9d723408 0 1px,transparent 1px 3px),
+    radial-gradient(ellipse at 52% 26%,#fff7de,#ead9b7);
+  box-shadow:0 2px #906e44,0 4px #e9d8b4;
+  scrollbar-color:#a58b5b #efe3c6;scrollbar-width:thin;
+  overflow-wrap:anywhere;outline-offset:-4px;
+}
+#reader .reader-dial {text-align:center;line-height:0;color:var(--gilt)}
+#reader svg {width:min(75%,252px)}
+#reader h1 {
+  margin:.6em 0 .2em;text-align:center;text-wrap:balance;
+  line-height:1.12;font-size:clamp(28px,7.1vw,43px);font-weight:normal;letter-spacing:-.02em;
+}
+#reader p {margin:0 0 .75em}
+#reader .reader-source {
+  text-align:center;font-size:15px;color:#64431c;
+  border-bottom:3px double #9e743f80;padding-bottom:1em;margin-bottom:1.5em;
+}
+#reader h2,#reader h3,#reader h4 {
+  margin:1.3em 0 .25em;font-size:16px;letter-spacing:.09em;color:#73451b;
+}
+#reader pre {overflow:auto;line-height:1.5}
+#reader pre,#reader blockquote {margin:1em 0;padding:1em;background:#8c6a3210}
+#reader details,#reader table {margin:1em 0}
+#reader summary {cursor:pointer}
+#reader a {color:#174866;text-underline-offset:4px}
+#reader .paper-course-link {text-align:center;margin:1.3em 0 .5em}
+#reader .paper-course-link a {display:inline-block;line-height:44px;font-size:15px}
+#reader footer {display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+#reader #reader-finish,#reader #reader-retry {
+  color:#ffe5ad;background:var(--ink);padding:0 clamp(18px,4vw,36px);
+  border:1px solid #704925;outline:1px solid #cfac6a99;outline-offset:-4px;
+  font-size:16px;letter-spacing:.1em;min-height:48px
+}
+#reader #reader-finish:focus-visible,#reader #reader-retry:focus-visible {
+  outline:3px solid #986125;outline-offset:2px
+}
+#reader #reader-retry {margin:auto}
+#reader #reader-retry:not([hidden]):enabled {display:block}
+#reader #reader-retry:disabled,#reader #reader-status:empty {display:none}
+#reader #reader-status {margin:1em auto;text-align:center;font-size:15px}
+@media (hover:hover) {
+  #reader button:hover,#reader a:hover {text-decoration:underline;text-underline-offset:4px}
+}
+@media (max-height:500px) {
+  #reader #reader-scroll {max-height:calc(100dvh - 84px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  #reader svg {width:130px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  #reader[open] {animation:open-almanac .33s ease-out}
+  @keyframes open-almanac {from {transform:perspective(800px) rotateX(8deg) translateY(10px);opacity:.3}}
+}
