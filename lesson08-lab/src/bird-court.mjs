@@ -108,8 +108,8 @@ export function birdCourt(scene,R,world,field,tower=false,puzzles=false){
  }
  const glitter=motes.finish();
  let beat=-1,last=-1,arrived=false,aligned=false;
- function render(p,audio){
-  root.visible=p.up<0&&p.x>40;
+ function render(p,audio,remote=false){
+  root.visible=!remote&&p.up<0&&p.x>40;
   if(!root.visible){document.body.classList.remove('lift-off');return;}
   const state=flight.state(p),t=state.time;
   birds.forEach(({root:mesh,sample},i)=>{

@@ -171,8 +171,8 @@ export function clocktower(scene,R,world,field,puzzles=false,finale=false){
  if(finale)field.register({id:'escapement',position:{x:102,y:BASE-2,z:CZ},range:16,
   sample(t){spin=t;}});
  let previous=-1,tick=-1,arrived=false;
- function render(p,audio){
-  root.visible=p.up<0&&p.x>60;
+ function render(p,audio,remote=false){
+  root.visible=!remote&&p.up<0&&p.x>60;
   if(!root.visible)return;
   const state=works.state(p);
   tiles?.(state,audio);

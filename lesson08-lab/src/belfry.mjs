@@ -290,8 +290,8 @@ export function belfry(scene,R,world,field){
  let ticks=0;
  field.register({id:'celestial',position:{x:CX,y:DECK-1,z:CZ},range:11,sample:t=>ticks=t});
  const handPoint=new T.Vector3();
- function render({p,time,opening,reach,fold,fitting,grab,offset,catchLight,count,midnight,awakeTime,clockSeen,player}){
-  root.visible=p.up<0&&p.x>75;
+ function render({p,remote,time,opening,reach,fold,fitting,grab,offset,catchLight,count,midnight,awakeTime,clockSeen,player}){
+  root.visible=!remote&&p.up<0&&p.x>75;
   if(!root.visible)return;
   town(count);
   const leave=clockSeen||count>0;

@@ -321,7 +321,10 @@ async function start(){
   district?.update(camera,p,audio);
   if(quarter){
    const g=gravity.state();
-   street.update(camera,g,roll);guide(p,delta,g);court?.render(p,audio);works?.render(p,audio);
+   // During plaza cutaways the body is still at the observatory.
+   // Cull remote scenery only. Local clocks and collision tracks keep ticking.
+   const remote=story&&p.x>104&&camera.position.x<30;
+   street.update(camera,g,roll);guide(p,delta,g);court?.render(p,audio,remote);works?.render(p,audio,remote);
   }
   renderer.render(scene,camera);
   if(!firstFrame){firstFrame=ms;document.body.classList.add('ready');}

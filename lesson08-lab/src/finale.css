@@ -34,3 +34,10 @@
 
 .aligning :is(#help,#sound){z-index:3}
 #midnight #fitting #axle:is(.chosen,.magnet){box-shadow:0 0 28px #70fdff,inset 0 0 12px #9dffff}
+@media(min-aspect-ratio: 6/5){
+ #midnight #stroke.timestamp{
+  width:auto;left:7%;top:43%;padding:.55em .1em;
+  border-block:1px solid #e7bf7159;
+  font-size:clamp(17px,2.1vw,30px);font-variant-numeric:tabular-nums;
+ }
+}

@@ -139,15 +139,43 @@
  #reader.bound .title-leaf{padding-bottom:0}
  #reader.bound .lesson-leaf{padding-top:1.25em}
 }
+/* Seal the opaque paper before developing the type. The second hand
+   and the chapter text should never be visible through one another. */
+@property --lettering { syntax:"<number>";inherits:true;initial-value:1 }
+#reader.bound :is(header,#reader-scroll){opacity:var(--lettering,1)}
 @media(prefers-reduced-motion:no-preference){
- #reader.bound[open]{animation:ink-in .52s ease-out both}
- #reader.bound[open].put-away{animation:ink-out .34s ease-in both;pointer-events:none}
- @keyframes ink-in{from{opacity:0}to{opacity:1}}
- @keyframes ink-out{to{opacity:0}}
+ #reader.bound[open]{animation:ink-in .64s ease-in-out both}
+ #reader.bound[open].put-away{animation:ink-out .46s ease-in-out both;pointer-events:none}
+ @keyframes ink-in{
+  from{opacity:0;--lettering:0}
+  38%{opacity:1;--lettering:0}
+  to{opacity:1;--lettering:1}
+ }
+ @keyframes ink-out{
+  from{opacity:1;--lettering:1}
+  58%{opacity:1;--lettering:0}
+  to{opacity:0;--lettering:0}
+ }
 }
 @media(prefers-reduced-motion:no-preference) and (max-aspect-ratio:99/100){
  #reader.bound[open]{animation-name:unroll}
  #reader.bound[open].put-away{animation-name:roll-up}
- @keyframes unroll{from{clip-path:inset(max(0px,50% - 31.35vw) 0);opacity:0}to{clip-path:inset(0);opacity:1}}
- @keyframes roll-up{from{clip-path:inset(0)}to{clip-path:inset(max(0px,50% - 31.35vw) 0);opacity:0}}
+ @keyframes unroll{
+  from{clip-path:inset(max(0px,50% - 31.35vw) 0);opacity:0;--lettering:0}
+  24%{clip-path:inset(max(0px,50% - 31.35vw) 0);opacity:1;--lettering:0}
+  48%{--lettering:0}
+  to{clip-path:inset(0);opacity:1;--lettering:1}
+ }
+ @keyframes roll-up{
+  from{clip-path:inset(0);opacity:1;--lettering:1}
+  50%{--lettering:0}
+  76%{clip-path:inset(max(0px,50% - 31.35vw) 0);opacity:1;--lettering:0}
+  to{clip-path:inset(max(0px,50% - 31.35vw) 0);opacity:0;--lettering:0}
+ }
+}
+@media(min-aspect-ratio:99/100) and (min-height:571px){
+ #reader.bound {font-size:clamp(17px,1.5vw,21px)}
+ #reader.bound .title-leaf{position:sticky;align-self:start;top:0;min-height:calc(var(--spread)*.682 - 54px);box-sizing:border-box}
+ #reader.bound h1{font-size:clamp(31px,3.4vw,51px)}
+ #reader.bound h2{font-size:1.05em}
 }

@@ -229,6 +229,7 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
   output('voice',voice);
   el('fitting').hidden=mode!=='fit';
   const first=mode==='strike'?ease(age,.8,1.32):0;
+  el('stroke').classList.toggle('timestamp',mode==='fit'||mode==='strike'||mode==='twelve'&&count===1);
   output('stroke',mode==='strike'||mode==='fit'?'23:59:59':mode==='twelve'?(count===1?'00:00:00':['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ','Ⅸ','Ⅹ','Ⅺ','Ⅻ'][count]):mode==='thirteen'?'ⅩⅢ':'');
   const held=mode==='fold'||mode==='read'&&!quick;
   const moving=held||mode==='take'||mode==='release';
@@ -255,7 +256,7 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
    const n=count;
    if(n<=3){
     const flight=reduced?.25:ease(age,3,4.5);
-    view(camera,[-8.3,1.75,1.6],[-4.62+flight*3.22,1.53+flight*2.72,-1.19+flight*.54]);
+    view(camera,[-8.42,1.72,-2.08],[-4.72+flight*3.22,1.39+flight*2.72,-1.55+flight*.85]);
    }
    else if(n<=5)view(camera,[-6.6,1.65,-3.25],[-6.55,1.27,3.2]);
    else if(n<=8)view(camera,[1.3,1.8,-1.02],[-7,1,.7]);
@@ -265,8 +266,9 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
   }else if(mode==='thirteen'){
    // Reverse shot under the arch. Leave open sky above the raised palm.
    const d=reduced?0:ease(age,4.6,7.3);
-   const c=Math.cos(p.facing),s=Math.sin(p.facing),depth=2.02-.21*d;
-   view(camera,place(p.x-depth*s+c,1.61,CZ-p.z+depth*c+s),place(p.x-.16*s,1.39,CZ-p.z+.16*c),true);
+   const narrow=1-ease(camera.aspect,.46,1.24);
+   const c=Math.cos(p.facing),s=Math.sin(p.facing),depth=2.02-.21*d+.29*narrow;
+   view(camera,place(p.x-depth*s+c,1.61,CZ-p.z+depth*c+s),place(p.x-.16*s-.19*narrow*c,1.39,CZ-p.z+.16*c-.19*narrow*s),true);
   }
   const curtain=el('curtain');
   const cuts=mode==='twelve'?[.88,4.5,7.5,12,18]:mode==='thirteen'?[2.45,4.6,7.35]:[];
@@ -285,7 +287,7 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
    head.rotation.x-=.15*ease(catchLight,.34,1);
    head.rotation.y+=.17*ease(catchLight,.28,1);
   }
-  hall.render({p,time,opening:open,reach,fold:close,fitting,offset,catchLight,grab:mode==='strike'?1:grab,count,midnight:first,
+  hall.render({p,remote:camera.position.x<30,time,opening:open,reach,fold:close,fitting,offset,catchLight,grab:mode==='strike'?1:grab,count,midnight:first,
    awakeTime,clockSeen:stage==='needle'&&mode!=='fold',player});
   city.update({count,dt,look,focus,camera});
  }
