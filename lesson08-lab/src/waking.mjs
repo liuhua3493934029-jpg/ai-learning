@@ -8,10 +8,28 @@ const node=(parent,x=0,y=0,z=0)=>{
  const o=new T.Object3D();o.position.set(x,y,z);parent.add(o);return o;
 };
 
+// A single painted head shared by the four residents. Taper the jaw below
+// the cheek and bake the amber bounce from the shop windows into the face.
+function portrait(){
+ const geo=new T.SphereGeometry(1,24,16),p=geo.attributes.position,colors=[];
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+  p.setX(i,x*(1-.16*ease(-y,.23,.96)));
+  const cheek=Math.exp(-28*((Math.abs(x)-.55)**2+(y+.31)**2))*Math.max(0,z);
+  const bounce=ease(z,0,1)*(1-ease(y,.08,.56));
+  const underBrim=1-.28*ease(y,.1,.49);
+  colors.push((1+.47*bounce)*underBrim,(1+.13*bounce-.43*cheek)*underBrim,
+   (1+.04*bounce-.26*cheek)*underBrim);
+ }
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ geo.computeVertexNormals();
+ return geo;
+}
+
 // Keep a light hierarchy for posing. Render the entire cast with one draw
 // per primitive; don't upload any matrices while the plaza is frozen.
 function troupe(scene){
- const rig=new T.Object3D(), visible=node(scene);
+ const rig=new T.Object3D(), visible=node(scene),masonry=new T.Object3D();
  const buckets=[];
  const cloth=new T.MeshLambertMaterial({emissive:0x120e1a});
  const lit=new T.MeshBasicMaterial({toneMapped:false});
@@ -20,11 +38,11 @@ function troupe(scene){
   return (parent,col,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>{
    const o=node(parent,x,y,z);o.rotation.set(rx,ry,rz);o.scale.set(w,h,d);
    o.updateMatrix();o.matrixAutoUpdate=false;
-   parts.push({o,col});return o;
+   parts.push({o,col,fixed:parent.parent===masonry});return o;
   };
  }
  const ball=shape(new T.SphereGeometry(1,8,5));
- const detail=shape(new T.SphereGeometry(1,16,10));
+ const detail=shape(portrait(),new T.MeshLambertMaterial({vertexColors:true,emissive:0x482321}));
  const taper=shape(new T.CylinderGeometry(.73,1,1,10));
  const band=shape(new T.CylinderGeometry(1,1,1,10));
  const box=shape(new T.BoxGeometry());
@@ -35,12 +53,20 @@ function troupe(scene){
  const colors=[1,1,1,.61];
  for(let i=1;i<mask.count;i++)colors.push(1,1,1,0);
  disc.setAttribute('color',new T.Float32BufferAttribute(colors,4));
- const shade=shape(disc,new T.MeshBasicMaterial({vertexColors:true,color:0x0a091e,transparent:true,depthWrite:false}));
+ const shade=shape(disc,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}));
  function bake(){
+  masonry.updateMatrixWorld();
   for(const b of buckets){
+   // Bake fixed shop fittings into the tail of each existing buffer. Only
+   // the moving prefix needs a matrix upload while people are walking.
+   b.parts.sort((a,b)=>a.fixed-b.fixed);
    const mesh=b.mesh=new T.InstancedMesh(b.geo,b.mat,b.parts.length);
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-   b.parts.forEach(({col},i)=>mesh.setColorAt(i,new T.Color(col)));
+   b.parts.forEach(({col,o,fixed},i)=>{
+    mesh.setColorAt(i,new T.Color(col));
+    if(fixed)mesh.setMatrixAt(i,o.matrixWorld);
+   });
+   b.parts=b.parts.filter(p=>!p.fixed);
    // All props stay between the platform and the gate, including birds.
    mesh.boundingSphere=new T.Sphere(new T.Vector3(0,5,0),17);
    visible.add(mesh);
@@ -50,10 +76,14 @@ function troupe(scene){
   rig.updateMatrixWorld();
   for(const {mesh,parts} of buckets){
    for(let i=0;i<parts.length;i++)mesh.setMatrixAt(i,parts[i].o.matrixWorld);
+   if(parts.length<mesh.count){
+    mesh.instanceMatrix.clearUpdateRanges();
+    mesh.instanceMatrix.addUpdateRange(0,parts.length*16);
+   }
    mesh.instanceMatrix.needsUpdate=true;
   }
  }
- return {rig,visible,detail,ball,band,taper,box,glow,rim,shade,bake,pose};
+ return {rig,masonry,visible,detail,ball,band,taper,box,glow,rim,shade,bake,pose};
 }
 
 function resident({rig,detail,ball,band,taper,box,shade},index){
@@ -62,7 +92,8 @@ function resident({rig,detail,ball,band,taper,box,shade},index){
   [0x344b78,0xb6d2cb,0x513535,1.04],[0x945b37,0x64bfae,0x28233b,.97]
  ][index];
  const base=node(rig);base.scale.setScalar(size);
- shade(base,0xffffff,0,.006,0,.47,.38,1,-PI/2);
+ shade(base,0x0a091e,0,.006,0,.47,.38,1,-PI/2);
+ shade(base,0x140d26,.025,.005,-.23,.32,.65,1,-PI/2);
  const pelvis=node(base,0,.82,0),chest=node(pelvis);
  taper(chest,coat,0,-.017,0,.237,.39,.185);
  band(chest,brass,0,-.198,0,.234,.014,.183);
@@ -73,51 +104,75 @@ function resident({rig,detail,ball,band,taper,box,shade},index){
   band(chest,trim,0,-.294,0,.277,.019,.213);
   band(chest,brass,0,-.267,0,.271,.009,.211);
  }
- box(chest,brass,0,.131,.146,.069,.05,.012);
+ box(chest,brass,0,.131,.146,.079,.055,.016);
+ box(chest,leather,0,.131,.155,.055,.033,.008);
+ box(chest,brass,0,.131,.163,.019,.019,.009,0,0,PI/4);
  for(const s of sides){
-  box(chest,trim,s*.068,.349,.141,.016,.274,.012,0,0,-s*.322);
-  for(let i=0;i<3;i++)ball(chest,brass,s*.044,.222+i*.066,.144,.01,.011,.008);
+  // Lapels follow the curved chest and tuck under the mantle.
+  box(chest,trim,s*.077,.341,.125,.031,.249,.019,-.062,s*.23,-s*.34);
+  box(chest,brass,s*.062,.337,.137,.007,.231,.008,-.062,s*.23,-s*.34);
+  for(let i=0;i<3;i++)ball(chest,brass,s*(.025+i*.009),.246+i*.065,.131,.009,.01,.011);
+  box(chest,trim,s*.104,.313,-.118,.013,.295,.019,.1,-s*.3,-s*.31);
  }
- ball(chest,coat,0,.46,0,.257,.082,.162);
+ ball(chest,coat,0,.448,0,.256,.092,.164);
  band(chest,skin,0,.561,0,.069,.15,.065);
- band(chest,linen,0,.504,0,.15,.061,.139);
- ball(chest,trim,0,.535,0,.136,.05,.137);
+ ball(chest,linen,0,.502,0,.154,.052,.148);
+ band(chest,trim,0,.534,0,.113,.05,.107);
+ for(const s of sides)ball(chest,trim,s*.065,.487,.13,.072,.03,.022,0,s*.36,s*.32);
  ball(chest,brass,0,.481,.151,.041,.05,.023);
  ball(chest,0x48cada,0,.483,.17,.022,.031,.012);
+ ball(chest,linen,-.006,.494,.181,.005,.007,.003);
  const neck=node(chest,0,.566,0),head=node(neck,0,.113,0);
  detail(head,skin,0,.005,0,.136,.161,.138);
  ball(head,hair,0,.062,-.047,.157,.148,.139);
  ball(head,hair,0,.127,.024,.151,.085,.117);
- ball(head,skin,0,-.036,.133,.01,.012,.009);
- for(let k=0;k<5;k++)ball(head,hair,.046*k-.084,.106,.113-.009*(k-2)**2,.047,.064,.037,.12,0,.36-k*.075);
+ ball(head,0xf2b18c,0,-.031,.133,.009,.017,.009,-.26);
+ // Part the fringe off-centre. The swept locks keep the brow and lids
+ // readable during the slow head tilt, even under the wide brim.
+ const highlight=index===0?0x914e3e:index===2?0x784543:0x513848;
+ for(const s of sides){
+  ball(head,hair,s*.122,.009,.065,.027,.095,.036,.19,s*.37,s*.14);
+  ball(head,hair,s*.136,.023,.021,.031,.117,.036,-.14,0,-s*.115);
+  ball(head,highlight,s*.125,.019,.089,.007,.064,.009,.19,s*.33,s*.14);
+ }
+ for(const [x,y,z,w,a,col] of [[-.071,.098,.101,.063,.61,hair],
+   [.043,.095,.107,.091,-.39,hair],[.02,.113,.112,.073,-.52,highlight],
+   [.028,.126,.103,.079,-.52,hair]]){
+  ball(head,col,x,y,z,w,.036,.037,0,x*3.8,a);
+ }
  const lips=node(head,0,-.082,.117),smile=[];
- ball(lips,0x963d41,0,0,0,.016,.004,.007);
+ ball(lips,0x813643,0,0,0,.016,.0042,.007);
  for(const s of sides){
   const corner=node(head,s*.017,-.08,.116);
-  ball(corner,0x963d41,0,0,0,.011,.0036,.006);
+  ball(corner,0x813643,0,0,0,.012,.0033,.006,0,s*.14);
   smile.push(corner);
  }
  const eyes=[];
  for(const s of sides){
-  ball(head,hair,s*.128,.015,.045,.026,.104,.04,0,0,s*.11);
-  ball(head,hair,s*.059,.096,.11,.081,.034,.034,0,0,-s*.34);
   ball(head,skin,s*.133,-.025,.005,.021,.029,.018);
-  if(index===0)ball(head,brass,s*.14,-.068,.018,.012,.023,.013);
-  const eye=node(head,s*.054,-.011,.125);eye.rotation.y=s*.37;eyes.push(eye);
-  ball(eye,0xfff2e6,0,0,0,.033,.016,.008);
-  ball(eye,ink,0,0,.006,.015,.017,.006);
-  ball(eye,index%2?0x947967:0x317376,0,-.006,.011,.011,.009,.003);
-  ball(eye,ink,0,.003,.012,.007,.009,.002);
-  ball(eye,0xffffff,-.004,.007,.015,.004,.005,.002);
-  ball(eye,hair,0,.015,.005,.034,.004,.005,0,0,s*.1);
-  ball(head,hair,s*.055,.03,.122,.03,.005,.006,0,s*.37,-s*.14);
+  if(index===0){
+   ball(head,brass,s*.142,-.057,.018,.009,.016,.009);
+   ball(head,linen,s*.142,-.074,.018,.011,.013,.011);
+  }
+  const eye=node(head,s*.052,-.011,.127),iris=node(eye),brow=node(head,s*.054,.032,.123);
+  eye.rotation.y=s*.39;brow.rotation.y=s*.4;eyes.push({s,eye,iris,brow});
+  ball(eye,0xfff3dd,0,0,0,.033,.016,.008);
+  ball(iris,ink,0,0,.006,.015,.016,.006);
+  ball(iris,index%2?0xbe8557:0x309199,0,-.005,.011,.011,.009,.003);
+  ball(iris,ink,0,.002,.012,.008,.009,.003);
+  ball(iris,0xffffff,-.004,.006,.015,.004,.004,.002);
+  ball(eye,hair,0,.014,.006,.032,.004,.005,0,0,s*.085);
+  ball(eye,hair,s*.028,.011,.005,.009,.003,.004,0,0,s*.79);
+  ball(brow,hair,-s*.006,0,0,.024,.005,.006);
+  ball(brow,hair,s*.02,-.003,0,.013,.003,.005,0,0,-s*.33);
  }
  if(index%2===0){
   const hat=node(head,0,.157,-.016);hat.rotation.z=-.13;
   band(hat,coat,0,0,0,.245,.021,.213);
-  band(hat,trim,0,.012,0,.245,.005,.213);
+  band(hat,brass,0,.009,0,.246,.004,.214);
   taper(hat,coat,0,.077,0,.162,.143,.16);
   band(hat,trim,0,.043,0,.156,.033,.155);
+  band(hat,brass,0,.062,0,.152,.005,.151);
   for(const s of sides)ball(hat,linen,-.146,.073,.053+s*.025,.042,.039,.029,0,.27,s*.46);
   for(let j=0;j<3;j++)ball(hat,0xf8dbb6,-.167,.119,-j*.037,.018,.09-j*.011,.022,-.84,0,.29);
   ball(hat,brass,-.161,.066,.096,.029,.033,.028);
@@ -129,6 +184,7 @@ function resident({rig,detail,ball,band,taper,box,shade},index){
  const limbs=sides.map(s=>{
   const arm=node(chest,s*.21,.445,0),elbow=node(arm,0,-.262,0);
   ball(arm,coat,0,-.079,0,.079,.124,.082);
+  band(arm,trim,0,-.154,0,.065,.014,.068);
   taper(arm,coat,0,-.173,0,.061,.212,.061);
   taper(elbow,coat,0,-.099,0,.073,.231,.071);
   band(elbow,trim,0,-.196,0,.074,.034,.074);
@@ -162,9 +218,11 @@ function resident({rig,detail,ball,band,taper,box,shade},index){
    corner.rotation.z=Math.sign(corner.position.x)*(.09+.32*relief);
    corner.position.y=-.081+.0028*relief;
   }
-  for(const eye of eyes){
+  for(const {s,eye,iris,brow} of eyes){
    eye.scale.y=.89+.21*look-.82*ease(cos(time*1.76+index*2),.988,1)*(1-look);
-   eye.rotation.x=-.18*look;
+   iris.position.y=.0035*ease(look,0,.44)-.0015*relief;
+   brow.position.y=.027+.005*look-.003*relief;
+   brow.rotation.z=s*(.03-.15*look+.08*relief);
   }
   for(const {s,arm,elbow,thigh,shin,ankle} of limbs){
    const stride=s*sin(phase)*walk;
@@ -208,7 +266,7 @@ function pigeon({rig,ball,box},i){
 // A closed coach crosses the mended bridge and draws up by the far curb.
 function carriage({rig,shade,ball,band,box,rim,glow}){
  const cart=node(rig),red=0x8e3043;
- shade(cart,0xffffff,.74,.005,0,2.54,.84,1,-PI/2);
+ shade(cart,0x0a091e,.74,.005,0,2.54,.84,1,-PI/2);
  box(cart,ink,0,.499,0,1.83,.177,.87);
  box(cart,red,0,.781,0,1.54,.44,.83);
  glow(cart,0xffbb65,0,1.215,0,1.39,.433,.74);
@@ -262,14 +320,37 @@ function carriage({rig,shade,ball,band,box,rim,glow}){
 
 // Match the clear opening and setback of each painted shopfront. Folding
 // leaves reveal the warm interior, then the dark lancets above light by floor.
-function shops({rig,box,glow}){
- const hinges=[],panes=[];
+function shops({rig,masonry,box,glow,shade}){
+ const hinges=[],panes=[],pools=[];
  for(const side of sides){
   for(const [i,w,h] of [[0,4,5.8],[1,3.35,7.3],[2,3.68,5.15]]){
    const house=node(rig,-10.7+i*3.9,0,side*(4.86+(i%2)*.16));
    house.rotation.y=side>0?PI:0;
+   const frame=node(masonry);
+   frame.position.copy(house.position);frame.rotation.copy(house.rotation);
+   const paint=[0x28514f,0x733343,0x294460][(i+(side>0?0:1))%3];
+   // The existing shop paintings are flush with z=0. Give the cornice,
+   // pillars and display shelves actual reveals without moving the walls.
+   box(frame,ink,0,2.317,.08,w-.22,.064,.22);
+   for(const s of sides){
+    const post=s*(w*.5-.19),shelf=s*w*.29;
+    box(frame,paint,shelf,.085,.045,w*.285,.105,.11);
+    box(frame,brass,post,1.19,.096,.021,1.91,.012);
+    for(const y of [.297,2.14])box(frame,paint,post,y,.053,.154,.103,.138);
+    box(frame,brass,shelf,.507,.166,w*.26,.017,.025);
+    for(const k of sides)box(frame,paint,shelf+k*w*.095,.379,.086,.049,.189,.062,.65);
+    shade(frame,0x140f29,shelf,.004,.083,w*.216,.29,1,-PI/2);
+    if(side>0&&i!==2){
+     // Slender brass stays support the projecting striped canvas.
+     box(frame,brass,s*(w*.5-.277),1.724,.392,.028,.029,.82,-.47);
+    }
+   }
    if(i===1&&side===1||i===0&&side===-1){
-    const door=w*.118;
+    const door=w*.118,start=side>0?5:7;
+    const pool=node(house,0,.004,.094);
+    shade(pool,0xffb869,0,0,.29,.83,1.73,1,-PI/2);
+    pools.push({pool,start});
+    box(frame,brass,0,.026,.082,door*2+.05,.032,.18);
     glow(house,0xffd28c,0,.959,.008,door*2,1.834,.012);
     // The flush interior reads in silhouette under the striped awning.
     for(const [x,y,w,h,col] of [[0,1.67,.014,.39,0x562832],[0,1.48,.185,.075,0x70333a],
@@ -286,10 +367,16 @@ function shops({rig,box,glow}){
      const leaf=node(house,s*door,.955,.039);
      box(leaf,0x673348,-s*door*.5,0,0,door,1.85,.041);
      glow(leaf,0xc48259,-s*door*.5,.273,.023,door*.76,1.09,.009);
+     // The reverse face is what the residents see once the doors open.
+     box(leaf,paint,-s*door*.5,-.571,-.024,door*.76,.498,.018);
+     glow(leaf,0xe6a461,-s*door*.5,.285,-.024,door*.74,1.064,.009);
+     for(const y of [-.28,.23,.84])box(leaf,brass,-s*door*.5,y,-.033,door*.85,.022,.016);
+     box(leaf,brass,-s*door*.5,.282,-.034,.023,1.09,.016);
+     box(leaf,brass,-s*door*.5,-.567,-.038,.095,.095,.012,0,0,PI/4);
      for(const y of [.72,.278,-.307,-.773])box(leaf,brass,-s*door*.5,y,.03,door*.86,.023,.027);
      box(leaf,brass,-s*door*.5,.316,.03,.021,.943,.021);
      box(leaf,brass,-s*door*.79,-.182,.046,.034,.196,.059);
-     hinges.push({leaf,s,start:side>0?5:7});
+     hinges.push({leaf,s,start});
     }
    }
    for(const floor of [1,2]){
@@ -297,6 +384,10 @@ function shops({rig,box,glow}){
     for(const k of (i===1&&floor===2?[-.58,.58]:[-1,0,1])){
      if((i+k+floor)%4===0)continue;
      const light=node(house,k*w*.285,bottom+.44,-.095);
+     if(floor===1){
+      box(frame,0x433f52,k*w*.285,bottom-.085,-.046,w*.21,.055,.171);
+      box(frame,0xb9946b,k*w*.285,bottom-.035,.026,w*.197,.018,.053);
+     }
      // Stay behind the bronze mullion at front+.057.
      for(const s of sides){
       glow(light,0xffc277,s*w*.038,.006,0,w*.061,.767,.003);
@@ -309,6 +400,7 @@ function shops({rig,box,glow}){
  }
  return timers=>{
   for(const {leaf,s,start} of hinges)leaf.rotation.y=s*1.91*ease(timers[start],0,1.18);
+  for(const {pool,start} of pools)pool.scale.z=.015+.985*ease(timers[start],.09,1.18);
   let n=0;
   for(const {light,start,delay} of panes){
    const fraction=ease(timers[start],delay,.47+delay);
