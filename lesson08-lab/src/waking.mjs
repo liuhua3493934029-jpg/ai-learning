@@ -332,7 +332,10 @@ export function makeWaking(scene,field){
   // A reload into the awakened city or skip may elide entire beats.
   // In that case sample their elapsed phases without replaying entrances.
   if(count>previous+1){
-   for(let i=3;i<count;i++)timers[i]=Math.max(timers[i],(count-i)*1.5);
+   // A saved twelfth stroke denotes the end of its interval. Include the
+   // last row of lights even on the very first frame back in the square.
+   const boundary=count===12?13:count;
+   for(let i=3;i<boundary;i++)timers[i]=Math.max(timers[i],(boundary-i)*1.5);
   }
   if(count!==previous){previous=count;dirty=true;}
   // Absolute elapsed times allow immediate resampling after the camera
