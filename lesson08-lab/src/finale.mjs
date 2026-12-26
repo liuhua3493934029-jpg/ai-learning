@@ -2,6 +2,7 @@ import * as T from '../preflight/package/build/three.module.js';
 import {belfry,inHall,DECK,CX,DIAL} from './belfry.mjs';
 import {CZ} from './gravity.mjs';
 import {makeWaking} from './waking.mjs';
+import {frameBook} from './book-shot.mjs';
 import {makeReader} from './reader.mjs';
 
 const ease=T.MathUtils.smoothstep;
@@ -56,6 +57,9 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
   document.body.classList.toggle('aligning',next==='fit');
   if(next!=='play')audio.narrate('');
  }
+ const skin=player.getObjectByProperty('isSkinnedMesh',true);
+ let shot=null;
+ const sweep=reduced?.26:2.32,release=reduced?.38:2.42;
  const reader=makeReader({
   onReady(id){
    identity=id;
@@ -67,11 +71,11 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
   },
   onClose(finished){
    if(!quick&&finished){save('needle');change('fold');}
-   else change(readingBack);
+   else change(quick?readingBack:'release');
   }
  });
  function read(shortcut){
-  quick=shortcut;readingBack=shortcut?mode:'play';change('read');reader.open();
+  quick=shortcut;readingBack=shortcut?mode:'play';change('read');reader.open(!shortcut);
  }
  function go(roof){
   input.reset();travel(roof?{x:114.75,y:DECK-.93,z:CZ,up:-1}:{x:-9.6,y:.93,z:.15,up:1});
@@ -129,12 +133,13 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
   }else if(mode==='finished')go(atTower?false:true);
   else if(mode==='play'&&near){
    if(stage==='needle'){change('fit');}
-   else {open=1;change('take');audio.ratchet();}
+   else {change('take');audio.ratchet();}
   }
  }
  button('act',act);
  function leave(){
-  if(mode==='fit')change('play');
+  if(mode==='take'){const from=age;change('release');age=Math.max(0,sweep-from);}
+  else if(mode==='fit')change('play');
   else if(mode==='twelve'){count=12;awakeTime=18;free();}
   else if(mode==='thirteen')finish();
  }
@@ -191,8 +196,9 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
   atTower=p.up<0&&p.x>=104;
   if(near&&!achieved){achieved=true;save('tower');visit=time;}
   if(visit>=0)open=ease(time-visit,0,reduced?.15:2);
-  if(mode==='take'&&age>(reduced?.32:1.75))read(false);
-  if(mode==='fold'&&age>(reduced?.42:1.72)){change('fit');}
+  if(mode==='take'&&age>=sweep)read(false);
+  if(mode==='release'&&age>=sweep)change('play');
+  if(mode==='fold'&&age>=release){change('fit');}
   if(mode==='strike'&&age>1.32){change('twelve');tour=0;ring(1);}
   if(count>0&&(mode!=='twelve'||age>0))awakeTime+=dt;
   if(mode==='twelve'){
@@ -224,12 +230,16 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
   el('fitting').hidden=mode!=='fit';
   const first=mode==='strike'?ease(age,.8,1.32):0;
   output('stroke',mode==='strike'||mode==='fit'?'23:59:59':mode==='twelve'?(count===1?'00:00:00':['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ','Ⅸ','Ⅹ','Ⅺ','Ⅻ'][count]):mode==='thirteen'?'ⅩⅢ':'');
-  const reach=mode==='take'?ease(age,0,1):mode==='fold'||mode==='read'&&!quick?1:0;
-  const close=mode==='fold'?Math.min(1,age/(reduced?.42:1.72)):0;
+  const held=mode==='fold'||mode==='read'&&!quick;
+  const moving=held||mode==='take'||mode==='release';
+  const path=held?1:mode==='take'?age/sweep:mode==='release'?1-age/sweep:0;
+  const easeEdge=x=>10*x*x*(2-10*x);
+  const reach=path<.1?easeEdge(path):path>.9?1-easeEdge(1-path):path;
+  const close=mode==='fold'?Math.min(1,age/release):0;
   const fitting=mode==='fit'||mode==='strike';
   const inset=fitting||mode==='twelve'&&count===1&&age<.88;
-  const clip=inset?6.7/Math.min(1,camera.aspect)-1:.075;
-  if(camera.near!==clip){camera.near=clip;camera.updateProjectionMatrix();}
+  // The deck and skyline remain visible as the pin becomes interactive.
+  // The same near plane is used on both sides of the handoff.
   if(inset){
    // Keep both interaction targets tied to the perspective projection,
    // including after a rotation or viewport resize.
@@ -262,13 +272,12 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
   const cuts=mode==='twelve'?[.88,4.5,7.5,12,18]:mode==='thirteen'?[2.45,4.6,7.35]:[];
   const opacity=cuts.reduce((q,t)=>Math.max(q,1-ease(Math.abs(age-t),0,.29)),0);
   curtain.hidden=!opacity;curtain.style.opacity=opacity;
-  if(!reduced&&(mode==='fold'||mode==='take'&&age>.89||mode==='read'&&!quick)){
-   // Cut to the hand holding the actual book. Both offsets follow the
-   // traveller's facing, so a side approach does not hide the last page.
-   const c=Math.cos(p.facing),s=Math.sin(p.facing);
-   const aim=(forward,side,h)=>place(p.x-s*forward-c*side,h,CZ-p.z+c*forward-s*side);
-   const rise=ease(close,.3,.91);
-   view(camera,aim(1.64,1.76,1.9+.48*rise),aim(.39,.17,1.38+.82*rise),true);
+  shot=null;
+  if(moving){
+   const {center,width}=frameBook(camera,reach,close,time,innerWidth,innerHeight);
+   if(skin)skin.material.opacity*=1-ease(reach,.04,.34);
+   if(reach>=.34)player.visible=false;
+   shot={turn:reach,fold:close,width,eye:camera.position.toArray(),spine:center.toArray()};
   }
   const catchLight=mode==='thirteen'&&age>4.6?ease(age,4.6,6.7):0;
   if(catchLight){
@@ -280,7 +289,7 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
    awakeTime,clockSeen:stage==='needle'&&mode!=='fold',player});
   city.update({count,dt,look,focus,camera});
  }
- return {update,get reading(){return mode==='read';},get bells(){return count;},get cast(){return mode==='thirteen'&&age>4.35||mode==='take'||mode==='fold'||mode==='read'&&!quick;},
+ return {update,get reading(){return mode==='read';},get bells(){return count;},get cast(){return mode==='thirteen'&&age>4.35||mode==='take'||mode==='release'||mode==='fold'||mode==='read'&&!quick;},
   get busy(){return menu.open||!['play','awake','finished'].includes(mode);},
-  state:()=>({mode,stage,open,near,age,count,look,identity,shots,city:city.state(),saved:saved?.stage})};
+  state:()=>({focus:shot,mode,stage,open,near,age,count,look,identity,shots,city:city.state(),saved:saved?.stage})};
 }

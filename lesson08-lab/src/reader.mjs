@@ -61,15 +61,18 @@ export function makeReader({onClose, onReady}) {
   book.innerHTML = `<header><span>第八课</span>
     <button id="reader-close">合上书本</button></header>
     <div id="reader-scroll" tabindex="0" autofocus>
-      <div class="reader-dial">${dial()}</div>
+
       <p role="status" id="reader-status">正在翻开书页…</p>
       <button id="reader-retry" hidden>重新载入</button>
       <article hidden>
-        <h1></h1><p class="reader-source"></p>
+        <div class="title-leaf">
+         <div class="reader-dial">${dial()}</div>
+         <h1></h1><p class="reader-source"></p>
+        </div><div class="lesson-leaf">
         <div id="reader-body"></div>
         <footer><button id="reader-undo" hidden>撤销已读</button>
           <button id="reader-finish">读完并归还</button>
-        </footer>
+        </footer></div>
       </article>
     </div>`;
   document.body.append(book);
@@ -147,10 +150,21 @@ export function makeReader({onClose, onReady}) {
       message.textContent = '浏览器无法保存进度，本次阅读记录仅在当前页面有效。';
     }
   }
-  function close(completed) {
-    if (!book.open) return;
+  let closing=false;
+  async function close(completed) {
+    if (!book.open || closing) return;
+    closing=true;
+    if(book.classList.contains('bound')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      book.classList.add('put-away');
+      await Promise.allSettled(book.getAnimations().map(a=>a.finished));
+      book.classList.remove('put-away');
+    }
+    closing=false;
     clearTimeout(timer);
-    remember();
+    if(completed){
+      position=0;
+      try { localStorage.removeItem(bookmark); } catch {}
+    }else remember();
     book.close();
     if (completed) {
       document.body.dispatchEvent(new CustomEvent('course:reading-complete',{
@@ -168,17 +182,16 @@ export function makeReader({onClose, onReady}) {
   book.oncancel = event => { event.preventDefault(); close(false); };
   $('#reader-close').onclick = () => close(false);
   retry.onclick = load;
-  undo.onclick = () => { remember(); save(false); present(); finish.focus(); };
+  undo.onclick = () => { if(closing)return; remember(); save(false); present(); finish.focus(); };
   finish.onclick = () => {
-    if (!book.open || !entry) return;
+    if (!book.open || !entry || closing) return;
     save(true);
-    position = 0;
-    scroll.scrollTop = 0;
     close(true);
   };
   load();
-  return {open() {
+  return {open(bound=false) {
     if (book.open) return;
+    book.classList.toggle('bound',bound);
     book.showModal();
     if (entry) present();
   }};
