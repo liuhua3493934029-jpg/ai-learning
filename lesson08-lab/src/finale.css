@@ -32,5 +32,5 @@
 @media(pointer:coarse){#midnight #wander{bottom:calc(21% + 53px)}}
 @media(max-height:490px){#midnight #wander{bottom:calc(10% + 48px)}}
 
-.aligning #help{z-index:3}
+.aligning :is(#help,#sound){z-index:3}
 #midnight #fitting #axle:is(.chosen,.magnet){box-shadow:0 0 28px #70fdff,inset 0 0 12px #9dffff}
