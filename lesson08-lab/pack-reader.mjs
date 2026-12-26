@@ -34,13 +34,19 @@ export function fromIndex(index) {
   }
   if (![c.title,c.source,c.desc,c.note,c.url].every(s => s?.trim()) ||
       new URL(c.url).protocol !== 'https:') throw Error('Invalid course data');
+  // The partner's announcement uses the short-course permalink. Only
+  // normalize this legacy index URL, never links supplied by a new pack.
+  const sourceURL = c.url.replace(
+    /^https:\/\/www\.deeplearning\.ai\/courses\/evaluating-ai-agents\/?$/,
+    'https://www.deeplearning.ai/short-courses/evaluating-ai-agents/'
+  );
   const course = {
     id:c.id, progressVersion:1, title:c.title, subtitle:c.source, content:c.id+'.html',
     paper:{intro:c.desc, heading:'学习备注', bullets:[c.note]}
   };
   const html = `<section><h2>课程内容</h2><p>${escape(c.desc)}</p></section>
 <aside><h2>学习备注</h2><p>${escape(c.note)}</p></aside>
-<p class="paper-course-link"><a href="${escape(c.url)}">打开原课程 ↗</a></p>
+<p class="paper-course-link"><a href="${escape(sourceURL)}">打开原课程 ↗</a></p>
 `;
   return {course, html};
 }

@@ -25,7 +25,9 @@ test('pilot takes literal main-route text and link, refusing silent changes to o
   for (const text of [course.title,course.subtitle,course.paper.intro,course.paper.bullets[0]]) {
     assert.ok(index.includes("'"+text+"'"));
   }
-  assert.ok(html.includes('https://www.deeplearning.ai/courses/evaluating-ai-agents'));
+  const legacy='https://www.deeplearning.ai/courses/evaluating-ai-agents';
+  assert.ok(html.includes('href="https://www.deeplearning.ai/short-courses/evaluating-ai-agents/"'));
+  assert.ok(fromIndex(index.replace(legacy,'https://example.org/new-source')).html.includes('href="https://example.org/new-source"'));
   assert.throws(()=>fromIndex(index.replace("id:'new-mcp'", "id:'alternate'")), /order changed/);
   assert.throws(()=>fromIndex(index.replace("id:'new-eval'", "id:'alternate'")), /order changed/);
   const updated = fromIndex(index.replace(course.title,'Different Title').replace(course.paper.intro,'A & <B>'));
