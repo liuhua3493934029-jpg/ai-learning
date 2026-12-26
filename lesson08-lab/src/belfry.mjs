@@ -98,7 +98,23 @@ export function belfry(scene,R,world,field){
   b.disc(color,-.051,-length*.16,0,w*1.58,true);
   const m=b.finish();m.material.side=T.DoubleSide;m.position.x=x;return m;
  }
- const hour=hand(1.52,.139,gold,-.04),minute=hand(2.32,.081,lit,-.107),second=hand(2.93,.048,sky,-.215);
+ const hour=hand(1.52,.139,gold,-.04),minute=hand(2.32,.081,lit,-.107);
+ // The page reappears as a cyan quill, with an enamel border that remains
+ // legible against the brass engraved rings even on a narrow display.
+ const quill=batch(dial);
+ quill.box(ink,0,1.03,0,.078,3.17,.18);
+ quill.box(0x68faff,-.05,1.03,0,.04,3.17,.084);
+ for(const sign of [-1,1]){
+  quill.beam(sky,[-.056,2.25,0],[-.056,2.53,.147*sign],.072);
+  quill.beam(lit,[-.056,2.53,.147*sign],[-.056,2.89,0],.072);
+ }
+ quill.disc(ink,-.08,0,0,.187);
+ quill.disc(sky,-.09,0,0,.135);
+ quill.disc(gold,-.08,-.55,0,.14);
+ const second=quill.finish();second.material.side=T.DoubleSide;
+ halos(second,[[0,2.54,0,.79],[0,0,0,1.08]]);
+ const spark=new T.Mesh(new T.IcosahedronGeometry(.042,1),new T.MeshBasicMaterial({color:0xfff1c4}));
+ halos(spark,[[0,0,0,.45]]);root.add(spark);
  const core=new T.Group();root.add(core);core.position.set(CX,2.28,0);
  const shells=[];
  for(const s of [-1,1]){
@@ -141,7 +157,7 @@ export function belfry(scene,R,world,field){
  let ticks=0;
  field.register({id:'celestial',position:{x:CX,y:DECK-1,z:CZ},range:11,sample:t=>ticks=t});
  const handPoint=new T.Vector3();
- function render({p,time,opening,reach,fold,fitting,grab,count,midnight,awakeTime,clockSeen,player}){
+ function render({p,time,opening,reach,fold,fitting,grab,offset,catchLight,count,midnight,awakeTime,clockSeen,player}){
   root.visible=p.up<0&&p.x>75;
   if(!root.visible)return;
   town(count);
@@ -154,24 +170,31 @@ export function belfry(scene,R,world,field){
   ring.rotation.set(ticks*.32,.36+opening*.75,.26);
   book.visible=!leave&&fold<.96;
   book.position.set(CX,2.28+Math.sin(time*1.6)*.044,0);
-  if(reach>0){
+  spark.visible=catchLight>0;
+  if(reach>0||spark.visible){
    player.updateMatrixWorld();
    const wrist=player.getObjectByName('rightHand');
    wrist.getWorldPosition(handPoint);root.worldToLocal(handPoint);handPoint.y+=.115;
    book.position.lerp(handPoint,reach);
+   spark.position.copy(handPoint);spark.position.y+=1.85*(1-ease(catchLight,0,.74));
+   spark.scale.setScalar(.9+.3*ease(catchLight,.72,1));
   }
   book.rotation.z=.55-.37*reach;
   book.scale.setScalar((1.26-.78*reach)*(1-ease(fold,.6,1)));
   leaves.forEach((m,i)=>m.rotation.x=(i?1:-1)*(.17+1.39*(1-opening+ease(fold,0,.43))));
   last.visible=fold>.22&&fold<1&&!count;
-  last.position.copy(book.position);last.position.y+=ease(fold,.22,.83)*1.48;
-  last.scale.set(1-ease(fold,.4,.94)*.95,1,1+ease(fold,.46,.9)*2);
-  last.rotation.x=-ease(fold,.4,.94)*1.57;
+  last.position.copy(book.position);
+  const rise=ease(fold,.22,.84);
+  last.position.y+=rise*1.48;
+  last.position.x+=rise*.25;
+  last.scale.set(1-ease(fold,.4,.94)*.82,1,1+ease(fold,.46,.9)*2);
+  last.rotation.set(-ease(fold,.4,.94)*1.57,0,.93*(1-rise));
+  last.material.color.setRGB(1-.55*rise,1,1+rise);
   const seated=midnight>0||count>0;
   const seconds=count?awakeTime:midnight-1;
   second.visible=fitting||seated;
   if(fitting&&!seated){
-   second.position.set(-.32,-1.42+1.42*grab,-1.63+1.63*grab);
+   second.position.set(-.32,offset?.y??(-1.42+1.42*grab),offset?.z??(-1.63+1.63*grab));
    second.rotation.x=.69*(1-grab)-tau/60;
    second.scale.setScalar(.72+.28*grab);
   }else{

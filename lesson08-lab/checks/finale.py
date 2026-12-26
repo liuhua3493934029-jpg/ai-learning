@@ -1,5 +1,6 @@
 """Continue city.py all the way to the last bell. No save injection or scene skips."""
-import json
+import json, os
+from pathlib import Path
 from arrival import shot, state, touch, point
 
 
@@ -16,6 +17,12 @@ def ending(page, name, cdp, start, stop, errors):
         assert not errors, errors
         assert not page.locator('#hint').is_visible()
         shot(page, name + '-' + label)
+        # Export only the isolated game's public checkpoints for the reload test.
+        out=os.getenv('CHIME_QA_ARTIFACTS')
+        if out and label in ('open-core','fit','awake','ending'):
+            data=page.evaluate("Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith('chime.obs.v1.')||k==='ai_learning_course_progress_v1'))")
+            Path(out, label+'.json').write_text(json.dumps(data))
+
         return result
 
     assert state(page)['story'].get('saved') is None
@@ -64,8 +71,11 @@ def ending(page, name, cdp, start, stop, errors):
     awake=see('awake',"s.story.mode==='awake'")
     assert awake['story']['count']==12 and awake['story']['saved']=='awake'
     assert not page.locator('#reader').is_visible()
-    click('folio')
-    click('plaza')
+    if page.locator('#wander:visible').count():
+        click('wander')
+    else:
+        click('folio')
+        click('plaza')
     live=see('free-plaza','s.pose.up>0 && s.pose.grounded && s.pose.x<0')
     start('w')
     state(page,'s.pose.x>-7.9')

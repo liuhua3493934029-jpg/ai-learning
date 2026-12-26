@@ -20,6 +20,7 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
  ui.innerHTML=`
  <button id="folio" aria-label="随身书签">书签</button>
  <button id="continue" hidden></button>
+ <button id="wander" hidden>漫步广场</button>
  <button id="act" hidden></button>
  <output id="voice" aria-live="polite" hidden></output>
  <div id="fitting" hidden>
@@ -38,18 +39,21 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
  const el=id=>ui.querySelector('#'+id);
  let mode='play',age=0,time=0,open=0,count=0,awakeTime=0,look=0,visit=-1,lastLine=-1;
  let identity='',saved=null,near=false,achieved=false,stage='',quick=false,atTower=false;
- let grab=0,drag=null,latch=false,readingBack='play',shots=[],tour=0;
+ let offset=null,unit=1,grab=0,drag=null,latch=false,readingBack='play',shots=[],tour=0;
  const key=()=>'chime.obs.v1.'+identity;
  function save(next){
   stage=next;
   const clocks=Object.fromEntries(ledgers.map(id=>[id,field.get(id).time]));
+  // Replays never destroy a completed checkpoint.
+  if(saved&&checkpoints.indexOf(saved.stage)>checkpoints.indexOf(next))return;
   saved={stage,clocks};
   if(identity)try{localStorage.setItem(key(),JSON.stringify(saved));}catch{}
  }
  function change(next){
-  input.reset();mode=next;age=0;drag=null;latch=false;grab=0;
+  input.reset();mode=next;age=0;offset=null;drag=null;latch=false;grab=0;
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   document.body.classList.toggle('cinema',!['play','awake','finished'].includes(next));
+  document.body.classList.toggle('aligning',next==='fit');
   if(next!=='play')audio.narrate('');
  }
  const reader=makeReader({
@@ -115,12 +119,12 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
  });
  button('back',()=>{});button('depart',()=>location.reload());
  button('study',()=>read(true));button('resume',restore);button('reprise',replay);
- button('plaza',()=>go(false));
+ button('plaza',()=>go(false));button('wander',()=>go(false));
  button('continue',restore);
  menu.onclose=()=>{el('folio').blur();input.reset();};
  function act(){
   if(mode==='awake'){
-   if(!atTower){go(true);return;}
+   if(!near){go(true);return;}
    start13();
   }else if(mode==='finished')go(atTower?false:true);
   else if(mode==='play'&&near){
@@ -144,10 +148,12 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
   const b=axle.getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2;
   const d=Math.hypot(dx,dy);
   grab=1-ease(d,18,Math.max(90,drag?.radius||140));
+  offset={y:T.MathUtils.clamp(-dy/unit,-3,3)*(1-grab*.08),
+   z:T.MathUtils.clamp(dx/unit,-3,3)*(1-grab*.08)};
   axle.classList.toggle('magnet',d<51);
   return d<51;
  }
- function pick(){latch=true;grab=.32;axle.focus({preventScroll:true});}
+ function pick(){offset=null;latch=true;grab=.32;axle.focus({preventScroll:true});}
  pin.onpointerdown=e=>{
   if(drag||e.button!==0)return;
   e.preventDefault();pin.setPointerCapture(e.pointerId);
@@ -158,10 +164,10 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
  pin.onpointerup=e=>{
   if(drag?.id!==e.pointerId)return;
   const tap=Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<12;
-  const ok=position(e);drag=null;
+  const ok=position(e);drag=null;offset=null;
   if(ok)install();else if(tap)pick();else{grab=0;latch=false;}
  };
- pin.onlostpointercapture=()=>{if(drag){drag=null;grab=0;latch=false;}};
+ pin.onlostpointercapture=()=>{if(drag){drag=null;offset=null;grab=0;latch=false;}};
  pin.onclick=e=>{if(e.detail===0)pick();};
  axle.onclick=()=>{if(latch)install();};
  window.addEventListener('keydown',e=>{
@@ -170,7 +176,7 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
   if(e.code==='KeyF'&&!el('act').hidden)act();
  });
  const output=(id,text)=>{
-  const v=el(id);v.hidden=!text;if(text&&v.textContent!==text)v.textContent=text;
+  const v=el(id);if(v.hidden!==!text)v.hidden=!text;if(text&&v.textContent!==text)v.textContent=text;
  };
  function view(camera,eye,target,inverted=false){
   camera.up.set(0,inverted?-1:1,0);camera.position.fromArray(eye);camera.lookAt(...target);
@@ -185,12 +191,12 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
   atTower=p.up<0&&p.x>=104;
   if(near&&!achieved){achieved=true;save('tower');visit=time;}
   if(visit>=0)open=ease(time-visit,0,reduced?.15:2);
-  if(mode==='take'&&age>(reduced?.32:1.35))read(false);
+  if(mode==='take'&&age>(reduced?.32:1.75))read(false);
   if(mode==='fold'&&age>(reduced?.42:1.72)){change('fit');}
   if(mode==='strike'&&age>1.32){change('twelve');tour=0;ring(1);}
-  if(count>0)awakeTime+=dt;
+  if(count>0&&(mode!=='twelve'||age>0))awakeTime+=dt;
   if(mode==='twelve'){
-   tour+=dt;
+   tour=age;
    if(count<12&&tour>=count*1.5)ring(count+1);
    if(tour>=18)free();
   }
@@ -201,12 +207,13 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
   const cine=!['play','awake','finished'].includes(mode);
   el('folio').hidden=cine;
   output('continue',!cine&&!achieved&&saved?'续行 · 钟塔':'');
-  output('act',mode==='awake'?(atTower?'敲响第十三声':'回到钟塔'):
+  el('wander').hidden=mode!=='awake'||!atTower;
+  output('act',mode==='awake'?(near?'敲响第十三声':'回到钟塔'):
    mode==='finished'?(atTower?'漫步广场':'回到钟塔'):
    mode==='play'&&near?(stage==='needle'?'装回秒针':'接过书本'):'');
   output('leave',mode==='fit'?'稍后装回':mode==='twelve'?'自由探索':mode==='thirteen'?'回到塔顶':'');
   let voice='';
-  if(near&&mode==='play'&&stage==='tower'){
+  if(mode==='play'&&stage==='tower'&&inRoom){
    const i=Math.floor((time-visit)/2.65);
    voice=lines[i]??'';
    if(i!==lastLine&&voice){lastLine=i;audio.narrate(voice);}
@@ -218,18 +225,18 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
   const first=mode==='strike'?ease(age,.8,1.32):0;
   output('stroke',mode==='strike'||mode==='fit'?'23:59:59':mode==='twelve'?(count===1?'00:00:00':['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ','Ⅸ','Ⅹ','Ⅺ','Ⅻ'][count]):mode==='thirteen'?'ⅩⅢ':'');
   const reach=mode==='take'?ease(age,0,1):mode==='fold'||mode==='read'&&!quick?1:0;
-  const close=mode==='fold'?Math.min(1,age/(reduced?.42:1.68)):0;
+  const close=mode==='fold'?Math.min(1,age/(reduced?.42:1.72)):0;
   const fitting=mode==='fit'||mode==='strike';
   const inset=fitting||mode==='twelve'&&count===1&&age<.88;
   const clip=inset?6.7/Math.min(1,camera.aspect)-1:.075;
   if(camera.near!==clip){camera.near=clip;camera.updateProjectionMatrix();}
-  if(fitting||mode==='twelve'&&count===1&&age<.88){
+  if(inset){
    // Keep both interaction targets tied to the perspective projection,
    // including after a rotation or viewport resize.
    const dist=6.7/Math.min(1,camera.aspect);
    view(camera,place(DIAL-dist,3.48,0),place(DIAL,3.48,0),true);
    player.visible=false;
-   const unit=innerHeight/(2*Math.tan(camera.fov*Math.PI/360)*(dist-.32));
+   unit=innerHeight/(2*Math.tan(camera.fov*Math.PI/360)*(dist-.32));
    pin.style.left=(innerWidth*.5-1.63*unit)+'px';
    pin.style.top=(innerHeight*.5+1.42*unit)+'px';
    pin.classList.toggle('picked',latch);
@@ -237,7 +244,7 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
   }else if(mode==='twelve'||mode==='thirteen'&&age<4.6){
    const n=count;
    if(n<=3){
-    const flight=reduced?0:ease(age,3,4.5);
+    const flight=reduced?.25:ease(age,3,4.5);
     view(camera,[-8.3,1.75,1.6],[-4.62+flight*3.22,1.53+flight*2.72,-1.19+flight*.54]);
    }
    else if(n<=5)view(camera,[-6.6,1.65,-3.25],[-6.55,1.27,3.2]);
@@ -246,17 +253,34 @@ export function makeFinale({scene,R,world,field,input,audio,player,reduced,trave
    else if(age<2.45)view(camera,[-3.35,1.8,.9],[-6.5,1.35,2.77]);
    else view(camera,[-5.94,2.1,2.07],[-6.98,1.48,2.4]);
   }else if(mode==='thirteen'){
-   view(camera,place(p.x+2.6,1.65,CZ-p.z+1.13),place(p.x,1.3,CZ-p.z),true);
+   // Reverse shot under the arch. Leave open sky above the raised palm.
+   const d=reduced?0:ease(age,4.6,7.3);
+   const c=Math.cos(p.facing),s=Math.sin(p.facing),depth=2.02-.21*d;
+   view(camera,place(p.x-depth*s+c,1.61,CZ-p.z+depth*c+s),place(p.x-.16*s,1.39,CZ-p.z+.16*c),true);
   }
   const curtain=el('curtain');
-  const cuts=mode==='twelve'?[.88,4.5,7.5,12,18]:mode==='thirteen'?[4.6,7.35]:[];
+  const cuts=mode==='twelve'?[.88,4.5,7.5,12,18]:mode==='thirteen'?[2.45,4.6,7.35]:[];
   const opacity=cuts.reduce((q,t)=>Math.max(q,1-ease(Math.abs(age-t),0,.29)),0);
   curtain.hidden=!opacity;curtain.style.opacity=opacity;
-  hall.render({p,time,opening:open,reach,fold:close,fitting,grab:mode==='strike'?1:grab,count,midnight:first,
+  if(!reduced&&(mode==='fold'||mode==='take'&&age>.89||mode==='read'&&!quick)){
+   // Cut to the hand holding the actual book. Both offsets follow the
+   // traveller's facing, so a side approach does not hide the last page.
+   const c=Math.cos(p.facing),s=Math.sin(p.facing);
+   const aim=(forward,side,h)=>place(p.x-s*forward-c*side,h,CZ-p.z+c*forward-s*side);
+   const rise=ease(close,.3,.91);
+   view(camera,aim(1.64,1.76,1.9+.48*rise),aim(.39,.17,1.38+.82*rise),true);
+  }
+  const catchLight=mode==='thirteen'&&age>4.6?ease(age,4.6,6.7):0;
+  if(catchLight){
+   const head=player.getObjectByName('head');
+   head.rotation.x-=.15*ease(catchLight,.34,1);
+   head.rotation.y+=.17*ease(catchLight,.28,1);
+  }
+  hall.render({p,time,opening:open,reach,fold:close,fitting,offset,catchLight,grab:mode==='strike'?1:grab,count,midnight:first,
    awakeTime,clockSeen:stage==='needle'&&mode!=='fold',player});
   city.update({count,dt,look,focus,camera});
  }
- return {update,get bells(){return count;},get cast(){return mode==='take'||mode==='fold'||mode==='read'&&!quick;},
+ return {update,get reading(){return mode==='read';},get bells(){return count;},get cast(){return mode==='thirteen'&&age>4.35||mode==='take'||mode==='fold'||mode==='read'&&!quick;},
   get busy(){return menu.open||!['play','awake','finished'].includes(mode);},
   state:()=>({mode,stage,open,near,age,count,look,identity,shots,city:city.state(),saved:saved?.stage})};
 }

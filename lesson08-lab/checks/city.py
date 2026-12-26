@@ -89,6 +89,10 @@ def play(browser, mobile, reduced=False, legacy=False, inverted=False, previous=
     page.goto(BASE+("?puzzles=0&qa=1" if previous else "?birds=0&qa=1" if inverted else "?quarter=0&qa=1" if legacy else "?qa=1"))
     page.wait_for_selector("body.ready:not(.arriving)" if reduced else "body.ready.arriving")
     s = state(page)
+    print('renderer',page.evaluate('''() => {
+      const gl=document.querySelector('canvas').getContext('webgl2')
+      return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
+    }'''),flush=True)
     if previous:
         assert s["tower"] and not s["puzzles"]
     quarter = s.get("quarter",False)
@@ -193,9 +197,10 @@ def play(browser, mobile, reduced=False, legacy=False, inverted=False, previous=
 
 if __name__ == '__main__':
     with sync_playwright() as p:
+        angle=os.getenv('CHIME_ANGLE','swiftshader')
         browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM") or shutil.which("chromium"),
-                                   args=["--use-angle=swiftshader","--enable-unsafe-swiftshader"])
-        print(browser.version,"SwiftShader",DPR,BASE,flush=True)
+                                   args=["--use-angle="+angle,"--enable-unsafe-swiftshader","--use-gl=angle","--ignore-gpu-blocklist","--enable-webgl"])
+        print(browser.version,angle,DPR,BASE,flush=True)
         for mode in (sys.argv[1:] or ["entries","desktop","portrait"]):
             if mode=="entries":
                 entries(browser)

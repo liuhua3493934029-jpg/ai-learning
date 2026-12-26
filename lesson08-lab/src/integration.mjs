@@ -59,7 +59,8 @@ async function start(){
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
  viewport.append(renderer.domElement);
  const camera=new T.PerspectiveCamera(plaza?61:53,1,.075,110);
- const resize=()=>{const w=viewport.clientWidth,h=Math.max(viewport.clientHeight,1);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};
+ let repaint=true;
+ const resize=()=>{repaint=true;const w=viewport.clientWidth,h=Math.max(viewport.clientHeight,1);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};
  resize();const ob=new ResizeObserver(resize);ob.observe(viewport);
  scene.add(new T.HemisphereLight(0xbac8fc,0x544273,2.05));
  const moon=new T.DirectionalLight(0xffe2b1,2.5);moon.position.set(-9,18,1);scene.add(moon);
@@ -212,6 +213,10 @@ async function start(){
  if(debug)window.chimeQA={read:()=>({story:story?.state(),city,candidate,quarter,birds,tower,puzzles,works:works?.state(walker.pose()),flock:court?.state(walker.pose()),roll,starTime:field.get('astrolabe')?.time,gravity:gravity?.state(),gravityY:world.gravity.y,district:district?.state(),perf:frameSnapshot,cameraDistance,stationSpike:!!station,arrivalTime,travelerVisible:traveler.skin.visible,pose:walker.pose(),orbit:orbit.yaw,bridge:field.get('bridge'),power,audio:audio.state(),muted,rain:field.get('rain2')?.time,fountain:fountain?.state(),almanac:almanac?.state(),traveler:traveler.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),reset:()=>{walker.reset();reset=true;}};
  function frame(ms){
   raf=requestAnimationFrame(frame);
+  // Keep the last frame behind the paper. The dialog can scroll without
+  // redrawing a city at full refresh rate. Resizing invalidates the frame.
+  if(story?.reading&&!repaint){prev=ms;lastFrame=0;return;}
+  repaint=false;
   // Cap a single stall so shader compilation cannot swallow the curtain reveal.
   const elapsed=prev&&!document.hidden?T.MathUtils.clamp((ms-prev)/1000,0,.35):0;prev=ms;
   const delta=Math.min(.083,elapsed);
@@ -293,6 +298,7 @@ async function start(){
   }
   story?.update(elapsed,p,camera,intro,help);
   if(sky){
+   if(story)sky.rotation.x=camera.position.x>60?roll:0;
    sky.position.copy(camera.position);
    scene.fog.density=.022+.031*(1-T.MathUtils.smoothstep(arrivalTime,1.2,2.95));
   }
