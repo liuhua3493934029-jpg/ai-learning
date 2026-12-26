@@ -5,6 +5,7 @@ An in-memory document replaces the game loop and keeps integration CSS.
 The synthetic long lesson, errors and script tag are never put in the build.
 """
 import os
+import time
 from pathlib import Path
 import sys
 from urllib.parse import urljoin
@@ -54,6 +55,15 @@ def check(browser, w, h):
     click('#reader-close')
     assert page.evaluate('log') == ['new-eval@1',False]
     if w == 390:
+        # Delay module evaluation past the old 12s deadline. The course
+        # request must still get its own time budget after the scene boots.
+        def delayed_loader(route):
+            time.sleep(13)
+            route.continue_()
+        page.route('**/catalog.mjs', delayed_loader, times=1)
+        start()
+        print('slow loader recovered without manual retry')
+        click('#reader-close')
         # Simulate first unavailable loader and then malformed HTML.
         page.route('**/catalog.mjs', lambda r:r.abort(), times=1)
         page.route('**/new-eval.html',lambda r:r.fulfill(body='<script>log.push(0)</script>'), times=1)

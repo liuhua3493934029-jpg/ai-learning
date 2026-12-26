@@ -103,7 +103,7 @@ export function makeReader({onClose, onReady}) {
     retry.disabled = true;
     message.textContent = '正在翻开书页…';
     const abort = new AbortController();
-    const timeout = setTimeout(() => abort.abort(), 12000);
+    let timeout;
     // Keep a missing loader from disabling the entire end scene. A new
     // module URL lets a retry recover from a cached module fetch failure.
     const suffix = retries ? '?retry='+retries : '';
@@ -111,6 +111,9 @@ export function makeReader({onClose, onReady}) {
       import('../course-packs/catalog.mjs'+suffix),
       import('../course-packs/progress.mjs'+suffix)
     ]).then(([catalog,store]) => {
+      // The initial WebGL compile can block module evaluation on slow GPUs.
+      // Count only the course request, never time spent booting the scene.
+      timeout = setTimeout(() => abort.abort(), 30000);
       progress = store;
       return catalog.loadCourse(slot, {fetcher:(url,options) =>
         fetch(url,{...options, cache:'no-cache', signal:abort.signal})});
