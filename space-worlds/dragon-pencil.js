@@ -187,14 +187,16 @@ const spaceDragonPencil = (() => {
     return marks.sort((a,b)=>a.order-b.order);
   }
 
-  function rub(ctx,source,width,height,mark,progress) {
+  function rub(ctx,source,width,height,mark,progress,append=false) {
     const {left,top,right,high,band}=mark;
     const end=mix(left,right,progress),rise=mix(top,high,progress);
     const x0=Math.max(0,left-.65),x1=Math.min(width,end+1);
     const y0=Math.max(0,Math.min(top,rise)-1),y1=Math.min(height,Math.max(top,rise)+band+1);
     if(x1<=x0 || y1<=y0) return;
-    ctx.save();
-    ctx.beginPath();
+    if(!append) {
+      ctx.save();
+      ctx.beginPath();
+    }
     ctx.moveTo(left,top+band*.19);
     ctx.lineTo(left+(end-left)*.42,mix(top,rise,.42));
     ctx.lineTo(end-.36,rise+band*.07);
@@ -203,13 +205,14 @@ const spaceDragonPencil = (() => {
     ctx.lineTo(left+(end-left)*.31,mix(top,rise,.31)+band);
     ctx.lineTo(left-.63,top+band*.77);
     ctx.closePath();
+    if(append) return;
     ctx.clip();
     const sx=source.width/width,sy=source.height/height;
     ctx.drawImage(source,x0*sx,y0*sy,(x1-x0)*sx,(y1-y0)*sy,x0,y0,x1-x0,y1-y0);
     ctx.restore();
   }
 
-  function layer(width,height,marks,start,end,markStroke,expose) {
+  function layer(width,height,marks,start,end,markStroke,expose,texture) {
     let sheet,buffer;
     let drawn=0;
     return (ctx,progress)=>{
@@ -223,7 +226,17 @@ const spaceDragonPencil = (() => {
         sheet=canvas(width,height);
         buffer=sheet.getContext('2d');
       }
-      while(drawn<count) markStroke(buffer,marks[drawn++],1);
+      // All rubbings sample the same registered opaque sheet. Union the
+      // newly exposed footprints and transfer the pigment only once. Leave
+      // the moving edge separate so fractional strokes remain continuous.
+      if(texture && count-drawn>3) {
+        buffer.save();
+        buffer.beginPath();
+        while(drawn<count) rub(buffer,texture,width,height,marks[drawn++],1,true);
+        buffer.clip();
+        buffer.drawImage(texture,0,0,width,height);
+        buffer.restore();
+      } else while(drawn<count) markStroke(buffer,marks[drawn++],1);
       if(count) ctx.drawImage(sheet,0,0);
       if(count<marks.length && exposure>count) markStroke(ctx,marks[count],exposure-count);
     };
@@ -334,9 +347,9 @@ const spaceDragonPencil = (() => {
     ctx.restore();
   }
 
-  function create(sourceCanvas,{seed=1,guides=[],sweep=false,cover=false,pencilLead=0}={}) {
-    const source=canvas(sourceCanvas.width,sourceCanvas.height);
-    source.getContext('2d').drawImage(sourceCanvas,0,0);
+  function create(sourceCanvas,{seed=1,guides=[],sweep=false,cover=false,pencilLead=0,immutable=false}={}) {
+    const source=immutable ? sourceCanvas : canvas(sourceCanvas.width,sourceCanvas.height);
+    if(!immutable) source.getContext('2d').drawImage(sourceCanvas,0,0);
     const scale=Math.min(1,836/Math.max(source.width,source.height));
     const width=Math.max(1,Math.round(source.width*scale));
     const height=Math.max(1,Math.round(source.height*scale));
@@ -371,8 +384,13 @@ const spaceDragonPencil = (() => {
       layer(width,height,initial,0,.19,graphite),
       layer(width,height,lines,.025,.44,graphite),
       layer(width,height,colors,.19,.76,wax),
-      layer(width,height,texture,.51,.994,rubbing)
+      layer(width,height,texture,.51,.994,rubbing,null,source)
     ];
+    // During the final reveal the same three pigment sheets are all
+    // enlarged. Compose at their native size and filter once, retaining
+    // the full-resolution source for the final frame and gameplay.
+    const stack=immutable && source.width*source.height>width*height*1.6
+      ? canvas(width,height).getContext('2d') : null;
     if(draftCount) {
       const outline=layer(width,height,lines.slice(0,draftCount),0,1,graphite);
       passes.unshift(ctx=>outline(ctx,1));
@@ -394,7 +412,9 @@ const spaceDragonPencil = (() => {
         }
         for(const paint of outlinePasses) paint(ctx,progress);
         const strokeProgress=path&&pencilLead?clamp((progress-pencilLead)/(1-pencilLead)):progress;
-        for(const paint of passes) paint(ctx,strokeProgress);
+        if(stack) stack.clearRect(0,0,width,height);
+        for(const paint of passes) paint(stack||ctx,strokeProgress);
+        if(stack) ctx.drawImage(stack.canvas,0,0);
         if(path) contactStroke(ctx,width,height,strokeProgress,seed,path);
         ctx.restore();
       }

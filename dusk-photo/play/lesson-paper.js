@@ -1,4 +1,4 @@
-import {planetTransition} from './planet-transition.js?v=farewell-1';
+import {planetTransition} from './planet-transition.js?v=journey-1';
 import {createCourseReader} from './course-reader.js';
 const $=id=>document.getElementById(id);
 const stems=['handoff/wide-remember','handoff/wide-take','handoff/wide-offer'];
@@ -84,6 +84,7 @@ export function createLessonPaper({paint,preload,say,mix,frames,getSlot,getSeria
  button.onclick=open;secondary.onclick=open;
  $('lesson-back').onclick=()=>{if(phase==='reading')reader.close()};
  async function returnSheet(){
+  content.refresh();
   if(phase!=='reading'||$('lesson-done').getAttribute('aria-pressed')!=='true')return;
   const r=run;phase='returning';document.body.dataset.lessonPaper='returning';$('end').hidden=true;
   mix('unlock');

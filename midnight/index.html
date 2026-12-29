@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,"><title>第十三声钟响</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;overflow:hidden;width:100%;height:100%;background:#0d1530;color:#f1e4c9;overscroll-behavior:none;font:14px system-ui}
+#world{position:absolute;inset:0;touch-action:none;user-select:none}canvas{display:block;width:100%;height:100%}
+#hint{position:absolute;pointer-events:none;left:16px;top:max(12px,env(safe-area-inset-top));padding:7px 12px;background:#111829b5;border:1px solid #e1c8954d;border-radius:7px}
+#status{display:block;color:#d3bc9b;margin-top:3px}
+#pad{display:none;pointer-events:none;position:absolute;inset:0}
+#pad>*{pointer-events:auto;touch-action:none;user-select:none;position:absolute;color:inherit;background:#172337aa;border:1px solid #d3bc9ba8}
+#stick{width:112px;height:112px;border-radius:50%;bottom:max(24px,env(safe-area-inset-bottom));left:max(20px,env(safe-area-inset-left));display:grid;place-items:center}
+#nub{width:48px;height:48px;background:#d1dbe149;border-radius:50%;pointer-events:none}
+button{width:55px;height:55px;border-radius:50%;font:inherit}
+#jump{right:max(22px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom))}
+#flow{right:max(26px,env(safe-area-inset-right));bottom:100px}
+#reverse{right:91px;bottom:38px}#reverse[aria-disabled=true]{opacity:.46}
+#sound{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));height:42px;width:auto;padding:0 12px;border-radius:20px;color:#efe5d6;background:#161d30c9;border:1px solid #a58b6666;touch-action:manipulation}
+#perf{position:absolute;top:59px;right:10px;max-width:58vw;padding:5px;color:#fff;background:#080e1cf0;pointer-events:none;font:10px ui-monospace,monospace}
+.raincourt #hint{left:50%;transform:translateX(-50%);top:auto;bottom:max(160px,calc(157px + env(safe-area-inset-bottom)));width:max-content;max-width:88vw;text-align:center;background:none;border:none;padding:3px 9px;color:#f6e6cd;font-size:12px;text-shadow:0 2px 8px #02050d,0 1px 2px #02050d}
+.raincourt #status{color:#f6e6cd}
+.raincourt .internal{display:none}
+.raincourt.ready:not(.has-hint) #hint{display:none}
+.raincourt #pad>*{background:#151c2c78}
+.raincourt #reverse[aria-disabled=true]{opacity:0;pointer-events:none}
+@media(pointer:coarse){#pad{display:block}}
+#intro-skip{position:fixed;z-index:12;width:auto;white-space:nowrap;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));min-height:44px;padding:.45rem .8rem;border:1px solid #e6c19266;border-radius:22px;color:#ffebd1;background:#161d30a1}
+#arrival-caption{position:fixed;z-index:11;bottom:12%;left:8%;width:84%;text-align:center;color:#fff0db;text-shadow:0 2px 8px #0a0c15;font:500 clamp(16px,2.4vw,22px)/1.65 "Noto Serif CJK SC","Songti SC",serif;letter-spacing:.08em;pointer-events:none}
+/* Keep the audio target fixed while the cinematic gives way to the HUD. */
+body:not(.ready) #pad{visibility:hidden}
+body.arriving #pad,body.arriving #hint{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ .raincourt.ready #pad,.raincourt.ready #hint{transition:opacity .32s ease-out}
+ .raincourt.ready #world:after{transition:opacity .5s ease-out}
+}
+body.arriving #stick,body.arriving #jump,body.arriving #flow,body.arriving #reverse,body.arriving #status{visibility:hidden}
+@media(pointer:fine){.raincourt #hint{bottom:6%;font-size:14px}}
+@media(max-height:470px){.raincourt #hint{bottom:10px;max-width:44vw}}
+@media(pointer:coarse){.raincourt #pad>*{-webkit-touch-callout:none}}
+body.arriving #world:after{opacity:1}
+.raincourt #world:after{opacity:0;content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#080c1bbb,transparent 26%,transparent 80%,#080c1b66)}
+#help{position:absolute;left:15px;top:max(12px,env(safe-area-inset-top));height:42px;width:42px;color:#ffdfaa;background:#121d31ba;border:1px solid #c0a28280;font:20px Georgia,serif}
+#help[aria-pressed=true]{background:#442f32;border-color:#ffde8c}
+#keys,.arriving #help{display:none}
+@media(pointer:fine){
+ .quarter.ready:not(.arriving) #keys{display:flex;gap:17px;position:absolute;bottom:14px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#ffebcf;font-size:12px;text-shadow:0 1px 5px #010818;pointer-events:none}
+ .quarter #hint{bottom:52px}
+ #keys span{padding:5px 8px;background:#0b1226ac;border-radius:5px;border:1px solid #ffe4ca35}
+}
+.quarter.resonate #flow,.quarter.resonate #key-e{color:#cdffff;border-color:#9ff7ff;box-shadow:0 0 15px #76daff9c,inset 0 0 14px #62bff962}
+.quarter.unwind #reverse,.quarter.unwind #key-r{color:#fff1ff;border-color:#d3b5ff;box-shadow:0 0 16px #c6a0ffc9,inset 0 0 15px #bc84ff91}
+.quarter.resonate #flow,.quarter.unwind #reverse,.quarter.resonate #keys #key-e,.quarter.unwind #keys #key-r{
+ background:linear-gradient(to right,#466783c9 var(--held),#101a30c9 var(--held));border-color:currentColor}
+.raincourt.lift-off #jump,.lift-off #keys #key-jump{color:#ffe6a0;border-color:#ffdd93;box-shadow:0 0 15px #ffcb6494,inset 0 0 14px #e9944b6b}
+#veil{position:fixed;inset:0;pointer-events:none;background:#0c1326;opacity:0}
+.quarter.dive-control.unwind #reverse,.quarter.dive-control.unwind #keys #key-r{background-image:linear-gradient(to top,#8f58b982 var(--dive,var(--held)),transparent 0)}
+</style><style>#help,#intro-skip{left:max(76px,env(safe-area-inset-left))}#midnight #folio{left:max(123px,env(safe-area-inset-left))}#sound{right:max(66px,env(safe-area-inset-right))}</style></head>
+<body data-plaza="true" data-city="1" data-quarter="1" data-birds="1" data-tower="1" data-puzzles="1" data-finale="1">
+<div id="world" aria-label="三维场景"></div>
+<div id="veil"></div>
+<button id="help" aria-label="切换文字指引" aria-pressed="false" hidden>?</button>
+<div id="keys"><span>WASD 移动</span><span id="key-jump">空格 跳跃</span><span id="key-e">E 流动</span><span id="key-r">R 倒流</span></div>
+<div id="hint"><span class="internal">工程联调 · 雨幕广场</span><span id="status" role="status">载入中</span></div>
+<button id="sound" hidden aria-label="静音" aria-pressed="false">声音</button>
+<output id="perf" hidden></output>
+<div id="pad"><div id="stick" aria-label="移动摇杆"><div id="nub"></div></div><button id="jump" aria-label="跳跃">跳</button><button id="flow" aria-label="恢复附近时间">流动</button><button id="reverse" aria-label="倒流石桥" aria-disabled="true">倒流</button></div>
+<script type="module" onerror="if(parent!==window)parent.postMessage({channel:'midnight',event:'failed'},location.origin)" src="./src/integration.mjs?v=9"></script>
+<button id="intro-skip" hidden>跳过进站</button><div id="arrival-caption" aria-live="polite" hidden></div>
+<link rel="stylesheet" href="../journey-nav.css?v=3"><script src="../journey-nav.js?v=9"></script><script>if(top===window)journeyNav.mount(document.body,8);</script></body></html>

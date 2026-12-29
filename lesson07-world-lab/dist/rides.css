@@ -1,0 +1,92 @@
+/* Fold the atlas away while travelling. The ticket only appears aboard. */
+body[data-riding] :is(.mast,.districts,.tool-links,.route,.legend,.controls,#fieldnote){display:none}
+#ride{position:absolute;inset:0;pointer-events:none;color:var(--paper);font-size:13px;--gap:max(18px,env(safe-area-inset-bottom));background:linear-gradient(#07162165,transparent 22%,transparent 80%,#07162165)}
+#ride button{pointer-events:auto;font:600 14px/1.2 system-ui;padding:0 17px;min-height:44px}
+#service-name{font:600 21px/1.4 "Noto Serif SC",serif;letter-spacing:.12em;text-shadow:0 1px 8px #071621}
+.ride-title{position:absolute;left:max(18px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));pointer-events:none;text-shadow:0 1px 5px #071621}
+.ride-title small{display:block;font:500 11px system-ui;letter-spacing:.1em;color:#f9dfb7;margin-top:4px}
+#ride-exit{position:absolute;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));display:flex;gap:7px;background:#0b1c26ce;border:1px solid #dceed44f}
+.ride-ticket{position:absolute;bottom:var(--gap);left:50%;transform:translateX(-50%);display:flex;padding:4px;border:1px solid #cef6ec5c;background:#0b1c26ee;border-radius:32px}
+#ride .ride-ticket button{white-space:nowrap;min-width:76px}
+.ride-ticket button[aria-pressed=true]{background:#f2ca8b;color:#183041}
+#seat-cut{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse,#e8d1b4,#203844);opacity:0}
+#view::before{content:"";position:absolute;inset:0;z-index:-1;transition:opacity .8s;opacity:0;background:linear-gradient(#224961,#84b6c2 39%,#ffe5b9 53%,#87c3c3 71%,#5994a7)}
+@media(max-height:460px){.ride-ticket{bottom:9px}.ride-title{top:12px}#ride-exit{top:12px}}
+#view{isolation:isolate}
+body[data-riding]:not([data-riding=air]) #view::before{opacity:1}
+body[data-riding] #finder,body[data-bench=true] #finder,body[data-riding] #find-pin{display:none}
+#finder{position:absolute;right:max(28px,env(safe-area-inset-right));top:max(25px,env(safe-area-inset-top));display:flex;align-items:center;border:1px solid #92baa450;background:#10242ef2;border-radius:18px;padding:3px}
+#finder button{width:54px;height:48px;font:500 11px/1.05 system-ui;letter-spacing:.07em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:15px}
+#finder button svg{height:22px;width:22px;fill:none;stroke:#f3c98e;stroke-width:1.58;stroke-linejoin:round;stroke-linecap:round}
+#finder button[aria-pressed=true]{background:#35605e}
+.districts{top:max(92px,calc(env(safe-area-inset-top) + 64px))}
+#find-pin{position:absolute;top:0;left:0;pointer-events:none;color:#fff6e4;font:600 12px system-ui;padding:6px 12px;background:#0a212cf2;border:1px solid #b5f6df94;border-radius:18px;white-space:nowrap;margin-top:-10px}
+#find-pin::after{content:"";position:absolute;width:8px;height:8px;bottom:-5px;left:50%;transform:translateX(-50%) rotate(45deg);border-bottom:1px solid #b5f6df94;border-right:1px solid #b5f6df94;background:#0a212c}
+@media(max-width:590px),(max-height:475px){
+ #finder{right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top))}
+ #finder button{width:46px;height:44px;font-size:10px}
+ #finder button svg{width:19px;height:19px}
+ .districts{top:max(74px,calc(env(safe-area-inset-top) + 60px))}
+}
+@media(max-width:345px){.mast h1{font-size:30px}.mast{left:12px}.mast .eyebrow{font-size:10px}#finder{right:10px}}
+@media(max-height:430px){.mast h1{font-size:30px}.districts{top:74px;right:14px}.districts:not([open]){min-width:0}.districts summary{font-size:11px;padding:5px 8px}}
+@media(prefers-reduced-motion:reduce){#view::before{transition:none}}
+
+/* A folded sheet with a hand-set harbour imprint; the world stays behind it. */
+#sky-letter {
+  --ink:#183e4a; --seal:#ac462d; --fold:rgba(151,112,56,.09);
+  background:transparent; border:0; padding:0; overflow:visible;
+  width:min(23.5rem,calc(100vw - 36px));max-width:none; color:var(--ink);
+}
+#sky-letter::backdrop {background:#06162300;transition:background .4s}
+#sky-letter[data-phase="reading"]::backdrop{background:#06162380}
+#sky-letter article {
+  position:relative;isolation:isolate;box-shadow:0 14px 45px #04121660;
+  padding:2em 1.6em 0;font:clamp(16px,4.6vw,19px)/1.94 "Kaiti SC",STKaiti,KaiTi,"Noto Serif SC",serif;
+  max-height:calc(100dvh - 30px);overflow:auto;overscroll-behavior:contain;
+  background:linear-gradient(110deg,#fff8df 0%,#fcf2d6 55%,#fffae7);
+}
+#sky-letter article::before{position:absolute;inset:0;content:"";z-index:-1;background:linear-gradient(transparent 48%,var(--fold) 50%,#fff8 50.3%,transparent 53%);pointer-events:none}
+#sky-letter h2{font-weight:600;line-height:1.5;font-family:inherit;font-size:1.08em;letter-spacing:.07em;margin:.4em 0 .8em}
+#sky-letter p{margin:0;letter-spacing:.025em}
+#sky-letter footer{text-align:right;font-size:.85em;letter-spacing:.08em;margin:.85em 0 0}
+#sky-letter .postmark{width:28%;position:absolute;top:.7em;right:.7em;color:var(--seal);transform:rotate(-11deg)}
+#sky-letter .harbour{display:block;width:calc(100% + 3.2em);margin:.4em -1.6em 0}
+#sky-letter button{font-size:14px;line-height:1.2;background:#113744f7;min-height:44px;padding:0 17px;border:1px solid #f8f1da88}
+#sky-letter button:focus-visible{outline-color:#fdbe6e}
+#letter-close{position:absolute;bottom:.88em;right:.9em}
+#letter-skip{position:fixed;bottom:max(env(safe-area-inset-bottom),6rem);left:50%;transform:translateX(-50%)}
+#sky-letter[data-phase="flying"] article,#sky-letter:not([data-phase="flying"]) #letter-skip{display:none}
+#sky-letter[data-phase="reading"] article{animation:unseal .56s cubic-bezier(.17,.81,.24,1) both}
+#sky-letter[data-phase="leaving"] article{animation:send-off .35s ease-in both}
+@keyframes unseal{
+  from{transform:translate(var(--dx),var(--dy)) scale(.1) rotate(-12deg);opacity:.2;clip-path:inset(20% 0)}
+  62%{clip-path:inset(0);opacity:1}
+  to{transform:none;clip-path:inset(0)}
+}
+@keyframes send-off{to{transform:translate(8vw,-15vh) scale(.33) rotate(8deg);opacity:0;clip-path:inset(20% 0)}}
+@media(max-height:440px){
+ #sky-letter article{padding-top:.6em;font-size:16px;line-height:1.52}
+ #sky-letter h2{margin:0 0 .45em}
+ #sky-letter .postmark{width:20%;top:.3em}
+ #sky-letter footer{margin:.35em 0 0}
+ #sky-letter .harbour{margin-top:0}
+ #letter-close{bottom:.5em}
+}
+@media(prefers-reduced-motion:reduce){#sky-letter[data-phase] article{animation:none}#sky-letter::backdrop{transition:none}}
+body:has(#sky-letter[open]) #atlas > :is(.route,.legend,.controls,#finder,#districts,#perf,.mast) {visibility:hidden}
+
+/* Environmental audio is separate, accessible on and off the vehicle. */
+#ambient-sound{position:absolute;top:max(126px,calc(env(safe-area-inset-top) + 98px));right:max(28px,env(safe-area-inset-right));min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;color:#e7c595;background:#10242eea;border:1px solid #92baa450}
+#ambient-sound[aria-pressed="true"]{background:#284752;color:#ffecc6}
+#ambient-sound .sound-wave,#ambient-sound[aria-pressed="true"] .sound-mute{display:none}
+#ambient-sound[aria-pressed="true"] .sound-wave{display:block}
+#ambient-sound:disabled{opacity:.47}
+body[data-bench="true"] #ambient-sound,body[data-ambient-ui="off"] #ambient-sound{display:none}
+body[data-riding] #ambient-sound{top:max(69px,calc(env(safe-area-inset-top) + 53px));right:max(16px,env(safe-area-inset-right))}
+@media(max-width:590px),(max-height:475px){#ambient-sound{top:max(108px,calc(env(safe-area-inset-top) + 94px));right:max(14px,env(safe-area-inset-right))}}
+body:has(#sky-letter[open]) #ambient-sound{visibility:hidden}
+#seat-cut.postal-door{background:repeating-linear-gradient(92deg,#61332d 0 8%,#663731 8% 12%,#754033 12% 24%,#653631 24% 44%);z-index:1}
+#districts[open]{max-height:calc(100dvh - 100px);overflow:auto}
+#district-course a,#district-course #atlas-replay{display:block;text-align:center;padding:9px;color:#ded5ba;font:13px system-ui;text-decoration:none}
+#districts[open] #district-list{max-height:calc(100dvh - 255px);min-height:70px}

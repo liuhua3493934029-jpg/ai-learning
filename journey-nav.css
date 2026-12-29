@@ -1,0 +1,56 @@
+/* Consistent, touch-sized corner navigation without a screen-wide input shield. */
+.journey-corners {position:fixed;inset:0;z-index:110;pointer-events:none;}
+.journey-corners[hidden],.journey-corners [hidden]{display:none!important}
+:is(.journey-corners,.journey-corners[data-lesson]) > :is(button,a).journey-skip,
+:is(.journey-corners,.journey-corners[data-lesson]) > :is(button,a).journey-home {
+  all:unset;box-sizing:border-box;position:absolute;top:max(10px,env(safe-area-inset-top));
+  display:grid;place-items:center;min-height:44px;min-width:44px;padding:0 12px;
+  border:1px solid #eadbc76b;border-radius:9px;color:#fff5e2;background:#17212edc;
+  font:600 13px/1 system-ui,sans-serif;cursor:pointer;pointer-events:auto;
+  touch-action:manipulation;text-decoration:none;text-shadow:none;
+}
+.journey-corners .journey-skip{left:max(12px,env(safe-area-inset-left))}
+.journey-corners .journey-home{right:max(12px,env(safe-area-inset-right));font-size:24px;font-weight:400}
+.journey-corners button:hover{background:#344654}
+.journey-corners button:focus-visible{outline:2px solid #ffe0ad;outline-offset:2px}
+/* Shift only the narrow controls that occupy the same corner; preserve the art. */
+html[data-journey-course] .site-header .brand {visibility:hidden}
+html[data-journey-course] .site-header .header-right {padding-right:50px}
+html[data-journey-course] .progress-card {right:calc(var(--space-inset) + 140px)}
+html[data-theme=space] .space-course-nav {left:auto;right:var(--space-inset);bottom:calc(58px + env(safe-area-inset-bottom,0px))}
+html[data-theme=space] .space-book-next{bottom:calc(111px + env(safe-area-inset-bottom,0px))}
+html[data-theme=space] .space-world-links:not([hidden]){left:auto;right:max(12px,env(safe-area-inset-right));transform:none;bottom:max(15px,env(safe-area-inset-bottom))}
+.space-world .space-world-hud{top:calc(max(10px,env(safe-area-inset-top)) + 52px)}
+.comic-world .comic-header {padding-top:48px}
+html[data-theme=space] .comic-world .comic-exit,html[data-theme=space] .dragon-world .dragon-exit{
+  position:fixed;z-index:115;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));
+  display:grid;place-items:center;min-width:44px;min-height:44px;padding:0 9px;
+  border:1px solid #eadbc76b;border-radius:9px;color:#fff5e2;background:#17212edc;
+  font:400 24px/1 system-ui,sans-serif;cursor:pointer;pointer-events:auto;transform:none;box-shadow:none;text-shadow:none;
+}
+.comic-world .comic-exit span,.dragon-world .dragon-exit span{display:none}
+.comic-world .comic-exit i,.dragon-world .dragon-exit b{font:400 24px/1 system-ui;margin:0}
+.dragon-world .dragon-header{top:calc(max(10px,env(safe-area-inset-top)) + 48px)}
+.dragon-world .dragon-battle{top:calc(max(75px,env(safe-area-inset-top)) + 42px)}
+.dragon-world[data-phase="reading"] .dragon-reading,.dragon-world[data-phase="slate"] .dragon-reading{padding-top:clamp(80px,18vh,124px)}
+.room-world .room-header{top:calc(max(10px,env(safe-area-inset-top)) + 48px)}
+/* Lesson-specific navigation remains in its own visual frame, right-aligned. */
+.dragon-study-actions .dragon-next,.room-study-actions .dusk-entry{margin-inline-start:auto}
+@media(max-height:500px){.comic-world .comic-header{padding-top:0;padding-left:64px;padding-right:45px}.dragon-world .dragon-header{top:5px;left:max(74px,env(safe-area-inset-left));right:max(65px,env(safe-area-inset-right))}.dragon-world .dragon-battle{top:75px}}
+/* These rules must match the specificity of the reset above. */
+.journey-corners[data-lesson] > button.journey-skip{left:max(12px,env(safe-area-inset-left,0px));right:auto}
+.journey-corners[data-lesson] > button.journey-home{right:max(12px,env(safe-area-inset-right,0px));left:auto;font-size:24px;font-weight:400}
+@media(max-width:650px) and (orientation:portrait){
+  .comic-world .comic-stage {height:min(calc((100vw - 28px) / .57),calc(100dvh - 205px));min-height:220px}
+}
+/* The two long readers used to hide advancement among the scrollable text. */
+html[data-theme=space] :is(.dragon-world,.room-world) .journey-next {
+  display:none;position:fixed;z-index:105;right:max(12px,env(safe-area-inset-right,0px));bottom:max(15px,env(safe-area-inset-bottom,0px));
+  min-height:44px;min-width:82px;box-sizing:border-box;align-items:center;justify-content:center;
+  padding:0 16px;border:1px solid #e6cf9a9c;border-radius:8px;background:#203144ec;color:#fff0cc;
+  text-shadow:none;font:650 13px/1 system-ui,sans-serif;cursor:pointer;text-decoration:none;
+}
+html[data-theme=space] :is(.dragon-world,.room-world)[data-phase="reading"] .journey-next{display:flex}
+html[data-theme=space] :is(.dragon-world,.room-world)[data-phase="reading"] .journey-next:focus-visible{outline:2px solid #ffe0ad;outline-offset:3px}
+
+#space-prev[hidden],#space-next[hidden]{display:none!important}

@@ -1,6 +1,6 @@
 import {createCamera,captureFixed} from './camera.js';
 import * as sound from './audio.js';
-import {createLessonPaper} from './lesson-paper.js?v=farewell-1';
+import {createLessonPaper} from './lesson-paper.js?v=journey-1';
 
 const $=id=>document.getElementById(id);
 const art='../art/assets/';
@@ -10,6 +10,7 @@ const stills=new Map();
 const chapters=['放学后的摄影师','不满意的照片','空着的位置','属于两个人的照片','下一张照片'];
 const data=await fetch('story.json').then(r=>{if(!r.ok)throw Error('story unavailable');return r.json()}).catch(()=>null);
 let i=0, serial=0, frameSeq=0, slot=0, timer=0, countdown=0, enabled=false, nextLine=null, allowAt=0;
+const FRAME_CHANGED=Symbol('frame orientation'); let pendingRender=null;
 let cam=null, photos={}, branch=null, displayStem='s01', feedback=null, queued=null, talkUntil=0, muted=false, flashTimer=0, capturing=false;
 function visible(el,v=true){el.hidden=!v}
 function shot(id){return data.shots.find(x=>x.id===id)}
@@ -34,18 +35,36 @@ function preload(stem){
  return stills.get(src);
 }
 async function paint(stem,{instant=false}={}){
- displayStem=stem;const render=++frameSeq;const current=serial;
+ displayStem=stem;const render=++frameSeq,current=serial;
+ const previous=pendingRender,request={wake:null};
+ pendingRender=request;previous?.wake?.();
+ const currentRender=()=>render===frameSeq&&current===serial;
+ const wait=p=>Promise.race([p,new Promise(resolve=>{request.wake=()=>resolve(FRAME_CHANGED);})]);
  try{
-  const im=await preload(stem);if(render!==frameSeq||current!==serial)return null;
-  if(frames[slot].getAttribute('src')===im.getAttribute('src'))return im;
-  const a=frames[slot],b=frames[1-slot];b.src=im.src;
-  const handoff=stem.startsWith('handoff/');
-  if(handoff){await b.decode();if(render!==frameSeq||current!==serial)return null;}
-  b.classList.toggle('instant',instant);
-  b.classList.add('on');a.classList.toggle('instant',instant);a.classList.remove('on');slot=1-slot;
-  if(handoff)lessonPaper.refreshFrame();
-  return im;
- }catch(e){failure('画面暂未载入。');return null}
+  while(currentRender()){
+   const src=frameURL(stem);
+   try{
+    const im=await wait(preload(stem));if(!currentRender())return null;
+    if(im===FRAME_CHANGED||src!==frameURL(stem))continue;
+    if(frames[slot].getAttribute('src')===im.getAttribute('src'))return im;
+    const a=frames[slot],b=frames[1-slot];b.src=im.src;
+    const handoff=stem.startsWith('handoff/');
+    if(handoff){
+     const decoded=await wait(b.decode());if(!currentRender())return null;
+     if(decoded===FRAME_CHANGED||src!==frameURL(stem))continue;
+    }
+    b.classList.toggle('instant',instant);
+    b.classList.add('on');a.classList.toggle('instant',instant);a.classList.remove('on');slot=1-slot;
+    if(handoff)lessonPaper.refreshFrame();
+    return im;
+   }catch(e){
+    if(!currentRender())return null;
+    if(src!==frameURL(stem))continue;
+    failure('画面暂未载入。');return null;
+   }
+  }
+  return null;
+ }finally{if(pendingRender===request)pendingRender=null;}
 }
 const preferred={S09:'s04',S12:'s11-1',S17:'s16-alt',S21:'s21-default',S22:'s21-adjusted',S23:'s21-adjusted'};
 function warm(n){
@@ -184,20 +203,27 @@ async function visit(n){
   if(s.leadMs)delay(s.leadMs,cue,t);else cue();
  }else delay(s.ms,go,t);
 }
-function start(){
+function start(at=0){
  lessonPaper.reset();
  if(!data){failure('暂时无法读取剧本，请刷新后重试。');return}
  clearCue();cameraLeave();flash(false);hidePhoto();++frameSeq;
  for(const p of Object.values(photos))if(p?.startsWith('blob:'))URL.revokeObjectURL(p);
  photos={};$('photo').removeAttribute('src');branch=null;delete document.body.dataset.branch;
  visible($('end'),false);visible($('start-card'),false);visible($('hud'));mix('stop');mix('unlock');mix('setMuted',muted);mix('music');
- enabled=true;visit(0);
+ enabled=true;visit(at);
 }
 $('next').onclick=()=>{if(nextLine&&performance.now()>=allowAt)nextLine()};
 const lessonPaper=createLessonPaper({paint,preload,say,mix,frames,getSlot:()=>slot,getSerial:()=>serial});
-$('start').onclick=start;$('replay').onclick=start;
+const fromPaper=location.hash==='#from-paper';
+if(fromPaper)$('start').textContent='从告别开始';
+$('start').onclick=()=>start(fromPaper?23:0);$('replay').onclick=()=>start();
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'声音关':'声音开';$('mute').setAttribute('aria-pressed',String(muted));mix('setMuted',muted)};
 document.addEventListener('keydown',e=>{if(e.repeat||!['Space','Enter'].includes(e.code)||!nextLine||e.target!==document.body)return;if(performance.now()>=allowAt){e.preventDefault();nextLine()}});
-window.addEventListener('pagehide',()=>{mix('stop');});
-mobile.addEventListener('change',()=>paint(displayStem,{instant:true}));
+window.addEventListener('pagehide',event=>mix(event.persisted?'stop':'dispose'));
+mobile.addEventListener('change',()=>{if(pendingRender?.wake)pendingRender.wake();else paint(displayStem,{instant:true});});
 await paint('s01');if(data){warm(0);$('start').disabled=false;}else failure('暂时无法读取剧本，请刷新后重试。');
+
+if(parent!==window){
+ if(data)document.body.dataset.ready='true';
+ parent.postMessage({channel:'classroom',event:data?'painted':'failed'},location.origin);
+}

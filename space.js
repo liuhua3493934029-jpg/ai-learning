@@ -18,6 +18,7 @@
   const positionLabel = document.getElementById('space-course-position');
   const previousCourse = document.getElementById('space-prev');
   const nextCourse = document.getElementById('space-next');
+  const corners=journeyNav.mount(story,1);corners.group.hidden=true;
   const choices = [...document.querySelectorAll('[data-theme-choice]')];
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const preference = 'ai_learning_visual_theme';
@@ -34,6 +35,32 @@
   let restoreFrame = 0, pendingAnchor = null, anchoringState = null;
   let entries = [], worlds = [], styledCards = [], currentCard = null, currentIndex = -1, requestedIndex = null;
   let navigation = null, kingdomMirrorY = null;
+  const entranceShell=document.querySelector('.station-shell');
+  let stationHeld=false;
+  const stationPair=()=>worlds[0]?.id==='old-2' && worlds[1]?.id==='old-3';
+  function holdStation(value) {
+    stationHeld=Boolean(value);
+    root.toggleAttribute('data-station-hold',stationHeld);
+  }
+  function stationShell(value) {
+    const outbound=active && stationPair() && value>=0 && value<1;
+    const flat=outbound && !projectCopy;
+    root.toggleAttribute('data-station-flat',flat);
+    if (flat) {
+      // A GPU-less browser sees the same disc in the same glass; distance changes, not identity.
+      const t=smooth(0,1,value),sky=entranceShell.parentElement;
+      sky.style.setProperty('--station-disc-x',String(68+3*t)+'%');
+      sky.style.setProperty('--station-disc-y',String(27+17*t)+'%');
+      sky.style.setProperty('--station-disc-scale',String(.44+.56*t));
+    }
+    const span=projectCopy?.17:.46;
+    const near=outbound && value<span;
+    root.toggleAttribute('data-station-near',near);
+    if (!near) return;
+    const ease=smooth(0,span,value);
+    entranceShell.style.setProperty('--station-shell-scale',String(1+.22*ease));
+    entranceShell.style.setProperty('--station-shell-alpha',String(1-ease));
+  }
   let viewWidth = innerWidth, viewHeight = innerHeight, closingAnchor = 1, layoutDirty = true;
   let viewDpr = globalThis.devicePixelRatio || 1;
   let progress = -1, frame = 0, graphicsFrame = 0, projectCopy = false;
@@ -1580,7 +1607,6 @@
   };
   // Sites follow course IDs when the library is filtered or reordered.
   const sites = {
-    'old-1':      ['orbit',      'limb',   '晨昏观测点',   0, .05],
     'old-2':      ['station',    'coil',   '棱镜轨道站',   0, .20],
     'old-3':      ['settlement', 'dive',   '雾海小镇',     2, .66],
     'old-5':      ['cabin',      'trench', '未知囚室入口', 1, .88],
@@ -1625,7 +1651,10 @@
   const dustLayerDepth = 32;
   const starsPerLayer = 56;
   const firstDustLayer = -2;
-  const lastDustLayer = Math.ceil((courses.length * worldSpacing + 88) / dustLayerDepth);
+  // Only the published Star route allocates 3D dust. Include the terminal
+  // backup stop and a conservative camera/draw-range margin. The seeded
+  // sequence is unchanged in all retained layers.
+  const lastDustLayer = Math.ceil(((starRouteIds.length + 1) * worldSpacing + 160) / dustLayerDepth);
   const eye = new Float32Array(3);
   const basis = new Float32Array(9);
   const lens = new Float32Array(3);
@@ -1652,7 +1681,7 @@
     const origin = landing ?
       [x+(radius+.88)*siteBasis[3], y+(radius+.88)*siteBasis[4], z+(radius+.88)*siteBasis[5]] : pose.slice(0,3);
     return {
-      x, y, z, pose, radius, kind, place, path, name, hue, seed, roomType, landing,
+      id, x, y, z, pose, radius, kind, place, path, name, hue, seed, roomType, landing,
       carrier: id ? landing?.carrier ?? place : null,
       site: id && {origin, basis:siteBasis, pitch:sitePitch, yaw:siteYaw,
         scale: landing ? .32 : 1,
@@ -1687,6 +1716,19 @@
     const bell = Math.sin(phase * Math.PI) ** 2;
     const a = worlds[Math.max(0, index - 1)].pose, b = worlds[index].pose;
     const c = worlds[index + 1].pose, d = worlds[Math.min(last, index + 2)].pose;
+    if (index===0 && stationPair()) {
+      // Fly along the same near-side tangent as the existing orbital descent.
+      // At the seam the optical camera already occupies the landing track's real ray.
+      const world=worlds[1], center=[world.x,world.y,world.z];
+      const seam=valleyOrbitalPoint(world,[-19,39,-44]);
+      const rel=seam.map((n,i)=>n-center[i]), radius=Math.hypot(...rel);
+      const t=clamp(phase/(1-landingSpan*(1-.30)));
+      const rad=mix(104,radius,1-(1-t)**1.85);
+      const curve=Math.sin(Math.PI*t)**2*1.25;
+      const p=center.map((n,i)=>n+rel[i]*rad/radius+(i===0?curve:0));
+      const [yaw,pitch]=cameraAngles(p,center);
+      return {x:p[0],y:p[1],z:p[2],yaw,pitch,roll:0,bell};
+    }
     const sample = axis => spline(a[axis], b[axis], c[axis], d[axis], t);
     const {path, hue} = worlds[index + 1];
     const sweep = Math.sin(phase * Math.PI * 2);
@@ -2027,7 +2069,10 @@
     let yaw = pose.yaw, pitch = pose.pitch;
     let roll = pose.roll;
     let aim, alignment = 0;
-    if (world.path === 'sail') {
+    const fromStation=index===0 && stationPair();
+    if (fromStation) {
+      // The destination is already visible through the berth window.
+    } else if (world.path === 'sail') {
       alignment = smooth(.16,.31,phase)*(1-smooth(.436,.54,phase))*.79;
       const [x,y,z] = routeOffset(index,.55,1.4,6.8);
       aim = {x,y,z};
@@ -2049,7 +2094,7 @@
     let lookStrength = 1;
     let focal = (compact ? .68 : .53) + pose.bell * style.widen + cruise * velocity * .12;
     eye.set([pose.x, pose.y, pose.z]);
-    if (arrival) {
+    if (arrival && !(fromStation && arrival.stop===0)) {
       const {world:destination, approach, surface} = arrival;
       const remaining = 1-approach;
       const berth = destination.site;
@@ -2074,11 +2119,16 @@
         const orbital = valleyOrbitalPoint(destination,dock.local);
         sceneEye = [pose.x,pose.y,pose.z].map((coordinate,i) => mix(coordinate,orbital[i],blended));
         if (approach<panoramaStart) {
+          if (fromStation && approach<.30) {
+            const join=smooth(.17,.30,approach);
+            sceneEye=[pose.x,pose.y,pose.z].map((n,i)=>mix(n,orbital[i],join));
+          }
           arrival.orbitEye = sceneEye;
           const [planetYaw,planetPitch] = cameraAngles(sceneEye,center);
           const framing = smooth(.14,.34,approach)*(1-smooth(.471,.548,approach));
-          yaw += angleDifference(planetYaw,yaw)*framing;
-          pitch = mix(pitch,planetPitch,framing);
+          const keepTarget=fromStation ? 1-smooth(.425,.548,approach) : 0;
+          yaw += angleDifference(planetYaw,yaw)*Math.max(framing,keepTarget);
+          pitch = mix(pitch,planetPitch,Math.max(framing,keepTarget));
           focal *= 1-.24*framing*smooth(1.65,2.6,aspect);
         }
       }
@@ -2090,6 +2140,17 @@
       (1-blended)*mix(compact ? .075 : .47, .005, cruise) * aspect * focal,
       (1-blended)*mix(compact ? .33 : .09, -.04, cruise) * focal, focal
     ]);
+    if (fromStation && phase<.66) {
+      const aperture=1-smooth(.015,.27,phase);
+      const weight=1-smooth(.56,.66,phase);
+      // Compose the planet in the actual photographed glass. Preserve crop on tall/narrow phones.
+      const portrait=aspect<.84, artAspect=portrait?203/360:480/270;
+      const cropX=Math.min(1,aspect/artAspect), cropY=Math.min(1,artAspect/aspect);
+      const nx=clamp((portrait?.17:.18)*2/cropX,0,.58);
+      const ny=clamp((portrait?.24:.20)*2/cropY,0,.70);
+      lens[0]=mix(lens[0],nx*aspect*focal*aperture,weight);
+      lens[1]=mix(lens[1],ny*focal*aperture,weight);
+    }
     return {index, phase, cruise, style, arrival};
   }
 
@@ -3949,7 +4010,7 @@
       }
     }
     const file='space-worlds/kingdom.js';
-    const local=new URL(file+'?v=lesson1-performance-3',document.baseURI).href;
+    const local=new URL(file+'?v=kingdom-light-4',document.baseURI).href;
     kingdomModule ??= import(globalThis.spaceEmbeddedAssets?.[file] ?? local).catch(error=>{
       kingdomModule=null;
       throw error;
@@ -4013,21 +4074,23 @@
   }
 
   function paintSky(value, speed, scroll) {
-    if (value>=.79 && value<=2.08 && !motion.matches && worlds.some(world=>world.carrier==='notebook')) warmKingdom();
-    else if (value<.37 || value>2.45) {
+    const townIndex=worlds.findIndex(w=>w.carrier==='notebook');
+    if (townIndex>=0 && value>=townIndex-1.21 && value<=townIndex+.08 && !motion.matches) warmKingdom();
+    else if (townIndex<0 || value<townIndex-1.63 || value>townIndex+.45) {
       if (graphics.kingdom?.ready) releaseKingdomMeshes();
       graphics.kingdom?.release();
     }
     const [x, y, z] = eye;
     const {index, phase, cruise, style, arrival} = placeCamera(value, speed);
-    const audible=!motion.matches && value>=.95 && value<=2.04;
+    const audible=townIndex>=0 && !motion.matches && value>=townIndex-1.05 && value<=townIndex+.04;
     if (kingdomSound && kingdomSound.hidden===audible) kingdomSound.hidden=!audible;
     flightSound?.setEnabled(audible && !kingdomMuted);
     flightSound?.update(arrival,speed);
     if (!motion.matches) updateFlightStatus(value,arrival);
-    alignCarrier(arrival,scroll);
+    if (arrival?.world.id!=='old-2') alignCarrier(arrival,scroll);
     if (projectCopy) photoFor(worlds[index+1].roomType);
-    const photo = arrival ? photoFor(arrival.world.roomType) : null;
+    const opening=arrival?.world.id==='old-2' && stationPair();
+    const photo = arrival && !opening ? photoFor(arrival.world.roomType) : null;
     const daylight = arrival?.daylight ?? 0;
     const room = arrival && arrival.approach > (arrival.surface ? .922 : .70);
     const study = arrival?.world.carrier==='notebook';
@@ -4104,7 +4167,7 @@
     gl.uniform1i(mesh.mode, 0);
     for (const planet of planets) drawSphere(planet, 0);
     for (const moon of moons) drawSphere(moon, 0);
-    if (daylight < .96) drawScenery(index, phase);
+    if (daylight < .96 && !(index===0 && stationPair())) drawScenery(index, phase);
 
     gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
@@ -4123,7 +4186,7 @@
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     if (daylight < .71) drawSparks(true, cruise, 1-smooth(.11,.71,daylight));
     if (detailEye) eye.set(detailEye);
-    if (arrival?.approach > .035) drawArrival(arrival,photo,speed);
+    if (!opening && arrival?.approach > .035) drawArrival(arrival,photo,speed);
   }
 
   function photoFor(type) {
@@ -4211,9 +4274,10 @@
     if (routeChanged) {
       requestedIndex = null;
       clearNavigation();
-      worlds = cards.map((card, i) => createWorld(card.dataset.courseId, i));
+      const offset=cards[0]?.dataset.courseId==='old-2' ? 1 : 0;
+      worlds = cards.map((card, i) => createWorld(card.dataset.courseId, i+offset));
       // The backup stop uses the same flight path at the end of every category.
-      worlds.push(createWorld(null, entries.length));
+      worlds.push(createWorld(null, cards.length+offset));
       if (graphics) graphics.routeMesh.index = -1;
     }
     cards.forEach((card, i) => {
@@ -4319,11 +4383,17 @@
     projectCopy = !motion.matches && !contextLost && !!gl && viewHeight >= 590 &&
       entries.every(entry => entry.height <= viewHeight + 1);
     root.toggleAttribute('data-space-projection', projectCopy);
-    // Include the two prelude stops: a fling starting just before the station
-    // must not be allowed to coast across the entire town and past the book.
+    stationShell(value);
+    // After launch, keep the original bounded approach and notebook gestures.
     root.toggleAttribute('data-kingdom-swipe', boundedSwipe && projectCopy &&
-      entries[1]?.id==='old-2' && entries[2]?.id==='old-3' && value<=2.002);
+      stationPair() && value<=1.002);
     const index = entries.length ? clamp(Math.round(value), 0, entries.length - 1) : -1;
+    const n=starLessonIds.indexOf(entries[index]?.id)+1;
+    // Departure has its own launch button; only the first course retains the manual arrows.
+    previousCourse.hidden=nextCourse.hidden=!(active&&n===1);
+    corners.group.hidden=!(active&&n>0&&!worldSequence?.active);
+    root.toggleAttribute('data-journey-course',active&&n>0);
+    if(n>0&&corners.group.dataset.lesson!==String(n))corners.setLesson(n);
     const arrival = projectCopy ? arrivalAt(value) : null;
     const atCarrier = arrival?.stop === index;
     const atStop = !projectCopy || (atCarrier && arrival.approach >= (arrival.world.carrier==='notebook' ? .997 : arrival.surface ? .990 : .918));
@@ -4336,7 +4406,7 @@
     }
     const from = atStop ? index : flightDirection > 0 ? Math.floor(value) : Math.ceil(value);
     const lesson = starLessonIds.indexOf(entries[clamp(from, 0, entries.length - 1)]?.id);
-    const text = index < 0 ? '—' : lesson < 0 ? '序幕' : formatPosition(lesson + 1) + ' / ' + formatPosition(starLessonIds.length);
+    const text = index < 0 ? '—' : lesson < 0 ? '序幕' : formatPosition(lesson + 1) + ' / ' + formatPosition(journeyIds.length+1);
     if (positionLabel.textContent !== text) positionLabel.textContent = text;
     const navigationIndex = requestedIndex ?? index;
     if (Number(courseSlider.value) !== navigationIndex) courseSlider.value = navigationIndex;
@@ -4402,20 +4472,18 @@
       if (townDrag) {townDrag=null;cameraVelocity=0;}
       return;
     }
-    if (!active || worldSequence?.active || !root.hasAttribute('data-kingdom-swipe') ||
+    if (!active || stationHeld || worldSequence?.active || !root.hasAttribute('data-kingdom-swipe') ||
         window.visualViewport?.scale>1.01 || event.target.closest?.(
-          'input,textarea,select,dialog,.space-course-nav,.site-header,.theme-switch,.space-book-next,#kingdom-perf')) return;
+          'input,textarea,select,dialog,.space-course-nav,.site-header,.theme-switch,.space-book-next,.journey-corners,#kingdom-perf')) return;
     // A new finger brakes the displayed frame, not the previous fling target.
-    const height=viewHeight, start=clamp(cameraProgress,0,2);
-    const prelude=entries[1].anchor-entries[0].anchor;
+    const height=viewHeight, start=clamp(cameraProgress,0,1);
     const length=3.9*height;
-    const cursor=start<1 ? (start-1)*prelude : start>=2 ? length :
-      villageFlightTime(start-1,swipeTravel)*length;
+    const cursor=villageFlightTime(start,swipeTravel)*length;
     cameraVelocity=0;
     manualStop=true;
     kingdomMirrorY=window.scrollY;
     townDrag={id:event.pointerId, x:event.clientX,y:event.clientY, previous:event.clientY,
-      time:event.timeStamp, stamp:event.timeStamp, start, prelude, length, height,
+      time:event.timeStamp, stamp:event.timeStamp, start, length, height,
       cursor, target:cursor, speed:0, peak:0, moved:false};
   }
 
@@ -4437,7 +4505,7 @@
     drag.peak=Math.max(drag.peak,Math.abs(speed));
     drag.previous=event.clientY;
     drag.time=event.timeStamp;
-    drag.target=clamp(drag.target+delta,-drag.prelude,drag.length);
+    drag.target=clamp(drag.target+delta,0,drag.length);
     schedule();
   }
 
@@ -4452,7 +4520,7 @@
     // or 55ms of recent velocity, whichever is smallest. A hold adds zero.
     const limit=Math.min(Math.abs(distance)*.38,drag.height*.075);
     const previous=drag.target;
-    drag.target=clamp(previous+clamp(v*55,-limit,limit),-drag.prelude,drag.length);
+    drag.target=clamp(previous+clamp(v*55,-limit,limit),0,drag.length);
     drag.id=null;
     swallowedTap=true;
     kingdomProfiler?.gesture?.('end',{distance,peak:drag.peak,coast:drag.target-previous,
@@ -4470,9 +4538,8 @@
       drag.cursor=drag.target;
       if (drag.id===null) townDrag=null;
     } else schedule();
-    const position=drag.cursor<0 ? 1+drag.cursor/drag.prelude : 1+swipeTravel(drag.cursor/drag.length);
-    const i=Math.min(1,Math.floor(position));
-    const y=mix(entries[i].anchor,entries[i+1].anchor,position-i);
+    const position=swipeTravel(drag.cursor/drag.length);
+    const y=mix(entries[0].anchor,entries[1].anchor,position);
     if (Math.abs(window.scrollY-y)>=.5) window.scrollTo({top:y,behavior:'instant'});
     return position;
   }
@@ -4489,10 +4556,12 @@
   function goToCourse(index, immediate = false, insideRoute = false) {
     const entry = entries[index];
     if (!entry) return;
+    holdStation(false);
     releaseTownDrag();
     if (!insideRoute && worldSequence?.open(entry.id,immediate)) return;
     requestedIndex = index;
-    if (immediate || motion.matches || contextLost) {
+    const flatDeparture=stationPair() && index===1 && (!gl || !projectCopy || contextLost) && scrollProgress(window.scrollY)<1;
+    if (immediate || motion.matches || (contextLost && !flatDeparture)) {
       clearNavigation();
       cameraProgress = -1;
       cameraVelocity = 0;
@@ -4511,7 +4580,7 @@
         origin,time:villageFlightTime((continuousKingdomCamera && cameraProgress>=index-1 && cameraProgress<index ?
           cameraProgress : position)-index+1)
       } : null;
-      const paced=village ? throneFlightDuration*(1-village.time) : (landing ? 7280 : departing ? 4500 : 2580)*distance**.78;
+      const paced=flatDeparture ? 1800*distance : village ? throneFlightDuration*(1-village.time) : (landing ? 7280 : departing ? 4500 : 2580)*distance**.78;
       const duration=clamp(paced,360,village ? throneFlightDuration : 7850);
       navigation = {start,elapsed:0,stamp:0,duration,landing,village};
     }
@@ -4528,6 +4597,11 @@
     if (changedCategory) document.querySelector('[data-tab=core]').click();
     measureLayout();
     const index = entries.findIndex(entry => entry.card.classList.contains('next'));
+    const destination = document.getElementById('continue-link');
+    if(index<0 && !destination.hidden && destination.target==='_self'){
+      location.assign(destination.href);
+      return;
+    }
     goToCourse(index, changedCategory || Math.abs(index - currentIndex) > 1);
   }
 
@@ -4569,6 +4643,10 @@
     const swipePosition = advanceTownDrag(now);
     const flightPosition = swipePosition ?? advanceNavigation(now);
     let scroll = window.scrollY;
+    if (stationHeld && stationPair() && !navigation && scroll>entries[0].anchor+1) {
+      window.scrollTo({top:entries[0].anchor,behavior:'instant'});
+      scroll=window.scrollY;
+    }
     let value = flightPosition ?? scrollProgress(scroll);
     // A tap to pause or a final paint must not round the last camera target
     // back to a whole CSS pixel. Preserve this logical stop through reflow
@@ -4645,6 +4723,8 @@
       flightDirection = Math.sign(cameraProgress - oldCamera);
     }
     const settling = cameraProgress !== value || thrust !== 0;
+    if (stationPair() && !stationHeld && !navigation && !townDrag && !worldSequence?.active &&
+        requestedIndex===null && value<=.00001 && cameraProgress<=.00001) holdStation(true);
     updateCourseState(cameraProgress, scroll);
     queueGraphics();
     if (!gl || contextLost || worlds.length < 2 || reduce) updateFlightStatus(cameraProgress,null);
@@ -4885,6 +4965,10 @@
       root.style.overflowAnchor = 'none'; document.body.style.overflowAnchor = 'none';
     }
     active = nextActive;
+    if(!active){corners.group.hidden=true;root.removeAttribute('data-journey-course');}
+    holdStation(nextActive && !location.hash && !(anchor?.element?.dataset.courseId && anchor.element.dataset.courseId!=='old-2'));
+    root.removeAttribute('data-station-near');
+    root.removeAttribute('data-station-flat');
     root.dataset.theme = theme;
     if (routeModeChanged) {
       layoutDirty = true;
@@ -4969,6 +5053,15 @@
   });
 
   choices.forEach(button => button.addEventListener('click', () => select(button.dataset.themeChoice)));
+  courseRoot.addEventListener('click',event=>{
+    if (!active || !event.target.closest?.('[data-station-launch]')) return;
+    if (layoutDirty || !entries.length) {layoutDirty=false;measureLayout();}
+    if (stationPair()) goToCourse(1,false,true);
+  });
+  // Hash destinations and the backup link remain deliberate navigation.
+  document.addEventListener('click',event=>{
+    if (stationHeld && event.target.closest?.('a[href^="#"]')) holdStation(false);
+  },true);
   previousCourse.addEventListener('click', () => moveToCourse(-1));
   nextCourse.addEventListener('click', () => moveToCourse(1));
   courseSlider.addEventListener('input', () => goToCourse(Number(courseSlider.value), true));
@@ -5046,13 +5139,30 @@
     quality = 1;
     schedule();
   });
-  addEventListener('pagehide', pause);
+  addEventListener('pagehide', event=>{
+    pause();
+    if(!event.persisted){
+      parkCanvas();
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  });
   addEventListener('pageshow', invalidateLayout);
   select(['classic', 'space', 'form'].includes(root.dataset.theme) ? root.dataset.theme : 'classic', false);
-  const world = new URLSearchParams(location.search).get('world');
-  if (active && world==='dusk') {
+  const routeParams=new URLSearchParams(location.search), world=routeParams.get('world');
+  const stationReturn=routeParams.get('home')==='station'||['dusk','nine','midnight'].includes(world);
+  const direct=Number(routeParams.get('lesson'));
+  if(active&&stationReturn){
+    history.scrollRestoration='manual';
     measureLayout();
-    goToCourse(entries.findIndex(entry=>entry.id==='new-review'),true,true);
+    goToCourse(0,true,true);holdStation(true);
+    const clean=new URL(location.href);clean.searchParams.delete('world');clean.searchParams.delete('home');clean.hash='';
+    history.replaceState(null,'',clean);
+  } else if(active&&Number.isInteger(direct)&&direct>=1&&direct<=5){
+    history.scrollRestoration='manual';
+    measureLayout();
+    const index=entries.findIndex(entry=>entry.id===starLessonIds[direct-1]);
+    goToCourse(index,true,true);
+    if(direct>=2)entries[index]?.card.querySelector('.space-world-launch')?.click();
   }
   if (active && ['cell','comic','dragon','room'].includes(world)) {
     measureLayout();

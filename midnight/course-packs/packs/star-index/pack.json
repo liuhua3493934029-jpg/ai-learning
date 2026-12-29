@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "packId": "star-index",
+  "scope": "pilot",
+  "slots": {
+    "08": {
+      "id": "new-eval",
+      "progressVersion": 1,
+      "title": "Evaluating AI Agents",
+      "subtitle": "DeepLearning.AI × Arize AI",
+      "content": "new-eval.html",
+      "paper": {
+        "intro": "Agent 跟踪、测试集、质量评估与失败案例分析。",
+        "heading": "学习备注",
+        "bullets": [
+          "学习如何客观衡量 AI 工作流效果。"
+        ]
+      }
+    },
+    "09": {
+      "id": "folded-sea-notes",
+      "progressVersion": 1,
+      "title": "折海宫观测手记",
+      "subtitle": "场景试读 · 仅记录本篇已读",
+      "content": "mirror-notes.html",
+      "paper": {
+        "intro": "光球怎样证明自己走过了断桥？",
+        "heading": "观察与验证",
+        "bullets": [
+          "分辨通路与抵达。",
+          "保留可以复查的证据。",
+          "观察中断之后的恢复。"
+        ]
+      }
+    }
+  }
+}

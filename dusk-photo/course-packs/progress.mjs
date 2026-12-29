@@ -11,6 +11,10 @@ function read(store,key,version,fallback=empty(version)){
 const key=c=>`${c.id}@${c.progressVersion}`;
 // The older site reads/writes this default lesson only. No substitute may inherit its status.
 function legacyId(entry){
+  if(entry.course.progressVersion===1){
+    if(entry.packId==='nine-horizons'&&entry.slot==='07'&&entry.course.id==='new-mcp')return 'new-mcp';
+    if(entry.packId==='star-index'&&entry.slot==='08'&&entry.course.id==='new-eval')return 'new-eval';
+  }
   return entry.packId==='ai-learning' && entry.slot==='06' &&
     entry.course.id==='ai-code-review' && entry.course.progressVersion===1 ? 'new-review' : null;
 }
@@ -41,4 +45,19 @@ export function writeProgress(store,entry,status){
       throw error;
     }
   }
+}
+
+// Listen to both formats, including a tracker reset/clear and a restored tab.
+// Do not write back in a storage handler: the other tab owns this edit.
+export function observeProgress(refresh){
+  function changed(event){
+    if(event.key===null||event.key===CURRENT||event.key===LEGACY)refresh();
+  }
+  function restored(event){if(event.persisted)refresh()}
+  addEventListener('storage',changed);
+  addEventListener('pageshow',restored);
+  return ()=>{
+    removeEventListener('storage',changed);
+    removeEventListener('pageshow',restored);
+  };
 }

@@ -15,11 +15,23 @@ test('relative Star and room entrances on a GitHub Pages subpath; no preview sho
  const href=room.match(/class="dusk-entry" href="([^"]+)"/)[1];
  assert.equal(new URL(href,hub).pathname,'/ai-learning/dusk-photo/play/');
  assert.equal((room.match(/class="room-course-link"/g)||[]).length,1);
- assert.ok(home.includes("const playDusk = star && next.id === 'new-review'"));
+ const stops=vm.runInNewContext('('+home.match(/const stops=(\{[^;]+\});/)[1]+')');
+ assert.equal(stops['new-review'],href);
+ assert.ok(home.includes('const playDusk = star && stops[next.id]'));
+ assert.ok(home.includes('continueLink.href = playDusk || next.url'));
+ const entry=new URL(href,hub);
+ for(const [id,n] of [['new-mcp',7],['new-eval',8]]){
+  assert.equal(new URL(stops[id],hub).href,entry.href+'?stop='+n);
+ }
+ assert.ok(home.includes("mirror.href='./dusk-photo/play/?stop=9'"));
  assert.ok(home.includes("link.href = '"+href+"'"));
- const view=await source('index.html');
- const back=view.match(/class="dusk-home" href="([^"]+)"/)[1].replace('&amp;','&');
- assert.equal(new URL(back,new URL(href,hub)).href,hub.replace('room','dusk'));
+ const shell=await source('index.html'), rail=await source('rail.js');
+ assert.match(shell,/src="rail\.js[?]/);
+ assert.ok(rail.includes("mount('classroom.html'"));
+ assert.ok(rail.includes("mount('../../mirror/"));
+ const view=await source('classroom.html');
+ const back=view.match(/class="dusk-home" target="_top" href="([^"]+)"/)[1].replace('&amp;','&');
+ assert.equal(new URL(back,new URL(href,hub)).href,hub.replace('world=room','home=station'));
  assert.doesNotMatch(player+view+await source('lesson-paper.js'),/quickReturn|previewReturn|URLSearchParams|review=|play-review/);
 });
 

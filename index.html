@@ -2,12 +2,13 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <script>try{const u=new URL(location.href),q=u.searchParams.get('theme'),ok=['classic','space','form'];let pref=null;try{pref=localStorage.getItem('ai_learning_visual_theme')}catch{}let t=ok.includes(q)?q:(ok.includes(pref)?pref:null);if(q&&!ok.includes(q))t='classic';if(pref!==null&&!ok.includes(pref))t='classic';if(t)document.documentElement.dataset.theme=t;if((pref!==null&&!ok.includes(pref))||q){try{localStorage.setItem('ai_learning_visual_theme',t||'classic')}catch{}}if(q){u.searchParams.delete('theme');history.replaceState(null,'',u)}}catch{}</script>
+  <script>try{const u=new URL(location.href),q=u.searchParams.get('theme'),ok=['classic','space','form'];let pref=null;try{pref=localStorage.getItem('ai_learning_visual_theme')}catch{}let t=ok.includes(q)?q:(ok.includes(pref)?pref:'space');if(q&&!ok.includes(q))t='classic';if(pref!==null&&!ok.includes(pref))t='classic';if(t)document.documentElement.dataset.theme=t;if((pref!==null&&!ok.includes(pref))||q){try{localStorage.setItem('ai_learning_visual_theme',t||'classic')}catch{}}if(q){u.searchParams.delete('theme');history.replaceState(null,'',u)}}catch{}</script>
   <script>try{if(localStorage.getItem('ai_learning_form_cover')==='compact')document.documentElement.dataset.formCover='compact'}catch{}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f6f0">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23e4e4da'/%3E%3Cpath d='M16 5.5c5.9 0 10.5 4.6 10.5 10.5S21.9 26.5 16 26.5 5.5 21.9 5.5 16 10.1 5.5 16 5.5Z' fill='none' stroke='%232f4d3c' stroke-width='1.2'/%3E%3Cpath d='M16 9.5c3.4 0 6 2.7 6 6s-2.6 6-6 6-6-2.7-6-6 2.6-6 6-6Z' fill='none' stroke='%232f4d3c' stroke-width='1'/%3E%3Ccircle cx='16.5' cy='15.5' r='2.6' fill='none' stroke='%232f4d3c' stroke-width='.8'/%3E%3Ccircle cx='19' cy='12.5' r='1.5' fill='%23a5462c'/%3E%3C/svg%3E">
   <meta name="description" content="一份精简、有序的个人 AI 工作流学习手记。从 Skills 到 Agent 评估，记录学习进度，把知识变成实践。">
+  <link rel="icon" href="data:,">
   <title>学习手记 · AI 工作流</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23203f4a'/%3E%3Cpath d='M15 12v40M27 12v40M39 12v40M51 12v40M10 20h44M10 32h44M10 44h44' stroke='%23e7e8e1' stroke-width='3'/%3E%3Cpath d='M10 32h44' stroke='%23a33f2c' stroke-width='5'/%3E%3C/svg%3E">
   <style>
@@ -248,13 +249,14 @@
       *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
-  <link rel="stylesheet" href="space.css?v=lesson1-performance-phase3-1">
+  <link rel="stylesheet" href="space.css?v=journey-9">
+  <link rel="stylesheet" href="journey-nav.css?v=4">
   <style id="form-isolation">.form-hero,.form-route,.form-library-opening,.form-quick,.form-cover-note,.course-art,.course-page-fold,.course-pager,.course-stage,.form-entry-overlay{display:none}.course-book{display:contents}</style>
   <link rel="stylesheet" href="form.css?v=three-theme-2026-12" data-form-styles>
   <link rel="stylesheet" href="form-performance.css?v=three-theme-2026-12" data-form-styles>
 </head>
 <body>
-<div class="space-sky" aria-hidden="true"><canvas class="space-canvas" id="space-canvas"></canvas></div>
+<div class="space-sky" aria-hidden="true"><canvas class="space-canvas" id="space-canvas"></canvas><div class="station-shell" aria-hidden="true"></div></div>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5h6a3 3 0 0 1 3 3v13a4 4 0 0 0-4-2H4zM13 8a3.5 3.5 0 0 1 3.5-3.5H21v14h-4a4 4 0 0 0-4 2"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
@@ -282,11 +284,12 @@
       <a class="space-resume" id="space-resume" href="#learning-library" hidden>继续学习 <span aria-hidden="true">↗</span></a>
       <nav class="space-course-nav" aria-label="星际课程航线">
         <span class="space-flight" id="space-flight" aria-hidden="true" hidden><span id="space-flight-stage"></span><span id="space-flight-leg"></span></span>
-        <span class="space-course-position"><span class="space-route-label">航线</span><b id="space-course-position"></b></span>
+        <button type="button" id="journey-button" aria-label="航线 · 第六至九课快捷入口" class="space-course-position" aria-expanded="false" aria-controls="journey-stops"><i class="space-route-label">航线</i><b id="space-course-position"></b>⌃</button>
+        <div id="journey-stops" hidden></div>
         <input id="space-route" type="range" min="0" max="0" value="0" aria-label="定位航线课程">
         <button id="space-kingdom-audio" type="button" aria-label="开启童话航线声音" aria-pressed="false" title="开启童话航线声音" hidden><span aria-hidden="true">♪</span></button>
-        <button id="space-prev" type="button" aria-label="上一课" title="上一课" aria-disabled="true"><span aria-hidden="true">↑</span></button>
-        <button id="space-next" type="button" aria-label="下一课" title="下一课"><span aria-hidden="true">↓</span></button>
+        <button id="space-prev" hidden type="button" aria-label="上一课" title="上一课" aria-disabled="true"><span aria-hidden="true">↑</span></button>
+        <button id="space-next" hidden type="button" aria-label="下一课" title="下一课"><span aria-hidden="true">↓</span></button>
       </nav>
     </div>
     <section class="form-hero" aria-labelledby="form-title">
@@ -364,7 +367,7 @@ const courses=[
 {id:'old-11',group:'core',title:'Codex Bootcamp 201',source:'OpenAI Academy · 官方录播',desc:'团队协作、共享上下文、项目流程和工具连接。',note:'Skills 基础重复部分可跳过。',url:'https://academy.openai.com/public/videos/september-30-codex-bootcamp-201-2026-10-01'},
 {id:'new-review',group:'core',title:'AI Code Review',source:'DeepLearning.AI × Qodo',desc:'代码审查、风险判断、项目级错误识别和审查 Agent。',note:'可用已有 Python 项目进行练习。',url:'https://www.deeplearning.ai/courses/ai-code-review'},
 {id:'new-mcp',group:'core',title:'MCP: Build Rich-Context AI Apps with Anthropic',source:'DeepLearning.AI × Anthropic',desc:'MCP Client/Server、工具调用及亲手构建服务端。',note:'重点学工具集成原理，而不是重复安装插件。',url:'https://www.deeplearning.ai/courses/mcp-build-rich-context-ai-apps-with-anthropic'},
-{id:'new-eval',group:'core',title:'Evaluating AI Agents',source:'DeepLearning.AI × Arize AI',desc:'Agent 跟踪、测试集、质量评估与失败案例分析。',note:'学习如何客观衡量 AI 工作流效果。',url:'https://www.deeplearning.ai/courses/evaluating-ai-agents'},
+{id:'new-eval',group:'core',title:'Evaluating AI Agents',source:'DeepLearning.AI × Arize AI',desc:'Agent 跟踪、测试集、质量评估与失败案例分析。',note:'学习如何客观衡量 AI 工作流效果。',url:'https://www.deeplearning.ai/short-courses/evaluating-ai-agents/'},
 {id:'old-12',group:'optional',title:'Codex Bootcamp 301',source:'OpenAI Academy',desc:'高级自动化、多 Agent、SDK 与工程工作流。',note:'建议主线基本完成后再看。',url:'https://academy.openai.com/public/videos/codex-bootcamp-301-advanced-automation-2026-10-07'},
 {id:'new-claude',group:'optional',title:'Claude Code in Action',source:'Anthropic Claude Academy · 图文及实操',desc:'CLAUDE.md、Skills、Hooks、权限与验证。',note:'适合替代长篇重复的 Claude Code 基础视频；不是纯视频课。',url:'https://academy.claude.com/courses/claude-code-in-action'},
 {id:'new-live',group:'optional',title:'Claude Code Live',source:'Anthropic · 官方录播',desc:'开发团队介绍真实项目中的 Claude Code 工作流。',note:'在打算深入 Claude Code 时观看。',url:'https://resources.anthropic.com/webinar/claude-code-live'},
@@ -377,10 +380,39 @@ const courses=[
 {id:'old-13',group:'archive',title:'从零开始的 AI 游戏开发',source:'B 站 · 约 11 分钟',desc:'AI 游戏开发演示。',note:'你已有游戏项目经验，按兴趣回看即可。',url:'https://www.bilibili.com/video/BV11xFxzhEHv/'},
 {id:'old-4',group:'skipped',title:'90 分钟 Codex 入门到进阶：22 个案例',source:'GenJi · B 站',desc:'原第 4 门。',note:'收费，跳过，不计进度。',url:'https://www.bilibili.com/video/BV19W8M69ELt'},
 {id:'old-14',group:'skipped',title:'Shiki 实验室：Codex 工作流',source:'B 站 · 约 27 分钟',desc:'原第 14 门。',note:'音量太小，跳过，不计进度。',url:'https://www.bilibili.com/video/BV1fmKc6DEWk/'}];
-// The published Star route ends at the classroom. Two unnumbered staging
-// stops preserve the orbital approach; they aren't part of the course list.
+// The Star route opens at Prism Station and ends at the classroom.
+// The station is an unnumbered staging stop, not part of the course list.
 const starLessonIds=['old-3','old-5','old-6','new-spec','old-11','new-review'];
-const starPreludeIds=['old-1','old-2'];
+const starPreludeIds=['old-2'];
+// The physical station route still has six cards. The classroom continues by train.
+const journeyIds=[...starLessonIds,'new-mcp','new-eval'];
+const stops={'new-review':'./dusk-photo/play/','new-mcp':'./dusk-photo/play/?stop=7','new-eval':'./dusk-photo/play/?stop=8'};
+const stopsButton=document.getElementById('journey-button'), stopsMenu=document.getElementById('journey-stops');
+function showStops(open){
+  stopsMenu.hidden=!open;
+  if(open)refreshBook();
+
+  stopsButton.setAttribute('aria-expanded',String(open));
+}
+// Request only the active slot identity, and only when the route is open.
+let packReader;
+async function refreshBook(){
+  const link=stopsMenu.querySelector('[data-slot="09"]');
+  if(!link||stopsMenu.hidden)return;
+  try{
+    packReader??=Promise.all([import('./midnight/course-packs/catalog.mjs'),import('./midnight/course-packs/progress.mjs')]);
+    const [catalog,progress]=await packReader;
+    const entry=await catalog.describeCourse('09');
+    if(link.isConnected)link.textContent='09　镜界 · 折海宫'+(progress.readProgress(localStorage,entry)==='done'?'　已读':'');
+  }catch{packReader=null;}
+}
+addEventListener('storage',refreshBook);
+addEventListener('pageshow',refreshBook);
+stopsButton.onclick=()=>showStops(stopsMenu.hidden);
+document.addEventListener('click',e=>{if(!stopsButton.contains(e.target))showStops(false)});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!stopsMenu.hidden){showStops(false);stopsButton.focus()}
+});
 const starRouteIds=[...starPreludeIds,...starLessonIds];
 const oldIds=['old-1','old-2','old-3','old-4','old-5','old-6','old-7','old-8','old-9','old-10','old-11','old-12','old-13','old-14'];
 const defaults={'old-1':'done','old-2':'done','old-3':'done','old-4':'skip','old-14':'skip'};
@@ -391,16 +423,18 @@ function normalize(s){if(!s||typeof s!=='object'||Array.isArray(s))throw Error('
 function load(){try{const v=localStorage.getItem(key);if(v){const o=JSON.parse(v);if(o.version!==2)throw Error('格式错误');return normalize(o.statuses)}}catch{}try{const old=localStorage.getItem(legacyKey);if(old){const migrated=fromLegacy(JSON.parse(old));try{localStorage.setItem(key,JSON.stringify({version:2,statuses:migrated}))}catch{}return migrated}}catch{}return {...defaults}}
 state=load();
 // Returning from the standalone classroom may restore this document from bfcache.
-// Re-read slot 06 before the next save without disturbing other in-memory changes.
 function syncDuskStatus() {
-  const status = load()['new-review'];
-  if (status === state['new-review']) return;
-  if (status) state['new-review'] = status;
-  else delete state['new-review'];
-  render();
+  const saved=load();
+  let changed=false;
+  for(const id of Object.keys(stops)){
+    if(saved[id]===state[id])continue;
+    if(saved[id])state[id]=saved[id];else delete state[id];
+    changed=true;
+  }
+  if(changed)render();
 }
 addEventListener('pageshow', event => { if (event.persisted) syncDuskStatus(); });
-addEventListener('storage', event => { if (event.key === key) syncDuskStatus(); });
+addEventListener('storage', event => { if (event.key === null || event.key === key) syncDuskStatus(); });
 
 let toastTimer;
 function notify(message) {
@@ -453,7 +487,20 @@ function toggleCourse(id) {
 function render() {
   const focusedCourse = document.activeElement?.closest('[data-course-id]')?.dataset.courseId;
   const star = document.documentElement.dataset.theme === 'space';
-  const core = star ? starLessonIds.map(id => courses.find(c => c.id === id)) : courses.filter(c => c.group === 'core');
+  if(star)stopsMenu.replaceChildren(...Object.keys(stops).map((id,i)=>{
+    const link=document.createElement('a');
+    link.href=stops[id]+(i===0&&state[id]==='done'?'#from-paper':'');
+    link.textContent='0'+(6+i)+'　'+['黄昏教室','九境星球','第十三声钟响'][i]+(state[id]==='done'?'　✓':'');
+    return link;
+  }));
+  if(star){
+    const mirror=document.createElement('a');
+    mirror.dataset.slot='09';
+    mirror.href='./dusk-photo/play/?stop=9';
+    mirror.textContent='09　镜界 · 折海宫';
+    stopsMenu.append(mirror);
+  }
+  const core = star ? journeyIds.map(id => courses.find(c => c.id === id)) : courses.filter(c => c.group === 'core');
   const done = core.filter(c => state[c.id] === 'done').length;
   const percent = Math.round(done / core.length * 100);
   const next = core.find(c => state[c.id] !== 'done' && state[c.id] !== 'skip');
@@ -466,12 +513,12 @@ function render() {
   const continueLink = document.getElementById('continue-link');
   document.getElementById('next').textContent = next ? next.title : done === core.length ? '主线已完成' : '主线已学完（含跳过课程）';
   document.getElementById('continue-label').textContent = next ? '接着上次，继续向前' : '这一程，已经走过';
-  document.getElementById('next-source').textContent = next ? next.source : star ? '前六课已结束。' : '可以按兴趣探索进阶选修，或回到自己的项目中实践。';
+  document.getElementById('next-source').textContent = next ? next.source : star ? '前八课已结束，可从航线进入镜界。' : '可以按兴趣探索进阶选修，或回到自己的项目中实践。';
   document.getElementById('next-index').textContent = next ? `主线 ${String(core.indexOf(next) + 1).padStart(2, '0')} / ${core.length}` : `已完成 ${done} / ${core.length}`;
   continueLink.hidden = !next;
   if (next) {
-    const playDusk = star && next.id === 'new-review';
-    continueLink.href = playDusk ? './dusk-photo/play/' : next.url;
+    const playDusk = star && stops[next.id];
+    continueLink.href = playDusk || next.url;
     continueLink.target = playDusk ? '_self' : '_blank';
   } else continueLink.removeAttribute('href');
 
@@ -503,8 +550,14 @@ function render() {
       if (star && starPreludeIds.includes(course.id)) {
         const card=node('article','card space-prelude');
         card.dataset.courseId=course.id;
-        card.setAttribute('aria-label','星空序幕');
-        card.append(node('h3','','序幕'));
+        card.setAttribute('aria-labelledby','station-departure-name');
+        const heading=node('h3','','棱镜轨道站');
+        heading.id='station-departure-name';
+        const launch=node('button','station-launch','离港 · 前往雾海小镇');
+        launch.type='button'; launch.dataset.stationLaunch='';
+        card.append(node('p','station-folio','靠泊日志　/　01'),heading,
+          node('p','station-entry','刚收到地表的回信：雾还没散，城堡的窗灯已经亮了。'),
+          node('p','station-bearing','舷窗所见　·　第一课所在星球'),launch);
         grid.append(card);
         return;
       }
@@ -604,8 +657,9 @@ document.getElementById('file').onchange = async event => {
 render();
 
 </script>
-<script src="space-worlds.js?v=dusk-release-1"></script>
-<script src="space.js?v=dusk-release-1"></script>
+<script src="journey-nav.js?v=9"></script>
+<script src="space-worlds.js?v=journey-2"></script>
+<script src="space.js?v=journey-9"></script>
 <script src="form.js?v=three-theme-2026-12"></script>
 <script src="form-renderer.js?v=three-theme-2026-12"></script>
 <script src="form-performance.js?v=three-theme-2026-12"></script>

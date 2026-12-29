@@ -100,6 +100,8 @@ const spaceRoom = (() => {
       </div>`;
     const root=document.documentElement;
     const find=name=>dialog.querySelector('.room-'+name);
+    const onward=dialog.querySelector('.dusk-entry');
+    if(onward){onward.classList.add('journey-next');onward.textContent='下一课';dialog.append(onward);}
     const stage=find('stage'), view=find('view'), look=find('look');
     const stick=find('stick'), use=find('use'), useLabel=use.querySelector('span'), hint=find('hint');
     const lock=find('lock'), sound=find('sound'), reader=find('reader'), title=find('study-title');
@@ -415,6 +417,7 @@ const spaceRoom = (() => {
       } else start(rise&&!reduced);
     }
 
+    journeyNav.mount(dialog,5,{cleanup:()=>close(false)});
     function close(navigate=true) {
       if(closed) return;
       closed=true;
@@ -621,7 +624,7 @@ const spaceRoom = (() => {
       audio.cue('read');
       showReader(false,{direct:true});
     });
-    listen(find('exit'),'click',()=>close());
+    listen(find('exit'),'click',()=>{close(false);journeyNav.home();});
     listen(complete,'click',()=>{
       find('save-message').hidden=config.toggle(courseId);
       refreshStudy();

@@ -47,13 +47,13 @@ const spaceWorlds = (() => {
     if (!comicLibrary) {
       const style=document.createElement('link');
       style.rel='stylesheet';
-      style.href=asset('space-worlds/comic.css?v=5');
+      style.href=asset('space-worlds/comic.css?v=night-polish-20261225');
       const styled=new Promise((resolve,reject)=>{
         style.onload=resolve;
         style.onerror=reject;
         document.head.append(style);
       });
-      comicLibrary=Promise.all([loadScript('space-worlds/comic.js?v=sleep-6'),styled]).catch(error=>{
+      comicLibrary=Promise.all([loadScript('space-worlds/comic.js?v=journey-2'),styled]).catch(error=>{
         style.remove();
         comicLibrary=null;
         throw error;
@@ -76,7 +76,7 @@ const spaceWorlds = (() => {
       const lettering=font.load().then(loaded=>document.fonts.add(loaded)).catch(()=>{});
       const scripts=['dragon-game','dragon-pencil','dragon-scene','dragon-film','dragon-audio','dragon'];
       dragonLibrary=Promise.all([styled,lettering,scripts.reduce((ready,name)=>
-        ready.then(()=>loadScript('space-worlds/'+name+'.js?v='+(name==='dragon'?10:9))),Promise.resolve())]).catch(error=>{
+        ready.then(()=>loadScript('space-worlds/'+name+'.js?v='+(['dragon','dragon-film','dragon-pencil'].includes(name)?'journey-2':name==='dragon-scene'?'night-polish-20261225':9))),Promise.resolve())]).catch(error=>{
         sheet.remove();
         dragonLibrary=null;
         throw error;
@@ -90,7 +90,7 @@ const spaceWorlds = (() => {
       const sheets=['room','room-handoff'].map(name=>{
         const sheet=document.createElement('link');
         sheet.rel='stylesheet';
-        sheet.href=asset('space-worlds/'+name+'.css?v='+(name==='room'?'dusk-release-1':'4'));
+        sheet.href=asset('space-worlds/'+name+'.css?v='+(name==='room'?'journey-2':'4'));
         return sheet;
       });
       const styled=sheets.map(sheet=>new Promise((resolve,reject)=>{
@@ -100,7 +100,7 @@ const spaceWorlds = (() => {
       }));
       const scripts=['room-rendering','room-celestial','room-scene','room-logic','room-audio','room-handoff','room'];
       const modules=loadScript('space-worlds/vendor/three-gltf.min.js').catch(()=>{}).then(()=>
-        Promise.all(scripts.map(name=>loadScript('space-worlds/'+name+'.js?v='+(name==='room'?'dusk-release-1':'4')))));
+        Promise.all(scripts.map(name=>loadScript('space-worlds/'+name+'.js?v='+(name==='room'?'journey-2':'4')))));
       roomLibrary=Promise.all([...styled,modules]).catch(error=>{
         sheets.forEach(sheet=>sheet.remove());
         roomLibrary=null;
@@ -271,6 +271,7 @@ const spaceWorlds = (() => {
         <button type="button" data-turn="1">下一课</button>
       </nav>`;
     document.body.append(dialog);
+    journeyNav.mount(dialog,2,{cleanup:()=>close(0,false)});
     const page=dialog.querySelector('.space-world-page'), picture=dialog.querySelector('.space-world-picture');
     const skip=dialog.querySelector('.space-world-skip'), soundButton=dialog.querySelector('.space-world-sound');
     const replay=dialog.querySelector('.space-world-replay');
@@ -469,8 +470,11 @@ const spaceWorlds = (() => {
       if (!stagedRoom) {
         const pending=loadRoom().then(async()=>{
           if(typeof SpaceWorld3D==='undefined') return null;
-          try {return await spaceRoomScene.load(asset);}
-          catch {return null;}
+          let timer;
+          try {
+            return await Promise.race([spaceRoomScene.load(asset),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),12000);})]);
+          } catch {return null;}
+          finally {clearTimeout(timer);}
         });
         stagedRoom=pending;
         pending.catch(()=>{if(stagedRoom===pending) stagedRoom=null;});
@@ -561,8 +565,7 @@ const spaceWorlds = (() => {
       phone.inert=false;
       phone.style.opacity='1';
       lesson.scrollTop=0;
-      skip.textContent='返回航线';
-      skip.setAttribute('aria-label','返回航线');
+      skip.hidden=true;
       soundButton.hidden=true;
       replay.textContent=state.played?'重看剧情':'播放剧情';
       replay.hidden=!state.scene;
@@ -644,7 +647,7 @@ const spaceWorlds = (() => {
 
     function cancelHandoff() {
       const {scroll,width,height}=state.handoff;
-      const redraw=dialog.dataset.handset==='live' || innerWidth!==width || innerHeight!==height;
+      const redraw=dialog.dataset.handset==='live' || (state.scene && !state.phonePlaced) || innerWidth!==width || innerHeight!==height;
       cancelAnimationFrame(frame);
       frame=0;
       clearHandoff();
@@ -692,10 +695,11 @@ const spaceWorlds = (() => {
         if (handoff.film) {
           ({p:t,corners}=handoff.film.draw());
         } else {
-          try { corners=state.scene?.offerPhone(t)?.corners; }
+          try { corners=handoff.liveScene?.offerPhone(t)?.corners; }
           catch {
-            state.scene?.dispose();
-            state.scene=null;
+            handoff.liveScene?.dispose();
+            if (state.scene===handoff.liveScene) state.scene=null;
+            handoff.liveScene=null;
             dialog.classList.add('space-world-flat');
           }
         }
@@ -733,12 +737,15 @@ const spaceWorlds = (() => {
       session.handoff=handoff;
       comic?.unlockSound();
       dialog.setAttribute('aria-busy','true');
-      const shot=Promise.race([
-        warmHandset().catch(()=>null),new Promise(resolve=>setTimeout(()=>resolve(null),650))
-      ]);
-      Promise.all([prepareComic().then(player=>player.prewarm()),session.ready,shot]).then(([[,wallpaper],,rig])=>{
+      // A slow optional scene gets the same short grace period as the film;
+      // only the incoming comic itself must be ready before leaving this reader.
+      const grace=new Promise(resolve=>setTimeout(()=>resolve(null),650));
+      const shot=Promise.race([warmHandset().catch(()=>null),grace]);
+      const camera=Promise.race([session.ready,grace]);
+      Promise.all([prepareComic().then(player=>player.prewarm()),camera,shot]).then(([[,wallpaper],,rig])=>{
         if (state!==session || session.handoff!==handoff) return;
         if (session.scene && !session.phonePlaced) resizePhone();
+        handoff.liveScene=session.scene; // do not jump to a new angle mid-handoff
         cancelAnimationFrame(readerFrame);
         readerFrame=0;
         const rect=phone.getBoundingClientRect();
@@ -764,7 +771,7 @@ const spaceWorlds = (() => {
             film.stop();
             handoff.film=null;
             handoff.elapsed=0;
-            dialog.dataset.handset=session.scene?'live':'flat';
+            dialog.dataset.handset=handoff.liveScene?'live':'flat';
           });
         }
         frame=requestAnimationFrame(advanceHandoff);
@@ -778,6 +785,14 @@ const spaceWorlds = (() => {
     function draw(now) {
       if (!state || state.mode==='reading') return;
       state.start ??= now;
+      // Both card and book entrances get the same visible-time escape hatch.
+      const waitingSince=state.mode==='loading'?state.start:
+        state.mode==='turning'?state.holdStart:undefined;
+      if (!state.scene && waitingSince!==undefined && now-waitingSince>12000) {
+        read();
+        config.notice('场景还没准备好，先看课程。加载完成后可以重播。');
+        return;
+      }
       let pageTime=portalEnd;
       if (state.sheet && state.mode==='turning') {
         pageTime=(now-state.start)/1000;
@@ -788,13 +803,6 @@ const spaceWorlds = (() => {
             // hold, not behind lesson one or during the moving sheet.
             const session=state;
             setTimeout(()=>endTurn(session),0);
-          }
-          if (!state.scene && now-state.holdStart>12000) {
-            // A hung asset request must not strand the reader on a black page.
-            state.ready=Promise.resolve();
-            read();
-            config.notice('场景还没准备好，先看课程。加载完成后可以重播。');
-            return;
           }
           if (state.scene && (now-state.holdStart)/1000>=pushStart-flipEnd) {
             advanceDive(state,now);
@@ -902,7 +910,8 @@ const spaceWorlds = (() => {
       phone.querySelector('.space-world-note').textContent=course.note;
       syncAction();
       page.hidden=!book;
-      skip.textContent='ESC';
+      skip.hidden=false;
+      skip.textContent='跳过剧情';
       skip.setAttribute('aria-label','跳过剧情');
       soundButton.hidden=false;
       picture.style.opacity='0';
@@ -1095,7 +1104,8 @@ const spaceWorlds = (() => {
           event.stopImmediatePropagation();
           if (!event.repeat) {
             if (state.mode==='handoff') cancelHandoff();
-            else state.mode==='reading'?close(0):read();
+            else if(state.mode==='reading'){close(0,false);journeyNav.home();}
+            else read();
           }
         } else if (state.mode==='reading' && event.key==='ArrowRight' && !event.repeat &&
             !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey &&
@@ -1111,14 +1121,22 @@ const spaceWorlds = (() => {
       }
     },true);
     addEventListener('pointerdown',event=>{
+      // A pinch is never a book turn. Do not replace the first touch with
+      // the second, or let its compatibility click advance the phone.
+      if (event.pointerType==='touch' && !event.isPrimary) {
+        if (gesture) { gesture=null; cancelClick=true; }
+        return;
+      }
       cancelClick=false;
       gesture=null;
       if (comic?.active || dragon?.active || room?.active) return;
-      const navigation=event.target.closest('input,textarea,.space-course-nav,.space-world-hud,.space-world-links,.space-book-next,#kingdom-perf');
+      const navigation=event.target.closest('input,textarea,.space-course-nav,.space-world-hud,.space-world-links,.space-book-next,.journey-corners,#kingdom-perf');
       if (event.button!==0 || navigation || !(preparedBook&&!state || state?.mode==='reading')) return;
       gesture={id:event.pointerId,x:event.clientX,y:event.clientY,time:event.timeStamp};
     },true);
-    addEventListener('pointercancel',()=>{gesture=null;});
+    addEventListener('pointercancel',event=>{
+      if (gesture?.id===event.pointerId) gesture=null;
+    });
     addEventListener('pointerup',event=>{
       if (gesture?.id!==event.pointerId) return;
       const dx=event.clientX-gesture.x, dy=event.clientY-gesture.y;
@@ -1201,6 +1219,11 @@ const spaceWorlds = (() => {
         close(0,false);
         updateBook();
       }
+    });
+    // Keep the live page on history restore. Otherwise retire the room's
+    // context, listeners and audio before loading the classroom document.
+    addEventListener('pagehide',event=>{
+      if(!event.persisted && room?.active)room.close(false);
     });
     return {open,mountEntry,updateBook,openComic,openDragon,openRoom,
       get active(){return Boolean(state||openingComic||comic?.active||openingDragon||dragon?.active||openingRoom||room?.active);}};

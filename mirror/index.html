@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#092736">
+<title>镜界 · 折海宫</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css?v=10">
+<main id="world">
+<canvas id="view" aria-label="折海宫，可拖动的立体镜境" tabindex="0"></canvas>
+<output id="fps" aria-live="off" hidden></output>
+<div id="ripple" aria-hidden="true" hidden><img alt="" src="./wave-disk.webp" class="wave-disk"><img alt="" src="./wave-rim.webp" class="wave-rim wave-first"><img alt="" src="./wave-rim.webp" class="wave-rim wave-second"><i class="wave-veil"></i></div>
+<div id="dawn"><div class="mark">镜　界</div><small>折 海 宫</small></div>
+<div id="hud" hidden>
+<button id="skip">跳过 <svg viewBox="0 0 24 24"><path d="M5 4l11 8-11 8zM20 4v16"/></svg></button>
+<div id="top"><button id="folio" hidden aria-label="书签 · 打开阅读">书签</button><button id="reset" aria-label="重新开始这一幕"><svg viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1 7M4 4v6h6"/></svg></button><button id="help" aria-label="查看操作" aria-expanded="false">?</button></div>
+<div id="guide" hidden></div>
+<div id="feedback" role="status" aria-live="polite" hidden></div>
+<div id="footer"><span id="cue" hidden></span><button id="undo" aria-label="撤回一步" hidden>↶</button><button id="prior" aria-label="回到上一步" hidden>‹</button><button id="next" hidden></button></div>
+</div>
+<div id="end" hidden><div><h1>镜　界</h1><p id="result"></p><button id="again">重新探索</button><button id="close">返回</button></div></div>
+</main>
+<script type="module" onerror="if(parent!==window)parent.postMessage({channel:'mirror-realm',version:1,action:'failed'},location.origin)" src="./main.mjs?v=11" ></script>
+</html>

@@ -133,4 +133,10 @@ export function stop(){
   for(const n of live)n.stop();
   fade(score,0,.01);fade(room,0,.01);
 }
+export function dispose(){
+  stop();
+  live.clear();
+  decoded.clear();
+  if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{});
+}
 export default {unlock,music,scene,voice,effect,stopVoice,stop,setMuted,durations};

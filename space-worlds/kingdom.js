@@ -1,7 +1,7 @@
 /* The first lesson uses one streamed, baked scene in the Space renderer. */
 export const spaceKingdom = (() => {
   const directory='space-world-assets/kingdom/';
-  const version='first-lesson-bake-2';
+  const version='kingdom-light-4';
   const artMode=new URLSearchParams(globalThis.location?.search).get('kingdomArt');
   const vertexBytes=16;
   const url=name=>globalThis.spaceEmbeddedAssets?.[directory+name] ?? `${directory}${name}?v=${version}`;
@@ -16,6 +16,11 @@ export const spaceKingdom = (() => {
   const vertex=`
     attribute vec3 position;
     attribute vec4 pigment;
+    #ifdef LAYERS
+      attribute vec2 layer;
+      uniform float opacityTable[72];
+      varying highp vec2 veil;
+    #endif
     attribute vec2 painting;
     uniform mat3 kingdomAxes;
     uniform vec3 kingdomOrigin, cameraPosition;
@@ -29,6 +34,9 @@ export const spaceKingdom = (() => {
   `;
   const worldVertex=`
     void main() {
+      #ifdef LAYERS
+        veil=brush.x<0. ? vec2(layer.x,opacityTable[int(layer.y)]) : brush.xy;
+      #endif
       vec3 location=position/128.;
       if (PAINT_MODE==3.) location.x+=.031*sin(brush.z*.23+location.z*.084);
       vec3 ray=kingdomOrigin+kingdomAxes*location-cameraPosition;
@@ -53,6 +61,12 @@ export const spaceKingdom = (() => {
   const fragment=`
     precision highp float;
     uniform sampler2D kingdomAtlas;
+    #ifdef LAYERS
+      varying highp vec2 veil;
+      #define ALPHA veil.y
+    #else
+      #define ALPHA brush.y
+    #endif
     uniform vec4 brush;
     varying vec4 ink;
     varying vec2 art;
@@ -62,13 +76,19 @@ export const spaceKingdom = (() => {
     void main() {
       if (PAINT_MODE==3.) {
         vec3 edge=mix(vec3(.86,.90,.98),vec3(.94,.97,1.),mist.y);
-        gl_FragColor=vec4(mix(ink.rgb,edge,mist.x*.43),ink.a*brush.y*mist.z*cloudRim);
+        gl_FragColor=vec4(mix(ink.rgb,edge,mist.x*.43),ink.a*ALPHA*mist.z*cloudRim);
       } else if (PAINT_MODE>=4.) {
-        gl_FragColor=vec4(ink.rgb,ink.a*brush.y);
+        gl_FragColor=vec4(ink.rgb,ink.a*ALPHA);
       } else {
         vec4 painted=texture2D(kingdomAtlas,art);
         if (PAINT_MODE==1. && painted.a<.47) discard;
         vec3 color=ink.rgb*painted.rgb;
+        // Ground and cobbles share the same world-space bake, across UV seams.
+        // The unused lower atlas remains white in earlier packs.
+        if (PAINT_MODE==0. && ink.a<.5) {
+          vec2 lightUV=clamp((water+vec2(24.,4.))/42.,0.,1.);
+          color*=texture2D(kingdomAtlas,(vec2(8.5,520.5)+495.*lightUV)/1024.).rgb;
+        }
         if (PAINT_MODE==2.) {
           float ripple=sin(water.y*11.8+sin(water.x*1.24)*1.3+brush.z*1.19);
           float stretch=sin(water.x*3.21-water.y*.86+brush.z*.49);
@@ -76,7 +96,7 @@ export const spaceKingdom = (() => {
           color+=vec3(.19,.27,.25)*gleam*(1.-mist.x);
         }
         vec3 distanceColor=mix(vec3(.60,.76,.88),vec3(.66,.78,.91),mist.y);
-        gl_FragColor=vec4(mix(color,distanceColor,mist.x*.68*brush.w),brush.y);
+        gl_FragColor=vec4(mix(color,distanceColor,mist.x*.68*brush.w),ALPHA);
       }
     }`;
   const cloudFragment=`
@@ -107,6 +127,35 @@ export const spaceKingdom = (() => {
       indices:new Uint16Array(binary,payload+vertexSize,indexSize/2),
       batches
     };
+  }
+
+  // WebGL implementations lacking uint32 indices cannot merge the small
+  // spatial cells into one draw. Reassemble each original town parent once.
+  // This retains the original draw-call budget while keeping the cleaned meshes.
+  function compactFor16Bit(indices,batches) {
+    const restored=[], packed=new Uint16Array(indices.length);
+    let cursor=0;
+    for (let i=0;i<batches.length;) {
+      const head=batches[i++];
+      const pieces=[head];
+      while (head.group!=null && batches[i]?.group===head.group) pieces.push(batches[i++]);
+      const result={...head,i:cursor*2,count:0,lod:0};
+      for (const key of ['count','lod']) for (const part of pieces) {
+        const size=part[key]||0, offset=part.i/2+(key==='lod'?part.count:0);
+        packed.set(indices.subarray(offset,offset+size),cursor);
+        result[key]+=size;cursor+=size;
+      }
+      if (head.group!=null) {
+        const min=[0,1,2].map(j=>Math.min(...pieces.map(p=>p.c[j]-p.extents[j])));
+        const max=[0,1,2].map(j=>Math.max(...pieces.map(p=>p.c[j]+p.extents[j])));
+        result.extents=max.map((n,j)=>(n-min[j])/2);
+        result.c=max.map((n,j)=>(n+min[j])/2);
+        result.r=Math.hypot(...result.extents);
+        delete result.group;
+      }
+      restored.push(result);
+    }
+    return {indices:packed,batches:restored};
   }
 
   const castVertex=`
@@ -197,13 +246,15 @@ export const spaceKingdom = (() => {
   function create(gl,{pipeline,applyView,projection,entryVertex,bindQuad,sitePoint,inView,frustum}) {
     const common=['viewBasis','lens','aspect','cameraPosition'];
     const mergeDraws=!!gl.getExtension('OES_element_index_uint');
-    const legacy=new URLSearchParams(globalThis.location?.search).get('kingdomIndices')!=='stream';
+    const legacy=new URLSearchParams(globalThis.location?.search).get('kingdomIndices')==='legacy';
     let scene, realm, opaqueSurface, vapour, castProgram, staging, suspended=false, failed=false;
     let generation=0;
     function surface(mode) {
-      const define='#define PAINT_MODE '+mode+'\n';
+      const define=mode==='layers' ? '#define LAYERS\n#define PAINT_MODE floor(veil.x+.5)\n' :
+        '#define PAINT_MODE '+mode+'\n';
       const pass=pipeline(define+vertex+projection+worldVertex,define+fragment,
-        [...common,'kingdomAxes','kingdomOrigin','kingdomAtlas','kingdomScale','brush']);
+        [...common,'kingdomAxes','kingdomOrigin','kingdomAtlas','kingdomScale','brush','opacityTable[0]']);
+      if (mode==='layers') pass.layer=gl.getAttribLocation(pass.program,'layer');
       pass.pigment=gl.getAttribLocation(pass.program,'pigment');
       pass.painting=gl.getAttribLocation(pass.program,'painting');
       return pass;
@@ -222,6 +273,12 @@ export const spaceKingdom = (() => {
         close=()=>textureImage.close?.();
         try {
           if (token!==generation || suspended || gl.isContextLost()) return;
+          // The two unused bytes in each packed vertex identify the material and
+          // its fade slot. Keep the previous shader on untagged / 16-bit assets.
+          const layers=mergeDraws && !legacy && batches.every(b=>Number.isInteger(b.fade) && b.fade>=0 && b.fade<72);
+          if (!realm && layers) {
+            try { realm=surface('layers'); } catch { /* low uniform budget */ }
+          }
           realm ??= surface('brush.x');
           // The common solid pass needs no cloud or water varyings and no per-pixel material branch.
           opaqueSurface ??= surface('0.');
@@ -231,6 +288,7 @@ export const spaceKingdom = (() => {
               [...common,'walkerOrigin','walkerBasis','jointPose[0]']);
             castProgram.attributes=['skinNormal','skinColor','joints','weights'].map(name=>gl.getAttribLocation(castProgram.program,name));
           }
+          if (!mergeDraws) ({indices,batches}=compactFor16Bit(indices,batches));
           const vb=gl.createBuffer(), ib=gl.createBuffer(), atlas=gl.createTexture();
           gl.bindBuffer(gl.ARRAY_BUFFER,vb);
           gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
@@ -254,11 +312,13 @@ export const spaceKingdom = (() => {
           gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
           gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
           gl.activeTexture(gl.TEXTURE0);
-          scene={vb,ib,atlas,batches,cast,global,submitted,signature:'',
+          scene={vb,ib,atlas,batches,cast,global,submitted,
+            fades:layers && realm.layer!=null ? new Float32Array(72) : null,signature:'',
             solid:[],translucent:[],lanes:[],groups:[],pool:[],frame:0,allocated:0};
           if (global && !legacy) {
             for (const batch of batches) {
               const start=batch.i/2, end=start+batch.count;
+              batch.rank=({home:0,hall:1,workshop:2,castle:3,town:4,flora:5,land:6,forest:7})[batch.region]??8;
               batch.item={batch,distance:0,opacity:0,at:0,count:0,stamp:-1,first:-1,source:null,
                 fine:global.subarray(start,end),coarse:global.subarray(end,end+(batch.lod||0))};
             }
@@ -286,12 +346,27 @@ export const spaceKingdom = (() => {
       const fromHall=eye[2]>31.73 && eye[2]<36.9 && approach>.842 && approach<.901;
       const workshopInside=approach>.785 && approach<.803;
       const aboveClouds=approach<.636;
+      // Inside the keep the far terraces can only be seen through the rear
+      // arch. Extend the opening a little beyond the reveal on every side.
+      const portal=fromHall && eye[2]<36.72 && eye[0]>4.62 && eye[0]<10.52 &&
+        eye[1]>6.64 && eye[1]<9.64 ? 37.06-eye[2] : 0;
+      function throughArch(center,half) {
+        if (!half || center[2]-half[2]<37.28) return true;
+        const near=center[2]-half[2]-eye[2], far=near+2*half[2];
+        const outside=(i,min,max)=>{
+          const lo=min-eye[i], hi=max-eye[i], offset=(center[i]-eye[i])*portal;
+          return offset+half[i]*portal<lo*(lo<0?far:near) ||
+                 offset-half[i]*portal>hi*(hi<0?near:far);
+        };
+        return !outside(0,4.55,7.13) && !outside(1,7.27,9.96);
+      }
       for (const batch of scene.batches) {
         const {region,mode,c,r,range,lod=0}=batch;
         if ((studyOnly && region!=='home' && region!=='sun') || (!studyOnly && region==='sun' && approach<.966)) continue;
         if (region==='hall' && (approach<.808 || approach>.919)) continue;
         if (aboveClouds && region!=='cloud' && region!=='land') continue;
         if (fromHall && (region==='flora' || region==='castle' || mode===material.shadow)) continue;
+        if (portal && !throughArch(c,batch.extents)) continue;
         const distance=Math.hypot(c[0]-eye[0],c[1]-eye[1],c[2]-eye[2]);
         if (range && distance-r>range) continue;
         if (batch.extents ? !fits(c,batch.extents) : !inView(...sitePoint(site,...c),r*site.scale)) continue;
@@ -306,11 +381,15 @@ export const spaceKingdom = (() => {
           opacity*=1-haze*.64*(1-smooth(r*.55,r*1.16,distance));
         }
         if (opacity<.006) continue;
-        const nearDistance=Math.max(0,distance-r*.13);
+        // The merged path rounds translucent alpha to 1/30. Don't enqueue a
+        // batch that the driver would never draw (notably cloud fades).
+        if (mergeDraws && (mode>=material.cloud || opacity<.998) && opacity<1/60) continue;
+        const parentDistance=batch.parentC ? Math.hypot(batch.parentC[0]-eye[0],batch.parentC[1]-eye[1],batch.parentC[2]-eye[2]) : distance;
+        const nearDistance=Math.max(0,parentDistance-(batch.parentR??r)*.13);
         const sheltered=fromHall ? (region!=='hall'&&region!=='castle') :
           workshopInside && nearDistance>4.3;
-        const lodStart=region==='cloud'?(grounded?0:16):region==='forest'?7:region==='town'?7.4:
-          region==='flora'?5:region==='workshop'?10:region==='home'?6:19;
+        const lodStart=region==='cloud'?(grounded?0:10):region==='forest'?5.6:region==='town'?(eye[1]>5?6.0:7.4):
+          region==='flora'?3.8:region==='workshop'?10:region==='home'?6:19;
         const coarse=lod>0 && !(region==='home' && approach>.952) && (sheltered || nearDistance>lodStart*(limited?.79:1));
         const item=batch.item||{batch};
         item.distance=distance;
@@ -321,7 +400,11 @@ export const spaceKingdom = (() => {
         else solid.push(item);
       }
       // Draw large opaque objects front to back, and keep the light and contact shadows last.
-      solid.sort((a,b)=>(a.distance-a.batch.r*.46)-(b.distance-b.batch.r*.46));
+      if (scene.fades) {
+        // Stable foreground first. Moving the eye by a few cm must not shift
+        // the entire packed index stream when one tree changes depth bucket.
+        solid.sort((a,b)=>a.batch.rank-b.batch.rank);
+      } else solid.sort((a,b)=>Math.floor((a.distance-a.batch.r*.46)/3)-Math.floor((b.distance-b.batch.r*.46)/3)||a.at-b.at);
       translucent.sort((a,b)=>(a.batch.mode>=material.shadow)-(b.batch.mode>=material.shadow) || b.distance-a.distance);
       if (solid.length || translucent.length || backdrop) {
         const axes=site.basis.map(axis=>axis*site.scale);
@@ -330,11 +413,13 @@ export const spaceKingdom = (() => {
           gl.vertexAttribPointer(active.position,3,gl.SHORT,false,vertexBytes,v);
           gl.vertexAttribPointer(active.pigment,4,gl.UNSIGNED_BYTE,true,vertexBytes,v+6);
           gl.vertexAttribPointer(active.painting,2,gl.UNSIGNED_SHORT,true,vertexBytes,v+10);
+          if (active.layer!=null) gl.vertexAttribPointer(active.layer,2,gl.UNSIGNED_BYTE,false,vertexBytes,v+14);
         };
         function clearPass() {
           if (!active) return;
           gl.disableVertexAttribArray(active.pigment);
           gl.disableVertexAttribArray(active.painting);
+          if (active.layer!=null) gl.disableVertexAttribArray(active.layer);
           active=null;
         }
         function setPass(pass) {
@@ -345,6 +430,7 @@ export const spaceKingdom = (() => {
           gl.bindBuffer(gl.ARRAY_BUFFER,scene.vb);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,scene.ib);
           for (const slot of [pass.position,pass.pigment,pass.painting]) gl.enableVertexAttribArray(slot);
+          if (pass.layer!=null) gl.enableVertexAttribArray(pass.layer);
           pointers(0);
           gl.uniformMatrix3fv(u.kingdomAxes,false,axes);
           gl.uniform3fv(u.kingdomOrigin,site.origin);
@@ -389,8 +475,16 @@ export const spaceKingdom = (() => {
             const lane=scene.lanes[mode]??=group(mode,1,true);
             lane.items.push(item);
           }
+          // Keep the exact far-to-near sequence. Only break when depth writes
+          // or cloud backface culling change, not for every material / fade.
+          const layered=scene.fades && translucent.length>2;
+          const bothSides=approach>=.611 && approach<=.675;
           for (const item of translucent) {
-            const mode=item.batch.mode, opacity=opacityFor(item);
+            const kind=item.batch.mode;
+            const blend=layered && kind<material.shadow;
+            const mode=blend ? (kind===material.cloud && !bothSides ? -2 : -1) : kind;
+            const opacity=blend ? 1 : opacityFor(item);
+            if (blend) scene.fades[item.batch.fade]=opacityFor(item);
             if (opacity===0) continue;
             const last=list[list.length-1];
             const lane=last && !last.solid && last.mode===mode && last.opacity===opacity
@@ -445,13 +539,18 @@ export const spaceKingdom = (() => {
               }
             }
           }
+          let paletteSent=false;
           for (const {mode,opacity,first,count,solid} of list) {
             if (!solid) paintSky();
             if (solid) gl.disable(gl.BLEND);
             else gl.enable(gl.BLEND);
             gl.depthMask(mode<material.shadow);
-            cloudCulling(mode);
+            cloudCulling(mode===-2 ? material.cloud : mode);
             brush(mode,opacity);
+            if (mode<0 && !paletteSent) {
+              gl.uniform1fv(realm.uniforms['opacityTable[0]'],scene.fades);
+              paletteSent=true;
+            }
             gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,first*4);
           }
         } else {

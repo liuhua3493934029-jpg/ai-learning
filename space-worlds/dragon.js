@@ -4,7 +4,7 @@ const spaceDragon = (() => {
   const soundKey='ai_learning_space_muted';
   const sections=['城堡','山坡','山脊','龙窟','石板'];
   const storyPhases=['intro','drawing'];
-  const drawingCues=[['pencil',.045],['pencil',.48],['pencil',.93],['pencil',1.42],['pencil',1.89]];
+  const drawingCues=[['pencil',.045],['pencil',.43],['pencil',.82],['pencil',1.21],['pencil',1.60]];
   let clearedHere=false;
 
   function cleared() {
@@ -46,7 +46,7 @@ const spaceDragon = (() => {
           <nav class="dragon-tools" aria-label="冒险设置">
             <button class="dragon-skip" type="button">跳过剧情 <kbd>Esc</kbd></button>
             <button class="dragon-sound" type="button" aria-pressed="false">声音</button>
-            <button class="dragon-exit" type="button" aria-label="返回航线"><span>归航</span><b aria-hidden="true">×</b></button>
+            <button class="dragon-exit" type="button" aria-label="返回空间站"><span>返回空间站</span><b aria-hidden="true">×</b></button>
           </nav>
         </header>
         <div class="dragon-stage">
@@ -117,6 +117,8 @@ const spaceDragon = (() => {
     const cue=find('cue'), battle=find('battle'), marks=find('battle-marks');
     const complete=find('complete');
     const next=find('next');
+    if(next){next.classList.add('journey-next');next.textContent='下一课';dialog.append(next);}
+    journeyNav.mount(dialog,4,{noHome:true,cleanup:()=>close(false)});
     const audio=spaceDragonAudio.create(asset);
     const scene=spaceDragonScene.create(canvas,resources,config.reduce());
     const film=spaceDragonFilm.create(canvas,resources,scene,config.reduce());
@@ -226,7 +228,8 @@ const spaceDragon = (() => {
       const {enemyHealth}=spaceDragonGame;
       const max=bossActive?enemyHealth.dragon:moss?enemyHealth.moss:0;
       const life=bossActive?dragon.hp:moss?.hp;
-      battle.hidden=!max||phase!=='play';
+      const hideBattle=!max||phase!=='play';
+      if(battle.hidden!==hideBattle) battle.hidden=hideBattle;
       if (max && (marks.dataset.life!==String(life) || marks.dataset.max!==String(max))) {
         battle.firstElementChild.textContent=bossActive?'洞窟恶龙':'苔石兽';
         battle.setAttribute('aria-label',battle.firstElementChild.textContent+'，生命 '+life+' / '+max);
@@ -265,6 +268,7 @@ const spaceDragon = (() => {
     function play() {
       if (phase==='play') return;
       const continueShot=phase==='drawing'&&elapsed>=film.spreadTime;
+      film.release();
       audio.unlock();
       setPhase('play');
       canvas.focus({preventScroll:true});
@@ -315,7 +319,9 @@ const spaceDragon = (() => {
 
     function draw(now) {
       frame=0;
-      const dt=last===undefined?0:Math.min(.052,(now-last)/1000);
+      // A missed paint should not lengthen the paper reveal. Physics keeps
+      // the original 52 ms bound and hidden tabs still pause both clocks.
+      const dt=last===undefined?0:Math.min(phase==='drawing'?.095:.052,(now-last)/1000);
       last=now;
       elapsed+=dt;
       clock+=dt;
@@ -437,6 +443,7 @@ const spaceDragon = (() => {
     function close(navigate=true) {
       if (disabled) return;
       disabled=true;
+      film.release();
       cancelAnimationFrame(frame);
       clearInput();
       abort.abort();
@@ -503,7 +510,7 @@ const spaceDragon = (() => {
       if(!muted) audio.unlock();
     });
     listen(skipButton,'click',play);
-    listen(find('exit'),'click',()=>close());
+    listen(find('exit'),'click',()=>{close(false);journeyNav.home();});
     listen(find('restart'),'click',replay);
     listen(find('replay'),'click',replay);
     if(next) listen(next,'click',advance);

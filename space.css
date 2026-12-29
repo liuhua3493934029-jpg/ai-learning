@@ -624,6 +624,53 @@ html[data-theme=space] .space-world-actions .toggle.donebtn{color:#345a49;backgr
   html[data-space-world=playing] .space-world[data-space-direct-play] .space-world-picture{animation:none}
 }
 
-/* Published Star route: five chapters, with two non-course approach waypoints. */
-html[data-theme=space] .sidebar .chips,
-html[data-theme=space] .space-prelude h3 { display: none; }
+/* Only the Star itinerary uses the berth. Its log is not a timed slide. */
+html[data-theme=space] .sidebar .chips{display:none}
+html[data-theme=space][data-station-hold]{overflow-y:hidden;overscroll-behavior-y:none}
+.station-shell{display:none}
+html[data-theme=space][data-station-near] .station-shell{
+  display:block;position:absolute;inset:0;background:center/cover no-repeat url(space-assets/station.webp);
+  transform:scale(var(--station-shell-scale,1));transform-origin:66% 29%;
+  opacity:var(--station-shell-alpha,1);pointer-events:none
+}
+html[data-theme=space]:is([data-space-projection],[data-station-flat]) .station-shell{
+  mask:url(space-assets/prism-window-wide.svg) center/cover no-repeat
+}
+html[data-theme=space] .card.space-prelude{position:relative;min-height:100svh;padding:0;justify-content:center}
+html[data-theme=space] .card.space-prelude .space-transmission{
+  position:absolute;top:auto;bottom:clamp(100px,14svh,150px);left:0;
+  box-sizing:border-box;width:min(350px,90vw);padding:16px 19px;
+  background:linear-gradient(115deg,#0b2030f2,#081725ea 75%,#071625d9);
+  border-top:1px solid #a8cccfb3;border-left:2px solid #e3c28a;border-radius:1px 7px 2px 1px;
+  color:#f8f2df;text-shadow:none
+}
+html[data-theme=space] .card.space-prelude .space-transmission::before,
+html[data-theme=space] .card.space-prelude .space-site-name{display:none}
+html[data-theme=space] .card.space-prelude h3{margin:6px 0 8px;color:#faf4df;font:500 clamp(24px,3.5vw,34px)/1.18 var(--serif);letter-spacing:.05em}
+html[data-theme=space] .station-folio,html[data-theme=space] .station-bearing{margin:0;font:500 11px/1.4 system-ui;letter-spacing:.12em;color:#bcd2d1}
+html[data-theme=space] .station-entry{margin:0 0 12px;max-width:23em;color:#eef0ec;font:400 15px/1.7 system-ui}
+html[data-theme=space] .station-bearing{padding-top:8px;border-top:1px solid #e1d4b938;color:#cfbf9e}
+html[data-theme=space] .station-launch{margin-top:7px;padding:0 13px;min-height:44px;background:#d8c59e;color:#14212c;border:0;border-radius:3px;font:650 14px/1.3 system-ui;cursor:pointer}
+html[data-theme=space] .station-launch:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media(max-aspect-ratio:84/100){
+  html[data-theme=space][data-station-near] .station-shell{background-image:url(space-assets/station-portrait.webp);transform-origin:67% 27%}
+  html[data-theme=space]:is([data-space-projection],[data-station-flat]) .station-shell{mask-image:url(space-assets/prism-window-tall.svg)}
+}
+@media(max-height:480px){
+  html[data-theme=space] .card.space-prelude .space-transmission{bottom:56px;padding:8px 14px}
+  html[data-theme=space] .station-entry{margin-bottom:4px}
+  html[data-theme=space] .card.space-prelude h3{margin:2px 0;font-size:21px}
+}
+
+html[data-theme=space][data-station-flat] .space-sky::before{
+  top:var(--station-disc-y,27%);left:var(--station-disc-x,68%);
+  transform:translate(-50%,-50%) scale(var(--station-disc-scale,.44))
+}
+html[data-theme=space][data-station-flat] .space-sky .space-canvas{opacity:0}
+
+#journey-button{width:auto;min-width:65px;gap:5px;border-radius:10px;font-size:12px}
+#journey-button i{font-style:normal}
+#journey-stops{max-height:calc(100dvh - 104px);overflow:auto;overscroll-behavior:contain;position:absolute;bottom:100%;left:0;padding:6px;border:1px solid #b49ae54a;
+  background:#101729f7;color:#f2eaff;border-radius:13px;font:14px/1.5 system-ui;z-index:3}
+#journey-stops a{display:block;text-decoration:none;color:inherit;white-space:nowrap;padding:12px;border-radius:9px}
+#journey-stops a:is(:hover,:focus-visible){background:#413b58}

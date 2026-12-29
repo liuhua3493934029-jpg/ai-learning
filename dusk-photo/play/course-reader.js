@@ -1,6 +1,6 @@
 import snapshot from './course-snapshot.mjs';
 import {loadCourse} from '../course-packs/catalog.mjs';
-import {readProgress,writeProgress} from '../course-packs/progress.mjs';
+import {readProgress,writeProgress,observeProgress} from '../course-packs/progress.mjs';
 
 const $=id=>document.getElementById(id);
 const allowed=new Set('P SPAN B I STRONG EM SMALL H2 H3 H4 SECTION ASIDE BLOCKQUOTE PRE CODE UL OL LI DETAILS SUMMARY A BR HR'.split(' '));
@@ -38,6 +38,10 @@ export function createCourseReader(slot){
   done.setAttribute('aria-pressed',String(complete));
   $('lesson-return').hidden=!complete;
  };
+ observeProgress(()=>{
+  volatileComplete=null;
+  refresh();
+ });
  function present(data){
    if(entry&&JSON.stringify(entry)===JSON.stringify(data))return true;
    const c=data.course,p=c.paper,body=contentFragment(data.html);

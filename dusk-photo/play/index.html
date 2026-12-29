@@ -1,52 +1,17 @@
 <!doctype html>
-<html lang="zh-CN">
-<meta charset="utf-8">
+<html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#251d25">
-<title>照片里没有你 · 第六课</title>
-<link rel="stylesheet" href="play.css">
-<link rel="stylesheet" href="lesson-paper.css">
-<link rel="stylesheet" href="planet-transition.css?v=farewell-1">
-<link rel="preload" as="image" href="../art/assets/s01.webp" media="(min-width:561px),(orientation:landscape)">
-<link rel="preload" as="image" href="../art/assets/s01-phone.webp" media="(max-width:560px) and (orientation:portrait)">
-<body data-shot="S01">
-<main id="player" aria-label="照片里没有你">
-<section id="stage" aria-label="演出画面">
- <div id="frames" aria-hidden="true"><img id="frame-a" alt=""><img id="frame-b" alt=""></div>
- <div id="camera" hidden></div>
- <div id="planet-transition" aria-label="暗星空中的灰色星球" hidden><div id="planet-sky"></div><div id="planet-globe"><img id="planet-baked" alt=""><canvas id="planet-webgl" hidden></canvas><canvas id="planet-software" hidden></canvas></div></div>
- <div id="photo-layer" hidden><figure id="paper"><img id="photo" alt="你拍摄的照片"><img id="note" src="../art/assets/s23-message.svg" alt="今天，和一位看不见的朋友。" hidden></figure></div>
- <div id="flash" aria-hidden="true"></div>
- <div id="countdown" aria-live="polite" hidden></div>
- <header id="hud" hidden><span id="chapter"></span><button id="mute" type="button" aria-pressed="false">声音开</button></header>
- <div id="start-card"><span>第六课 · 黄昏教室</span><h1>照片里没有你</h1><button id="start" type="button" disabled>开始故事</button><small>原声 · Beyond the Afternoon<br>许栀</small></div>
- <section id="dialogue" aria-label="对白" hidden><span class="name" id="speaker">许栀</span><p id="line" aria-live="polite"></p><button id="next" aria-label="下一句" type="button">继续</button></section>
- <section id="choices" aria-label="选择回应" hidden></section>
- <div id="lesson-print" aria-hidden="true" hidden>
-   <span class="print-kicker">黄昏教室　/　第六课</span>
-   <strong class="print-title" id="lesson-print-title"></strong>
-   <span class="print-zh" id="lesson-print-subtitle"></span>
-   <p id="lesson-print-intro"></p>
-   <b class="print-case" id="lesson-print-heading"></b>
-   <ul id="lesson-print-bullets"></ul>
-   <span class="print-cta">点纸阅读</span>
- </div>
- <button id="lesson-sheet" type="button" aria-label="接过讲义" hidden></button>
- <button id="lesson-open-fallback" type="button" hidden>打开讲义</button>
- <dialog id="lesson-reader" aria-labelledby="lesson-title">
-  <div class="reader-mat">
-   <article id="lesson-article" class="reading-sheet" tabindex="-1">
-    <div class="reader-top"><span>黄昏教室 · 许栀的讲义 06</span><button id="lesson-back" type="button">放回讲义</button></div>
-    <h1 id="lesson-title"></h1>
-    <div id="lesson-original"></div>
-    <footer class="paper-end"><button id="lesson-done" type="button" aria-pressed="false">标记完成</button><p id="lesson-read-note" role="status">学习进度保存在此浏览器。</p><button id="lesson-return" type="button" hidden>读完了，把讲义还给许栀</button></footer>
-   </article>
-  </div>
- </dialog>
- <section id="end" hidden><a class="dusk-home" href="../../?theme=space&amp;world=dusk">返回星空</a><button id="replay" type="button">再看一遍</button></section>
- <p id="status" role="status" hidden></p>
-</section>
-</main>
-<script type="module" src="play.js?v=ahoge33"></script>
-</body>
-</html>
+<link rel="icon" href="data:,"><title>照片里没有你 · 第六课</title>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;overflow:hidden;height:100%;background:#101722}
+iframe,canvas{position:fixed;inset:0;border:0;display:block;width:100%;height:100%}
+iframe{background:transparent}
+#veil{touch-action:none;z-index:2;object-fit:cover}
+#rescue{position:fixed;z-index:3;left:50%;bottom:max(8%,28px);transform:translateX(-50%);white-space:nowrap;background:#131a27ef;color:#ffedcb;border-radius:16px;padding:10px;font:15px system-ui}
+button,a{color:inherit;background:transparent;border:0;padding:12px;font:inherit;cursor:pointer;text-decoration:underline}
+@media(prefers-reduced-motion:no-preference){iframe[data-stop="7"]{transition:opacity .42s ease}}
+</style></head><body>
+<div id="rescue" hidden role="alert"><span>未能抵达</span><button id="retry">重试</button><a id="home" href="../../?theme=space&home=station">返回空间站</a></div>
+<link rel="stylesheet" href="../../journey-nav.css?v=3"><script src="../../journey-nav.js?v=9"></script>
+<script type="module" src="rail.js?v=9"></script></body></html>

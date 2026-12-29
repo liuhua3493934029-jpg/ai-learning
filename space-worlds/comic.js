@@ -2,11 +2,23 @@
 const spaceComic = (() => {
   const soundPreference = 'ai_learning_space_muted';
   const ink = (name, classes = '') => `<img class="${classes}" data-art="${name}" alt="" draggable="false">`;
-  const envelope = `
-    <div class="comic-envelope-back"></div>
-    <div class="comic-envelope-face"></div>
-    <div class="comic-envelope-flap"></div>
-    <div class="comic-envelope-seal"></div>`;
+  // Keep the printed anticipation visible after the action lands. Desktop
+  // adds a narrow detail below it, portrait reads straight down the page.
+  const strokes = {
+    'line-flight': 'M-4 28l86 51 M12 50l57 34 M-2 207l76 52 M312 195l94 68 M363 253l40 29',
+    'line-impact': 'M170 454q-30-17-61-16 M162 459l-75 3 M218 455q33-22 74-21 M227 461l91 6 M228 448l39-31'
+  };
+  function action(lead, detail, finish, caption) {
+    return `
+      <div class="comic-lead">${ink(lead)}</div>
+      <div class="comic-insert">${ink(detail)}</div>
+      <div class="comic-payoff">
+        ${ink(finish==='line-letter'?'street':detail, 'comic-before')}
+        ${ink(finish, 'comic-after')}
+        ${strokes[finish] ? `<svg class="comic-traces" aria-hidden="true" viewBox="0 0 400 500"><path d="${strokes[finish]}"/></svg>` : ''}
+      </div>
+      ${caption}`;
+  }
   const pages = [
     {
       title: '楼顶登场', description: '银发信使站在楼顶俯瞰城市，红围巾在风中扬起。',
@@ -48,48 +60,22 @@ const spaceComic = (() => {
         <p class="comic-balloon">谁？</p>`
     },
     {
-      title: '跃出楼顶', description: '信使屈膝跃出楼沿，她的身形和红色速度线冲破城市分镜。',
+      title: '跃出楼顶', description: '信使在楼沿屈膝蓄力，向右跃入楼群之间，红围巾向后扬起。',
       cues: [['jump', 210, .86]],
-      art: `
-        <div class="comic-dive-panel">${ink('drop')}</div>
-        <div class="comic-roof-edge"></div>
-        <div class="comic-jump-rush"></div>
-        <div class="comic-jump-position">
-          <div class="comic-jump-stand">${ink('rooftop-courier')}</div>
-          <div class="comic-jump-coil">${ink('coiled')}</div>
-        </div>
-        ${ink('airborne', 'comic-jump-air')}
-        <span class="comic-onomatopoeia comic-jump-sfx">唰</span>`
+      art: action('line-pickups', 'drop', 'line-flight',
+        '<span class="comic-onomatopoeia">唰</span>')
     },
     {
-      title: '落地', description: '信使从上方落进街道分镜，一手撑地，屈膝缓冲。',
+      title: '落地', description: '从街心仰望，信使靴底逼近。她右掌撑住斑马线，左手按膝，水花四溅。',
       cues: [['land', 286, 1]],
-      art: `
-        <div class="comic-impact-scene">
-          <div class="comic-street-panel">${ink('street')}</div>
-          <div class="comic-street-detail">${ink('street')}</div>
-          <div class="comic-impact-shadow"></div>
-          <div class="comic-impact-rays"></div>
-          <div class="comic-fall">${ink('descending')}<div class="comic-impact-scarf"></div></div>
-          <div class="comic-crouch">${ink('landing')}<div class="comic-impact-scarf"></div></div>
-          <span class="comic-onomatopoeia comic-land-sfx">砰！</span>
-        </div>`
+      art: action('line-descent', 'street', 'line-impact',
+        '<span class="comic-onomatopoeia">砰！</span>')
     },
     {
-      title: '收到信封', description: '一只红色信封从右侧飞来，被信使伸手接住。',
+      title: '收到信封', description: '一封带银色封印的红信自右飞来。信使抬起左手，接住信封，低眼辨认。',
       cues: [['catch', 355, .94]],
-      art: `
-        <div class="comic-catch-panel">${ink('street')}</div>
-        <div class="comic-catch-lines"></div>
-        <div class="comic-catch-portrait">
-          <div class="comic-reach">
-            ${ink('reach', 'comic-reach-hand')}
-            ${ink('reach', 'comic-reach-body')}
-          </div>
-          ${ink('received', 'comic-received')}
-          <div class="comic-envelope-flight">${envelope}</div>
-        </div>
-        <p class="comic-catch-caption">给你的。</p>`
+      art: action('line-pickups', 'line-contact', 'line-letter',
+        '<p class="comic-catch-caption">给你的。</p>')
     },
     {
       title: '信封与课程文件', description: '红色信封开启，里面的课程文件被快速抽出，移到画面前方。',
@@ -305,12 +291,12 @@ const spaceComic = (() => {
         const breadth = 10 + (13 + 11 * gust) * Math.sin(Math.PI * t * .84);
         knots.push([x, y, breadth]);
       }
-      function cloth(top, bottom, fill, outline = false) {
+      function cloth(top, bottom, fill, outline = false, path = knots) {
         context.beginPath();
-        knots.forEach(([x, y, r], i) => i ? context.lineTo(x, y + top * r) : context.moveTo(x, y + top * r));
-        for (let i = knots.length - 1; i >= 0; i--) {
-          const [x, y, r] = knots[i];
-          context.lineTo(x + (i === knots.length - 1 ? 13 : 0), y + bottom * r);
+        path.forEach(([x, y, r], i) => i ? context.lineTo(x, y + top * r) : context.moveTo(x, y + top * r));
+        for (let i = path.length - 1; i >= 0; i--) {
+          const [x, y, r] = path[i];
+          context.lineTo(x + (i === path.length - 1 ? 13 : 0), y + bottom * r);
         }
         context.closePath();
         context.fillStyle = fill;
@@ -322,9 +308,15 @@ const spaceComic = (() => {
           context.stroke();
         }
       }
-      cloth(-1, 1, '#e7193f', true);
-      cloth(.24, .93, '#a30828');
-      cloth(-.83, -.58, '#ff655e');
+      const tail = knots.map(([x,y,r], i) => {
+        const t=i/(knots.length-1);
+        return [x+(650-x)*.16, y+gust*t*(88+29*Math.sin(8*t+progress*5)), r*(.83-.33*t)];
+      });
+      cloth(-1, 1, '#820a18', true, tail);
+      cloth(-.8, .16, '#b1111d', false, tail);
+      cloth(-1, 1, '#bd101f', true);
+      cloth(.24, .93, '#770a1d');
+      cloth(-.80, -.67, '#ec4238');
 
       // Deform the original coat from the belt down and keep the boots planted.
       if (!progress) {
@@ -405,7 +397,7 @@ const spaceComic = (() => {
           </div>
           <div class="comic-toolbar">
             <button type="button" class="comic-sound" aria-pressed="false"><i aria-hidden="true"></i><span>开启声音</span></button>
-            <button type="button" class="comic-exit" aria-label="返回航线"><i aria-hidden="true">×</i><span>返回航线</span></button>
+            <button type="button" class="comic-exit" aria-label="返回空间站"><i aria-hidden="true">×</i><span>返回空间站</span></button>
           </div>
         </header>
         <div class="comic-stage" aria-busy="true">
@@ -428,6 +420,7 @@ const spaceComic = (() => {
         </footer>
       </div>`;
     document.body.append(dialog);
+    journeyNav.mount(dialog,3,{noHome:true,cleanup:()=>close(courseId,false)});
     const find = name => dialog.querySelector('.comic-' + name);
     const stage = find('stage');
     const loading = find('loading');
@@ -857,6 +850,7 @@ const spaceComic = (() => {
 
     function turn(step) {
       if (!session || !['settled', 'reading'].includes(dialog.dataset.phase)) return;
+      gesture = null;
       const index = session.index + step;
       if (index < 0) return;
       if (index >= pages.length) {
@@ -873,14 +867,14 @@ const spaceComic = (() => {
 
     previous.addEventListener('click', () => turn(-1));
     next.addEventListener('click', () => turn(1));
-    exit.addEventListener('click', () => close());
+    exit.addEventListener('click', () => {close(courseId,false);journeyNav.home();});
     retry.addEventListener('click', () => {
       unlockSound();
       present(session.requested);
     });
     dialog.addEventListener('cancel', event => {
       event.preventDefault();
-      close();
+      close(courseId,false);journeyNav.home();
     });
     dialog.addEventListener('keydown', event => {
       if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || event.altKey || event.metaKey ||
@@ -890,8 +884,10 @@ const spaceComic = (() => {
         turn(event.key === 'ArrowRight' ? 1 : -1);
       }
     });
+    // A second contact can land on a margin or the toolbar. Cancel the
+    // pending swipe before dispatch, without preventing native pinch zoom.
+    dialog.addEventListener('pointerdown', () => { gesture = null; }, true);
     stage.addEventListener('pointerdown', event => {
-      gesture = null;
       if (event.button !== 0 || !event.isPrimary || event.target.closest('.comic-file')) {
         return;
       }
@@ -921,6 +917,7 @@ const spaceComic = (() => {
     });
     document.addEventListener('visibilitychange', () => {
       if (!session) return;
+      if (document.hidden) gesture = null;
       session.animations.forEach(animation => {
         if (document.hidden && animation.playState === 'running') animation.pause();
         else if (!document.hidden && animation.playState === 'paused') animation.play();

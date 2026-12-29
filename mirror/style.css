@@ -1,0 +1,88 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;overflow:hidden;background:#081e2c;color:#fff5dc;font:16px/1.6 "Songti SC",STSong,"Noto Serif CJK SC",serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+main,canvas,#end,#dawn{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+canvas{cursor:grab;outline:none}canvas:active{cursor:grabbing}
+button{font:inherit;font-size:15px;color:inherit;cursor:pointer;min-width:44px;height:44px;border:none;background:transparent;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;touch-action:manipulation;text-shadow:0 1px 5px #042438}
+button:focus-visible{outline:2px solid #ffffca}button:hover{color:#fff}
+svg{width:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
+#skip,#top,#footer{position:absolute;display:flex;align-items:center}
+#skip,#top{top:max(12px,env(safe-area-inset-top));background:#051b29a8;box-shadow:0 0 0 1px #f4dea52e;border-radius:32px}
+#skip{left:max(14px,env(safe-area-inset-left));padding-inline:15px}
+#top{right:max(14px,env(safe-area-inset-right))}
+#help{font-size:21px}
+#guide{position:absolute;top:max(68px,calc(env(safe-area-inset-top) + 54px));right:max(16px,env(safe-area-inset-right));max-width:min(300px,88vw);padding:15px 20px;background:#041924ed;border-left:2px solid #ccac73;line-height:1.85;letter-spacing:1px;font-size:14px}
+#footer{bottom:max(20px,env(safe-area-inset-bottom));width:100%;justify-content:center;pointer-events:none}
+#footer button,#end button{background:#092939e8;box-shadow:inset 0 0 0 1px #d6b77c99;border-radius:30px;pointer-events:auto}
+#footer #prior{position:absolute;left:max(16px,env(safe-area-inset-left));font:30px serif}
+#next,#end button{padding-inline:28px;letter-spacing:2px}
+#dawn,#end{display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 52%,#153a49d9,#041625fc);pointer-events:none}
+#end{pointer-events:auto}
+#end p{margin:0 0 2em;color:#d0e8df}
+#end button{margin:4px}
+#dawn{transition:opacity 1s}
+.mark,h1{font-weight:400;font-size:clamp(38px,6vw,72px);margin:0 0 8px;text-shadow:0 0 28px #f3d19088}
+small{letter-spacing:.5em;padding-left:.5em;color:#c5dedb}
+@media(prefers-reduced-motion:reduce){#dawn{transition:none}}
+#dawn{background:radial-gradient(ellipse at 50% 46%,#163e4a9e,#041221fc 86%);z-index:1}
+#dawn svg{width:min(94vw,68vh);position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);opacity:.86}
+#dawn .mark,#dawn small{position:relative;top:min(40vw,29vh)}
+#dawn small{color:#ffdfa2}
+#skip,#top{z-index:2}
+#next{animation:show .34s ease both}
+@keyframes show{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media (orientation:landscape) and (max-height:540px){
+ #footer{justify-content:flex-end;padding-right:max(18px,env(safe-area-inset-right))}
+ #next{padding-inline:17px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){#next{animation:none}}
+
+/* A brief state confirmation, never an interactive prompt. */
+#feedback{position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 8px));left:50%;transform:translateX(-50%);color:#ffe9af;font-size:18px;letter-spacing:.24em;text-align:center;text-shadow:0 0 16px #48d6ffaa,0 2px 8px #041624;pointer-events:none;animation:passage-glow .8s ease both;white-space:nowrap}
+@keyframes passage-glow{0%{opacity:0}40%,100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#feedback{animation:none}}
+
+/* A glass-water pulse expands from the projected endpoint, covers the cut,
+   and releases it as one transition. Only a few composited layers, no new 3D pass. */
+#ripple{position:fixed;inset:0;overflow:hidden;z-index:3;pointer-events:none;isolation:isolate}
+#ripple i,#ripple img{display:block;position:absolute;pointer-events:none}
+#ripple .wave-disk,#ripple .wave-rim{left:var(--wave-x);top:var(--wave-y);width:var(--wave-size);height:var(--wave-size);opacity:0;transform:translate(-50%,-50%) scale(1);will-change:transform,opacity}
+#ripple .wave-veil{inset:0;background:radial-gradient(ellipse at var(--wave-x) var(--wave-y),#90d1cc 0%,#256f80 40%,#0d354a 82%,#092639 100%);opacity:0}
+#ripple[data-phase="spread"] .wave-disk{animation:wave-disc var(--wave-ms) cubic-bezier(.29,.08,.35,1) both}
+#ripple[data-phase="spread"] .wave-first{animation:wave-rim var(--wave-ms) cubic-bezier(.2,.06,.45,1) both}
+#ripple[data-phase="spread"] .wave-second{animation:wave-rim calc(var(--wave-ms) * .86) cubic-bezier(.22,.1,.44,1) calc(var(--wave-ms) * .14) both}
+#ripple[data-phase="spread"] .wave-veil{animation:wave-cover var(--wave-ms) linear both}
+#ripple[data-phase="reveal"] .wave-veil{opacity:1}
+#ripple[data-phase="reveal"]{animation:wave-reveal var(--reveal-ms) cubic-bezier(.15,.45,.25,1) both}
+@keyframes wave-disc{0%{transform:translate(-50%,-50%) scale(.006);opacity:.7}17%{opacity:.9}85%{opacity:.85}100%{transform:translate(-50%,-50%) scale(1);opacity:.2}}
+@keyframes wave-rim{0%{transform:translate(-50%,-50%) scale(.009);opacity:1}20%{opacity:1}85%{opacity:.9}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
+@keyframes wave-cover{0%,50%{opacity:0}73%{opacity:.14}90%{opacity:.9}100%{opacity:1}}
+@keyframes wave-reveal{from{opacity:1}to{opacity:0}}
+#feedback{z-index:4}
+@media(prefers-reduced-motion:reduce){
+ #ripple[data-phase="spread"] .wave-rim,#ripple[data-phase="spread"] .wave-disk{animation:none;opacity:0}
+ #ripple[data-phase="spread"] .wave-veil{animation:wave-cover var(--wave-ms) linear both}
+}
+#fps{position:fixed;pointer-events:none;z-index:5;top:max(65px,env(safe-area-inset-top));left:12px;padding:4px 8px;border-radius:6px;font:11px/1.45 monospace;white-space:pre;background:#061929cc;color:#ffe7ac}
+.on-rail #top{right:max(68px,calc(env(safe-area-inset-right) + 68px));top:max(10px,env(safe-area-inset-top))}
+.on-rail #folio{font:14px "Songti SC",serif;letter-spacing:.12em;padding-left:16px}
+.on-rail #reader{user-select:text;-webkit-user-select:text;--ink:#103042;--gilt:#907141;border-color:#42777b;background:radial-gradient(ellipse at 50% 32%,#fff9e9,#e5d9bd);box-shadow:0 0 0 1px #b6f6e2,0 4px 0 #102e38,0 16px 52px #00131fd9}
+.on-rail #reader.bound header{color:#ffebbe;background:linear-gradient(100deg,#0a293a,#194e55,#082531)}
+.on-rail #reader .reader-dial{color:#377079}
+.on-rail #reader h1{letter-spacing:.09em}
+.on-rail #reader svg{stroke-width:1}
+.on-rail #reader #reader-scroll{scrollbar-color:#46716d #e8dfce}
+.on-rail #reader .lesson-leaf{line-height:1.85}
+.on-rail #reader .title-leaf{align-self:start}
+.on-rail #reader .lesson-leaf footer{padding-top:.8em}
+@media(max-height:520px){.on-rail #reader .lesson-leaf{line-height:1.56}}
+/* The page owns its close action. Keep the two outer navigation corners. */
+.on-rail:has(#reader[open]) #hud{visibility:hidden}
+.on-rail #next:disabled{opacity:0;pointer-events:none}
+#undo{position:absolute;right:max(16px,env(safe-area-inset-right));font-size:26px}
+#undo:disabled{opacity:.32}
+#cue{font-size:clamp(12px,3.55vw,15px);letter-spacing:.07em;line-height:44px;text-shadow:0 1px 5px #001621;color:#ffedc2}
+@media(max-height:540px){
+ #footer:has(#cue:not([hidden])){justify-content:center;padding:0;bottom:max(4px,env(safe-area-inset-bottom))}
+ #cue{font-size:13px}
+}
